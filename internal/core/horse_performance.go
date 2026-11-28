@@ -138,7 +138,11 @@ func horsePerformance(game historyGame, target historyParticipant, players, coho
 			continue
 		}
 		ratio := value / (sum / float64(comparisons))
-		values[key] = clampScore(horseRules.Baseline+(ratio-1)*horseRules.RatioSlope, 0, 100)
+		if ratio <= 0 {
+			values[key] = 0
+		} else {
+			values[key] = clampScore(horseRules.Baseline+math.Log(ratio)*horseRules.RatioSlope, 0, 100)
+		}
 		if key == "eff" {
 			out.EfficiencyRatio = &ratio
 		}

@@ -4,9 +4,9 @@ import { scoutMode } from "./scoutStats";
 export type StandardPosition = "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY";
 export const STANDARD_POSITIONS: readonly StandardPosition[] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
 
-// Tunable Scheme B parameters. Update HIDDEN_SCORE_BOUNDS with live CN P10/P90
-// quantiles from LEAGUEPINGO_LIVE_SCORE_SAMPLE=1 once sampled.
-export const HIDDEN_SCORE_BOUNDS: readonly [number, number] = [30, 90];
+// Tunable Scheme B parameters calibrated to the 60-player CN live quantile sample
+// (v0.2.0-dev.g6080fbf3, 2026-11-28: ranked P10 ~38–40, pooled/mode P80–P90 ~82–86).
+export const HIDDEN_SCORE_BOUNDS: readonly [number, number] = [38, 84];
 export const TEAM_EDGE_THRESHOLD = 8;
 export const LANE_EDGE_THRESHOLD = 8;
 export const PREASSIGNED_LANE_QUEUES = new Set<number>([420, 440, 400]);

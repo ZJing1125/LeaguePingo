@@ -1,6 +1,9 @@
 package core
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+)
 
 // Tactical labels require observable evidence beyond the relative horse place.
 func horseTacticalTags(p Participant, queue int, peers []Participant, rating *TeamRating) []string {
@@ -27,7 +30,12 @@ func horseTacticalTags(p Participant, queue int, peers []Participant, rating *Te
 	if rating.Place == 1 && a.Score != nil && *a.Score >= horseRules.Tiers[0] && dpmGames >= 5 && highestTeamDPM(dpm/float64(dpmGames), queue, peers, p.Team) {
 		tags = append(tags, "👑院长级大腿")
 	}
-	effHigh := effGames >= 5 && horseRules.Baseline+(eff/float64(effGames)-1)*horseRules.RatioSlope*horseRules.ScoreScale >= 72
+	effHigh := false
+	if effGames >= 5 {
+		if meanEff := eff / float64(effGames); meanEff > 0 {
+			effHigh = horseRules.Baseline+math.Log(meanEff)*horseRules.RatioSlope*horseRules.ScoreScale >= 72
+		}
+	}
 	for _, m := range a.Metrics {
 		if m.Key == "eff" && m.Games >= 5 && m.Score >= 72 {
 			effHigh = true

@@ -103,7 +103,7 @@ describe("Scheme B team and lane matchup comparison", () => {
     expect(jg.verdict).toBe("enemy-hidden");
     expect(jg.enemyInferred).toBe(true);
     expect(res!.hiddenLanes).toEqual(["JUNGLE"]);
-    // Enemy visible mean is 71.3 vs ally 66.0, yet Scheme B bounds [30, 90] yield enemy [63.0, 75.0],
+    // Enemy visible mean is 71.3 vs ally 66.0, yet Scheme B bounds [38, 84] yield enemy [64.6, 73.8],
     // so enemy is NOT inflated to a false "enemy advantage" verdict.
     expect(res!.verdict).toBe("uncertain");
   });

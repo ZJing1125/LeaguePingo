@@ -14,8 +14,9 @@ func TestPeerBaselinePreservesNeutralAndSeparatesStablePerformance(t *testing.T)
 			target := game["participants"].([]any)[4].(map[string]any)["stats"].(map[string]any)
 			target["assists"], target["visionScore"], target["totalDamageDealtToChampions"] = int(20*ratio), int(40*ratio), int(3000*ratio)
 			match := parsePerformanceGame(t, game)
-			if match.Performance == nil || match.Performance.Horse == nil || math.Abs(match.Performance.Horse.Score-60*ratio) > .01 {
-				t.Fatalf("queue=%d ratio=%v peer comparison not calibrated: %+v", mode.queue, ratio, match.Performance)
+			wantSingle := clampScore(60+math.Log(ratio)*60, 0, 100)
+			if match.Performance == nil || match.Performance.Horse == nil || math.Abs(match.Performance.Horse.Score-wantSingle) > .01 {
+				t.Fatalf("queue=%d ratio=%v peer comparison not calibrated: got %+v want %.2f", mode.queue, ratio, match.Performance, wantSingle)
 			}
 			history := []Match{}
 			for i := range 20 {
@@ -24,15 +25,47 @@ func TestPeerBaselinePreservesNeutralAndSeparatesStablePerformance(t *testing.T)
 				history = append(history, copy)
 			}
 			analysis := BuildPlayerAnalysis(history, mode.queue, time.Now(), true)
-			// The per-game score stays 60*ratio; the rescale maps the 20-game
-			// mean around the 60 baseline before tiering.
-			want := math.Round(clampScore(60+(60*ratio-60)*horseRules.ScoreScale, 0, 100)*10) / 10
+			// The per-game score follows 60 + 60*ln(ratio); the rescale maps the
+			// 20-game mean around the 60 baseline before tiering.
+			want := math.Round(clampScore(60+(wantSingle-60)*horseRules.ScoreScale, 0, 100)*10) / 10
 			if analysis.Version != 5 || analysis.Score == nil || math.Abs(*analysis.Score-want) > .01 || analysis.Grade != HorseTier(want) {
 				t.Fatal("weighted history lost the calibrated score", analysis)
 			}
 		}
 	}
-	t.Log("synthetic stable performance at 0.5x / 1.0x / 1.5x of peers scores 0 / 60 / 100 after the rescale")
+	t.Log("synthetic stable performance at 0.5x / 1.0x / 1.5x of peers scores 0 / 60 / 100 after the log-ratio rescale")
+}
+
+func TestLogRatioIsSymmetricAroundBaselineAndNonRoleFallsBackToFullMatch(t *testing.T) {
+	// 1.5x and (1/1.5)x of peer stats must be equidistant from the 60 baseline.
+	highGame, lowGame := performanceGame(), performanceGame()
+	highGame["queueId"], highGame["mapId"] = 2400, 12
+	lowGame["queueId"], lowGame["mapId"] = 2400, 12
+	highTarget := highGame["participants"].([]any)[4].(map[string]any)["stats"].(map[string]any)
+	lowTarget := lowGame["participants"].([]any)[4].(map[string]any)["stats"].(map[string]any)
+	highTarget["assists"], highTarget["totalDamageDealtToChampions"] = 30, 4500
+	lowTarget["assists"], lowTarget["totalDamageDealtToChampions"] = 13, 2000
+	highMatch := parsePerformanceGame(t, highGame)
+	lowMatch := parsePerformanceGame(t, lowGame)
+	if highMatch.Performance == nil || highMatch.Performance.Horse == nil || lowMatch.Performance == nil || lowMatch.Performance.Horse == nil {
+		t.Fatal("missing horse performance in symmetry check")
+	}
+	if math.Abs((highMatch.Performance.Horse.Score+lowMatch.Performance.Horse.Score)/2-60) > 1.0 {
+		t.Fatalf("log-ratio not symmetric around 60: high=%.2f low=%.2f", highMatch.Performance.Horse.Score, lowMatch.Performance.Horse.Score)
+	}
+
+	// Non-role mode (Mayhem ARAM 2400): when target is the sole champion of its class,
+	// performanceCohort must fall back to the full 10-player match instead of returning nil.
+	soloClass := performanceGame()
+	soloClass["queueId"], soloClass["mapId"] = 2400, 12
+	players := soloClass["participants"].([]any)
+	// Make participant 9 (the other Support) a Marksman so participant 4 is the sole Support.
+	players[9].(map[string]any)["championId"] = 222
+	players[9].(map[string]any)["stats"].(map[string]any)["championId"] = 222
+	match := parsePerformanceGame(t, soloClass)
+	if match.Performance == nil || match.Performance.Basis != "match" || match.Performance.Horse == nil {
+		t.Fatalf("non-role sole class should fall back to full-match cohort, got %+v", match.Performance)
+	}
 }
 
 func TestRescaledScoresSpreadAcrossTiersWhenGamesVary(t *testing.T) {

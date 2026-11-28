@@ -56,18 +56,20 @@ func performanceCohort(game historyGame, target historyParticipant, players []hi
 		}
 	}
 	cohort = nil
-	if class == "" {
-		return nil, "", ""
-	}
-	for _, p := range players {
-		if championRoles[strconv.Itoa(p.ChampionID)] == class {
-			cohort = append(cohort, p)
+	if class != "" {
+		for _, p := range players {
+			if championRoles[strconv.Itoa(p.ChampionID)] == class {
+				cohort = append(cohort, p)
+			}
+		}
+		if len(cohort) >= 2 {
+			return cohort, "class", class
 		}
 	}
-	if len(cohort) < 2 {
-		return nil, "", ""
+	if !mode.Roles && len(players) >= 2 {
+		return players, "match", "ALL"
 	}
-	return cohort, "class", class
+	return nil, "", ""
 }
 
 func matchPerformance(game historyGame, target historyParticipant) *MatchPerformance {
