@@ -1,7 +1,7 @@
 {
   "version": 5,
   "baseline": 60,
-  "scoreScale": 2.8,
+  "scoreScale": 3.2,
   "ratioSlope": 60,
   "goldDiffSlope": 0.1,
   "kdaAnchorRift": 2.5,

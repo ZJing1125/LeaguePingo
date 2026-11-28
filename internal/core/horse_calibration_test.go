@@ -14,7 +14,7 @@ func TestPeerBaselinePreservesNeutralAndSeparatesStablePerformance(t *testing.T)
 			target := game["participants"].([]any)[4].(map[string]any)["stats"].(map[string]any)
 			target["assists"], target["visionScore"], target["totalDamageDealtToChampions"] = int(20*ratio), int(40*ratio), int(3000*ratio)
 			match := parsePerformanceGame(t, game)
-			wantSingle := clampScore(60+math.Log(ratio)*60, 0, 100)
+			wantSingle := clampScore(60+math.Log(ratio)*60, 20, 100)
 			if match.Performance == nil || match.Performance.Horse == nil || math.Abs(match.Performance.Horse.Score-wantSingle) > .01 {
 				t.Fatalf("queue=%d ratio=%v peer comparison not calibrated: got %+v want %.2f", mode.queue, ratio, match.Performance, wantSingle)
 			}
