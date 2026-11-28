@@ -15,6 +15,7 @@ import { scoutStatus } from "../scoutStatus";
 import RosterProgress from "./RosterProgress.vue";
 import MatchupSummary from "./MatchupSummary.vue";
 import ExperimentalBadge from "./ExperimentalBadge.vue";
+import { buildMatchupComparison } from "../matchupComparison";
 const props = defineProps<{
   snapshot: Snapshot | null;
   state: OverlayState | null;
@@ -25,9 +26,12 @@ const props = defineProps<{
 const guideState=useGuide(),guideOpen=ref(false);
 watch(()=>`${props.snapshot?.connectionId}:${props.snapshot?.selfKey}:${props.snapshot?.gameId}`,()=>guideOpen.value=false);
 const hasGuide=computed(()=>guideState.value?.query.champion===props.snapshot?.participants?.find(p=>p.key===props.snapshot?.selfKey)?.championId&&guideState.value?.scope===`${props.snapshot?.connectionId}:${props.snapshot?.selfKey||''}:${props.snapshot?.gameId||0}`&&!!(guideState.value?.base||guideState.value?.matchup));
-const displayGuide=computed(()=>guideOpen.value&&hasGuide.value&&!['hold','preview'].includes(props.state?.mode||''));
+const holdOrPreview=computed(()=>['hold','preview'].includes(props.state?.mode||''));
+const displayGuide=computed(()=>guideOpen.value&&hasGuide.value&&!holdOrPreview.value);
 const players = computed(() => props.snapshot?.participants ?? []);
 const effectiveQueue = computed(() => (props.snapshot?.scoutQueue ?? 0) || liveScoutMode(props.snapshot));
+const hasEnemy = computed(() => players.value.some(p => p.team === "enemy") && props.snapshot?.stage !== "party");
+const inlineMatchup = computed(() => holdOrPreview.value && hasEnemy.value ? buildMatchupComparison(players.value, effectiveQueue.value) : null);
 const teamPlayers = (team: string) => players.value.filter(p => p.team === team);
 const modeLabel = computed(() => {
   const actual = liveScoutMode(props.snapshot);
@@ -80,6 +84,7 @@ defineEmits<{ hide: []; pin: [] }>();
           :class="{ online: snapshot?.connected }"
         ></span
         >{{ status }} · {{ modeLabel }}
+        <span v-if="inlineMatchup && inlineMatchup.available" class="inline-matchup">{{ uiText.matchupSummary.verdicts[inlineMatchup.verdict] }}</span>
         <ExperimentalBadge v-if="players.some(p => p.premadeGroup && (p.premadeSize || 0) > 1)" :feature="uiText.clientSidebar.groups" :label="uiText.clientSidebar.groupExperimental"/>
       </div>
       <p v-if="state?.warning || error" class="error-banner" role="status">
@@ -87,7 +92,7 @@ defineEmits<{ hide: []; pin: [] }>();
       </p>
       <GuidePanel v-if="displayGuide" :snapshot="snapshot" summary/>
       <RosterProgress v-if="players.length && !displayGuide" :players="players" :queue="snapshot?.scoutQueue ?? 0" compact />
-      <MatchupSummary v-if="players.some(p => p.team === 'enemy') && !displayGuide && snapshot?.stage !== 'party'" :players="players" :queue="effectiveQueue" compact />
+      <MatchupSummary v-if="hasEnemy && !holdOrPreview && !displayGuide" :players="players" :queue="effectiveQueue" compact />
       <div v-if="!players.length" class="empty-state">
         <AppIcon name="match" :size="30" />
         <p>{{ uiText.overlayView.waitingRoster }}</p>
@@ -215,6 +220,10 @@ defineEmits<{ hide: []; pin: [] }>();
   margin: 13px 0;
   color: #c6d0dc;
   font-size: 12px;
+}
+:where(.inline-matchup):is(.inline-matchup) {
+  color: var(--accent);
+  font-weight: 600;
 }
 :where(.overlay-groups):is(.overlay-groups) {
   display: grid;
