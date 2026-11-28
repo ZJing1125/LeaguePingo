@@ -28,13 +28,13 @@ func HorseTier(score float64) string {
 
 func horseScoreIndex(score float64) int {
 	switch {
-	case score >= 85:
+	case score >= horseRules.Tiers[0]:
 		return 0
-	case score >= 72:
+	case score >= horseRules.Tiers[1]:
 		return 1
-	case score >= 55:
+	case score >= horseRules.Tiers[2]:
 		return 2
-	case score >= 40:
+	case score >= horseRules.Tiers[3]:
 		return 3
 	default:
 		return 4
@@ -90,7 +90,7 @@ func analysisEvidence(m Match) AnalysisGame {
 }
 
 func buildHorseAnalysis(matches []Match, mode ScoutMode, cutoff time.Time, complete bool) *PlayerAnalysis {
-	out := &PlayerAnalysis{Version: 4, State: "insufficient", Basis: "basic", Confidence: "low", Provisional: true, Metrics: []PerformanceMetric{}, Recent: []AnalysisGame{}, Tags: []string{}}
+	out := &PlayerAnalysis{Version: horseRules.Version, State: "insufficient", Basis: "basic", Confidence: "low", Provisional: true, Metrics: []PerformanceMetric{}, Recent: []AnalysisGame{}, Tags: []string{}}
 	selected := horseMatches(matches, mode, cutoff)
 	totals, weights := map[string]float64{}, map[string]float64{}
 	counts := map[string]int{}
@@ -99,7 +99,7 @@ func buildHorseAnalysis(matches []Match, mode ScoutMode, cutoff time.Time, compl
 	for i, m := range selected {
 		evidence := analysisEvidence(m)
 		out.Recent = append(out.Recent, evidence)
-		weight := math.Max(.8, horseRules.RecentWeight-float64(i)*horseRules.WeightStep)
+		weight := math.Max(.74, horseRules.RecentWeight-float64(i)*horseRules.WeightStep)
 		anchor := horseRules.KDAAnchorRift
 		if !mode.Roles {
 			anchor = horseRules.KDAAnchorBrawl
@@ -134,9 +134,8 @@ func buildHorseAnalysis(matches []Match, mode ScoutMode, cutoff time.Time, compl
 		return out
 	}
 	rawAvg := score / totalWeight
-	// Rescale around the 60 baseline: the 15-game weighted mean compresses
-	// real differences toward 60, so widen the spread before tiering.
-	scaledScore := 60.0 + (rawAvg-60.0)*horseRules.ScoreScale
+	// Rescale around the baseline so multi-game weighted means spread across tiers.
+	scaledScore := horseRules.Baseline + (rawAvg-horseRules.Baseline)*horseRules.ScoreScale
 	value := math.Round(clampScore(scaledScore, 0, 100)*10) / 10
 	out.Score = &value
 	out.State = "sample"
@@ -152,17 +151,14 @@ func buildHorseAnalysis(matches []Match, mode ScoutMode, cutoff time.Time, compl
 	out.Provisional = out.State != "ready" || !complete || uncertainPosition || out.ComparedGames*2 < out.ScoredGames
 	if !out.Provisional {
 		out.Confidence = "medium"
-		if len(selected) == 15 && out.ComparedGames == 15 {
+		if len(selected) == horseRules.MaximumGames && out.ComparedGames == horseRules.MaximumGames {
 			out.Confidence = "high"
 		}
 	}
 	for _, key := range []string{"dpm", "eff", "takenEff", "kda", "participation", "vision", "goldDiff"} {
 		if weights[key] > 0 {
-			// Metric means are 15-game weighted means too, so they compress
-			// the same way; rescale them on the same ruler or the 72/48 tag
-			// thresholds keep reading "表现较均衡" for almost everyone.
 			metricAvg := totals[key] / weights[key]
-			metricScore := math.Round(clampScore(60.0+(metricAvg-60.0)*horseRules.ScoreScale, 0, 100)*10) / 10
+			metricScore := math.Round(clampScore(horseRules.Baseline+(metricAvg-horseRules.Baseline)*horseRules.ScoreScale, 0, 100)*10) / 10
 			out.Metrics = append(out.Metrics, PerformanceMetric{Key: key, Score: metricScore, Games: counts[key]})
 		}
 	}
@@ -193,6 +189,7 @@ func horseFormTags(games []AnalysisGame) []string {
 	if len(games) < 15 {
 		return tags
 	}
+	prior := float64(len(games) - 5)
 	recent, previous, rateRecent, ratePrevious := 0.0, 0.0, 0.0, 0.0
 	for i, g := range games {
 		if g.DeathsPerTen == nil {
@@ -202,8 +199,8 @@ func horseFormTags(games []AnalysisGame) []string {
 			recent += g.KDA / 5
 			rateRecent += *g.DeathsPerTen / 5
 		} else {
-			previous += g.KDA / 10
-			ratePrevious += *g.DeathsPerTen / 10
+			previous += g.KDA / prior
+			ratePrevious += *g.DeathsPerTen / prior
 		}
 	}
 	delta := (recent - previous) / math.Max(.1, previous)

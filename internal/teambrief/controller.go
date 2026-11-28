@@ -47,7 +47,7 @@ type Controller struct {
 }
 
 func New() *Controller {
-	return &Controller{state: core.AnalysisBriefState{Audience: "team", IncludeSelf: true, Status: "off"}, changes: make(chan struct{}, 1), wake: make(chan struct{}, 1), rooms: map[string]uint64{}, wait: 5 * time.Second, chatPoll: 750 * time.Millisecond}
+	return &Controller{state: core.AnalysisBriefState{Audience: "team", IncludeSelf: true, Status: "off"}, changes: make(chan struct{}, 1), wake: make(chan struct{}, 1), rooms: map[string]uint64{}, wait: 8 * time.Second, chatPoll: 750 * time.Millisecond}
 }
 func (c *Controller) Snapshot() core.AnalysisBriefState {
 	c.mu.Lock()
@@ -157,7 +157,8 @@ func (c *Controller) Observe(parent context.Context, src source.AnalysisBriefSou
 
 func (c *Controller) run(ctx context.Context, token uint64, src source.AnalysisBriefSource) {
 	c.mu.Lock()
-	remaining := time.Until(c.started.Add(c.wait))
+	wait := c.wait
+	remaining := time.Until(c.started.Add(wait))
 	c.mu.Unlock()
 	deadline := time.NewTimer(max(0, remaining))
 	defer deadline.Stop()
@@ -166,7 +167,7 @@ func (c *Controller) run(ctx context.Context, token uint64, src source.AnalysisB
 	c.workers.Add(1)
 	go func() {
 		defer c.workers.Done()
-		discovery, cancel := context.WithTimeout(ctx, 8*time.Second)
+		discovery, cancel := context.WithTimeout(ctx, max(8*time.Second, wait+3*time.Second))
 		defer cancel()
 		room, err := readConversation(discovery, src, c.chatPoll)
 		chat <- conversationResult{room, err}

@@ -16,7 +16,7 @@ func (c *scoutCursor) setQueueFetchStatus(report *core.ScoutReport) {
 			if q.Analysis != nil {
 				q.Analysis.State = "empty"
 			}
-		case terminal || q.Analysis != nil && q.Analysis.ScoredGames >= 15:
+		case terminal || q.Analysis != nil && q.Analysis.ScoredGames >= core.HorseSampleLimit():
 			q.FetchStatus = core.StatusSuccess
 		}
 	}

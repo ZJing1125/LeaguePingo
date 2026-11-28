@@ -32,7 +32,7 @@ func HorseBriefLines(snapshot Snapshot, includeSelf bool) ([]string, bool, int) 
 		status := ScoutFetchStatus(p.Scout, q)
 		if p.IdentityState == IdentityKnown {
 			known++
-			if status == StatusPending && (q == nil || q.Analysis == nil || q.Analysis.Version < 4 || q.Analysis.ScoredGames < 15) {
+			if status == StatusPending && (q == nil || q.Analysis == nil || q.Analysis.Version < horseRules.Version || q.Analysis.ScoredGames < horseRules.MaximumGames) {
 				ready = false
 			}
 		}

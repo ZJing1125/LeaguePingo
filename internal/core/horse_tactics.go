@@ -8,6 +8,7 @@ func horseTacticalTags(p Participant, queue int, peers []Participant, rating *Te
 	if q == nil || q.Analysis == nil {
 		return nil
 	}
+	mode, _ := ScoutModeFor(queue)
 	a := q.Analysis
 	tags := []string{}
 	deaths, dpm, eff := 0.0, 0.0, 0.0
@@ -23,13 +24,24 @@ func horseTacticalTags(p Participant, queue int, peers []Participant, rating *Te
 			effGames++
 		}
 	}
-	if rating.Place == 1 && a.Score != nil && *a.Score >= 85 && dpmGames >= 5 && highestTeamDPM(dpm/float64(dpmGames), queue, peers, p.Team) {
+	if rating.Place == 1 && a.Score != nil && *a.Score >= horseRules.Tiers[0] && dpmGames >= 5 && highestTeamDPM(dpm/float64(dpmGames), queue, peers, p.Team) {
 		tags = append(tags, "👑院长级大腿")
 	}
-	if a.Score != nil && *a.Score >= 72 && effGames >= 5 && eff/float64(effGames) >= 1.2 {
+	effHigh := effGames >= 5 && horseRules.Baseline+(eff/float64(effGames)-1)*horseRules.RatioSlope*horseRules.ScoreScale >= 72
+	for _, m := range a.Metrics {
+		if m.Key == "eff" && m.Games >= 5 && m.Score >= 72 {
+			effHigh = true
+			break
+		}
+	}
+	if effHigh && a.Score != nil && *a.Score >= horseRules.Tiers[1] {
 		tags = append(tags, "⚔️靠谱火力点")
 	}
-	if a.Score != nil && *a.Score < 55 && len(a.Recent) >= 5 && deaths/float64(len(a.Recent)) >= 7 {
+	deathLimit := 7.0
+	if !mode.Roles {
+		deathLimit = 10.0
+	}
+	if a.Score != nil && *a.Score < horseRules.Tiers[2] && len(a.Recent) >= 5 && deaths/float64(len(a.Recent)) >= deathLimit {
 		tags = append(tags, fmt.Sprintf("⚠️场均死亡%.1f", deaths/float64(len(a.Recent))))
 	}
 	if len(a.Recent) < 5 {
@@ -53,7 +65,7 @@ func horseTacticalTags(p Participant, queue int, peers []Participant, rating *Te
 	if wins >= 4 && kda > 4 {
 		tags = append(tags, fmt.Sprintf("🔥%d连胜·KDA%.1f", wins, kda))
 	}
-	if losses >= 3 && recentDeaths/5 >= 7 {
+	if losses >= 3 && recentDeaths/5 >= deathLimit {
 		tags = append(tags, fmt.Sprintf("⚠️%d连败·场均死%.1f", losses, recentDeaths/5))
 	}
 	if losses >= 3 && kpGames == 5 && kp/5 > .65 {
@@ -87,5 +99,5 @@ func highestTeamDPM(value float64, queue int, peers []Participant, team string) 
 			return false
 		}
 	}
-	return known == 5
+	return known >= 2
 }

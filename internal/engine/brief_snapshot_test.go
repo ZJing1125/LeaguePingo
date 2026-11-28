@@ -20,7 +20,7 @@ func briefingReport(games int, score float64) core.ScoutReport {
 	if games >= 5 {
 		state, grade = "ready", core.HorseTier(score)
 	}
-	return core.ScoutReport{ModelVersion: core.ScoutStatsVersion, State: "loading", Read: games, FetchedAt: time.Now(), Queues: []core.ScoutQueue{{QueueID: 420, FetchStatus: core.StatusPending, Analysis: &core.PlayerAnalysis{Version: 4, State: state, Grade: grade, Score: &score, ScoredGames: games}}}}
+	return core.ScoutReport{ModelVersion: core.ScoutStatsVersion, State: "loading", Read: games, FetchedAt: time.Now(), Queues: []core.ScoutQueue{{QueueID: 420, FetchStatus: core.StatusPending, Analysis: &core.PlayerAnalysis{Version: 5, State: state, Grade: grade, Score: &score, ScoredGames: games}}}}
 }
 
 func briefingEngine(t *testing.T, fifthGames int) (*Engine, *deadlineBriefClient, time.Time) {
@@ -35,7 +35,7 @@ func briefingEngine(t *testing.T, fifthGames int) (*Engine, *deadlineBriefClient
 	e.snapshot = core.Snapshot{Connected: true, ConnectionID: 1, SelfKey: "p0", Phase: "ChampSelect", Stage: "preparing", GameID: 42, QueueID: 420, MapID: 11, GameMode: "CLASSIC"}
 	for i := range 5 {
 		cell := i
-		games, score := 15, 60.0
+		games, score := 20, 60.0
 		switch i {
 		case 0:
 			score = 90
@@ -63,7 +63,7 @@ func TestBriefUsesReportEvenWhenWailsPublicationIsThrottled(t *testing.T) {
 	// Move the existing deadline close to expiry without changing its duration.
 	e.mu.Lock()
 	e.readiness.Phase("", start)
-	e.readiness.Phase("ChampSelect", start.Add(-4700*time.Millisecond))
+	e.readiness.Phase("ChampSelect", start.Add(-7700*time.Millisecond))
 	e.observeAnalysisBriefLocked()
 	e.scouting.lastPublish = time.Now()
 	e.mu.Unlock()
@@ -83,9 +83,9 @@ func TestBriefUsesReportEvenWhenWailsPublicationIsThrottled(t *testing.T) {
 	}
 }
 
-func TestBriefFourthSecondCellSwapAndFifthSeatAt5100ms(t *testing.T) {
+func TestBriefFourthSecondCellSwapAndFifthSeatAfterDeadline(t *testing.T) {
 	if testing.Short() {
-		t.Skip("real five-second integration")
+		t.Skip("real eight-second integration")
 	}
 	e, f, start := briefingEngine(t, 0)
 	<-time.NewTimer(time.Until(start.Add(4 * time.Second))).C
@@ -99,30 +99,30 @@ func TestBriefFourthSecondCellSwapAndFifthSeatAt5100ms(t *testing.T) {
 	var body string
 	select {
 	case body = <-f.sent:
-	case <-time.After(2 * time.Second):
-		t.Fatal("five-second dispatch missing")
+	case <-time.After(5 * time.Second):
+		t.Fatal("selection deadline dispatch missing")
 	}
-	if !strings.Contains(body, "1楼(待定) 评分待齐（40.0分/15场）") || !strings.Contains(body, "2楼(待定) 评分待齐（90.0分/15场）") || !strings.Contains(body, "5楼(待定) 资料待取") {
+	if !strings.Contains(body, "1楼(待定) 评分待齐（40.0分/20场）") || !strings.Contains(body, "2楼(待定) 评分待齐（90.0分/20场）") || !strings.Contains(body, "5楼(待定) 资料待取") {
 		t.Fatal("frozen seats mismatched", body)
 	}
 	frozen := e.AnalysisBriefStatus()
-	if frozen.ReadySeats != 4 || frozen.TotalSeats != 5 || frozen.FreezeMS < 4900 || frozen.FreezeMS > 5200 {
+	if frozen.ReadySeats != 4 || frozen.TotalSeats != 5 || frozen.FreezeMS < 7800 || frozen.FreezeMS > 8300 {
 		t.Fatal("invalid deadline", frozen)
 	}
-	<-time.NewTimer(max(0, time.Until(start.Add(5100*time.Millisecond)))).C
-	if !e.saveScout(1, "audit", 1, "p4", briefingReport(15, 60)) {
+	<-time.NewTimer(max(0, time.Until(start.Add(8100*time.Millisecond)))).C
+	if !e.saveScout(1, "audit", 1, "p4", briefingReport(20, 60)) {
 		t.Fatal("late UI report rejected")
 	}
 	_, _, rated := core.HorseBriefLines(e.Snapshot(), true)
 	if rated != 5 || e.AnalysisBriefStatus().ReadySeats != 4 || f.posts.Load() != 1 {
 		t.Fatal("late result replaced or resent frozen brief")
 	}
-	t.Logf("synthetic swap_ms=4000 late_ms=5100 freeze_ms=%d frozen=4/5 memory=5/5", frozen.FreezeMS)
+	t.Logf("synthetic swap_ms=4000 late_ms=8100 freeze_ms=%d frozen=4/5 memory=5/5", frozen.FreezeMS)
 }
 
 func TestFirstSelectionEventStartsTimerBeforePollConfirmation(t *testing.T) {
 	if testing.Short() {
-		t.Skip("real five-second event deadline")
+		t.Skip("real eight-second event deadline")
 	}
 	e := New(nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -139,7 +139,7 @@ func TestFirstSelectionEventStartsTimerBeforePollConfirmation(t *testing.T) {
 	}
 	defer stop()
 	e.observePhase(1, sequence, "ChampSelect")
-	deadline := time.NewTimer(5500 * time.Millisecond)
+	deadline := time.NewTimer(8500 * time.Millisecond)
 	defer deadline.Stop()
 	for e.AnalysisBriefStatus().Status != "no-data" {
 		select {
@@ -164,7 +164,7 @@ func TestRepeatedSelectionEventKeepsLatestSnapshot(t *testing.T) {
 	defer stop()
 	e.mu.Lock()
 	e.readiness.Phase("", start)
-	e.readiness.Phase("ChampSelect", start.Add(-4700*time.Millisecond))
+	e.readiness.Phase("ChampSelect", start.Add(-7700*time.Millisecond))
 	e.observeAnalysisBriefLocked()
 	e.mu.Unlock()
 	e.observePhase(1, sequence, "ChampSelect")

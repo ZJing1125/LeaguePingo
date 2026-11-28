@@ -12,6 +12,10 @@ func rateHorseTeam(players []Participant, queue int, team string, version int) {
 	rows := []int{}
 	teamSize, visible := 0, 0
 	complete := true
+	limit := 15
+	if version >= 5 {
+		limit = horseRules.MaximumGames
+	}
 	for i, p := range players {
 		if p.Team != team {
 			continue
@@ -22,14 +26,11 @@ func rateHorseTeam(players []Participant, queue int, team string, version int) {
 		}
 		visible++
 		q := participantScoutQueue(p, queue)
-		if q == nil || q.Analysis == nil || q.Analysis.Version < version {
-			complete = false
-			continue
-		}
-		if ScoutFetchStatus(p.Scout, q) == StatusPending && q.Analysis.ScoredGames < 15 {
+		status := ScoutFetchStatus(p.Scout, q)
+		if status == StatusPending && (q == nil || q.Analysis == nil || q.Analysis.Version < version || q.Analysis.ScoredGames < limit) {
 			complete = false
 		}
-		if q.Analysis.Score == nil {
+		if q == nil || q.Analysis == nil || q.Analysis.Version < version || q.Analysis.Score == nil {
 			continue
 		}
 		a := q.Analysis
@@ -38,13 +39,13 @@ func rateHorseTeam(players []Participant, queue int, team string, version int) {
 		}
 		r := &TeamRating{QueueID: queue, Label: "样本少", Tags: horsePlayerTags(p, queue, players)}
 		players[i].TeamRating = r
-		if a.State == "ready" && a.ScoredGames >= 5 {
+		if a.State == "ready" && a.ScoredGames >= horseRules.MinimumGames {
 			r.Label = "评分待齐"
 			rows = append(rows, i)
 		}
 	}
-	// Hidden identities take no rating slot. Every visible player's analysis
-	// must finish before ranking the available valid scores.
+	// Hidden identities and finished unrated peers take no rating slot; once all
+	// visible reads finish, assign tiers to the valid scored players.
 	sort.SliceStable(rows, func(i, j int) bool {
 		left, right := players[rows[i]], players[rows[j]]
 		a, b := participantScoutQueue(left, queue).Analysis, participantScoutQueue(right, queue).Analysis
@@ -59,13 +60,24 @@ func rateHorseTeam(players []Participant, queue int, team string, version int) {
 		}
 		return left.Key < right.Key
 	})
+	nextSlot := 0
 	for place, index := range rows {
 		r := players[index].TeamRating
 		r.Rated = len(rows)
-		// Each of the five labels is used once: rank by score, then assign.
-		if teamSize == 5 && visible > 0 && complete && len(rows) == visible {
+		if teamSize == 5 && visible > 0 && complete {
 			r.Place = place + 1
-			r.Label = horseTeamLabels[place]
+			slot := place
+			if version >= 5 {
+				a := participantScoutQueue(players[index], queue).Analysis
+				slot = max(horseScoreIndex(*a.Score), nextSlot)
+				if slot >= len(horseTeamLabels)-1 {
+					slot = len(horseTeamLabels) - 1
+					nextSlot = slot
+				} else {
+					nextSlot = slot + 1
+				}
+			}
+			r.Label = horseTeamLabels[slot]
 		}
 		r.Tags = mergeTacticalTags(horseTacticalTags(players[index], queue, players, r), r.Tags)
 		if len(r.Tags) > 0 {

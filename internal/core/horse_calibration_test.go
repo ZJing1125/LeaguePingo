@@ -18,28 +18,24 @@ func TestPeerBaselinePreservesNeutralAndSeparatesStablePerformance(t *testing.T)
 				t.Fatalf("queue=%d ratio=%v peer comparison not calibrated: %+v", mode.queue, ratio, match.Performance)
 			}
 			history := []Match{}
-			for i := range 15 {
+			for i := range 20 {
 				copy := match
 				copy.GameID = int64(i + 1)
 				history = append(history, copy)
 			}
 			analysis := BuildPlayerAnalysis(history, mode.queue, time.Now(), true)
-			// The per-game score stays 60*ratio; the B-factor rescale maps
-			// the 15-game mean around the 60 baseline before tiering.
+			// The per-game score stays 60*ratio; the rescale maps the 20-game
+			// mean around the 60 baseline before tiering.
 			want := math.Round(clampScore(60+(60*ratio-60)*horseRules.ScoreScale, 0, 100)*10) / 10
-			if analysis.Version != 4 || analysis.Score == nil || math.Abs(*analysis.Score-want) > .01 || analysis.Grade != HorseTier(want) {
+			if analysis.Version != 5 || analysis.Score == nil || math.Abs(*analysis.Score-want) > .01 || analysis.Grade != HorseTier(want) {
 				t.Fatal("weighted history lost the calibrated score", analysis)
 			}
 		}
 	}
-	t.Log("synthetic stable performance at 0.5x / 1.0x / 1.5x of peers scores 0 / 60 / 100 after the B-factor rescale")
+	t.Log("synthetic stable performance at 0.5x / 1.0x / 1.5x of peers scores 0 / 60 / 100 after the rescale")
 }
 
 func TestRescaledScoresSpreadAcrossTiersWhenGamesVary(t *testing.T) {
-	// Regression for the all-middle-tier pile-up: the old suite only built
-	// 15 identical games, so the 15-game mean compression was invisible.
-	// Vary each game's peer ratio around a different mean per player and
-	// require the rescaled grades to actually spread across tiers.
 	for _, mode := range []struct{ queue, mapID int }{{420, 11}, {450, 12}, {2400, 12}} {
 		grades := map[string]bool{}
 		for _, tc := range []struct {
@@ -52,7 +48,7 @@ func TestRescaledScoresSpreadAcrossTiersWhenGamesVary(t *testing.T) {
 			{"weak", [2]float64{0.9, 0.7}, "纯牛马"},
 		} {
 			history := []Match{}
-			for i := range 15 {
+			for i := range 20 {
 				game := performanceGame()
 				game["queueId"], game["mapId"] = mode.queue, mode.mapID
 				ratio := tc.ratios[i%2]
@@ -74,7 +70,7 @@ func TestRescaledScoresSpreadAcrossTiersWhenGamesVary(t *testing.T) {
 	}
 }
 
-func TestTeamRankUsesEachHorseTierOnce(t *testing.T) {
+func TestBaseTierCascadesDownwardAndAllowsMultipleLowestTier(t *testing.T) {
 	players := rankedHorsePlayers()
 	for i := range players {
 		score := 60.0 + float64(i)
@@ -82,15 +78,13 @@ func TestTeamRankUsesEachHorseTierOnce(t *testing.T) {
 		players[i].Scout.Queues[0].Analysis.Grade = "中等马"
 	}
 	ApplyTeamRatings(players, 420)
-	seen := map[string]bool{}
+	// Scores 60..64 all start at base tier 中等马: seat 5 (64) gets 中等马, seat 4 (63)
+	// cascades to 下等马, and seats 3/2/1 cascade to 纯牛马 (only pure cattle can repeat).
+	wantCascade := []string{"纯牛马", "纯牛马", "纯牛马", "下等马", "中等马"}
 	for i, p := range players {
-		if want := horseTeamLabels[4-i]; p.TeamRating.Label != want || p.TeamRating.Place != 5-i {
-			t.Fatalf("seat %d: got %+v want %s", i+1, p.TeamRating, want)
+		if p.TeamRating.Label != wantCascade[i] || p.TeamRating.Place != 5-i {
+			t.Fatalf("seat %d: got %+v want %s", i+1, p.TeamRating, wantCascade[i])
 		}
-		seen[p.TeamRating.Label] = true
-	}
-	if len(seen) != 5 {
-		t.Fatal("tier reused inside one team", seen)
 	}
 	for i := range players {
 		players[i].Scout.Queues[0].Analysis.Version = 3

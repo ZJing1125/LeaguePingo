@@ -24,12 +24,10 @@ func horseHistory(n int, queue int, score float64) []Match {
 }
 
 func TestHorseScoreBoundsSampleWindowAndExactQueue(t *testing.T) {
-	for _, score := range []float64{0, 39.9, 40, 54.9, 55, 60, 71.9, 72, 84.9, 85, 100} {
+	for _, score := range []float64{0, 39.9, 40, 51.9, 52, 60, 67.9, 68, 79.9, 80, 100} {
 		a := BuildPlayerAnalysis(horseHistory(25, 2400, score), 2400, time.Now(), true)
-		// The per-game score is constant, so the weighted mean equals it;
-		// the B-factor rescale then maps it around the 60 baseline.
 		want := math.Round(clampScore(60+(score-60)*horseRules.ScoreScale, 0, 100)*10) / 10
-		if a.Version != 4 || a.ScoredGames != 15 || a.Grade != HorseTier(want) || math.Abs(*a.Score-want) > .01 {
+		if a.Version != 5 || a.ScoredGames != 20 || a.Grade != HorseTier(want) || math.Abs(*a.Score-want) > .01 {
 			t.Fatalf("score %v: %+v", score, a)
 		}
 	}
@@ -64,7 +62,7 @@ func TestHorseRiftAndBrawlNormalizeSamePositionOrClassToSixty(t *testing.T) {
 }
 
 func TestHorseRecentDropRequiresBothRelativeAndAbsoluteDeathIncrease(t *testing.T) {
-	games := make([]AnalysisGame, 15)
+	games := make([]AnalysisGame, 20)
 	for i := range games {
 		rate := 1.0
 		kda := 5.0
@@ -78,12 +76,19 @@ func TestHorseRecentDropRequiresBothRelativeAndAbsoluteDeathIncrease(t *testing.
 	if !strings.Contains(tags, "近期死亡上升") {
 		t.Fatal("objective decline missing", tags)
 	}
+	if !strings.Contains(strings.Join(horseFormTags(games[:15]), "|"), "近期死亡上升") {
+		t.Fatal("15-game window failed to detect objective decline")
+	}
 	for i := 0; i < 5; i++ {
 		rate := 1.4
 		games[i].DeathsPerTen = &rate
 	}
 	if strings.Contains(strings.Join(horseFormTags(games), "|"), "死亡上升") {
 		t.Fatal("tiny absolute change raised warning")
+	}
+	rate := 1.6
+	for i := 0; i < 5; i++ {
+		games[i].DeathsPerTen = &rate
 	}
 	if strings.Contains(strings.Join(horseFormTags(games[:14]), "|"), "死亡上升") {
 		t.Fatal("incomplete prior window invented trend")
@@ -94,21 +99,19 @@ func TestHorseBriefMixedStatesAndSeatGrades(t *testing.T) {
 	snapshot := Snapshot{QueueID: 420, MapID: 11, GameMode: "CLASSIC"}
 	for i := 0; i < 5; i++ {
 		cell := 4 - i
-		a := BuildPlayerAnalysis(horseHistory(15, 420, 60), 420, time.Now(), true)
+		a := BuildPlayerAnalysis(horseHistory(20, 420, 60), 420, time.Now(), true)
 		p := Participant{Key: fmt.Sprint(i), CellID: &cell, Team: "ally", IdentityState: IdentityKnown, Position: "MIDDLE", Scout: &ScoutReport{State: "ready", Complete30: true, Queues: []ScoutQueue{{QueueID: 420, Analysis: a}}}}
 		snapshot.Participants = append(snapshot.Participants, p)
 	}
 	ApplyTeamRatings(snapshot.Participants, 420)
-	seen := map[string]bool{}
+	// Five equal 60-score players start at base tier 中等马 and cascade downward
+	// by seat order (中等马, 下等马, 纯牛马x3), never promoting 60 into 千里马/上等马.
+	wantByCell := []string{"中等马", "下等马", "纯牛马", "纯牛马", "纯牛马"}
 	for _, p := range snapshot.Participants {
-		want := horseTeamLabels[*p.CellID]
+		want := wantByCell[*p.CellID]
 		if p.TeamRating.Label != want || p.TeamRating.Place != *p.CellID+1 {
-			t.Fatal("equal scores did not follow the stable seat tie-break", p.TeamRating)
+			t.Fatal("equal scores did not follow base-tier cascade and seat tie-break", p.TeamRating)
 		}
-		seen[p.TeamRating.Label] = true
-	}
-	if len(seen) != 5 {
-		t.Fatal("a horse tier was reused inside one team", seen)
 	}
 	snapshot.Participants[0].Scout = nil
 	snapshot.Participants[1].Scout = &ScoutReport{State: "ready", Complete30: true}

@@ -16,6 +16,7 @@ import QueueSwitch from './QueueSwitch.vue';
 import { liveScoutMode, rankedMode } from '../scoutStats';
 import ReviewRoom from './ReviewRoom.vue';
 import RosterProgress from './RosterProgress.vue';
+import MatchupSummary from './MatchupSummary.vue';
 
 const props = defineProps<{ snapshot: Snapshot | null; active: boolean }>();
 const emit = defineEmits<{ snapshot: [value: Snapshot]; modal: [open: boolean]; companion: [] }>();
@@ -27,6 +28,7 @@ const inGame = computed(() => ['GameStart', 'InProgress', 'Reconnect'].includes(
 const party = computed(() => ['Lobby', 'Matchmaking', 'ReadyCheck'].includes(props.snapshot?.phase || ''));
 const players = computed(() => (props.snapshot?.participants ?? []).filter(p => inGame.value || p.team === 'ally'));
 const queue = computed(() => props.snapshot?.scoutQueue ?? 0);
+const effectiveQueue = computed(() => queue.value || liveScoutMode(props.snapshot));
 const currentKey = computed(() => {
   const s = props.snapshot;
   const owner = `${s?.connectionId}:${s?.selfKey || ''}`;
@@ -87,6 +89,7 @@ async function changeQueue(value: number) {
         <GuidePanel :snapshot="snapshot"/>
         <p v-if="inGame && snapshot?.groupCoverage" class="review-note">{{ uiText.matchRoom.groupCoverage(snapshot.groupCoverage, players.length) }}</p>
         <RosterProgress v-if="players.length" :players="players" :queue="queue"/>
+        <MatchupSummary v-if="inGame && players.length" :players="players" :queue="effectiveQueue"/>
         <MatchRoster v-if="players.length" :players="players" :selected-key="selectedKey" :party="party" :allies-only="!inGame" :frozen="snapshot?.frozen" :queue="queue" @select="selectedKey = $event.key"/>
         <div v-else class="review-empty"><AppIcon name="match" :size="36"/><h2>{{ uiText.matchRoom.waitingRoster }}</h2><p>{{ inGame ? uiText.matchRoom.identityHint : uiText.matchRoom.partyHint }}</p></div>
       </template>

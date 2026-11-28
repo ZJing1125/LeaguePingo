@@ -24,7 +24,7 @@ func horsePlayerTags(p Participant, queue int, peers []Participant) []string {
 		return nil
 	}
 	a := q.Analysis
-	tags, extra := horseChampionTags(p, a)
+	tags, extra := horseChampionTags(p, queue, a)
 	tags = append(tags, a.Tags...)
 	for _, metric := range a.Metrics {
 		if metric.Key == "eff" && metric.Score >= 72 {

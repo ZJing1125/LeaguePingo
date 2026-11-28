@@ -13,6 +13,7 @@ import PlayerScoutCard from "./PlayerScoutCard.vue";
 import { rankedMode, liveScoutMode } from "../scoutStats";
 import { scoutStatus } from "../scoutStatus";
 import RosterProgress from "./RosterProgress.vue";
+import MatchupSummary from "./MatchupSummary.vue";
 import ExperimentalBadge from "./ExperimentalBadge.vue";
 const props = defineProps<{
   snapshot: Snapshot | null;
@@ -26,6 +27,7 @@ watch(()=>`${props.snapshot?.connectionId}:${props.snapshot?.selfKey}:${props.sn
 const hasGuide=computed(()=>guideState.value?.query.champion===props.snapshot?.participants?.find(p=>p.key===props.snapshot?.selfKey)?.championId&&guideState.value?.scope===`${props.snapshot?.connectionId}:${props.snapshot?.selfKey||''}:${props.snapshot?.gameId||0}`&&!!(guideState.value?.base||guideState.value?.matchup));
 const displayGuide=computed(()=>guideOpen.value&&hasGuide.value&&!['hold','preview'].includes(props.state?.mode||''));
 const players = computed(() => props.snapshot?.participants ?? []);
+const effectiveQueue = computed(() => (props.snapshot?.scoutQueue ?? 0) || liveScoutMode(props.snapshot));
 const teamPlayers = (team: string) => players.value.filter(p => p.team === team);
 const modeLabel = computed(() => {
   const actual = liveScoutMode(props.snapshot);
@@ -85,6 +87,7 @@ defineEmits<{ hide: []; pin: [] }>();
       </p>
       <GuidePanel v-if="displayGuide" :snapshot="snapshot" summary/>
       <RosterProgress v-if="players.length && !displayGuide" :players="players" :queue="snapshot?.scoutQueue ?? 0" compact />
+      <MatchupSummary v-if="players.some(p => p.team === 'enemy') && !displayGuide && snapshot?.stage !== 'party'" :players="players" :queue="effectiveQueue" compact />
       <div v-if="!players.length" class="empty-state">
         <AppIcon name="match" :size="30" />
         <p>{{ uiText.overlayView.waitingRoster }}</p>

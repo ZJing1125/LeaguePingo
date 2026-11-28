@@ -1,13 +1,14 @@
 {
-  "version": 4,
+  "version": 5,
   "baseline": 60,
-  "scoreScale": 3,
+  "scoreScale": 2.8,
   "ratioSlope": 60,
   "goldDiffSlope": 0.1,
   "kdaAnchorRift": 2.5,
   "kdaAnchorBrawl": 3,
   "minimumGames": 5,
-  "maximumGames": 15,
+  "maximumGames": 20,
   "recentWeight": 1.5,
-  "weightStep": 0.05
+  "weightStep": 0.04,
+  "tiers": [80, 68, 52, 40]
 }

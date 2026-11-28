@@ -17,18 +17,18 @@ func TestHorseBriefReadinessAndFivePhysicalSeats(t *testing.T) {
 		t.Fatal("anonymous placeholders consumed the early-send opportunity")
 	}
 	for i := range s.Participants {
-		a := BuildPlayerAnalysis(horseHistory(15, 420, 60), 420, time.Now(), false)
+		a := BuildPlayerAnalysis(horseHistory(20, 420, 60), 420, time.Now(), false)
 		s.Participants[i].IdentityState = IdentityKnown
 		s.Participants[i].Scout = &ScoutReport{State: "loading", Queues: []ScoutQueue{{QueueID: 420, Analysis: a}}}
 	}
 	if _, ready, rated := HorseBriefLines(s, true); !ready || rated != 5 {
-		t.Fatal("completed 15-game sample waited for deeper history")
+		t.Fatal("completed 20-game sample waited for deeper history")
 	}
 	s.Participants[0].Scout.Queues[0].Analysis.Version = 1
 	if _, ready, _ := HorseBriefLines(s, true); ready {
 		t.Fatal("legacy score consumed new model's preparation window")
 	}
-	s.Participants[0].Scout.Queues[0].Analysis.Version = 4
+	s.Participants[0].Scout.Queues[0].Analysis.Version = 5
 	saved := s.Participants[0].Scout
 	s.Participants[0].Scout = nil
 	if _, ready, _ := HorseBriefLines(s, false); ready {

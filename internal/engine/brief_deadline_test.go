@@ -34,7 +34,7 @@ func (f *deadlineBriefClient) SendAnalysisBrief(_ context.Context, _ string, bod
 
 func TestBriefDeadlineStartsBeforeBlockingRosterIO(t *testing.T) {
 	if testing.Short() {
-		t.Skip("real five-second deadline")
+		t.Skip("real eight-second deadline")
 	}
 	entered, release := make(chan struct{}), make(chan struct{})
 	f := &deadlineBriefClient{fakeClient: &fakeClient{phase: "ChampSelect", rosterFn: func() { close(entered); <-release }}}
@@ -49,7 +49,7 @@ func TestBriefDeadlineStartsBeforeBlockingRosterIO(t *testing.T) {
 	go func() { e.poll(ctx); close(done) }()
 	<-entered
 	defer func() { close(release); <-done; e.brief.Stop() }()
-	deadline := time.NewTimer(6 * time.Second)
+	deadline := time.NewTimer(9 * time.Second)
 	defer deadline.Stop()
 	for e.AnalysisBriefStatus().Status != "no-data" {
 		select {
@@ -60,14 +60,14 @@ func TestBriefDeadlineStartsBeforeBlockingRosterIO(t *testing.T) {
 		}
 	}
 	state := e.AnalysisBriefStatus()
-	if state.FreezeMS > 5200 || state.ReadySeats != 0 || f.posts.Load() != 0 {
+	if state.FreezeMS < 7800 || state.FreezeMS > 8300 || state.ReadySeats != 0 || f.posts.Load() != 0 {
 		t.Fatal("late or nonempty freeze", state)
 	}
 }
 
 func TestBriefDeadlineAlsoRunsWhileAccountIdentityIsPending(t *testing.T) {
 	if testing.Short() {
-		t.Skip("real five-second deadline")
+		t.Skip("real eight-second deadline")
 	}
 	entered, release := make(chan struct{}), make(chan struct{})
 	f := &deadlineBriefClient{fakeClient: &fakeClient{phase: "ChampSelect"}, identityBlock: func() { close(entered); <-release }}
@@ -88,7 +88,7 @@ func TestBriefDeadlineAlsoRunsWhileAccountIdentityIsPending(t *testing.T) {
 	if e.AnalysisBriefStatus().Status != "waiting" {
 		t.Fatal("publication cancelled pending selection deadline")
 	}
-	deadline := time.NewTimer(6 * time.Second)
+	deadline := time.NewTimer(9 * time.Second)
 	defer deadline.Stop()
 	for e.AnalysisBriefStatus().Status != "no-data" {
 		select {
@@ -98,7 +98,7 @@ func TestBriefDeadlineAlsoRunsWhileAccountIdentityIsPending(t *testing.T) {
 			time.Sleep(time.Millisecond)
 		}
 	}
-	if e.AnalysisBriefStatus().FreezeMS > 5200 || f.posts.Load() != 0 {
+	if e.AnalysisBriefStatus().FreezeMS < 7800 || e.AnalysisBriefStatus().FreezeMS > 8300 || f.posts.Load() != 0 {
 		t.Fatal("invalid identity-pending dispatch")
 	}
 }
