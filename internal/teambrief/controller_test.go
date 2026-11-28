@@ -245,7 +245,7 @@ func TestMutePersistsForCurrentSelectionAndResetsForNext(t *testing.T) {
 
 func TestFiveSecondCoverage(t *testing.T) {
 	if testing.Short() {
-		t.Skip("real five-second deadline")
+		t.Skip("real eight-second deadline")
 	}
 	for _, rated := range []int{5, 3} {
 		c := New()
@@ -258,20 +258,20 @@ func TestFiveSecondCoverage(t *testing.T) {
 		}
 		start := time.Now()
 		c.Observe(context.Background(), f, frame)
-		deadline := time.NewTimer(6 * time.Second)
+		deadline := time.NewTimer(9 * time.Second)
 		for c.Snapshot().Status != "sent" {
 			select {
 			case <-c.Changes():
 			case <-deadline.C:
-				t.Fatal("five-second dispatch missed")
+				t.Fatal("selection deadline dispatch missed")
 			}
 		}
 		deadline.Stop()
 		state := c.Snapshot()
 		c.Stop()
 		t.Logf("synthetic cached=%d coverage=%d/%d freeze_ms=%d queue_to_post_ms=%d post_ms=%d elapsed_ms=%d", state.CachedSeats, state.ReadySeats, state.TotalSeats, state.FreezeMS, state.QueuedToPostMS, state.PostMS, time.Since(start).Milliseconds())
-		if state.ReadySeats != rated || state.TotalSeats != 5 || state.FreezeMS > 5200 {
-			t.Fatal("invalid coverage/deadline")
+		if state.ReadySeats != rated || state.TotalSeats != 5 || state.FreezeMS > 8300 || rated == 3 && state.FreezeMS < 7800 {
+			t.Fatal("invalid coverage/deadline", state)
 		}
 	}
 }

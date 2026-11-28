@@ -13,12 +13,14 @@ var horseRules = func() struct {
 	Baseline, RatioSlope, GoldDiffSlope, KDAAnchorRift, KDAAnchorBrawl, ScoreScale float64
 	MinimumGames, MaximumGames                                                     int
 	RecentWeight, WeightStep                                                       float64
+	Tiers                                                                          [4]float64
 } {
 	var rules struct {
 		Version                                                                        int
 		Baseline, RatioSlope, GoldDiffSlope, KDAAnchorRift, KDAAnchorBrawl, ScoreScale float64
 		MinimumGames, MaximumGames                                                     int
 		RecentWeight, WeightStep                                                       float64
+		Tiers                                                                          [4]float64
 	}
 	if err := json.Unmarshal(horseRulesJSON, &rules); err != nil {
 		panic(err)
@@ -27,8 +29,13 @@ var horseRules = func() struct {
 	if rules.ScoreScale <= 0 {
 		rules.ScoreScale = 1
 	}
+	if rules.Tiers == [4]float64{} {
+		rules.Tiers = [4]float64{80, 68, 52, 40}
+	}
 	return rules
 }()
+
+func HorseSampleLimit() int { return horseRules.MaximumGames }
 
 type HorsePerformance struct {
 	Version         int                 `json:"version"`

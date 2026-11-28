@@ -6,6 +6,7 @@ import type { MatchReview,Participant,Snapshot } from '../../bindings/leagueping
 import type { PlayerViewState } from '../presentation';
 import {date,errorMessage,queueName} from '../presentation';
 import MatchRoster from './MatchRoster.vue';
+import MatchupSummary from './MatchupSummary.vue';
 import MatchDetails from './MatchDetails.vue';
 import QueueSwitch from './QueueSwitch.vue';
 import PlayerDrawer from './PlayerDrawer.vue';
@@ -42,6 +43,7 @@ async function refresh(){if(busy.value || !props.review)return;busy.value=true;e
       <template v-if="scope==='pregame'">
         <div class="review-section-title"><h2>{{ uiText.reviewRoom.pregame }}</h2><QueueSwitch :current="review.queueId" :value="queue" @change="queue=$event || review.queueId"/></div>
         <p class="review-note">{{ uiText.reviewRoom.capturedHelp }}</p>
+        <MatchupSummary :players="review.participants ?? []" :queue="queue || review.queueId"/>
         <MatchRoster :players="review.participants ?? []" :selected-key="selectedKey" :queue="queue" frozen captured @select="selectedKey=$event.key"/>
       </template>
     </template>

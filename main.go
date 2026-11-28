@@ -4,6 +4,7 @@ import (
 	"context"
 	"embed"
 	"log"
+	"os"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -12,6 +13,10 @@ import (
 var assets embed.FS
 
 func main() {
+	if outPath, ok := sampleQuantilesFlag(os.Args[1:]); ok {
+		runSampleQuantiles(outPath)
+		return
+	}
 	// Check before Wails creates any WebView; a clean Windows installation
 	// needs the native recovery guide when WebView2 is missing.
 	if !ensureWebView2Runtime() {
