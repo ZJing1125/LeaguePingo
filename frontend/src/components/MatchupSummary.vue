@@ -214,8 +214,17 @@ function laneTone(lane: LaneMatchup) {
   color: var(--muted);
 }
 .matchup-compact {
-  gap: 5px;
-  padding: 6px 8px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 4px 8px;
+}
+.matchup-compact .matchup-head {
+  flex: 1;
+  min-width: 0;
+  gap: 4px 10px;
 }
 .matchup-compact .matchup-verdict {
   font-size: 12px;
@@ -225,12 +234,15 @@ function laneTone(lane: LaneMatchup) {
   font-size: 11px;
 }
 .matchup-compact .matchup-lanes {
+  display: flex;
+  flex-wrap: nowrap;
   gap: 4px;
+  flex: none;
 }
 .matchup-compact .matchup-lane {
-  padding: 3px 5px;
+  padding: 2px 5px;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
 }
 @media (max-width: 860px) {
   .matchup-bar:not(.matchup-compact) .matchup-lanes {
