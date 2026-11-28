@@ -111,7 +111,7 @@ func horsePerformance(game historyGame, target historyParticipant, players, coho
 			}
 			for _, peer := range cohort {
 				if peer.TeamID != target.TeamID && peer.Stats.Gold != nil && *peer.Stats.Gold >= 0 {
-					values[key] = clampScore(horseRules.Baseline+horseRules.GoldDiffSlope*float64(*target.Stats.Gold-*peer.Stats.Gold)*60/float64(*game.Duration), 0, 100)
+					values[key] = clampScore(horseRules.Baseline+horseRules.GoldDiffSlope*float64(*target.Stats.Gold-*peer.Stats.Gold)*60/float64(*game.Duration), 20, 100)
 				}
 			}
 			continue
@@ -139,9 +139,9 @@ func horsePerformance(game historyGame, target historyParticipant, players, coho
 		}
 		ratio := value / (sum / float64(comparisons))
 		if ratio <= 0 {
-			values[key] = 0
+			values[key] = 20
 		} else {
-			values[key] = clampScore(horseRules.Baseline+math.Log(ratio)*horseRules.RatioSlope, 0, 100)
+			values[key] = clampScore(horseRules.Baseline+math.Log(ratio)*horseRules.RatioSlope, 20, 100)
 		}
 		if key == "eff" {
 			out.EfficiencyRatio = &ratio
