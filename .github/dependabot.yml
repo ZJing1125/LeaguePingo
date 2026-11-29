@@ -3,12 +3,13 @@ version: 2
 # The configuration must reach the default branch before GitHub activates it.
 # Product Go/npm updates share one PR so Wails runtime versions are reviewed
 # together. The existing CI rejects mismatched backend/frontend versions.
+# Stability policy: monthly checks, minor/patch only. The Wails framework
+# stays frozen on its beta until it is moved to a stable release by hand.
 multi-ecosystem-groups:
   desktop:
     target-branch: dev
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "10:00"
       timezone: Asia/Shanghai
 
@@ -17,45 +18,59 @@ updates:
     directory: "/"
     patterns: ["*"]
     multi-ecosystem-group: desktop
+    ignore:
+      - dependency-name: "github.com/wailsapp/wails/v3"
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: "/frontend"
     patterns: ["*"]
     multi-ecosystem-group: desktop
+    ignore:
+      - dependency-name: "@wailsio/runtime"
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   # The Vite 7 preview tool has its own lockfile and is not a product runtime.
   - package-ecosystem: npm
     directory: "/frontend/preview"
     target-branch: dev
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "10:00"
       timezone: Asia/Shanghai
     groups:
       preview:
         patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: "/website"
     target-branch: dev
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "10:00"
       timezone: Asia/Shanghai
     groups:
       website:
         patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: "/"
     target-branch: dev
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "10:00"
       timezone: Asia/Shanghai
     groups:
       actions:
         patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
