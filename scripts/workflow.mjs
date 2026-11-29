@@ -229,7 +229,16 @@ export function checkWorkflow(read) {
   }
   const updates = dependencies.split(/^  - package-ecosystem:/m).slice(1);
   requireText('.github/dependabot.yml', 'directory: "/website"');
-  if (updates.length !== 5 || updates.some(block => !/^    target-branch: dev$/m.test(block)) ||
+  // A multi-ecosystem group owns the shared target branch: grouped updates
+  // must not set target-branch themselves (Dependabot rejects it), while
+  // ungrouped updates still must target dev entry by entry.
+  const desktopGroup = /multi-ecosystem-groups:\n  desktop:\n    target-branch: dev\n/.test(dependencies);
+  if (updates.length !== 5 || !desktopGroup ||
+      updates.some(block => {
+        const grouped = /^    multi-ecosystem-group: desktop$/m.test(block);
+        const hasTarget = /^    target-branch: dev$/m.test(block);
+        return grouped ? hasTarget : !hasTarget;
+      }) ||
       (dependencies.match(/^    multi-ecosystem-group: desktop$/gm) || []).length !== 2) {
     throw new Error('Dependency updates must target dev and review product Go/npm dependencies together');
   }
