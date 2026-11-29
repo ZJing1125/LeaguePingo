@@ -12,19 +12,31 @@ import (
 	"leaguepingo/internal/core"
 	"net/http"
 	"net/url"
+	"time"
 )
 
 func (s *TencentLCU) Profile(ctx context.Context, puuid string) (out core.Profile) {
-	out = s.BasicProfile(ctx, puuid)
+	basicCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	out = s.BasicProfile(basicCtx, puuid)
+	cancel()
 	if ctx.Err() != nil {
+		out.RankState, out.RankMessage = "failed", "玩家资料查询超时，可刷新重试"
 		return out
 	}
 	s.loadRanks(ctx, puuid, &out)
+	if ctx.Err() == nil {
+		masteryCtx, stop := context.WithTimeout(ctx, 300*time.Millisecond)
+		items, at, err := s.championMasteries(masteryCtx, puuid)
+		stop()
+		if err == nil {
+			out.Masteries, out.MasteryFetchedAt = items, &at
+		}
+	}
 	return out
 }
 
 func (s *TencentLCU) BasicProfile(ctx context.Context, puuid string) (out core.Profile) {
-	out = core.Profile{RankState: "unavailable", PrivacyState: "unknown", Ranks: []core.Rank{}}
+	out = core.Profile{RankState: "not-requested", PrivacyState: "unknown", Ranks: []core.Rank{}}
 	// This optional local asset shares the explicit profile request's budget.
 	// Never load profile pictures from the game loop or arbitrary remote URLs.
 	defer func() {
@@ -53,37 +65,14 @@ func (s *TencentLCU) BasicProfile(ctx context.Context, puuid string) (out core.P
 	return out
 }
 
-func (s *TencentLCU) loadRanks(ctx context.Context, puuid string, out *core.Profile) {
-	raw, err := s.client.Get(ctx, "/lol-ranked/v1/ranked-stats/"+url.PathEscape(puuid))
-	if err != nil {
+func (s *TencentLCU) Ranks(ctx context.Context, puuid string) (out core.Profile) {
+	out = core.Profile{RankState: "not-requested", PrivacyState: "unknown", Ranks: []core.Rank{}}
+	if !core.IsKnownPUUID(puuid) {
+		out.RankState, out.RankMessage = "unavailable", "客户端未提供有效身份，无法查询段位"
 		return
 	}
-	var response struct {
-		Queues []struct {
-			Queue    string  `json:"queueType"`
-			Tier     *string `json:"tier"`
-			Division string  `json:"division"`
-			LP       *int    `json:"leaguePoints"`
-			Wins     *int    `json:"wins"`
-			Losses   *int    `json:"losses"`
-		} `json:"queues"`
-	}
-	if json.Unmarshal(raw, &response) != nil || response.Queues == nil {
-		return
-	}
-	// An empty response is not proof that the player is unranked.
-	for _, q := range response.Queues {
-		if q.Queue != "RANKED_SOLO_5x5" && q.Queue != "RANKED_FLEX_SR" {
-			continue
-		}
-		if q.Tier == nil || !validTier(*q.Tier) {
-			continue
-		}
-		out.Ranks = append(out.Ranks, core.Rank{Queue: q.Queue, Tier: *q.Tier, Division: q.Division, LP: validCount(q.LP), Wins: validCount(q.Wins), Losses: validCount(q.Losses)})
-	}
-	if len(out.Ranks) > 0 {
-		out.RankState = "ready"
-	}
+	s.loadRanks(ctx, puuid, &out)
+	return
 }
 
 func (s *TencentLCU) profileIcon(ctx context.Context, id int) string {

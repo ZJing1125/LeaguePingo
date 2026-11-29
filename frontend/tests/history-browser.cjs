@@ -1,8 +1,10 @@
 // Explicit browsing regression with synthetic histories; no account or network access.
+const messages = require('../../internal/apperrors/messages.json');
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+const { mockWindowRuntime, normalizeServiceRequest } = require("./window-runtime.cjs");
 
 async function main() {
   const browser = await chromium.launch({
@@ -30,25 +32,38 @@ async function main() {
         ...binding.matchAll(/export function (\w+)\([^]*?\$Call.ByID\((\d+)/g),
       ].map((m) => [m[2], m[1]]),
     );
-    const history = Array.from({ length: 260 }, (_, i) => ({
-      gameId: 1000 + i,
-      queueId: i < 10 ? 2400 : i < 20 ? 420 : i % 2 === 0 ? 440 : 420,
-      championId: 23 + (i % 3),
-      playedAt: new Date(
-        Date.UTC(2026, 9, 17, 0, 0) - i * 3600000,
-      ).toISOString(),
-      win: i % 3 === 0,
-      kills: i % 11,
-      deaths: 2,
-      assists: 8,
-      duration: 1800,
-      cs: 100,
-      gold: 12000,
-      damage: 9999,
-      items: [3006, 3078, 0, 0, 0, 0, 3364],
-      spell1: 4,
-      spell2: 14,
-    }));
+    const history = Array.from({ length: 260 }, (_, i) => {
+      const remake = i === 2;
+      return {
+        gameId: 1000 + i,
+        queueId: i < 10 ? 2400 : i < 20 ? 420 : i % 2 === 0 ? 440 : 420,
+        championId: 23 + (i % 3),
+        playedAt: new Date(
+          Date.UTC(2026, 9, 17, 0, 0) - i * 3600000,
+        ).toISOString(),
+        win: remake ? false : i % 3 === 0,
+        kills: remake ? 0 : i % 11,
+        deaths: remake ? 0 : 2,
+        assists: remake ? 0 : 8,
+        duration: remake ? 75 : 1800,
+        earlyEnd: remake,
+        cs: remake ? 0 : 100,
+        gold: remake ? 500 : 12000,
+        damage: remake ? 0 : 9999,
+        participation: remake ? null : 50,
+        position: "MIDDLE",
+        roster: Array.from({ length: 10 }, (_, participant) => ({
+          participantId: participant + 1,
+          teamId: participant < 5 ? 100 : 200,
+          championId: participant === 0 ? 23 + (i % 3) : 40 + participant,
+          displayName: `匿名玩家${participant + 1}`,
+          target: participant === 0,
+        })),
+        items: [3006, 3078, 0, 0, 0, 0, 3364],
+        spell1: 4,
+        spell2: 14,
+      };
+    });
     const meta = (records) => ({
       returned: records.length,
       parsed: records.length,
@@ -67,6 +82,7 @@ async function main() {
       historyMeta: meta(history.slice(0, 20)),
       stats: {},
     });
+    let automaticFailures=0;
     let failNextPage = false,
       repeatNextPage = false,
       limitedNextPage = false,
@@ -84,24 +100,32 @@ async function main() {
       frozen: true,
       participants: [],
     };
+    const desktopWindow = mockWindowRuntime(page);
     await page.route("http://127.0.0.1:43199/**", async (route) => {
       const url = new URL(route.request().url());
       if (url.pathname === "/wails/custom.js")
         return route.fulfill({ contentType: "text/javascript", body: "" });
       if (url.pathname === "/wails/runtime") {
-        const request = route.request().postDataJSON(),
+        if (await desktopWindow.handle(route, normalizeServiceRequest(route.request().postDataJSON())))
+          return;
+        const request = normalizeServiceRequest(route.request().postDataJSON()),
           method = methods[request.args?.methodID],
           args = request.args?.args ?? [];
         calls.push({ method, args });
         let result;
-        if (method === "Snapshot") result = snapshot;
+        if (method === 'GuideStatus') result={revision:0,status:'idle',query:{},base:null,matchup:null};
+        else if (method === 'UpdateStatus') result={status:'idle',currentVersion:'0.2.0-dev',canSelfUpdate:false};
+    else if (method === 'PostGameStatus') result={revision:0,returnEnabled:false,queueEnabled:false,delaySeconds:10,status:'off',dueAt:'0001-01-01T00:00:00Z'};
+        else if (method === "AutoAcceptStatus") result = {revision:0,enabled:false,delaySeconds:1,status:"off",dueAt:"0001-01-01T00:00:00Z"};
+        else if (method === "Snapshot") result = snapshot;
         else if (method === "OverlayStatus")
           result = { visible: false, pinned: true, revision: 0 };
         else if (method === "PrioritizePlayer") result = null;
         else if (method === "Lookup") result = player(args[0]);
-        else if (method === "RefreshHistory")
+        else if (method === "RefreshData")
           result = {
             ...player(args[0]),
+            history: [{ ...history[0], gameId: 990000 + refreshStamp + 1 }, ...history.slice(1, 20)],
             historyMeta: {
               ...meta(history.slice(0, 20)),
               fetchedAt: new Date(
@@ -112,6 +136,7 @@ async function main() {
         else if (method === "HistoryPage") {
           const [key, connection, offset] = args;
           assert.equal(connection, 7);
+          if(automaticFailures>0){automaticFailures--;return route.fulfill({status:400,json:{kind:'RuntimeError',message:'private HTTP 503',cause:{code:'ServiceBusy',retryAt:new Date(Date.now()+600).toISOString()}}});}
           if (holdPage) {
             holdPage = false;
             await new Promise((resolve) => {
@@ -125,16 +150,26 @@ async function main() {
               json: {
                 kind: "RuntimeError",
                 message: "synthetic pagination timeout",
+ cause: {code: "RequestTimeout"},
               },
             });
           }
           // Sparse player has no flex games within the first scan budget.
           const data =
             key === "Sparse#TEST"
-              ? history.map((m) => ({ ...m, queueId: 420 }))
-              : key === "Deep#TEST"
-                ? history
-                : history.slice(0, 140);
+              ? Array.from({ length: 1000 }, (_, i) => ({
+                  ...history[i % history.length],
+                  gameId: 3000 + i,
+                  queueId: 420,
+                }))
+              : key === "Late#TEST"
+                ? history.map((m, i) => ({
+                    ...m,
+                    queueId: i >= 140 && i < 190 ? 450 : 420,
+                  }))
+                : key === "Deep#TEST"
+                  ? history
+                  : history.slice(0, 140);
           const records = data.slice(offset, offset + 20);
           result = {
             matches: records,
@@ -145,7 +180,7 @@ async function main() {
           };
           if (repeatNextPage) {
             repeatNextPage = false;
-            result.matches = history.slice(0, 20);
+            result.matches = [{ ...history[0], gameId: 990000 + refreshStamp }, ...history.slice(1, 20)];
           }
           if (limitedNextPage) {
             limitedNextPage = false;
@@ -158,13 +193,18 @@ async function main() {
             result.nextOffset = offset;
           }
           if (advanceBudgetNextPage) {
+            const advance = advanceBudgetNextPage;
             advanceBudgetNextPage = false;
-            await page.evaluate(() => {
+            await page.evaluate((delta) => {
               window.originalDateNow = Date.now;
-              Date.now = () => window.originalDateNow() + 16000;
-            });
+              Date.now = () => window.originalDateNow() + delta;
+            }, advance);
           }
         } else if (method === "EnsureProfile") result = player(args[0]);
+        else if (method === "MatchDetail") {
+          const summary = history.find(match => match.gameId === args[2]) ?? history[0];
+          result = { gameId: args[2], connectionId: 7, partial: true, fetchedAt: new Date().toISOString(), players: [{ participantId: 1, teamId: 100, displayName: '合成详情#TEST', target: true, summary }] };
+        }
         else throw new Error(`Unexpected bridge method ${method}`);
         return route.fulfill({ json: result });
       }
@@ -184,9 +224,24 @@ async function main() {
     });
     const pageCalls = () => calls.filter((c) => c.method === "HistoryPage");
     async function idle() {
-      await page
-        .locator('[aria-label="战绩模式筛选"]:visible:enabled')
-        .waitFor();
+      try {
+        await page.locator('[aria-label="战绩模式筛选"]:visible:enabled').waitFor();
+        await page.waitForFunction(
+          () =>
+            !document
+              .querySelector(".players-workspace .browse-status")
+              ?.textContent.includes("正在查找"),
+        );
+      } catch (reason) {
+        console.error('Browse state:', await page.evaluate(() => ({
+          filter: Array.from(document.querySelectorAll('[aria-label="战绩模式筛选"]')).map(e => ({ visible: !!e.getClientRects().length, disabled: e.disabled })),
+          status: document.querySelector('.players-workspace .browse-status')?.textContent,
+          page: document.querySelector('.players-workspace .page-indicator')?.textContent,
+          search: document.querySelector('.global-search button')?.textContent,
+        })));
+        console.error('Recent synthetic calls:', calls.slice(-8), 'Page errors:', errors);
+        throw reason;
+      }
     }
     async function search(name) {
       await page.getByLabel("玩家完整 ID", { exact: true }).fill(name);
@@ -208,31 +263,34 @@ async function main() {
         "held pagination request did not arrive before the deadline",
       );
     }
-    async function checkSample(queue, size) {
+    async function checkSample(queue, size, available = size) {
       const selected = history
         .slice(0, 140)
         .filter((m) => queue === "all" || m.queueId === Number(queue))
-        .slice(0, size);
+        .slice(0, available);
       assert(
-        (await page.locator(".sample-scope").textContent()).includes(
+        (await page.locator(".players-workspace .analysis-scope").textContent()).includes(
           `${selected.length} / ${size} 场`,
         ),
       );
-      const wins = selected.filter((m) => m.win).length;
+      const statistical = selected.filter(
+        (m) => !(m.earlyEnd === true && m.duration <= 5 * 60),
+      );
+      const wins = statistical.filter((m) => m.win).length;
       assert.equal(
-        (await page.locator(".winrate-display > strong").textContent()).trim(),
-        selected.length
-          ? `${Math.round((wins * 100) / selected.length)}%`
+        (await page.locator(".players-workspace .analysis-sample-win").textContent()).trim(),
+        statistical.length
+          ? `${Math.round((wins * 100) / statistical.length)}%`
           : "—",
       );
-      const kills = selected.reduce((n, m) => n + m.kills, 0),
-        assists = selected.reduce((n, m) => n + m.assists, 0),
-        deaths = selected.reduce((n, m) => n + m.deaths, 0);
+      const kills = statistical.reduce((n, m) => n + m.kills, 0),
+        assists = statistical.reduce((n, m) => n + m.assists, 0),
+        deaths = statistical.reduce((n, m) => n + m.deaths, 0);
       assert.equal(
         (
-          await page.locator(".summary-numbers dd").first().textContent()
+          await page.locator(".players-workspace .analysis-sample-kda").first().textContent()
         ).trim(),
-        selected.length
+        statistical.length
           ? ((kills + assists) / Math.max(1, deaths)).toFixed(2)
           : "—",
       );
@@ -243,7 +301,7 @@ async function main() {
         }))
         .sort((a, b) => b.count - a.count);
       const visibleHeroes = await page
-        .locator(".common-hero small")
+        .locator(".players-workspace .champion-table tbody tr td:last-child small")
         .allTextContents();
       assert.deepEqual(
         visibleHeroes.map((t) => Number(t.trim().split(" ")[0])),
@@ -276,11 +334,25 @@ async function main() {
         .evaluateAll((rows) => rows.map((r) => Number(r.value))),
       [10, 20, 30, 40, 50],
     );
+    await page.waitForTimeout(1700);
+    assert.equal(pageCalls().length, 0, "opening history must not scan unrelated queues");
     assert.equal(
-      pageCalls().length,
-      0,
-      "initial rendering must not start extra history scans",
+      await page.locator(".players-workspace .match-mini-roster").count(),
+      20,
+      "first page did not retain both team compositions",
     );
+    assert.equal(
+      await page.locator(".players-workspace .match-roster-missing").count(),
+      0,
+      "first page showed a weaker roster state than later pages",
+    );
+    const remakeCard = page.locator(".players-workspace .match-card.remake");
+    assert.equal(await remakeCard.count(), 1);
+    assert.match(await remakeCard.locator(".outcome").textContent(), /^重开/);
+    assert.equal(await remakeCard.locator(".match-facts").count(), 0);
+    assert.match(await remakeCard.locator(".match-efficiency").textContent(), /提前结束/);
+    assert.doesNotMatch(await remakeCard.textContent(), /零死亡/);
+    assert.equal(pageCalls().length, 0, "history must wait for the selected operation");
     await checkSample("all", 20);
     await select("分析样本场数", 50);
     assert.deepEqual(
@@ -288,7 +360,7 @@ async function main() {
       [20, 40],
     );
     await checkSample("all", 50);
-    assert.equal(await page.locator(".match-card").count(), 20);
+    assert.equal(await page.locator(".players-workspace .match-card").count(), 20);
     const requestsAfter50 = pageCalls().length;
     for (const size of [10, 20, 30, 40, 50]) {
       await select("分析样本场数", size);
@@ -300,8 +372,9 @@ async function main() {
       "cached sample choices refetched history",
     );
     await page.getByRole("button", { name: "下一页", exact: true }).click();
-    assert.equal(await page.locator(".match-card").count(), 20);
-    await page.locator(".match-main").first().click();
+    assert.equal(await page.locator(".players-workspace .match-card").count(), 20);
+    await page.locator(".players-workspace .match-main").first().click();
+    await page.locator(".match-expanded .detail-note summary").click();
     await page.getByText("对局 #1020", { exact: false }).waitFor();
     await checkSample("all", 50);
     await page.getByRole("button", { name: "上一页", exact: true }).click();
@@ -311,10 +384,12 @@ async function main() {
       "cached navigation repeated requests",
     );
     await select("战绩模式筛选", 440);
+    await page.getByRole("button", { name: "补齐样本", exact: true }).click();
+    await idle();
     await checkSample(440, 50);
     assert.equal(
       await page
-        .locator(".match-card .match-context > strong")
+        .locator(".players-workspace .match-card .match-context > strong")
         .filter({ hasText: /^灵活排位$/ })
         .count(),
       20,
@@ -342,7 +417,7 @@ async function main() {
     await page
       .getByText("当前可查询范围内仅找到 10 场该模式记录", { exact: false })
       .waitFor();
-    assert.equal(await page.locator(".match-card").count(), 10);
+    assert.equal(await page.locator(".players-workspace .match-card").count(), 10);
     assert(
       await page
         .getByRole("button", { name: "下一页", exact: true })
@@ -350,12 +425,12 @@ async function main() {
     );
     await select("战绩模式筛选", 450);
     await checkSample(450, 20);
-    assert.equal(await page.locator(".match-card").count(), 0);
+    assert.equal(await page.locator(".players-workspace .match-card").count(), 0);
     await select("战绩模式筛选", "all");
     await select("分析样本场数", 50);
     const exhaustedRequests = pageCalls().length;
     await page.getByRole("button", { name: "下一页", exact: true }).click();
-    await page.getByRole("button", { name: "刷新战绩", exact: true }).click();
+    await page.getByRole("button", { name: "刷新数据", exact: true }).click();
     await idle();
     assert.equal(
       pageCalls().length,
@@ -363,7 +438,7 @@ async function main() {
       "refresh started unrequested scans",
     );
     assert(
-      (await page.locator(".sample-scope").textContent()).includes("20 / 50"),
+      (await page.locator(".players-workspace .analysis-scope").textContent()).includes("20 / 50"),
     );
     assert(
       (await page.locator(".page-indicator").textContent()).includes("第 1 页"),
@@ -372,16 +447,16 @@ async function main() {
     await page.getByRole("button", { name: "补齐样本", exact: true }).click();
     await idle();
     await checkSample("all", 50);
-    await page.getByRole("button", { name: "刷新战绩", exact: true }).click();
+    await page.getByRole("button", { name: "刷新数据", exact: true }).click();
     await idle();
     failNextPage = true;
     await page.getByRole("button", { name: "下一页", exact: true }).click();
     await idle();
     await page
-      .getByText("synthetic pagination timeout", { exact: false })
+      .getByText(messages.RequestTimeout, { exact: false })
       .waitFor();
     assert.equal(
-      await page.locator(".match-card").count(),
+      await page.locator(".players-workspace .match-card").count(),
       20,
       "failed navigation discarded visible records",
     );
@@ -390,33 +465,65 @@ async function main() {
     );
     await page.getByRole("button", { name: "重试", exact: true }).click();
     await idle();
-    await checkSample("all", 50);
+    await checkSample("all", 50, 40);
     assert(
       (await page.locator(".page-indicator").textContent()).includes("第 2 页"),
+    );
+
+    // A failed same-page read retries outside the Go lane, within the existing
+    // action/page budget. No old page is discarded while waiting.
+    await page.getByRole('button',{name:'刷新数据',exact:true}).click();await idle();
+    automaticFailures=2;
+    const retryStart=pageCalls().length;
+    await page.getByRole('button',{name:'下一页',exact:true}).click();await idle();
+    const retried=pageCalls().slice(retryStart);
+    assert(retried.length>=3 && retried.length<=5,'retry exceeded the original five-page action budget');
+    assert.deepEqual(retried.slice(0,3).map(x=>x.args[2]),[20,20,20],'retries advanced the cursor after failure');
+    assert((await page.locator('.page-indicator').textContent()).includes('第 2 页'));
+
+    // Fifty rare-mode samples appear only beyond the former five-page/15s stop.
+    await search("Late#TEST");
+    await select("分析样本场数", 50);
+    const beforeLate = pageCalls().length;
+    advanceBudgetNextPage = 16000;
+    await select("战绩模式筛选", 450);
+    await select("分析样本场数", 50);
+    await page.evaluate(() => {
+      Date.now = window.originalDateNow;
+    });
+    const lateOffsets = pageCalls()
+      .filter((c) => c.args[0] === "Late#TEST")
+      .map((c) => c.args[2]);
+    assert(
+      lateOffsets.includes(140) && lateOffsets.includes(180),
+      "sample preparation did not reach the late rare-mode records",
+    );
+    assert(
+      (await page.locator(".players-workspace .analysis-scope").textContent()).includes("50 / 50"),
+    );
+    assert.equal(await page.locator(".players-workspace .match-card").count(), 20);
+    assert.equal(
+      await page.getByRole("button", { name: "继续查找", exact: true }).count(),
+      0,
     );
 
     await search("Sparse#TEST");
     const beforeSparse = pageCalls().length;
     await select("战绩模式筛选", 440);
+    await select("分析样本场数", 20);
     assert.equal(
-      pageCalls().length - beforeSparse,
-      5,
-      "rare mode exceeded five-request scan budget",
+      await page.getByRole("button", { name: "继续查找", exact: true }).count(),
+      0,
     );
-    await page.getByRole("button", { name: "继续查找", exact: true }).waitFor();
-    await page.getByRole("button", { name: "继续查找", exact: true }).click();
-    await idle();
-    assert.equal(
-      pageCalls().length - beforeSparse,
-      10,
-      "continuation did not preserve its cursor and budget",
-    );
+    await page
+      .getByText("已达到最近 1000 条混合记录的查询上限", { exact: false })
+      .waitFor();
     const sparseOffsets = pageCalls()
-      .slice(beforeSparse)
+      .filter((c) => c.args[0] === "Sparse#TEST")
       .map((c) => c.args[2]);
     assert.deepEqual(
       sparseOffsets,
-      [20, 40, 60, 80, 100, 120, 140, 160, 180, 200],
+      Array.from({ length: 49 }, (_, i) => (i + 1) * 20),
     );
     await page.setViewportSize({ width: 880, height: 620 });
     assert.equal(
@@ -446,6 +553,21 @@ async function main() {
         ?.textContent.includes("正在查找"),
     );
     await held();
+    assert.equal(
+      await page.getByLabel("战绩模式筛选").isEnabled(),
+      true,
+      "background history disabled local mode switching",
+    );
+    assert.equal(
+      await page.getByLabel("分析样本场数").isEnabled(),
+      true,
+      "background history disabled local sample switching",
+    );
+    assert.equal(
+      await page.getByRole("button", { name: "查询战绩", exact: true }).isEnabled(),
+      true,
+      "background history disabled global search",
+    );
     const beforeSwitch = pageCalls().length;
     await page.getByRole("tab", { name: "Sparse#TEST", exact: true }).click();
     releasePage();
@@ -457,20 +579,20 @@ async function main() {
     );
     assert.equal(await page.getByLabel("战绩模式筛选").inputValue(), "440");
     assert.equal(
-      await page.locator(".match-card").count(),
+      await page.locator(".players-workspace .match-card").count(),
       0,
       "old page leaked into new player",
     );
     await page.getByRole("tab", { name: "Other#TEST", exact: true }).click();
     assert(
-      (await page.locator(".sample-scope").textContent()).includes("40 / 50"),
+      (await page.locator(".players-workspace .analysis-scope").textContent()).includes("20 / 50"),
     );
     await page.getByRole("button", { name: "继续查找", exact: true }).click();
     await idle();
     await checkSample("all", 50);
 
     // Stopping and elapsed-time limits must both prevent a second request.
-    await page.getByRole("button", { name: "刷新战绩", exact: true }).click();
+    await page.getByRole("button", { name: "刷新数据", exact: true }).click();
     await idle();
     await select("分析样本场数", 10);
     holdPage = true;
@@ -487,15 +609,15 @@ async function main() {
       "stop started another source request",
     );
     assert(
-      (await page.locator(".sample-scope").textContent()).includes("40 / 50"),
+      (await page.locator(".players-workspace .analysis-scope").textContent()).includes("40 / 50"),
     );
     await page
       .getByText("已停止查找，已获取记录保留。", { exact: true })
       .waitFor();
 
-    await page.getByRole("button", { name: "刷新战绩", exact: true }).click();
+    await page.getByRole("button", { name: "刷新数据", exact: true }).click();
     await idle();
-    advanceBudgetNextPage = true;
+    advanceBudgetNextPage = 90001;
     const beforeElapsed = pageCalls().length;
     await page.getByRole("button", { name: "补齐样本", exact: true }).click();
     await idle();
@@ -512,14 +634,14 @@ async function main() {
     await checkSample("all", 50);
 
     // Invalid cursors must not advance or discard the last valid page.
-    await page.getByRole("button", { name: "刷新战绩", exact: true }).click();
+    await page.getByRole("button", { name: "刷新数据", exact: true }).click();
     await idle();
     invalidNextPage = true;
     const beforeInvalid = pageCalls().length;
     await page.getByRole("button", { name: "补齐样本", exact: true }).click();
     await idle();
     await page.getByText("战绩分页位置无效", { exact: false }).waitFor();
-    assert.equal(await page.locator(".match-card").count(), 20);
+    assert.equal(await page.locator(".players-workspace .match-card").count(), 20);
     await page.getByRole("button", { name: "重试", exact: true }).click();
     await idle();
     assert.deepEqual(
@@ -530,7 +652,7 @@ async function main() {
     );
     await checkSample("all", 50);
 
-    await page.getByRole("button", { name: "刷新战绩", exact: true }).click();
+    await page.getByRole("button", { name: "刷新数据", exact: true }).click();
     await idle();
     repeatNextPage = true;
     const beforeRepeat = pageCalls().length;
@@ -544,7 +666,7 @@ async function main() {
     await page
       .getByText("数据源重复返回已获取的战绩", { exact: false })
       .waitFor();
-    assert.equal(await page.locator(".match-card").count(), 20);
+    assert.equal(await page.locator(".players-workspace .match-card").count(), 20);
     assert.equal(
       await page.locator(".quality-warning").count(),
       0,
@@ -554,7 +676,7 @@ async function main() {
     await idle();
     await checkSample("all", 50);
 
-    await page.getByRole("button", { name: "刷新战绩", exact: true }).click();
+    await page.getByRole("button", { name: "刷新数据", exact: true }).click();
     await idle();
     limitedNextPage = true;
     await select("战绩模式筛选", 450);
@@ -579,6 +701,12 @@ async function main() {
     await search("Jump#TEST");
     const jumpInput = page.getByLabel("跳转页码", { exact: true });
     const jumpButton = page.getByRole("button", { name: "跳转", exact: true });
+    await jumpInput.fill("3");
+    await jumpInput.press("Enter");
+    await idle();
+    await jumpInput.fill("1");
+    await jumpButton.click();
+    await idle();
     const beforeBadJump = pageCalls().length;
     for (const input of ["0", "-1", "1.5", "abc", "51", ""]) {
       await jumpInput.fill(input);
@@ -604,7 +732,8 @@ async function main() {
       pageCalls()
         .slice(beforeBadJump)
         .map((c) => c.args[2]),
-      [20, 40],
+      [],
+      "jump to an already prepared page refetched history",
     );
     await checkSample("all", 20);
     const beforeCachedJump = pageCalls().length;
@@ -646,7 +775,7 @@ async function main() {
     await jumpInput.press("Enter");
     await idle();
     await checkSample(440, 20);
-    assert.equal(await page.locator(".match-card").count(), 20);
+    assert.equal(await page.locator(".players-workspace .match-card").count(), 20);
     assert.equal(
       await page
         .locator(".match-context > strong")
@@ -704,7 +833,7 @@ async function main() {
       ),
     );
     assert.equal(await jumpInput.inputValue(), "10");
-    assert.equal(await page.locator(".match-card").count(), 20);
+    assert.equal(await page.locator(".players-workspace .match-card").count(), 20);
     await checkSample("all", 20);
     await page.getByRole("tab", { name: "Other#TEST", exact: true }).click();
 
@@ -726,72 +855,19 @@ async function main() {
       0,
     );
 
-    snapshot = {
-      ...snapshot,
-      generation: 3,
-      connected: true,
-      participants: [
-        { ...player("Drawer#TEST"), team: "ally", championId: 23 },
-      ],
-    };
-    await page.evaluate(
-      (s) =>
-        window._wails.dispatchWailsEvent({
-          name: "leaguepingo:snapshot",
-          data: s,
-        }),
-      snapshot,
-    );
-    await page
-      .getByRole("navigation", { name: "工作区" })
-      .getByRole("button", { name: /当前对局/ })
-      .click();
-    await page.locator(".player-row").first().click();
-    await page.setViewportSize({ width: 880, height: 620 });
-    const drawer = page.locator(".player-drawer");
-    await drawer
-      .getByRole("heading", { name: "Drawer#TEST", exact: true })
-      .waitFor();
-    await select("分析样本场数", 50);
-    assert.equal(await drawer.locator(".match-card").count(), 20);
-    await drawer.getByRole("button", { name: "下一页", exact: true }).click();
-    assert(
-      (await drawer.locator(".page-indicator").textContent()).includes(
-        "第 2 页",
-      ),
-    );
-    const compactBounds = await drawer
-      .getByRole("navigation", { name: "战绩分页" })
-      .boundingBox();
-    assert(
-      compactBounds.y + compactBounds.height <= 620,
-      "compact pagination exceeds minimum height",
-    );
-    await drawer.getByLabel("跳转页码", { exact: true }).fill("1");
-    await drawer.getByRole("button", { name: "跳转", exact: true }).click();
-    assert(
-      (await drawer.locator(".page-indicator").textContent()).includes(
-        "第 1 页",
-      ),
-    );
-    assert(
-      await drawer
-        .getByRole("button", { name: "跳转", exact: true })
-        .isVisible(),
-    );
-    assert.equal(
-      await drawer.evaluate((el) => el.scrollWidth > el.clientWidth),
-      false,
-      "compact history overflows horizontally",
-    );
-    if (process.env.UI_SCREENSHOT_PREFIX)
-      await page.screenshot({
-        path: process.env.UI_SCREENSHOT_PREFIX + "-compact.png",
-      });
+    // A live phase/new match must preserve explicit query browsing state.
+    snapshot = { ...snapshot, generation: 3, connected: true, gameId: 43 };
+    await page.evaluate(s => window._wails.dispatchWailsEvent({ name: 'leaguepingo:snapshot', data: s }), snapshot);
+    const navigation = page.getByRole('navigation', { name: '工作区' });
+    const currentFilter = await page.getByLabel('战绩模式筛选', { exact: true }).inputValue();
+    await navigation.getByRole('button', { name: '对局室', exact: true }).click();
+    await page.getByRole('heading', { name: '当前对局', exact: true }).waitFor();
+    await navigation.getByRole('button', { name: '玩家战绩', exact: true }).click();
+    assert.equal(await page.getByLabel('战绩模式筛选', { exact: true }).inputValue(), currentFilter);
     assert.deepEqual(errors, []);
     assert.deepEqual(external, []);
     console.log(
-      "PASS: mode-linked 10–50 samples, embedded pagination/jump/cache, bounded far-jump continuation, independent refresh, terminal/empty/limited modes, duplicate guards, failed/invalid-page retry, request/time/stop budgets, player isolation, offline cache and compact/minimum layout.",
+      "PASS: continuous rare-mode 10–50 samples, 1000-record/90s/stop bounds, embedded pagination/jump/cache, bounded far jumps, refresh/error/duplicate guards, player isolation, navigation/new-match query retention and offline cache. Captured review modal isolation/layout is covered by companion-browser.",
     );
   } finally {
     await browser.close();

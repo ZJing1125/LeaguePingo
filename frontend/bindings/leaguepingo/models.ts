@@ -6,10 +6,25 @@
 import * as diagnostics$0 from "./internal/diagnostics/models.js";
 
 export interface AppInfo {
+    "autoAnalysisBrief": boolean;
+    "analysisAudience": string;
+    "analysisIncludeSelf": boolean;
+    "autoSkipHonor": boolean;
+    "autoReturnEnabled": boolean;
+    "autoQueueEnabled": boolean;
+    "autoQueueDelay": number;
+    "autoAcceptEnabled": boolean;
+    "autoAcceptDelay": number;
     "version": string;
     "commit": string;
     "buildTime": string;
     "shortcut": string;
+    "holdEnabled": boolean;
+    "holdKey": string;
+    "sidebarEnabled": boolean;
+    "previewEnabled": boolean;
+    "sidebarWidth": number;
+    "guidesEnabled": boolean;
     "settingsWarning": string;
     "goHeapBytes": number;
     "goroutines": number;
@@ -24,4 +39,14 @@ export interface OverlayState {
     "shortcutAvailable": boolean;
     "warning": string;
     "shortcut": string;
+    "mode": string;
+    "holdEnabled": boolean;
+    "holdKey": string;
+    "holdAvailable": boolean;
+    "holdWarning": string;
+    "sidebarEnabled": boolean;
+    "previewEnabled": boolean;
+    "sidebarWidth": number;
+    "sidebarSide": string;
+    "collapsed": boolean;
 }

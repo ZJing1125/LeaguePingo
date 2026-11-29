@@ -8,29 +8,59 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"time"
 
+	"leaguepingo/internal/apperrors"
 	"leaguepingo/internal/core"
 	"leaguepingo/internal/lcu"
 )
 
 type TencentLCU struct {
-	client    *lcu.Client
-	selfMu    sync.Mutex
-	selfPUUID string
-	sgpMu     sync.Mutex
-	sgp       *sgpHistory
+	client         *lcu.Client
+	selfMu         sync.Mutex
+	selfPUUID      string
+	selfName       string
+	sgpMu          sync.Mutex
+	sgp            *sgpHistory
+	sgpEpoch       uint64
+	historyAuth    sgpAuthLane
+	rankAuth       sgpAuthLane
+	channels       sgpChannels
+	pageReads      sharedHistoryPages
+	verifiedQueues map[string]map[int]bool
+	metaMu         sync.Mutex
+	meta           SessionMetadata
+	masteryMu      sync.Mutex
+	masteries      map[string]cachedMastery
 }
 
 func (*TencentLCU) Region() string { return "CN" }
 func (s *TencentLCU) ResetIdentity() {
+	s.metaMu.Lock()
+	s.meta = SessionMetadata{}
+	s.metaMu.Unlock()
 	s.selfMu.Lock()
-	s.selfPUUID = ""
+	s.selfPUUID, s.selfName = "", ""
 	s.selfMu.Unlock()
 	s.sgpMu.Lock()
+	s.sgpEpoch++
+	s.verifiedQueues = nil
+	s.pageReads.reset()
 	if s.sgp != nil {
 		s.sgp.token, s.sgp.origin, s.sgp.platform = "", "", ""
+		s.sgp.leagueToken = ""
+		s.sgp.expires, s.sgp.leagueExpires = time.Time{}, time.Time{}
+		s.sgp.pages.clear()
+		s.sgp.heads = nil
 	}
 	s.sgpMu.Unlock()
+	s.channels.history.reset()
+	s.channels.rank.reset()
+	s.channels.detail.reset()
+	s.channels.group.reset()
+	s.masteryMu.Lock()
+	s.masteries = nil
+	s.masteryMu.Unlock()
 }
 
 func DiscoverTencent() (Source, error) {
@@ -48,11 +78,28 @@ func (s *TencentLCU) Phase(ctx context.Context) (string, error) {
 	}
 	var phase string
 	err = json.Unmarshal(raw, &phase)
-	return phase, err
+	if err != nil {
+		return "", apperrors.Normalize(err, apperrors.InvalidResponse)
+	}
+	return phase, nil
 }
 
 func (s *TencentLCU) WatchPhase(ctx context.Context, notify func(string)) error {
 	return s.client.WatchPhase(ctx, notify)
+}
+
+func (s *TencentLCU) WatchSession(ctx context.Context, phase func(string), lobby func()) error {
+	return s.client.WatchSession(ctx, phase, lobby)
+}
+
+func (s *TencentLCU) ReadyCheck(ctx context.Context) (core.ReadyCheck, error) {
+	return s.client.ReadyCheck(ctx)
+}
+func (s *TencentLCU) AcceptReadyCheck(ctx context.Context) error {
+	return s.client.AcceptReadyCheck(ctx)
+}
+func (s *TencentLCU) WatchReadyCheck(ctx context.Context, notify func()) error {
+	return s.client.WatchReadyCheck(ctx, notify)
 }
 
 func (s *TencentLCU) WatchChampSelect(ctx context.Context, notify func()) error {
@@ -60,48 +107,32 @@ func (s *TencentLCU) WatchChampSelect(ctx context.Context, notify func()) error 
 }
 
 func (s *TencentLCU) ChampSelectRoster(ctx context.Context) (int64, []core.Participant, error) {
-	raw, err := s.client.Get(ctx, "/lol-champ-select/v1/session")
-	if err != nil {
-		return 0, nil, err
+	id, roster, meta, err := s.ReadSelection(ctx, s.SessionMetadata())
+	if err == nil {
+		s.rememberSession(meta)
 	}
-	return core.ParseChampSelectSession(raw)
+	return id, roster, err
 }
 
 func (s *TencentLCU) Roster(ctx context.Context) (int64, []core.Participant, error) {
-	var gameID int64
-	var roster []core.Participant
-	var firstErr error
-	if raw, err := s.client.Get(ctx, "/lol-gameflow/v1/session"); err == nil {
-		self, selfErr := s.currentPUUID(ctx)
-		if selfErr == nil {
-			gameID, roster, firstErr = core.ParseGameflowRosterForPlayer(raw, self)
-		} else {
-			firstErr = selfErr
-		}
-	} else {
-		firstErr = err
+	id, roster, meta, err := s.ReadGame(ctx)
+	if err == nil {
+		s.rememberSession(meta)
 	}
-	if len(roster) >= 10 && knownCount(roster) == len(roster) {
-		return gameID, roster, nil
-	}
-	if raw, err := s.client.Get(ctx, "/lol-champ-select/v1/session"); err == nil {
-		if selectRoster, parseErr := core.ParseChampSelectRoster(raw); parseErr == nil && (len(selectRoster) > len(roster) || knownCount(selectRoster) > knownCount(roster)) {
-			return gameID, selectRoster, nil
-		}
-	}
-	if len(roster) > 0 {
-		return gameID, roster, nil
-	}
-	return gameID, roster, firstErr
+	return id, roster, err
 }
 
 func (s *TencentLCU) Lobby(ctx context.Context) ([]core.Participant, error) {
-	raw, err := s.client.Get(ctx, "/lol-lobby/v2/lobby")
-	if err != nil {
-		return nil, err
+	roster, meta, err := s.ReadLobby(ctx)
+	if err == nil {
+		s.rememberSession(meta)
 	}
-	return core.ParseLobbyRoster(raw)
+	return roster, err
 }
+
+func (s *TencentLCU) CurrentQueue() int { return s.SessionMetadata().QueueID }
+
+func (s *TencentLCU) rememberQueue(raw []byte, lobby bool) { s.rememberMetadata(raw, lobby) }
 
 func knownCount(players []core.Participant) int {
 	n := 0
@@ -124,12 +155,13 @@ func (s *TencentLCU) currentPUUID(ctx context.Context) (string, error) {
 		return "", err
 	}
 	var profile struct {
+		core.NameFields
 		PUUID string `json:"puuid"`
 	}
 	if json.Unmarshal(raw, &profile) != nil || !core.IsKnownPUUID(profile.PUUID) {
 		return "", errors.New("无法确认当前账号的阵营")
 	}
-	s.selfPUUID = profile.PUUID
+	s.selfPUUID, s.selfName = profile.PUUID, profile.Name()
 	return profile.PUUID, nil
 }
 
@@ -139,62 +171,135 @@ func (s *TencentLCU) AccountIdentity(ctx context.Context) (string, error) {
 		return "", err
 	}
 	var p struct {
+		core.NameFields
 		PUUID string `json:"puuid"`
 	}
 	if json.Unmarshal(raw, &p) != nil || !core.IsKnownPUUID(p.PUUID) {
 		return "", errors.New("客户端当前账号身份暂不可核验")
 	}
 	s.selfMu.Lock()
+	if s.selfPUUID != p.PUUID || !core.IsPlaceholderName(p.Name()) {
+		s.selfName = p.Name()
+	}
 	s.selfPUUID = p.PUUID
 	s.selfMu.Unlock()
 	return p.PUUID, nil
 }
 
+func (s *TencentLCU) CachedAccountName(puuid string) string {
+	s.selfMu.Lock()
+	defer s.selfMu.Unlock()
+	if puuid == s.selfPUUID {
+		return s.selfName
+	}
+	return ""
+}
+
+func (s *TencentLCU) CachedAccountIdentity() string {
+	s.selfMu.Lock()
+	defer s.selfMu.Unlock()
+	return s.selfPUUID
+}
+
 func (s *TencentLCU) Name(ctx context.Context, puuid string) (string, error) {
+	s.selfMu.Lock()
+	name, self := s.selfName, s.selfPUUID
+	s.selfMu.Unlock()
+	if puuid == self && name != "" {
+		return name, nil
+	}
+	if !core.IsKnownPUUID(puuid) {
+		return "", errors.New("玩家名称不可用")
+	}
 	raw, err := s.client.Get(ctx, "/lol-summoner/v2/summoners/puuid/"+url.PathEscape(puuid))
 	if err != nil {
 		return "", err
 	}
 	var profile struct {
-		GameName string `json:"gameName"`
-		TagLine  string `json:"tagLine"`
+		core.NameFields
+		PUUID string `json:"puuid"`
 	}
 	if err := json.Unmarshal(raw, &profile); err != nil {
 		return "", err
 	}
-	if profile.GameName == "" {
+	if profile.PUUID != puuid || !core.IsKnownPUUID(puuid) || profile.Name() == "" {
 		return "", errors.New("玩家名称不可用")
 	}
-	if profile.TagLine == "" {
-		return profile.GameName, nil
+	return profile.Name(), nil
+}
+
+// sgpAttemptCap bounds one regional summary attempt. The caller budget (12s for
+// a manual read, 6s during preparation) must keep enough time for the verified
+// LCU fallback, whose own round trip was measured near a second on CN clients.
+const sgpAttemptCap = 4 * time.Second
+
+// sgpAttemptWindow never takes more than half of the remaining caller budget
+// and never exceeds sgpAttemptCap, so a slow service can only fail itself.
+func sgpAttemptWindow(ctx context.Context) time.Duration {
+	window := sgpAttemptCap
+	if deadline, ok := ctx.Deadline(); ok {
+		if half := time.Until(deadline) / 2; half < window {
+			window = half
+		}
 	}
-	return profile.GameName + "#" + profile.TagLine, nil
+	if window < time.Millisecond {
+		return time.Millisecond
+	}
+	return window
 }
 
 func (s *TencentLCU) History(ctx context.Context, puuid string) (core.HistoryResult, error) {
-	// Automatic preparation stays on LCU; remote paging is explicit only.
-	page, err := s.lcuHistoryPage(ctx, puuid, 0, 20)
-	return core.HistoryResult{Matches: page.Matches, Meta: page.Meta}, err
+	// Use the same verified SUMMARY contract for the first and later pages so
+	// participation and both line-ups do not disappear only on page one.
+	sgpCtx, cancel := context.WithTimeout(ctx, sgpAttemptWindow(ctx))
+	page, err := s.sgpHistoryPage(sgpCtx, puuid, 0)
+	cancel()
+	if err == nil {
+		return core.HistoryResult{Matches: page.Matches, Meta: page.Meta}, nil
+	}
+	if ctx.Err() != nil {
+		return core.HistoryResult{}, apperrors.Request(ctx, ctx.Err(), apperrors.DataService)
+	}
+	// Keep the local client as a bounded fallback when the verified regional
+	// summary service is unavailable.
+	serviceErr := err
+	page, err = s.lcuHistoryPage(ctx, puuid, 0, 20)
+	page.Meta.Service = historyServiceState(serviceErr)
+	if err != nil {
+		if ctx.Err() != nil {
+			return core.HistoryResult{Meta: page.Meta}, apperrors.Request(ctx, ctx.Err(), apperrors.DataService)
+		}
+		return core.HistoryResult{Meta: page.Meta}, serviceErr
+	}
+	return core.HistoryResult{Matches: page.Matches, Meta: page.Meta}, nil
 }
 
 func (s *TencentLCU) HistoryPage(ctx context.Context, puuid string, offset int) (core.HistoryPage, error) {
 	if !core.IsKnownPUUID(puuid) || offset < 0 || offset > 980 {
 		return core.HistoryPage{}, errors.New("战绩分页参数无效（最多浏览 1000 条）")
 	}
-	page, err := s.sgpHistoryPage(ctx, puuid, offset)
+	// Same split as History: the remote page cannot spend the whole manual
+	// budget before the local prefix fallback is attempted.
+	sgpCtx, cancel := context.WithTimeout(ctx, sgpAttemptWindow(ctx))
+	page, err := s.sgpHistoryPage(sgpCtx, puuid, offset)
+	cancel()
 	if err == nil {
 		return page, nil
 	}
 	if ctx.Err() != nil {
-		return core.HistoryPage{}, errors.New("战绩补取超时或已取消，已有记录保留")
+		return core.HistoryPage{}, apperrors.Request(ctx, ctx.Err(), apperrors.DataService)
 	}
 	// Some CN clients ignore begIndex. A single verified prefix is a limited
 	// fallback, never evidence that the account only has 50 lifetime games.
 	page, fallbackErr := s.lcuHistoryPage(ctx, puuid, offset, 50)
 	if fallbackErr != nil {
-		return core.HistoryPage{}, errors.New("完整战绩服务暂不可用，客户端也未提供有效后续页；已有记录保留，请稍后重试")
+		if ctx.Err() != nil {
+			return core.HistoryPage{}, apperrors.Request(ctx, ctx.Err(), apperrors.DataService)
+		}
+		return core.HistoryPage{}, apperrors.Normalize(err, apperrors.DataUnavailable)
 	}
 	page.LimitReason = "完整战绩服务暂不可用，当前仅展示客户端最近至多 50 场混合模式记录；不能据此判断该模式无战绩。"
+	page.Meta.Service = historyServiceState(err)
 	page.HasMore = false
 	return page, nil
 }
@@ -244,12 +349,12 @@ func (s *TencentLCU) FindByRiotID(ctx context.Context, riotID string) (core.Part
 	raw, err := s.client.LookupSummonerAlias(ctx, name, tag)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
-			return core.Participant{}, errors.New("玩家身份查询超时：客户端暂未响应，请稍后重试")
+			return core.Participant{}, apperrors.Normalize(err, apperrors.RequestTimeout)
 		}
 		if errors.Is(err, context.Canceled) {
-			return core.Participant{}, errors.New("玩家身份查询已取消")
+			return core.Participant{}, apperrors.Normalize(err, apperrors.RequestCanceled)
 		}
-		return core.Participant{}, fmt.Errorf("玩家身份查询失败：%w", err)
+		return core.Participant{}, apperrors.Normalize(err, apperrors.DataUnavailable)
 	}
 	var profiles []struct {
 		PUUID    string `json:"puuid"`
@@ -257,17 +362,17 @@ func (s *TencentLCU) FindByRiotID(ctx context.Context, riotID string) (core.Part
 		TagLine  string `json:"tagLine"`
 	}
 	if err := json.Unmarshal(raw, &profiles); err != nil || profiles == nil {
-		return core.Participant{}, errors.New("玩家身份查询返回格式异常")
+		return core.Participant{}, apperrors.New(apperrors.InvalidResponse)
 	}
 	if len(profiles) == 0 {
-		return core.Participant{}, errors.New("当前客户端未找到此 ID 对应的账号，请核对名称、标签和所在大区")
+		return core.Participant{}, apperrors.New(apperrors.PlayerNotFound)
 	}
 	if len(profiles) != 1 {
-		return core.Participant{}, errors.New("无法确认此 ID 对应的账号")
+		return core.Participant{}, apperrors.New(apperrors.PlayerIdentityUnavailable)
 	}
 	profile := profiles[0]
 	if !core.IsKnownPUUID(profile.PUUID) || !strings.EqualFold(profile.GameName, name) || !strings.EqualFold(profile.TagLine, tag) {
-		return core.Participant{}, errors.New("无法确认此 ID 对应的账号")
+		return core.Participant{}, apperrors.New(apperrors.PlayerIdentityUnavailable)
 	}
 	return core.Participant{Key: profile.PUUID, PUUID: profile.PUUID,
 		DisplayName: profile.GameName + "#" + profile.TagLine, IdentityState: core.IdentityKnown,
@@ -276,11 +381,41 @@ func (s *TencentLCU) FindByRiotID(ctx context.Context, riotID string) (core.Part
 
 func (s *TencentLCU) MatchDetail(ctx context.Context, gameID int64, target string) (core.MatchDetail, error) {
 	if gameID <= 0 || !core.IsKnownPUUID(target) {
-		return core.MatchDetail{}, errors.New("对局详情参数无效")
+		return core.MatchDetail{}, apperrors.New(apperrors.InvalidMatch)
 	}
-	raw, err := s.client.Get(ctx, fmt.Sprintf("/lol-match-history/v1/games/%d", gameID))
+	localCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	raw, err := s.client.Get(localCtx, fmt.Sprintf("/lol-match-history/v1/games/%d", gameID))
+	cancel()
+	if err == nil {
+		return core.ParseMatchDetail(raw, gameID, target)
+	}
+	if ctx.Err() != nil {
+		return core.MatchDetail{}, ctx.Err()
+	}
+	raw, platform, err := s.sgpGameData(ctx, gameID, "SUMMARY", "/sgp-detail")
 	if err != nil {
-		return core.MatchDetail{}, fmt.Errorf("当前客户端未能提供对局详情：%w", err)
+		return core.MatchDetail{}, apperrors.Normalize(err, apperrors.DataUnavailable)
 	}
-	return core.ParseMatchDetail(raw, gameID, target)
+	return core.ParseSGPMatchDetail(raw, gameID, target, platform)
 }
+
+func (s *TencentLCU) LobbyControl(ctx context.Context) (core.LobbyControl, error) {
+	return s.client.LobbyControl(ctx)
+}
+func (s *TencentLCU) PlayAgain(ctx context.Context) error { return s.client.PlayAgain(ctx) }
+func (s *TencentLCU) HonorBallot(ctx context.Context) (int64, bool, error) {
+	return s.client.HonorBallot(ctx)
+}
+func (s *TencentLCU) CompleteHonorBallot(ctx context.Context) error {
+	return s.client.CompleteHonorBallot(ctx)
+}
+func (s *TencentLCU) HonorVoteCompletion(ctx context.Context) (int64, error) {
+	return s.client.HonorVoteCompletion(ctx)
+}
+func (s *TencentLCU) PostGameSequence(ctx context.Context) (string, error) {
+	return s.client.PostGameSequence(ctx)
+}
+func (s *TencentLCU) ContinuePostGameProgress(ctx context.Context) error {
+	return s.client.ContinuePostGameProgress(ctx)
+}
+func (s *TencentLCU) StartSearch(ctx context.Context) error { return s.client.StartSearch(ctx) }

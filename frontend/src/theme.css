@@ -1,0 +1,65 @@
+/* Base paper palette; the selected dark theme overrides these semantic colors. */
+:root {
+  --panel: #f7f6ef;
+  --surface-2: #e8e8e0;
+  --primary-bg: #bf4724;
+  --muted: #59665e;
+  --on-accent: #fffaf3;
+  --button-bg: #eeeee6;
+  --button-text: #33443d;
+  --hover: #e1e3d8;
+  --input-bg: #f8f7f1;
+  --search-bg: #e9eae1;
+  --warning-bg: #f7e8d6;
+  --warning-text: #805126;
+  --warning-border: #d5ad7c;
+  --badge-bg: #e3e5d9;
+  --badge-text: #526256;
+  --accent-art: #e86a43;
+  --titlebar-bg: #e4e3dc;
+  --page-glow: #fffdf7;
+  --ally: #33778c;
+  --enemy: #b86258;
+  --match-bg: #eee7e5;
+  --win-bg: #e8eee5;
+  --loss-bg: #f0e3e0;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  color: #ececf1;
+  background: #1c1c1f;
+  --surface: #1c1c1f;
+  --panel: #242427;
+  --raised: #2b2b31;
+  --surface-2: #303038;
+  --border: #ffffff1c;
+  --text: #ececf1;
+  --muted: #a8a8b6;
+  --accent: #b19aff;
+  --accent-art: #9876ff;
+  --primary-bg: #7145db;
+  --on-accent: #fff;
+  --button-bg: #303036;
+  --button-text: #e1deed;
+  --hover: #3a3746;
+  --input-bg: #242427;
+  --search-bg: #29292e;
+  --warning-bg: #372d22;
+  --warning-text: #f0c38d;
+  --warning-border: #735635;
+  --warning: #f0c38d;
+  --badge-bg: #34323f;
+  --badge-text: #d2cbdc;
+  --titlebar-bg: #171719;
+  --page-glow: #27232f;
+  --ally: #8cbce8;
+  --enemy: #eda1a7;
+  --win: #8ab9ff;
+  --loss: #f0a1ac;
+  --win-bg: #252e42;
+  --loss-bg: #3c2833;
+  --match-bg: #2c2b33;
+  --selection: #3a304f;
+}
+:root[data-theme="dark"] :is(.desktop-app, .drawer-floating) .error-banner,
+:root[data-theme="dark"] :is(.desktop-app, .drawer-floating) .quality-warning { background: var(--warning-bg); color: var(--warning-text); border-color: var(--warning-border); }

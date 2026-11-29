@@ -12,55 +12,91 @@ import (
 func (e *Engine) syncPhaseEvents(ctx context.Context) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if ctx.Err() != nil || e.client == nil || e.phaseWatchCancel != nil || (e.phaseWatchVersion == e.clientVersion && time.Now().Before(e.phaseWatchRetry)) {
+	if ctx.Err() != nil || e.client == nil {
 		return
 	}
-	stream, ok := e.client.(source.PhaseEventSource)
-	if !ok {
+	stream, hasPhase := e.client.(source.PhaseEventSource)
+	session, hasSession := e.client.(source.SessionEventSource)
+	if !hasPhase && !hasSession {
 		return
 	}
-	watchCtx, cancel := context.WithCancel(ctx)
-	e.phaseWatchCancel = cancel
-	e.phaseWatchVersion = e.clientVersion
-	e.phaseWatchSeq++
-	version, sequence := e.clientVersion, e.phaseWatchSeq
+	version := e.clientVersion
+	watchCtx, cancel, sequence, started := e.phaseEvents.begin(ctx, version, time.Now())
+	if !started {
+		return
+	}
 	go func() {
 		defer cancel()
-		_ = stream.WatchPhase(watchCtx, func(phase string) { e.observePhase(version, sequence, phase) })
+		phase := func(phase string) { e.observePhase(version, sequence, phase) }
+		if hasSession {
+			_ = session.WatchSession(watchCtx, phase, func() { e.observeLobby(version, sequence) })
+		} else {
+			_ = stream.WatchPhase(watchCtx, phase)
+		}
 		e.mu.Lock()
 		defer e.mu.Unlock()
-		if e.phaseWatchSeq == sequence && e.clientVersion == version {
-			e.phaseWatchCancel = nil
-			e.phaseWatchRetry = time.Now().Add(time.Minute)
+		if e.clientVersion == version {
+			e.phaseEvents.finish(version, sequence, time.Now(), false)
 		}
 	}()
 }
 
 func (e *Engine) stopPhaseEventsLocked() {
-	if e.phaseWatchCancel != nil {
-		e.phaseWatchCancel()
-	}
-	e.phaseWatchCancel = nil
-	e.phaseWatchSeq++ // Reject late callbacks, even when the client version is unchanged.
-	e.phaseWatchRetry = time.Time{}
+	e.phaseEvents.stop(true) // Reject late callbacks, including on the same client.
 }
 
 func (e *Engine) observePhase(version, sequence uint64, phase string) {
+	observed := Phase(phase)
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if e.client == nil || e.clientVersion != version || e.phaseWatchSeq != sequence || phase == "" || phase == e.phaseHint {
+	if e.client == nil || e.clientVersion != version || !e.phaseEvents.current(sequence) || observed == PhaseUnknown || observed == e.phaseHint {
 		return
 	}
 	e.phaseEpoch++
-	e.phaseHint = phase
-	if phase != "ChampSelect" {
+	stage := stageForPhase(observed)
+	if stage != StageIdle {
+		e.historyRecovery.stop()
+	}
+	e.phaseHint = observed
+	previousSelection := e.readiness.SelectionStarted()
+	e.readiness.Phase(phase, time.Now())
+	if observed == PhaseChampSelect && !previousSelection.Equal(e.readiness.SelectionStarted()) {
+		e.beginAnalysisBriefLocked(observed)
+	}
+	e.observeAutoAcceptLocked(observed)
+	e.postGame.Hint(version, phase)
+	if !activeMatch(observed) {
+		e.grouping.stop()
+	}
+	if stage != snapshotStage(e.snapshot.Stage) || observed == PhaseGameStart {
+		e.stopScoutingLocked()
+	}
+	if stage != StageIdle {
+		e.queries.stopHome()
+	}
+	if !activeMatch(observed) {
+		e.stopInitialMatchLocked()
+	}
+	if observed != PhaseChampSelect {
+		e.observeAnalysisBriefLocked()
 		e.stopChampSelectEventsLocked()
 	}
-	if !preparationStage(stageForPhase(phase)) && e.cancel != nil {
-		e.cancel() // Stop prefetch before waiting for a confirming HTTP response.
+	if !preparationStage(stage) || stage != snapshotStage(e.snapshot.Stage) {
+		e.preparation.stop() // Stop prefetch before waiting for a confirming HTTP response.
 	}
+	e.phaseEvents.notify()
+}
+
+func (e *Engine) observeLobby(version, sequence uint64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.client == nil || e.clientVersion != version || !e.phaseEvents.current(sequence) ||
+		snapshotStage(e.snapshot.Stage) != StageParty || e.phaseHint != PhaseUnknown && stageForPhase(e.phaseHint) != StageParty {
+		return
+	}
+	e.phaseEpoch++ // Reject a lobby result which started before the change.
 	select {
-	case e.phaseWake <- struct{}{}:
-	default: // Coalesce notifications; never build an unbounded event queue.
+	case e.lobbyWake <- struct{}{}:
+	default:
 	}
 }

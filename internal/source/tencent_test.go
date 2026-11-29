@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"leaguepingo/internal/apperrors"
 	"leaguepingo/internal/lcu"
 )
 
@@ -25,6 +26,11 @@ func TestTencentLCUAdapter(t *testing.T) {
 		switch {
 		case strings.Contains(request.URL.Path, "gameflow-phase"):
 			body = `"ChampSelect"`
+		case request.URL.Path == "/lol-rso-auth/v1/authorization":
+			body = `{"currentPlatformId":"NJ100"}`
+		case strings.Contains(request.URL.Path, "ServiceEndpoint"):
+			// An unusable discovery result exercises the bounded LCU fallback.
+			body = `"https://invalid.example"`
 		case strings.Contains(request.URL.Path, "gameflow/v1/session"):
 			body = `{"gameData":{"gameId":42,"teamOne":[{"puuid":"p1"}],"teamTwo":[]}}`
 		case strings.Contains(request.URL.Path, "champ-select/v1/session"):
@@ -32,7 +38,7 @@ func TestTencentLCUAdapter(t *testing.T) {
 		case request.URL.Path == "/lol-summoner/v1/current-summoner":
 			body = `{"puuid":"p1"}`
 		case strings.Contains(request.URL.Path, "summoners/puuid"):
-			body = `{"gameName":"Player","tagLine":"CN1"}`
+			body = `{"puuid":"p1","gameName":"Player","tagLine":"CN1"}`
 		case strings.Contains(request.URL.Path, "match-history"):
 			body = `{"games":{"games":[{"gameId":10,"participants":[{"participantId":1,"championId":12,"stats":{"win":true,"kills":8}}],"participantIdentities":[{"participantId":1,"player":{"puuid":"p1"}}]}]}}`
 		case strings.Contains(request.URL.Path, "summoners"):
@@ -67,7 +73,7 @@ func TestTencentLCUAdapter(t *testing.T) {
 	if _, err := s.FindByRiotID(ctx, "Player"); err == nil {
 		t.Fatal("partial Riot ID accepted")
 	}
-	if len(paths) != 7 {
+	if len(paths) != 9 {
 		t.Fatalf("unexpected request count: %v", paths)
 	}
 }
@@ -111,29 +117,29 @@ func TestLookupTimeoutDoesNotBlamePlayerID(t *testing.T) {
 	client := lcu.NewClient(lcu.Credentials{Port: 12345})
 	client.HTTP.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) { return nil, context.DeadlineExceeded })
 	_, err := (&TencentLCU{client: client}).FindByRiotID(context.Background(), "PrivatePlayer#TEST")
-	if err == nil || !strings.Contains(err.Error(), "玩家身份查询超时") || strings.Contains(err.Error(), "请确认完整") || strings.Contains(err.Error(), "PrivatePlayer") {
+	if err == nil || apperrors.CodeOf(err) != apperrors.RequestTimeout || !errors.Is(err, context.DeadlineExceeded) || strings.Contains(err.Error(), "请确认完整") || strings.Contains(err.Error(), "PrivatePlayer") {
 		t.Fatal("timeout should be explained separately and without the query URL")
 	}
 }
 
 func TestLookupRejectsWrongIdentityAndExplainsFailures(t *testing.T) {
 	for _, test := range []struct {
-		name    string
-		status  int
-		body    string
-		message string
+		name   string
+		status int
+		body   string
+		code   apperrors.Code
 	}{
-		{"wrong tag", 200, `[{"puuid":"p1","gameName":"Player","tagLine":"OTHER"}]`, "无法确认"},
-		{"wrong name", 200, `[{"puuid":"p1","gameName":"Other","tagLine":"CN1"}]`, "无法确认"},
-		{"missing identity", 200, `[{"gameName":"Player","tagLine":"CN1"}]`, "无法确认"},
-		{"empty result", 200, `[]`, "未找到"},
-		{"null result", 200, `null`, "返回格式异常"},
-		{"object instead of array", 200, `{}`, "返回格式异常"},
-		{"null profile", 200, `[null]`, "无法确认"},
-		{"ambiguous result", 200, `[{"puuid":"p1","gameName":"Player","tagLine":"CN1"},{"puuid":"p2","gameName":"Player","tagLine":"CN1"}]`, "无法确认"},
-		{"bad JSON", 200, `invalid`, "返回格式异常"},
-		{"bad request", 400, `sensitive response must not be logged`, "玩家身份查询失败"},
-		{"not found", 404, `not found`, "玩家身份查询失败"},
+		{"wrong tag", 200, `[{"puuid":"p1","gameName":"Player","tagLine":"OTHER"}]`, apperrors.PlayerIdentityUnavailable},
+		{"wrong name", 200, `[{"puuid":"p1","gameName":"Other","tagLine":"CN1"}]`, apperrors.PlayerIdentityUnavailable},
+		{"missing identity", 200, `[{"gameName":"Player","tagLine":"CN1"}]`, apperrors.PlayerIdentityUnavailable},
+		{"empty result", 200, `[]`, apperrors.PlayerNotFound},
+		{"null result", 200, `null`, apperrors.InvalidResponse},
+		{"object instead of array", 200, `{}`, apperrors.InvalidResponse},
+		{"null profile", 200, `[null]`, apperrors.PlayerIdentityUnavailable},
+		{"ambiguous result", 200, `[{"puuid":"p1","gameName":"Player","tagLine":"CN1"},{"puuid":"p2","gameName":"Player","tagLine":"CN1"}]`, apperrors.PlayerIdentityUnavailable},
+		{"bad JSON", 200, `invalid`, apperrors.InvalidResponse},
+		{"bad request", 400, `sensitive response must not be logged`, apperrors.DataUnavailable},
+		{"not found", 404, `not found`, apperrors.DataUnavailable},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			client := lcu.NewClient(lcu.Credentials{Port: 12345, Password: "synthetic"})
@@ -143,7 +149,7 @@ func TestLookupRejectsWrongIdentityAndExplainsFailures(t *testing.T) {
 				return &http.Response{StatusCode: test.status, Body: io.NopCloser(strings.NewReader(test.body))}, nil
 			})
 			_, err := (&TencentLCU{client: client}).FindByRiotID(context.Background(), "Player#CN1")
-			if err == nil || !strings.Contains(err.Error(), test.message) || strings.Contains(err.Error(), "sensitive") {
+			if err == nil || apperrors.CodeOf(err) != test.code || strings.Contains(err.Error(), "sensitive") {
 				t.Fatalf("missing or unsafe identity error: %v", err)
 			}
 			if calls != 1 {
@@ -191,5 +197,30 @@ func TestActiveRosterOrientsTeamsWithoutChampSelectOrHistoryQueries(t *testing.T
 	}
 	if selfCalls != 1 {
 		t.Fatal("current identity was not cached for this connection")
+	}
+}
+
+func TestGameflowKnownIdentitiesSurviveLongerSelectionFallback(t *testing.T) {
+	client := lcu.NewClient(lcu.Credentials{Port: 12345, Password: "synthetic"})
+	client.HTTP.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		body := ""
+		switch r.URL.Path {
+		case "/lol-gameflow/v1/session":
+			body = `{"gameData":{"gameId":42,"teamOne":[{"puuid":"e1"},{"puuid":"e2"},{"puuid":"e3"},{"puuid":"e4"},{"puuid":"e5"}],"teamTwo":[{"puuid":"self"},{"puuid":"a2"},{"puuid":"a3"},{"puuid":"a4"}]}}`
+		case "/lol-summoner/v1/current-summoner":
+			body = `{"puuid":"self"}`
+		case "/lol-champ-select/v1/session":
+			body = `{"myTeam":[{"puuid":"self"},{"puuid":"a2"},{"puuid":"a3"},{"puuid":"a4"},{"puuid":"a5"}],"theirTeam":[{},{},{},{},{}]}`
+		default:
+			t.Fatalf("unexpected player-data request: %s", r.URL.Path)
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})
+	gameID, roster, err := (&TencentLCU{client: client}).Roster(context.Background())
+	if err != nil || gameID != 42 || len(roster) != 9 || knownCount(roster) != 9 {
+		t.Fatalf("longer anonymous selection replaced known gameflow identities: count=%d known=%d err=%v", len(roster), knownCount(roster), err)
+	}
+	if roster[0].PUUID != "self" || roster[4].Team != "enemy" {
+		t.Fatal("gameflow team orientation lost")
 	}
 }

@@ -13,13 +13,77 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as core$0 from "./internal/core/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as guides$0 from "./internal/guides/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as postgame$0 from "./internal/postgame/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as readycheck$0 from "./internal/readycheck/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as updatecheck$0 from "./internal/updatecheck/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+export function AcknowledgeResponse(id: number, uiMS: number): $CancellablePromise<void> {
+    return $Call.ByID(3184842309, id, uiMS);
+}
+
+export function AutoAcceptStatus(): $CancellablePromise<readycheck$0.State> {
+    return $Call.ByID(1282781515);
+}
+
+export function AuxiliaryReady(): $CancellablePromise<void> {
+    return $Call.ByID(1368087149);
+}
+
+export function CancelPostGame(): $CancellablePromise<postgame$0.State> {
+    return $Call.ByID(2530344064);
+}
+
+export function CancelUpdate(): $CancellablePromise<updatecheck$0.State> {
+    return $Call.ByID(41377273);
+}
+
+export function CheckForUpdates(): $CancellablePromise<updatecheck$0.State> {
+    return $Call.ByID(3671876993);
+}
+
+export function ConfigureAnalysisBrief(enabled: boolean, audience: string, includeSelf: boolean): $CancellablePromise<$models.AppInfo> {
+    return $Call.ByID(3655483416, enabled, audience, includeSelf);
+}
+
+export function ConfigureAutoAccept(enabled: boolean, delay: number): $CancellablePromise<$models.AppInfo> {
+    return $Call.ByID(2458339489, enabled, delay);
+}
+
+export function ConfigureCompanion(sidebar: boolean, preview: boolean, width: number): $CancellablePromise<$models.AppInfo> {
+    return $Call.ByID(2131107364, sidebar, preview, width);
+}
+
+export function ConfigureGuides(enabled: boolean): $CancellablePromise<$models.AppInfo> {
+    return $Call.ByID(4137631395, enabled);
+}
+
+export function ConfigureHold(enabled: boolean, key: string): $CancellablePromise<$models.AppInfo> {
+    return $Call.ByID(3168600939, enabled, key);
+}
+
+export function ConfigurePostGame(ret: boolean, queue: boolean, delay: number, skipHonor: boolean): $CancellablePromise<$models.AppInfo> {
+    return $Call.ByID(3851110686, ret, queue, delay, skipHonor);
+}
+
 export function ConfigureShortcut(key: string): $CancellablePromise<$models.AppInfo> {
     return $Call.ByID(4027411068, key);
+}
+
+export function CurrentPlayer(connectionID: number): $CancellablePromise<core$0.Participant> {
+    return $Call.ByID(1849815546, connectionID);
 }
 
 export function EnsureProfile(key: string, connectionID: number): $CancellablePromise<core$0.Participant> {
@@ -30,6 +94,14 @@ export function ExportDiagnostics(): $CancellablePromise<string> {
     return $Call.ByID(407729836);
 }
 
+export function GuideCandidates(scope: string, champion: number, ids: number[] | null): $CancellablePromise<guides$0.State> {
+    return $Call.ByID(2893450040, scope, champion, ids);
+}
+
+export function GuideStatus(): $CancellablePromise<guides$0.State> {
+    return $Call.ByID(4047961444);
+}
+
 export function HideOverlay(): $CancellablePromise<$models.OverlayState> {
     return $Call.ByID(4237697434);
 }
@@ -38,12 +110,24 @@ export function HistoryPage(key: string, connectionID: number, offset: number): 
     return $Call.ByID(536984513, key, connectionID, offset);
 }
 
+export function HistoryPageForQueue(key: string, connection: number, request: core$0.HistoryPageRequest): $CancellablePromise<core$0.HistoryPage> {
+    return $Call.ByID(1281589643, key, connection, request);
+}
+
 export function Info(): $CancellablePromise<$models.AppInfo> {
     return $Call.ByID(3943185810);
 }
 
+export function InstallUpdate(): $CancellablePromise<updatecheck$0.State> {
+    return $Call.ByID(3729456840);
+}
+
 export function LoadProfile(key: string, connectionID: number): $CancellablePromise<core$0.Participant> {
     return $Call.ByID(915890303, key, connectionID);
+}
+
+export function LoadRanks(key: string, connectionID: number): $CancellablePromise<core$0.Participant> {
+    return $Call.ByID(3985518597, key, connectionID);
 }
 
 export function Lookup(riotID: string): $CancellablePromise<core$0.Participant> {
@@ -58,12 +142,46 @@ export function MatchDetail(key: string, connectionID: number, gameID: number): 
     return $Call.ByID(2263217354, key, connectionID, gameID);
 }
 
+export function MatchTimeline(key: string, connectionID: number, gameID: number): $CancellablePromise<core$0.MatchTimeline> {
+    return $Call.ByID(2795946624, key, connectionID, gameID);
+}
+
+/**
+ * Mute only the current selection, without changing the persisted opt-in.
+ */
+export function MuteAnalysisBrief(): $CancellablePromise<core$0.AnalysisBriefState> {
+    return $Call.ByID(1215950439);
+}
+
 export function OverlayStatus(): $CancellablePromise<$models.OverlayState> {
     return $Call.ByID(2104693908);
 }
 
+export function PostGameStatus(): $CancellablePromise<postgame$0.State> {
+    return $Call.ByID(4282913048);
+}
+
+export function PreviewAnalysisBrief(): $CancellablePromise<string> {
+    return $Call.ByID(1275302532);
+}
+
+export function PreviewAnalysisBriefWithOptions(includeSelf: boolean): $CancellablePromise<string> {
+    return $Call.ByID(3180397250, includeSelf);
+}
+
 export function PrioritizePlayer(key: string): $CancellablePromise<void> {
     return $Call.ByID(4255655626, key);
+}
+
+/**
+ * RecordUIResponse accepts only fixed, anonymous measurements from local views.
+ */
+export function RecordUIResponse(category: string, elapsedMS: number): $CancellablePromise<void> {
+    return $Call.ByID(2970786350, category, elapsedMS);
+}
+
+export function RefreshData(key: string, connectionID: number): $CancellablePromise<core$0.Participant> {
+    return $Call.ByID(983148913, key, connectionID);
 }
 
 export function RefreshHistory(key: string, connectionID: number): $CancellablePromise<core$0.Participant> {
@@ -78,12 +196,36 @@ export function RefreshPlayer(key: string): $CancellablePromise<core$0.Participa
     return $Call.ByID(4008602412, key);
 }
 
+export function RefreshReview(gameID: number): $CancellablePromise<core$0.Snapshot> {
+    return $Call.ByID(2703209053, gameID);
+}
+
 export function RefreshRoster(): $CancellablePromise<core$0.Snapshot> {
     return $Call.ByID(3264360598);
 }
 
+export function RetryHistory(key: string, connectionID: number): $CancellablePromise<core$0.Participant> {
+    return $Call.ByID(3074571136, key, connectionID);
+}
+
+export function SelectGuide(position: string, opponent: number, retry: boolean): $CancellablePromise<guides$0.State> {
+    return $Call.ByID(3111403970, position, opponent, retry);
+}
+
 export function SetOverlayPinned(pinned: boolean): $CancellablePromise<$models.OverlayState> {
     return $Call.ByID(517636436, pinned);
+}
+
+export function SetScoutQueue(queue: number): $CancellablePromise<core$0.Snapshot> {
+    return $Call.ByID(31819491, queue);
+}
+
+export function SetSidebarCollapsed(collapsed: boolean): $CancellablePromise<$models.OverlayState> {
+    return $Call.ByID(3888966071, collapsed);
+}
+
+export function SkipAutoAccept(): $CancellablePromise<readycheck$0.State> {
+    return $Call.ByID(4118909898);
 }
 
 export function Snapshot(): $CancellablePromise<core$0.Snapshot> {
@@ -92,4 +234,16 @@ export function Snapshot(): $CancellablePromise<core$0.Snapshot> {
 
 export function ToggleOverlay(): $CancellablePromise<boolean> {
     return $Call.ByID(2694715394);
+}
+
+export function UpdateStatus(): $CancellablePromise<updatecheck$0.State> {
+    return $Call.ByID(3590124437);
+}
+
+export function VerifyHistoryQueue(): $CancellablePromise<core$0.HistoryQueueVerification> {
+    return $Call.ByID(2483849952);
+}
+
+export function WaitForQueryIdle(): $CancellablePromise<void> {
+    return $Call.ByID(3101986288);
 }

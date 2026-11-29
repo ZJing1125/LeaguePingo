@@ -23,9 +23,30 @@ test('policy regression mutations are rejected', () => {
     ['build/windows/Taskfile.yml', '      - bash scripts/build.sh', '      - bash scripts/build.sh\n      - go build .'],
     ['build/config.yml', 'cmd: wails3 task windows:dev:build', 'cmd: wails3 build DEV=true'],
     ['scripts/build.sh', 'bash scripts/verify.sh', 'echo skipped verification'],
+    ['scripts/build.sh', 'node scripts/artifacts.mjs reconcile --apply', 'echo skipped reconciliation'],
+    ['scripts/build.sh', 'trap finish_build EXIT\n', ''],
     ['scripts/build.sh', 'node scripts/artifacts.mjs audit\n', 'echo no audit\n'],
     ['scripts/dev.sh', '-o artifacts/hot-reload/leaguepingo-hot-reload.exe', '-o bin/leaguepingo.exe'],
     ['scripts/verify.sh', 'scripts/workflow.test.mjs', ''],
+    ['scripts/verify.sh', 'scripts/version.test.mjs', ''],
+    ['scripts/verify.sh', 'scripts/ci-download.test.mjs', ''],
+    ['scripts/verify.sh', 'scripts/publish-release.test.mjs', ''],
+    ['scripts/verify.sh', 'npm --prefix frontend run test:unit', 'echo skipped unit tests'],
+    ['scripts/verify.sh', 'go run ./cmd/functioncheck', 'echo skipped function limit'],
+    ['scripts/verify.sh', 'node scripts/check-styles.mjs', 'echo skipped style ownership'],
+    ['scripts/verify.sh', 'scripts/check-styles.test.mjs', ''],
+    ['scripts/verify.sh', 'node scripts/check-copy.mjs', 'echo skipped copy catalog'],
+    ['scripts/verify.sh', 'scripts/check-copy.test.mjs', ''],
+    ['scripts/verify.sh', 'CGO_ENABLED=1 go test -race ./...', 'echo skipped race checks'],
+    ['scripts/package-windows.sh', 'node scripts/artifacts.mjs current', 'echo unverified'],
+    ['scripts/sign-windows.sh', '"$task_signtool" verify', 'echo trusted'],
+    ['scripts/verify-installer.sh', '/S _?=$env:LEAGUEPINGO_VERIFY_INSTALL_ROOT', '/S'],
+    ['scripts/verify-installer.sh', '$process.WaitForExit(60000)', '$true'],
+    ['scripts/audit-player-data.sh', 'LEAGUEPINGO_LIVE_DATA_AUDIT=1', ''],
+    ['scripts/audit-player-data.sh', 'go env GOHOSTOS', 'go env GOOS'],
+    ['scripts/verify.sh', 'wails3 generate syso -arch amd64', 'echo skipped Windows resources'],
+    ['scripts/dev.sh', 'node scripts/app-icons.mjs check', 'echo skipped brand validation'],
+    ['build/Taskfile.yml', 'node ../scripts/app-icons.mjs generate', 'echo skipped icon generation'],
     ['AGENTS.md', 'node scripts/artifacts.mjs audit', 'skip audit'],
     ['docs/ci/verify.yml.example', 'bash scripts/build.sh bin/leaguepingo-ci.exe', 'go build .'],
   ]) {
@@ -33,6 +54,12 @@ test('policy regression mutations are rejected', () => {
     const changed = files[file].replace(before, after);
     assert.throws(() => checkWorkflow(f => f === file ? changed : files[f]), undefined, file);
   }
+});
+test('historical artifact reconciliation cannot move outside the build lock', () => {
+  const command = 'node scripts/artifacts.mjs reconcile --apply\n';
+  const beforeLock = files['scripts/build.sh'].replace(command, '')
+    .replace('mkdir "$task_lock"', command + 'mkdir "$task_lock"');
+  assert.throws(() => checkWorkflow(f => f === 'scripts/build.sh' ? beforeLock : files[f]), /step order/);
 });
 test('unsupported environment flags fail instead of silently changing the target', () => {
   assert.doesNotThrow(() => checkEnvironment({}, 'win32', 'x64'));
@@ -42,16 +69,173 @@ test('unsupported environment flags fail instead of silently changing the target
   }
   assert.throws(() => checkEnvironment({}, 'darwin', 'arm64'));
 });
+test('CI preserves managed build, binding verification and successful dev download upload', () => {
+  const file = '.github/workflows/ci.yml';
+  for (const [before, after] of [
+    ['run: bash scripts/build.sh bin/leaguepingo-ci.exe', 'run: go build -o bin/leaguepingo-ci.exe .'],
+    ['run: bash scripts/build.sh bin/leaguepingo-ci.exe', 'run: bash scripts/verify.sh windows\n      - run: bash scripts/build.sh bin/leaguepingo-ci.exe'],
+    ['needs: portable', 'needs: []'],
+    ['git status --porcelain -- frontend/bindings', 'git diff -- frontend/bindings'],
+    ['go install honnef.co/go/tools/cmd/staticcheck@v0.8.2', 'go install honnef.co/go/tools/cmd/staticcheck@latest'],
+    ['go install golang.org/x/vuln/cmd/govulncheck@v1.8.0', 'go install golang.org/x/vuln/cmd/govulncheck@latest'],
+    ['run: govulncheck ./...', 'run: true'],
+    ['GOTOOLCHAIN: local', 'GOTOOLCHAIN: auto'],
+    ["github.event_name == 'workflow_dispatch' && inputs.upload_exe", 'success()'],
+    ["success() && github.ref == 'refs/heads/dev'", "github.ref == 'refs/heads/dev'"],
+    ["github.ref == 'refs/heads/dev'", "github.ref == 'refs/heads/main'"],
+    ["github.event_name == 'push'", "github.event_name == 'pull_request'"],
+    ['path: artifacts/ci-download/', 'path: bin/'],
+    ['retention-days: 14', 'retention-days: 90'],
+    ['run: node scripts/ci-download.mjs', 'run: echo skipped packaging'],
+    ['  pull_request:', '  pull_request_target:'],
+  ]) {
+    assert.ok(files[file].includes(before), before);
+    const changed = files[file].replace(before, after);
+    assert.throws(() => checkWorkflow(f => f === file ? changed : files[f]), undefined, before);
+  }
+});
+test('dependency updates stay coupled on dev and CI actions stay pinned', () => {
+  const ci = '.github/workflows/ci.yml';
+  const unpinned = files[ci].replace(/actions\/checkout@[a-f0-9]{40}/, 'actions/checkout@v4');
+  assert.notEqual(unpinned, files[ci]);
+  assert.throws(() => checkWorkflow(f => f === ci ? unpinned : files[f]));
+  const config = '.github/dependabot.yml';
+  for (const [before, after] of [
+    ['target-branch: dev', 'target-branch: main'],
+    ['multi-ecosystem-group: desktop', 'multi-ecosystem-group: separated'],
+    ['directory: "/frontend/preview"', 'directory: "/frontend"'],
+    ['multi-ecosystem-groups:', 'disabled-groups:'],
+  ]) {
+    assert.ok(files[config].includes(before), before);
+    const changed = files[config].replace(before, after);
+    assert.throws(() => checkWorkflow(f => f === config ? changed : files[f]), undefined, before);
+  }
+});
+test('download cannot run before installer and binding verification', () => {
+  const file = '.github/workflows/ci.yml';
+  const start = files[file].indexOf('      - name: Prepare development download');
+  const end = files[file].indexOf('      - name: Upload development download');
+  const prepare = files[file].slice(start, end);
+  const changed = files[file].replace(prepare, '').replace('      - name: Verify NSIS install and uninstall',
+    prepare + '      - name: Verify NSIS install and uninstall');
+  assert.throws(() => checkWorkflow(f => f === file ? changed : files[f]), /Downloads must follow/);
+});
+test('releases cannot publish PRs, skip dependencies or choose an unrelated artifact', () => {
+  const file = '.github/workflows/ci.yml';
+  for (const [before, after] of [
+    ['needs: [portable, quality, windows]', 'needs: [portable]'],
+    ['name: Publish development release', 'name: Publish development release\n    continue-on-error: true'],
+    ['ARTIFACT_NAME: ${{ needs.windows.outputs.download_name }}', 'ARTIFACT_NAME: arbitrary'],
+    ['run: node scripts/publish-release.mjs', 'run: gh release create unsafe'],
+    ['      contents: write', '      contents: read'],
+    ['      download_name: ${{ steps.bundle.outputs.artifact_name }}', '      download_name: wrong'],
+  ]) {
+    assert.ok(files[file].includes(before));
+    const changed = files[file].replace(before, after);
+    assert.throws(() => checkWorkflow(f => f === file ? changed : files[f]));
+  }
+  const changed = files[file].replace(/(  release:[\s\S]+)$/, block => block.replace("github.ref == 'refs/heads/dev'", 'true'));
+  assert.throws(() => checkWorkflow(f => f === file ? changed : files[f]));
+});
+test('all CI jobs follow one patched Go version source', () => {
+  for (const [file, before, after] of [
+    ['go.mod', 'go 1.26.11', 'go 1.26.10'],
+    ['go.mod', 'go 1.26.11', 'go 1.26.9'],
+    ['go.mod', 'go 1.26.11', 'go 1.25.14'],
+    ['go.mod', 'go 1.26.11', 'go 1.26.11\ntoolchain go1.27.0'],
+    ['.github/workflows/ci.yml', 'go-version-file: go.mod', 'go-version: "1.25.x"'],
+    ['.github/workflows/ci.yml', 'go-version-file: go.mod', 'go-version-file: other.mod'],
+    ['.github/workflows/ci.yml', 'name: Quality checks', 'name: Quality checks\n    env:\n      GOTOOLCHAIN: auto'],
+  ]) {
+    assert.ok(files[file].includes(before));
+    const changed = files[file].replace(before, after);
+    assert.throws(() => checkWorkflow(f => f === file ? changed : files[f]), /patched Go 1.26.11 minimum/);
+  }
+});
+test('website deploy cannot bypass release or inherit release write credentials', () => {
+  for (const [file, before, after] of [
+    ['.github/workflows/ci.yml', '    needs: release', '    needs: portable'],
+    ['.github/workflows/ci.yml', '    uses: ./.github/workflows/website.yml', '    uses: external/unsafe@main'],
+    ['.github/workflows/website.yml', "github.event_name != 'pull_request'", 'true'],
+    ['.github/workflows/website.yml', '        run: npm --prefix website run sync-release', '        run: true'],
+    ['.github/workflows/website.yml', '      pages: write', '      contents: write'],
+  ]) {
+    assert.ok(files[file].includes(before));
+    assert.throws(() => checkWorkflow(f => f === file ? files[f].replace(before, after) : files[f]));
+  }
+});
+test('quality analyzers prepare real embedded assets in their own job', () => {
+  const file = '.github/workflows/ci.yml';
+  const prepare = '      - name: Prepare embedded frontend for analyzers\n        id: frontend\n        run: |\n          npm --prefix frontend ci\n          npm --prefix frontend run build\n';
+  assert.ok(files[file].includes(prepare));
+  for (const changed of [
+    files[file].replace(prepare, ''),
+    files[file].replace(prepare, prepare.replace('npm --prefix frontend ci', 'npm --prefix frontend install')),
+    files[file].replace(prepare, prepare.replace('npm --prefix frontend run build', 'mkdir -p frontend/dist')),
+    // A build in the portable job cannot supply another checkout's embed inputs.
+    files[file].replace(prepare, '').replace('      - name: Portable verification', prepare + '\n      - name: Portable verification'),
+    files[file].replace(prepare, '').replace('      - name: npm audit', prepare + '\n      - name: npm audit'),
+  ]) {
+    assert.throws(() => checkWorkflow(f => f === file ? changed : files[f]));
+  }
+});
+test('quality failures block Windows and do not suppress independent check outcomes', () => {
+  const file = '.github/workflows/ci.yml';
+  const original = files[file];
+  const afterTools = "${{ !cancelled() && steps.frontend.outcome == 'success' && steps.analyzers.outcome == 'success' }}";
+  for (const [before, after] of [
+    ['needs: [portable, quality]', 'needs: portable'],
+    ['    name: Quality checks', '    name: Quality checks\n    if: false'],
+    ['    name: Windows verify and build', '    name: Windows verify and build\n    if: always()'],
+    ['        id: staticcheck', '        id: staticcheck\n        continue-on-error: true'],
+    ['        id: govulncheck', '        id: govulncheck\n        continue-on-error: true'],
+    ['        id: npm_audit', '        id: npm_audit\n        continue-on-error: true'],
+    ['run: staticcheck ./...', 'run: staticcheck ./... || true'],
+    ['run: govulncheck ./...', 'run: govulncheck ./... || true'],
+    ['run: npm --prefix frontend audit --audit-level=high', 'run: npm --prefix frontend audit --audit-level=high || true'],
+    ['        if: ' + afterTools, '        if: success()'],
+    ["        if: ${{ !cancelled() && steps.frontend.outcome == 'success' }}", '        if: success()'],
+    ['        id: frontend', '        id: missing_frontend'],
+    ['        id: analyzers', '        id: missing_analyzers'],
+    ['          GOOS: windows', '          GOOS: linux'],
+    ['        if: always()', '        if: success()'],
+    ['${{ steps.govulncheck.outcome }}', 'success'],
+  ]) {
+    assert.ok(original.includes(before), before);
+    const changed = original.replace(before, after);
+    assert.throws(() => checkWorkflow(f => f === file ? changed : files[f]), undefined, before);
+  }
+  const tools = original.match(/      - name: Install pinned analyzers\n[\s\S]*?(?=      - name: Staticcheck)/)?.[0];
+  assert.ok(tools);
+  const delayedTools = original.replace(tools, '').replace('      - name: npm audit', tools + '      - name: npm audit');
+  assert.throws(() => checkWorkflow(f => f === file ? delayedTools : files[f]), /independently after preparation/);
+});
 
-test('real Wails dry task expansion uses managed delivery or isolated dev; disabled tasks have no compiler deps', nativeOnly, () => {
+test('component preview routes cannot become product or desktop delivery entry points', () => {
+  for (const [file, change] of [
+    ['frontend/package.json', json => { json.scripts['build:components'] = 'wails3 build'; }],
+    ['frontend/preview/package.json', json => { json.scripts.build = 'vite build --outDir ../dist'; }],
+    ['frontend/preview/package.json', json => { json.scripts.package = 'go build -o bin/preview.exe'; }],
+  ]) {
+    const json = JSON.parse(files[file]);
+    change(json);
+    assert.throws(() => checkWorkflow(f => f === file ? JSON.stringify(json) : files[f]));
+  }
+  assert.throws(() => checkWorkflow(f => f === 'frontend/preview/histoire.config.ts'
+    ? files[f].replace('../../artifacts/component-preview', '../dist') : files[f]));
+});
+
+test('real Wails dry task expansion uses reviewed scripts; disabled tasks have no compiler deps', nativeOnly, () => {
   for (const [name, expected] of [
     ['build', 'bash scripts/build.sh'], ['windows:build', 'bash scripts/build.sh'],
     ['run', 'bash scripts/run.sh'], ['windows:run', 'bash scripts/run.sh'],
     ['windows:dev:build', 'bash scripts/dev.sh build'], ['windows:dev:run', 'bash scripts/dev.sh run'],
     ['dev', 'wails3 dev -config ./build/config.yml'],
-    ...['package', 'windows:package', 'windows:build:native', 'windows:build:docker',
-      'windows:create:nsis:installer', 'windows:create:msix:package', 'windows:sign',
-      'windows:sign:installer', 'install:msix:tools', 'setup:docker', 'common:setup:docker']
+    ['package', 'bash scripts/package-windows.sh'], ['windows:package', 'bash scripts/package-windows.sh'],
+    ['windows:create:nsis:installer', 'bash scripts/package-windows.sh'],
+    ['windows:sign', 'bash scripts/sign-windows.sh'], ['windows:sign:installer', 'bash scripts/sign-windows.sh'],
+    ...['windows:build:native', 'windows:build:docker', 'windows:create:msix:package',
+      'install:msix:tools', 'setup:docker', 'common:setup:docker']
       .map(n => [n, 'node scripts/workflow.mjs unsupported']),
   ]) {
     const result = spawnSync('wails3', ['task', '-dry', name], { cwd: root, encoding: 'utf8', timeout: 15000 });
@@ -61,10 +245,12 @@ test('real Wails dry task expansion uses managed delivery or isolated dev; disab
     assert.doesNotMatch(output, /\bgo build\b|\bgarble\b|\bdocker (?:run|build)\b|\bmakensis\b|go mod tidy|npm install/);
   }
 });
-test('disabled package command fails before any build/dependency writes', nativeOnly, () => {
-  const result = spawnSync('wails3', ['task', 'package'], { cwd: root, encoding: 'utf8', timeout: 15000 });
-  assert.notEqual(result.status, 0);
-  assert.match(result.stdout + result.stderr, /entry disabled/);
+test('package and sign commands fail closed when explicit inputs are missing', nativeOnly, () => {
+  const packageResult = spawnSync('wails3', ['task', 'package'], { cwd: root, encoding: 'utf8', timeout: 15000,
+    env: { ...process.env, LEAGUEPINGO_MAKENSIS: 'Z:/definitely-missing/makensis.exe' } });
+  assert.notEqual(packageResult.status, 0);
+  const signResult = spawnSync('wails3', ['task', 'windows:sign', 'FILE=missing.exe'], { cwd: root, encoding: 'utf8', timeout: 15000 });
+  assert.notEqual(signResult.status, 0);
 });
 test('Wails alias and flags route correctly in an isolated mock workspace', nativeOnly, t => {
   const { folder } = fixture(t);

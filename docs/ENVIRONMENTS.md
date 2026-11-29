@@ -14,11 +14,14 @@
 
 | 变量 | 用途 |
 | --- | --- |
-| `PATH` | 提供 Go、Node/npm、Wails CLI 等工具位置，不假定固定盘符 |
+| `PATH` | 提供 Go、Node/npm、Wails CLI、NSIS `makensis` 与 Windows SDK `signtool` 等工具位置，不假定固定盘符 |
 | `GOPATH` / `GOCACHE` | 可选的本机 Go 工作/缓存位置，按主机管理，不共享验收状态 |
 | `LEAGUEPINGO_BASH` | 测试子进程使用的 Bash 可执行文件；未配置时由正在执行的 Bash 发现 |
 | `BROWSER_EXECUTABLE` | 当前主机已安装的 Chromium/Edge 文件；未配置时完整验证通过标准安装目录/PATH 查找，找不到明确失败，不下载 |
 | `LEAGUEPINGO_GH` | 可选的本机 gh 路由入口说明；开发者需按本机约定显式调用，不由构建脚本发起 GitHub 操作 |
+| `LEAGUEPINGO_MAKENSIS` | 可选的受信任 NSIS `makensis.exe` 绝对路径；未配置时从 PATH 和 Windows 标准安装目录发现 |
+| `LEAGUEPINGO_SIGNTOOL` | 可选的受信任 Windows SDK `signtool.exe` 绝对路径；仅签名入口使用 |
+| `LEAGUEPINGO_SIGN_CERT_SHA1` | 已安装到 Windows 证书存储的发布证书 40 位 SHA-1 thumbprint；不接受 PFX、密码或私钥路径 |
 
 在项目目录中可显式加载后检查工具可用性：
 
@@ -28,7 +31,9 @@ source scripts/env.sh
 node scripts/environment.mjs doctor
 ```
 
-doctor 仅报告当前主机与必要工具存在性，不证明依赖已安装正确、测试通过或远端可访问；不输出任意环境变量。Go 1.25+、Node 22+、锁定的 Wails CLI beta.29 及前端依赖仍需事先配置。审批/安装权限沿用用户要求。
+doctor 仅报告当前主机与必要工具存在性，不证明依赖已安装正确、测试通过或远端可访问；不输出任意环境变量或证书 thumbprint。Go 1.26.11+、Node 22+、锁定的 Wails CLI beta.29 及前端依赖仍需事先配置。NSIS 只在 Windows 安装器任务中必需，签名还需维护者提供证书；项目不会自动安装工具或导入证书。审批/安装权限沿用用户要求。
+
+Windows完整验证还需要PATH已有兼容Go Windows竞态运行库的MinGW-w64 GCC，用于单条`CGO_ENABLED=1 go test -race ./...`；doctor报告gcc存在性，verify缺失明确失败，不静默安装。正式产品编译沿用原CGO设置，portable不因此要求Windows编译器。Go AST长度门禁在两种verify范围均执行，详情见[TESTING.md](TESTING.md)。
 
 ## 明确的验证范围
 
@@ -42,10 +47,18 @@ portable 是用户/开发者显式选择的子集，不因缺少 Windows 依赖�
 
 在 Windows 执行 portable 时，Go 仍按当前宿主编译内部包，可能包含内部包的 Windows 专用单测；这不把该子集提升为完整验证。Linux/macOS 的实际运行结果必须分别记录，本批仅在当前 Windows 测试分支选择、可配置路径与完整验证，不冒称已在远程 Linux/macOS 跑通。
 
+## 分支协作
+
+日常开发、修复与优化在dev集成，完成本批必要检查后直接提交推送；dev推送本身会触发完整CI，无需为每个任务另建PR让用户手动合并。临时分支只用于隔离，已验证的本批提交可快进纳入dev；Dependabot更新及main变更单独审阅，不自动合并或发布。
+
 ## 多主机产物边界
 
 远程开发机、Windows 构建机、游戏电脑各自独立管理本地路径、进程、清单和证据。`bin/artifacts.json` 不提交 Git，不跨机器复制来冒充验收；运行中判断只观察执行脚本的主机。不得在网络共享/挂载的其他机器产物目录运行清理，以免本机进程查询无法保护远端运行文件。
 
-当前没有远程部署/下载/安装流程。将来需要分发时应另立批次，实现文件传输、SHA-256 核验、本机登记/切换及本机回退保护。远程构建成功只能证明远程构建结果，不能据此删除本机已验收版。构建机没有用户验收记录时只能称前一候选，不应宣称它已通过游戏验收。
+BUG-0142增加[GitHub迭代下载](CLOUD_BUILDS.md)：用户下载ZIP并解压运行，可选安装器；提供SHA-256与独立构建说明。不自动部署、本机登记验收或切换清理旧版。远程构建成功只能证明远程构建结果，不能据此删除本机已验收版。构建机没有用户验收记录时只能称前一候选，不应宣称它已通过游戏验收。
 
-`docs/ci/verify.yml.example` 仍为 Windows CI 草案，未启用远程 Actions，不新建远程主机。本机专用环境文件不能上传到 CI；CI 用其自身工具环境和依赖配置。
+`.github/workflows/ci.yml`为远程Actions入口：dev推送、指向dev/main的PR及手动触发先执行Linux portable，再通过强制quality的三项检查，随后执行Windows `bash scripts/build.sh bin/leaguepingo-ci.exe`。build.sh内已含完整验证，不重复调用verify；锁定CLI版本取自go.mod，使用runner自带浏览器。Windows任务还固定安装NSIS 3.13.0，生成未签名测试安装器，并只在runner临时目录验证静默安装/卸载。`docs/ci/verify.yml.example`是保留的历史草案，不作为启用入口。本机专用环境文件不能上传到CI；CI用其自身工具环境和依赖配置。
+
+截图保留7天。成功的dev推送自动上传EXE、已验证安装器、BUILD-INFO.json、SHA256SUMS.txt及使用说明，保留14天；手动dev需勾选upload_exe，PR不上传程序。下载只打包专用目录，不传构建机artifacts.json。BUG-0143起，独立release任务在前三项任务成功后自动发布dev预发布版本，附件留在Releases；仅该任务有内容写权限，PR不发布。不自动部署到游戏电脑或登记为用户已验收。远程成功只证明该提交在runner通过自动化验证、构建和隔离安装/卸载，国服客户端、游戏性能、干净Win10安装、缺WebView2交互和发布者信任仍未验证。静态分析与依赖安全检查为Q4强制quality任务，Go版本统一取go.mod，分析明细见STATIC_ANALYSIS。
+
+2026-10-29，dd33476的[CI 40857941063](https://github.com/ZJing1125/LeaguePingo/actions/runs/40857941063)已通过Linux及Windows两级任务。此前307fa29的首轮发现Windows侧栏720px高度溢出，修复后保留原断言并通过。该记录是hosted runner自动化结果，不是游戏电脑的实机验收。PR事件尚未专门新建PR触发验证；手动入口受GitHub默认分支规则限制，当前默认main未含此工作流，需后续正常合入默认分支后才可使用，不为启用按钮擅自修改main。

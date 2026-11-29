@@ -1,0 +1,239 @@
+/* Shared desktop tokens. No animated surfaces or remote font dependencies. */
+:root {
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  color: #e4e9f2;
+  background: #101218;
+  font-size: 13px;
+  color-scheme: dark;
+  font-synthesis: none;
+  --surface: #171b24;
+  --raised: #1d2330;
+  --border: #2a303d;
+  --text: #e4e9f2;
+  --muted: #9aa5b8;
+  --accent: #62d6ba;
+  --win: #68d9c1;
+  --loss: #f092a4;
+  --warning: #e4bf7f;
+  --radius: 8px;
+  --selection: #203b3c;
+  --titlebar-height: 64px;
+  font-variant-numeric: tabular-nums;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+button,
+input,
+select {
+  font: inherit;
+}
+button {
+  color: inherit;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+button,
+input,
+select {
+  border-radius: 6px;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+input,
+select {
+  color: inherit;
+  background: #151923;
+  border: 1px solid var(--border);
+  padding: 7px 10px;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 20px;
+  font-weight: 650;
+}
+h2 {
+  font-size: 13px;
+  font-weight: 600;
+}
+small {
+  font-size: 12px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.muted {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.warning-text {
+  color: var(--warning);
+}
+.primary,
+.secondary,
+.icon-button,
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 11px;
+  white-space: nowrap;
+  line-height: 20px;
+  border: 1px solid var(--border);
+  background: var(--raised);
+  font-size: 12px;
+}
+.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #10251f;
+  font-weight: 600;
+}
+.icon-button,
+.text-button {
+  background: transparent;
+  color: var(--muted);
+}
+.text-button {
+  border-color: transparent;
+  color: var(--accent);
+}
+.square {
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+}
+.secondary:hover:not(:disabled),
+.icon-button:hover:not(:disabled) {
+  background: #252c3a;
+  color: var(--text);
+}
+.error-banner {
+  background: #30212b;
+  color: #f5bac6;
+  border: 1px solid #59323f;
+  border-radius: 6px;
+  padding: 9px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  flex: none;
+  overflow-wrap: anywhere;
+}
+.inline-status {
+  padding: 6px 20px;
+  color: var(--accent);
+  font-size: 12px;
+  flex: none;
+}
+.quality-warning {
+  color: var(--warning);
+  font-size: 12px;
+  background: #262319;
+  border: 1px solid #423a28;
+  border-radius: 6px;
+  line-height: 1.6;
+  padding: 7px 10px;
+  flex: none;
+}
+.quality-warning summary {
+  cursor: pointer;
+}
+.quality-warning summary span {
+  margin-left: 8px;
+  color: var(--muted);
+}
+.quality-warning p {
+  margin-top: 8px;
+}
+.status-badge {
+  display: inline-flex;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #252d3a;
+  color: #b5c1d4;
+  font-size: 11px;
+  line-height: 16px;
+}
+.status-badge.warning {
+  color: var(--warning);
+  background: #332c20;
+}
+.connection-light {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8490a3;
+  flex: none;
+}
+.connection-light.online {
+  background: var(--accent);
+}
+.desktop-app {
+  height: 100dvh;
+  display: grid;
+  grid-template: var(--titlebar-height) minmax(0, 1fr) / auto minmax(0, 1fr);
+  overflow: hidden;
+}
+.page-jump-error {
+  width: 100%;
+  margin: 0;
+  color: var(--loss);
+}
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 45px 20px;
+  text-align: center;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.empty-state strong,
+.empty-state h1 {
+  color: var(--text);
+}
+.drawer-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex: none;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.settings-message {
+  color: var(--accent);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}

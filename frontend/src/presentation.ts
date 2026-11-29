@@ -1,10 +1,21 @@
 import type {
   Match,
-  Stats,
   Participant,
   HistoryMeta,
 } from "../bindings/leaguepingo/internal/core/models";
+import { isRemake, isArena, arenaResult } from "./matchStats";
+import { uiText } from "./uiText";
 import runeCatalog from "./assets/game/rune-names.json";
+import { gameAsset } from "./gameAssets";
+import { hasPlayerName } from "./playerState";
+import { sampleStats } from "./matchStats";
+
+export function playerName(player: Participant, position?: number) {
+  if (hasPlayerName(player)) return player.displayName;
+  if (player.identityState === "unavailable") return player.historyState === "loading" ? "正在确认玩家身份" : "身份暂不可用";
+  const hero = gameAsset("champions", player.championId)?.name;
+  return `${hero || (position ? `玩家 ${position}` : "玩家")} · 姓名未获取`;
+}
 export function runeName(id: number) {
   return (runeCatalog.names as Record<string, string>)[id] ?? `符文 #${id}`;
 }
@@ -67,7 +78,17 @@ export function tierName(tier: string) {
   return tiers[tier] ?? "段位未知";
 }
 export function outcome(m: Match) {
-  return m.win == null ? "未知" : m.win ? "胜利" : "失败";
+  if (isArena(m)) {
+    const result = arenaResult(m);
+    return result ? uiText.arena.place(result.placement) : uiText.arena.pending;
+  }
+  return isRemake(m)
+    ? "重开"
+    : m.win == null
+      ? "未知"
+      : m.win
+        ? "胜利"
+        : "失败";
 }
 export function date(value: string | null | undefined) {
   if (!value) return "日期未知";
@@ -91,31 +112,15 @@ const queues: Record<number, string> = {
   490: "快速匹配",
   700: "冠军杯赛",
   1700: "斗魂竞技场",
+  1710: "斗魂竞技场（1710）",
   1900: "无限火力",
   2400: "海克斯大乱斗",
+  3140: "训练模式",
 };
 export function queueName(id: number) {
   return queues[id] ?? `模式 ${id}`;
 }
-export function sampleStats(matches: Match[]): Stats {
-  const outcomes = matches.filter((m) => m.win != null);
-  const complete = matches.filter(
-    (m) => m.kills != null && m.deaths != null && m.assists != null,
-  );
-  const wins = outcomes.filter((m) => m.win).length;
-  const kills = complete.reduce((a, m) => a + m.kills!, 0),
-    deaths = complete.reduce((a, m) => a + m.deaths!, 0),
-    assists = complete.reduce((a, m) => a + m.assists!, 0);
-  return {
-    games: matches.length,
-    wins,
-    losses: outcomes.length - wins,
-    outcomeGames: outcomes.length,
-    kdaGames: complete.length,
-    winRate: outcomes.length ? (wins * 100) / outcomes.length : null,
-    kda: complete.length ? (kills + assists) / Math.max(1, deaths) : null,
-  };
-}
+export { sampleStats } from "./matchStats";
 // Match core.NormalizeRiotID's clipboard cleanup; keep name-significant
 // joiners, accents, variation selectors and inner spaces unchanged.
 export function normalizeRiotIDInput(value: string) {
@@ -128,20 +133,14 @@ export function normalizeRiotIDInput(value: string) {
     .join("#");
 }
 
-export function errorMessage(reason: unknown) {
-  const text = (
-    reason instanceof Error ? reason.message : String(reason)
-  ).replace(/^RuntimeError:\s*/, "");
-  if (/<!DOCTYPE|<html/i.test(text))
-    return "桌面服务暂时不可用，请重新打开应用。";
-  return text.slice(0, 220);
-}
-export function preparationLabel(p: Participant) {
-  if (p.identityState === "unavailable") return "身份未提供";
+export { errorMessage } from './errors';
+export function preparationLabel(p: Participant, frozen = false) {
+  if (p.identityState === "unavailable") return p.historyState === "loading" ? "正在确认玩家身份" : "身份未提供";
   if (p.stale) return "旧资料 · 可主动更新";
   if (p.historyState === "loading") return "正在准备";
   if (p.historyState === "failed") return "准备失败 · 可重试";
-  if (p.historyState === "pending") return p.error ? "准备已暂停" : "尚未准备";
+  if (p.historyState === "pending")
+    return frozen ? "未获取 · 可手动查询" : p.error ? "准备已暂停" : "尚未准备";
   if (p.historyState === "empty") return "暂无战绩";
   return p.cached ? "缓存资料" : "已准备";
 }
@@ -149,7 +148,7 @@ export function recentOutcomes(p: Participant) {
   return (
     (p.history ?? [])
       .slice(0, 5)
-      .map((m) => (m.win == null ? "?" : m.win ? "胜" : "负"))
+      .map((m) => (isRemake(m) ? "重" : m.win == null ? "?" : m.win ? "胜" : "负"))
       .join(" · ") || "暂无样本"
   );
 }
@@ -165,16 +164,22 @@ export interface PlayerViewState {
   queue: string;
   expanded: number[];
   sourceStamp?: string;
+  sourceHead?: string;
+  mixedHasMore?: boolean;
+  queueFallbacks?: string[];
+  queuePages?: Record<string, { matches: Match[]; nextOffset: number; hasMore: boolean; direct: boolean; meta: HistoryMeta[] }>;
   extra?: Match[];
   pageMeta?: HistoryMeta[];
   nextOffset?: number;
   hasMore?: boolean;
   pageBusy?: boolean;
+  warmBusy?: boolean;
   pageError?: string;
   page?: number;
   sampleSize?: number;
   browseNotice?: string;
   browseTarget?: number;
+  browseKind?: "samples" | "page";
   stopRequested?: boolean;
   sourceLimit?: string;
 }

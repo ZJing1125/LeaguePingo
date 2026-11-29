@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { uiText } from "../uiText";
 import type { Participant } from '../../bindings/leaguepingo/internal/core/models'
 import type { Stats } from '../../bindings/leaguepingo/internal/core/models'
 defineProps<{ player: Participant; stats: Stats; filtered: boolean }>()
@@ -8,39 +9,50 @@ defineProps<{ player: Participant; stats: Stats; filtered: boolean }>()
     class="history-notice"
     v-if="player.historyState === 'ready' || player.historyState === 'empty'"
   >
-    <summary>样本范围与统计说明</summary>
+    <summary>{{ uiText.historyNotice.label }}</summary>
     <p>
-      {{ player.cached ? "来自缓存" : "本次获取" }} ·
+      {{ player.cached ? uiText.historyNotice.cached : uiText.historyNotice.fetched }} ·
       {{
         player.historyMeta?.fetchedAt
           ? new Date(player.historyMeta.fetchedAt).toLocaleString("zh-CN")
-          : "获取时间未知"
-      }}<strong v-if="player.stale"> · 旧资料，尚未更新</strong>
+          : uiText.historyNotice.unknownTime
+      }}<strong v-if="player.stale">{{ uiText.historyNotice.stale }}</strong>
     </p>
-    <p>{{ player.historyMeta?.scope || "当前已获取样本" }}</p>
-    <p v-if="player.historyMeta?.excluded" role="status">
-      数据不完整：返回 {{ player.historyMeta.returned }} 条，已核验
-      {{ player.historyMeta.parsed }} 场，排除
-      {{ player.historyMeta.excluded }} 条。
-    </p>
+    <p>{{ player.historyMeta?.scope || uiText.historyNotice.scope }}</p>
+    <p v-if="player.historyMeta?.excluded" role="status">{{ uiText.historyNotice.incomplete(player.historyMeta.returned, player.historyMeta.parsed, player.historyMeta.excluded) }}</p>
     <p>
-      {{ filtered ? "当前筛选样本" : "当前全部样本" }}：胜率按
-      {{ stats.outcomeGames ?? 0 }} 场确定胜负计算；汇总 KDA 按
-      {{ stats.kdaGames ?? 0 }} 场完整数据计算（总击杀＋总助攻）÷ max(1,
-      总死亡)。未知字段不计入相应统计。
-    </p>
+      {{ uiText.historyNotice.denominatorHelp(filtered ? uiText.championAnalysis.currentScope : uiText.historyNotice.allSamples, stats.outcomeGames ?? 0, stats.kdaGames ?? 0) }}</p>
   </details>
 </template>
 <style scoped>
+/* Scope inside :where and retain original specificity with :is; child boundaries use :deep. */
+:where(.history-notice):is(.history-notice) {
+  margin: 14px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+:where(.history-notice):is(.history-notice) :deep(summary) {
+  cursor: pointer;
+  padding: 6px 0;
+}
+:where(.history-notice):is(.home-sample-note .history-notice) { font-size: 11px; }
+:where(.history-notice):is(.history-notice) {
+  font-size: 11px;
+}
+:where(.history-notice):is(.players-workspace .history-notice) {
+  margin: 9px 0;
+}
+</style>
+<style scoped>
 .history-notice {
   font-size: 11px;
-  color: #a1b5c9;
+  color: var(--muted);
   line-height: 1.6;
 }
 .history-notice p {
   margin: 8px 0;
 }
 .history-notice [role="status"] {
-  color: #edc184;
+  color: var(--warning-text);
 }
 </style>

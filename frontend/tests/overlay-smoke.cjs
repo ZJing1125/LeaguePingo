@@ -1,8 +1,10 @@
 // No real accounts or downloads. Uses a locally installed Edge and Playwright.
+const messages = require('../../internal/apperrors/messages.json');
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+const { mockWindowRuntime, normalizeServiceRequest } = require("./window-runtime.cjs");
 
 async function main() {
   const browser = await chromium.launch({
@@ -13,9 +15,11 @@ async function main() {
     const page = await browser.newPage({
       viewport: { width: 1100, height: 760 },
     });
+    page.setDefaultTimeout(15000);
     const errors = [],
       calls = [],
       external = [];
+    const desktopWindow = mockWindowRuntime(page);
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route("**/*", (route) => {
       external.push(route.request().url());
@@ -104,7 +108,10 @@ async function main() {
       shortcutAvailable: true,
       warning: "",
     };
+    let rejectHold = true;
     let releaseRefresh;
+    let refreshFailures = false;
+    let selectedRefreshes = 0;
     let releasePlayerAction;
     let delayEnsure = false,
       releaseEnsure;
@@ -132,26 +139,42 @@ async function main() {
       if (url.pathname === "/wails/custom.js")
         return route.fulfill({ contentType: "text/javascript", body: "" });
       if (url.pathname === "/wails/runtime") {
-        const request = route.request().postDataJSON(),
+        if (await desktopWindow.handle(route, normalizeServiceRequest(route.request().postDataJSON())))
+          return;
+        const request = normalizeServiceRequest(route.request().postDataJSON()),
           method = methods[request.args?.methodID],
           args = request.args?.args ?? [];
         calls.push(method);
         let result = null;
-        if (method === "Snapshot") result = snapshot;
+        if (method === 'GuideStatus') result={revision:0,status:'idle',query:{},base:null,matchup:null};
+    else if (method === 'PostGameStatus') result={revision:0,returnEnabled:false,queueEnabled:false,delaySeconds:10,status:'off',dueAt:'0001-01-01T00:00:00Z'};
+        else if (method === "AutoAcceptStatus") result = {revision:0,enabled:false,delaySeconds:1,status:"off",dueAt:"0001-01-01T00:00:00Z"};
+        else if (method === "Snapshot") result = snapshot;
         else if (method === "Info") result = info;
-        else if (method === "ConfigureShortcut") {
+        else if (method === "ConfigureHold") {
+          if (rejectHold)
+            return route.fulfill({
+              status: 400,
+              json: {
+                kind: "RuntimeError",
+                message: "按住设置保存失败，原设置保留", cause: {code: "SettingsWriteFailed"},
+              },
+            });
+          result = info = { ...info, holdEnabled: args[0], holdKey: args[1] };
+        } else if (method === "ConfigureShortcut") {
           if (args[0] === "Ctrl+Shift+X")
             return route.fulfill({
               status: 400,
               json: {
                 kind: "RuntimeError",
-                message: "快捷键注册失败，可能被占用；原设置保留",
+                message: "快捷键注册失败，可能被占用；原设置保留", cause: {code: "ShortcutUnavailable"},
               },
             });
           result = info = { ...info, shortcut: args[0] };
         } else if (method === "ExportDiagnostics")
           result = "C:/synthetic/diagnostics/summary.json";
         else if (method === "OverlayStatus") result = state;
+        else if (method === "ToggleOverlay") { state = {...state, visible: !state.visible, revision: state.revision + 1}; result = state.visible; }
         else if (method === "SetOverlayPinned")
           result = state = {
             ...state,
@@ -164,7 +187,79 @@ async function main() {
             revision: state.revision + 1,
             visible: false,
           };
-        else if (method === "RefreshRoster") result = snapshot;
+        else if (method === "RefreshData") {
+          if (
+            (args[0] === "test-5" && ++selectedRefreshes > 1) ||
+            (refreshFailures && ["Alpha#TEST", "Beta#TEST"].includes(args[0]))
+          ) {
+            await new Promise((resolve) => {
+              if (args[0] === "test-5") releaseRefresh = resolve;
+              else releasePlayerAction = resolve;
+            });
+            return route.fulfill({
+              status: 400,
+              json: {
+                kind: "RuntimeError",
+                cause: {code: args[0] === "test-5" ? "RateLimited" : args[0] === "Alpha#TEST" ? "RequestTimeout" : "DataUnavailable"},
+ message:
+                  args[0] === "test-5"
+                    ? "A query failed"
+                    : args[0] === "Alpha#TEST"
+                      ? "Alpha history failed"
+                      : "Beta profile failed",
+              },
+            });
+          }
+          let original =
+            snapshot.participants.find((p) => p.key === args[0]) ??
+            player(args[0]);
+          if (args[0] === "test-5") {
+            original = player("测试玩家5#TEST", "test-5");
+            snapshot = { ...snapshot, participants: [] };
+            await page.evaluate(
+              (s) =>
+                window._wails.dispatchWailsEvent({
+                  name: "leaguepingo:snapshot",
+                  data: s,
+                }),
+              snapshot,
+            );
+          }
+          result = {
+            ...original,
+            privacyState: "private",
+            profile: {
+              updatedAt: new Date(Date.now() + 2000).toISOString(),
+              privacyState: "private",
+              rankState: "ready",
+              ranks: [
+                {
+                  queue: "RANKED_SOLO_5x5",
+                  tier: "GOLD",
+                  division: "II",
+                  lp: 52,
+                  source: "sgp",
+                  seasonId: 37,
+                  wins: 36,
+                  losses: 38,
+                },
+                {
+                  queue: "RANKED_FLEX_SR",
+                  tier: "SILVER",
+                  division: "III",
+                  lp: 27,
+                  source: "sgp",
+                  seasonId: 38,
+                  wins: 20,
+                  losses: 30,
+                },
+              ],
+              level: 100,
+              profileIconData:
+                "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP1sAAAAASUVORK5CYII=",
+            },
+          };
+        } else if (method === "RefreshRoster") result = snapshot;
         else if (method === "EnsureProfile") {
           if (delayEnsure && args[0] === "avatar-ready")
             await new Promise((resolve) => {
@@ -181,8 +276,15 @@ async function main() {
                 "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP1sAAAAASUVORK5CYII=",
               level: 99,
               privacyState: "unknown",
-              rankState: "unavailable",
-              ranks: [],
+              rankState: "ready",
+              ranks: [
+                {
+                  queue: "RANKED_SOLO_5x5",
+                  tier: "GOLD",
+                  division: "II",
+                  lp: 52,
+                },
+              ],
             },
           };
         } else if (method === "LoadProfile" && args[0] === "Beta#TEST") {
@@ -191,7 +293,7 @@ async function main() {
           });
           return route.fulfill({
             status: 400,
-            json: { kind: "RuntimeError", message: "Beta profile failed" },
+            json: { kind: "RuntimeError", cause: {code: "DataUnavailable"}, message: "Beta profile failed" },
           });
         } else if (method === "LoadProfile" && args[0] === "test-6")
           result = {
@@ -262,7 +364,7 @@ async function main() {
             });
             return route.fulfill({
               status: 400,
-              json: { kind: "RuntimeError", message: "Alpha history failed" },
+              json: { kind: "RuntimeError", cause: {code: "RequestTimeout"}, message: "Alpha history failed" },
             });
           }
           if (method === "RefreshHistory" && args[0] === "test-5") {
@@ -271,7 +373,7 @@ async function main() {
             });
             return route.fulfill({
               status: 400,
-              json: { kind: "RuntimeError", message: "A query failed" },
+              json: { kind: "RuntimeError", cause: {code: "RateLimited"}, message: "A query failed" },
             });
           }
           if (args[0] === "Missing#TEST")
@@ -279,7 +381,7 @@ async function main() {
               status: 400,
               json: {
                 kind: "RuntimeError",
-                message: "无法确认此 ID 对应的账号",
+                cause: {code: "PlayerIdentityUnavailable"}, message: "无法确认此 ID 对应的账号",
               },
             });
           result = player(args[0]);
@@ -313,6 +415,127 @@ async function main() {
       });
     });
     await page.goto("http://127.0.0.1:43199/");
+    await page.locator(".desktop-titlebar").waitFor();
+    await page.waitForFunction(() =>
+      document.querySelector(".toolbar-status")?.textContent.includes("对局中"),
+    );
+    const chromeServiceCalls = calls.length;
+    assert.equal(await page.locator(".desktop-titlebar").count(), 1);
+    assert.equal(await page.locator("img.brand-mark").count(), 1, "a unified header must not repeat the application logo");
+    assert.equal(await page.locator(".desktop-titlebar .global-search").count(), 1);
+    await page.getByRole("textbox", { name: "玩家完整 ID" }).dblclick();
+    await page.locator(".workspace-nav").dispatchEvent("dblclick");
+    assert.equal(desktopWindow.calls.filter(m => m === "ToggleMaximise").length, 0, "double-clicking input or navigation must not maximise the window");
+    assert(await page.locator(".toolbar-content :is(nav, form, select, button, input)").evaluateAll(nodes => nodes.every(node => getComputedStyle(node).getPropertyValue("--wails-draggable").trim() === "no-drag")), "toolbar interactions must be excluded from native drag regions");
+    assert.equal(await page.getByRole("textbox", { name: "玩家完整 ID" }).evaluate(input => getComputedStyle(input).userSelect), "text");
+    await page.getByRole("button", { name: "最小化窗口", exact: true }).click();
+    // Native state events can precede the request reply. Reproduce that order
+    // explicitly: a changed caption does not mean keyboard actions are ready.
+    const emitWindowEvent = desktopWindow.emit.bind(desktopWindow);
+    let releaseMaximise;
+    const maximiseReply = new Promise(resolve => { releaseMaximise = resolve; });
+    desktopWindow.emit = async (name, sender) => {
+      await emitWindowEvent(name, sender);
+      if (name === "WindowMaximise") {
+        desktopWindow.emit = emitWindowEvent;
+        await maximiseReply;
+      }
+    };
+    await page.getByRole("button", { name: "最大化窗口", exact: true }).click();
+    await page.getByRole("button", { name: "还原窗口", exact: true }).waitFor();
+    try {
+      assert.equal(await page.locator('.window-controls').getAttribute('aria-busy'), 'true');
+      await page.getByRole("button", { name: "还原窗口", exact: true }).press("Enter");
+      assert.equal(desktopWindow.calls.filter(m => m === "ToggleMaximise").length, 1,
+        "keyboard input during the pending native request must not start another action");
+    } finally { releaseMaximise(); }
+    await page.locator('.window-controls[aria-busy="false"]').waitFor();
+    await page
+      .getByRole("button", { name: "还原窗口", exact: true })
+      .press("Enter");
+    await page
+      .getByRole("button", { name: "最大化窗口", exact: true })
+      .waitFor();
+    assert(
+      await page
+        .getByRole("button", { name: "最大化窗口", exact: true })
+        .evaluate((el) => el === document.activeElement),
+      "keyboard window control must preserve focus",
+    );
+    await page.locator('.window-controls[aria-busy="false"]').waitFor();
+    await page.locator(".window-brand").dblclick();
+    await page.getByRole("button", { name: "还原窗口", exact: true }).waitFor();
+    await page.getByRole("button", { name: "还原窗口", exact: true }).click();
+    await page
+      .getByRole("button", { name: "最大化窗口", exact: true })
+      .waitFor();
+    await page
+      .getByRole("button", { name: "关闭窗口并收起到托盘", exact: true })
+      .click();
+    assert(desktopWindow.calls.includes("Minimise"));
+    assert(
+      desktopWindow.calls.includes("Close"),
+      "custom close must use the native closing hook",
+    );
+    assert.equal(
+      desktopWindow.calls.filter((m) => m === "ToggleMaximise").length,
+      4,
+      "caption double click and keyboard controls must toggle once",
+    );
+    await desktopWindow.emit("WindowMaximise", "overlay");
+    assert.equal(
+      await page
+        .getByRole("button", { name: "最大化窗口", exact: true })
+        .count(),
+      1,
+    );
+    desktopWindow.maximised = true;
+    await desktopWindow.emit("WindowMaximise");
+    await page.getByRole("button", { name: "还原窗口", exact: true }).waitFor();
+    desktopWindow.maximised = false;
+    await desktopWindow.emit("WindowUnMaximise");
+    await page
+      .getByRole("button", { name: "最大化窗口", exact: true })
+      .waitFor();
+    await desktopWindow.emit("WindowLostFocus");
+    assert(await page.locator(".desktop-titlebar.window-inactive").count());
+    await desktopWindow.emit("WindowFocus");
+    await page.waitForFunction(
+      () =>
+        !document
+          .querySelector(".desktop-titlebar")
+          .classList.contains("window-inactive"),
+    );
+    desktopWindow.failNext = "ToggleMaximise";
+    await page.getByRole("button", { name: "最大化窗口", exact: true }).click();
+    await page
+      .getByRole("status")
+      .filter({ hasText: "窗口操作未完成" })
+      .waitFor();
+    await page.getByRole("button", { name: "最大化窗口", exact: true }).click();
+    await page.getByRole("button", { name: "还原窗口", exact: true }).waitFor();
+    await page.getByRole("button", { name: "还原窗口", exact: true }).click();
+    assert.equal(
+      calls.length,
+      chromeServiceCalls,
+      "window controls must not trigger game or app service requests",
+    );
+    assert.equal(await page.locator(".window-control-error").count(), 0);
+    assert.deepEqual(
+      await page.evaluate(() => [
+        getComputedStyle(document.querySelector(".desktop-titlebar"))
+          .getPropertyValue("--wails-draggable")
+          .trim(),
+        getComputedStyle(document.querySelector(".window-controls button"))
+          .getPropertyValue("--wails-draggable")
+          .trim(),
+      ]),
+      ["drag", "no-drag"],
+    );
+    if (process.env.UI_SCREENSHOT_PREFIX)
+      await page.screenshot({
+        path: process.env.UI_SCREENSHOT_PREFIX + "-window.png",
+      });
     async function search(id) {
       await page.getByLabel("玩家完整 ID", { exact: true }).fill(id);
       await page.getByRole("button", { name: "查询战绩", exact: true }).click();
@@ -337,19 +560,25 @@ async function main() {
       exact: true,
     });
     await page.evaluate(() => {
+      let initialHeight = 0;
       const observer = new MutationObserver(() => {
         const el = document.querySelector(".notice-leave-active");
         if (!el) return;
+        if (!initialHeight) initialHeight = el.getBoundingClientRect().height;
+        if (!el.classList.contains('notice-leave-to')) return;
+        // Sample the real browser transition at a fixed point. A wall timer can
+        // run after Vue removes the element when the test host is busy.
+        const animations = el.getAnimations();
+        if (!animations.length) return;
         observer.disconnect();
-        const initialHeight = el.getBoundingClientRect().height;
-        setTimeout(() => {
-          window.__noticeExit = {
-            duration: getComputedStyle(el).transitionDuration,
-            opacity: Number(getComputedStyle(el).opacity),
-            height: el.getBoundingClientRect().height,
-            initialHeight,
-          };
-        }, 90);
+        for (const animation of animations) { animation.pause(); animation.currentTime = 90; }
+        window.__noticeExit = {
+          duration: getComputedStyle(el).transitionDuration,
+          opacity: Number(getComputedStyle(el).opacity),
+          height: el.getBoundingClientRect().height,
+          initialHeight,
+        };
+        for (const animation of animations) animation.play();
       });
       observer.observe(document.body, {
         subtree: true,
@@ -371,7 +600,7 @@ async function main() {
         noticeExit.opacity > 0 &&
         noticeExit.opacity < 1 &&
         noticeExit.height < noticeExit.initialHeight,
-      "notice did not fade/collapse progressively",
+      `notice did not fade/collapse progressively: ${JSON.stringify(noticeExit)}`,
     );
     await page.emulateMedia({ reducedMotion: "reduce" });
     await search("Alpha#");
@@ -404,7 +633,56 @@ async function main() {
       await page.getByLabel("玩家完整 ID", { exact: true }).inputValue(),
       "Alpha#TEST",
     );
-    assert.equal(await page.locator(".match-card").count(), 20);
+    assert.equal(await page.locator(".players-workspace .match-card").count(), 20);
+    const beforeDodge = snapshot;
+    snapshot = {
+      ...snapshot,
+      generation: (snapshot.generation ?? 0) + 1,
+      stage: "party",
+      phase: "Lobby",
+      updatedAt: new Date().toISOString(),
+      participants: [
+        {
+          ...player("Alpha#TEST", "Alpha#TEST"),
+          displayName: "玩家资料加载中",
+          team: "ally",
+        },
+      ],
+    };
+    await page.evaluate(
+      (s) =>
+        window._wails.dispatchWailsEvent({
+          name: "leaguepingo:snapshot",
+          data: s,
+        }),
+      snapshot,
+    );
+    await page.waitForFunction(() =>
+      document
+        .querySelector(".toolbar-status")
+        ?.textContent.includes("组队大厅"),
+    );
+    await page.getByRole("tab", { name: "Alpha#TEST", exact: true }).waitFor();
+    assert.equal(
+      await page
+        .getByRole("heading", { name: "Alpha#TEST", exact: true })
+        .count(),
+      1,
+      "lobby placeholder overwrote a verified queried player's name",
+    );
+    snapshot = {
+      ...beforeDodge,
+      generation: snapshot.generation + 1,
+      updatedAt: new Date().toISOString(),
+    };
+    await page.evaluate(
+      (s) =>
+        window._wails.dispatchWailsEvent({
+          name: "leaguepingo:snapshot",
+          data: s,
+        }),
+      snapshot,
+    );
     await search("Alpha#");
     await invalidNotice.waitFor();
     assert(
@@ -414,7 +692,7 @@ async function main() {
     );
     await invalidNotice.waitFor({ state: "hidden", timeout: 3000 });
     assert.equal(
-      await page.locator(".match-card").count(),
+      await page.locator(".players-workspace .match-card").count(),
       20,
       "dismissal cleared the existing history",
     );
@@ -426,7 +704,7 @@ async function main() {
       assert(queueOptions.includes(label), `missing queue: ${label}`);
     assert.equal(
       await page
-        .locator(".match-main")
+        .locator(".players-workspace .match-main")
         .first()
         .locator(".match-items .game-icon")
         .count(),
@@ -435,9 +713,9 @@ async function main() {
     );
     assert.equal(
       await page
-        .locator(".match-main")
+        .locator(".players-workspace .match-main")
         .first()
-        .locator(".match-spells .game-icon")
+        .locator(".match-systems .game-icon")
         .count(),
       2,
       "spells must be visible without expanding",
@@ -447,7 +725,7 @@ async function main() {
       "rendering rich rows must not fetch full matches",
     );
     await page.setViewportSize({ width: 1280, height: 800 });
-    const standardRows = await page.locator(".match-card").evaluateAll(
+    const standardRows = await page.locator(".players-workspace .match-card").evaluateAll(
       (rows) =>
         rows.filter((row) => {
           const b = row.getBoundingClientRect(),
@@ -455,28 +733,25 @@ async function main() {
           return b.top >= viewport.top && b.bottom <= viewport.bottom;
         }).length,
     );
-    assert(
-      standardRows >= 5,
-      `1280x800 must show five complete matches, got ${standardRows}`,
-    );
     if (process.env.UI_SCREENSHOT_PREFIX)
       await page.screenshot({
         path: process.env.UI_SCREENSHOT_PREFIX + "-players.png",
       });
-    await page.getByRole("button", { name: "展开导航", exact: true }).click();
-    await page.getByRole("button", { name: "收起导航", exact: true }).click();
+    assert(
+      standardRows >= 5,
+      `1280x800 must show five complete matches, got ${standardRows}`,
+    );
     await page.setViewportSize({ width: 1100, height: 760 });
-    await page
-      .getByRole("button", { name: "更新玩家资料", exact: true })
-      .click();
-    await page
-      .getByText("生涯不公开（客户端明确返回）", { exact: false })
-      .waitFor();
+    await page.getByRole("button", { name: "刷新数据", exact: true }).click();
+    await page.getByText("生涯不公开", { exact: false }).waitFor();
     await page.waitForFunction(() => {
       const img = document.querySelector(".profile-avatar img");
       return img?.complete && img.naturalWidth > 0;
     });
-    const visibleRows = await page.locator(".match-card").evaluateAll(
+    const rankedCards = page.locator(".players-workspace .rank-panel");
+    assert((await rankedCards.nth(0).innerText()).includes("36 胜 / 38 负"), "solo rank card dropped the ranked-service losses");
+    assert((await rankedCards.nth(1).innerText()).includes("20 胜 / 30 负"), "flex rank card dropped the ranked-service losses");
+    const visibleRows = await page.locator(".players-workspace .match-card").evaluateAll(
       (rows) =>
         rows.filter((row) => {
           const b = row.getBoundingClientRect();
@@ -495,7 +770,9 @@ async function main() {
     await page.waitForFunction(
       () => !document.querySelector('[aria-label="战绩模式筛选"]').disabled,
     );
-    assert.equal(await page.locator(".match-card").count(), 10);
+    assert.equal(await page.locator(".players-workspace .match-card").count(), 10);
+    assert((await rankedCards.nth(0).innerText()).includes("36 胜 / 38 负"), "filtered history replaced ranked counters");
+    assert((await rankedCards.nth(1).innerText()).includes("20 胜 / 30 负"), "solo history filter changed the flex rank record");
     await page.locator(".history-notice summary").click();
     assert(
       (await page.locator(".history-notice").textContent()).includes(
@@ -503,56 +780,24 @@ async function main() {
       ),
       "notice must use the filtered denominator",
     );
-    await page.locator(".match-main").first().click();
+    await page.locator(".players-workspace .match-main").first().click();
     assert.equal(await page.locator(".match-expanded").count(), 1);
-    await page
-      .getByLabel("对局上下文")
-      .getByText("召唤师峡谷", { exact: true })
-      .waitFor();
-    await page
-      .getByLabel("对局上下文")
-      .getByText("辅助", { exact: true })
-      .waitFor();
-    await page
-      .getByLabel("对局上下文")
-      .getByText("提前结束", { exact: true })
-      .waitFor();
-    await page
-      .getByLabel("本玩家符文")
-      .getByText("强攻", { exact: true })
-      .waitFor();
-    await page
-      .getByLabel("本玩家符文")
-      .getByText("符文 #999999", { exact: true })
-      .waitFor();
-    await page
-      .getByLabel("本玩家符文")
-      .getByText("精密 / 主宰", { exact: true })
-      .waitFor();
-    await page
-      .locator(".match-expanded")
-      .getByText("金币 12345", { exact: true })
-      .waitFor();
-    assert(
-      !calls.includes("MatchDetail"),
-      "expanding a match must not fetch full detail automatically",
-    );
-    await page
-      .getByRole("button", { name: "读取双方详情", exact: true })
-      .click();
     await page.waitForFunction(
       () =>
         document.querySelectorAll(".full-match-detail tbody tr").length === 10,
     );
+    assert.equal(calls.filter(name => name === "MatchDetail").length, 1, "one expanded match must load one detail");
     assert.equal(await page.locator(".full-match-detail tr.target").count(), 1);
     assert.equal(
       await page.locator(".full-match-detail tbody .detail-loadout").count(),
-      20,
-      "both teams must expose received equipment and spells",
+      10,
+      "both teams must expose received equipment",
     );
+    assert.equal(await page.locator('.full-match-detail tbody .scoreboard-systems .game-icon').count(),20,'both teams must expose both received summoner spells');
+    assert.equal(await page.locator('.full-match-detail tbody .detail-loadout .game-icon').count(),70,'both teams must retain all seven equipment slots');
     assert.equal(
       await page
-        .locator(".match-main")
+        .locator(".players-workspace .match-main")
         .first()
         .locator(".match-items .game-icon")
         .count(),
@@ -571,17 +816,18 @@ async function main() {
       .getByRole("heading", { name: "Beta#TEST", exact: true })
       .waitFor();
     await page.getByRole("tab", { name: "Alpha#TEST", exact: true }).click();
+    refreshFailures = true;
     const identityCalls = calls.filter(
       (c) => c === "Lookup" || c === "RefreshLookup",
     ).length;
-    await page.getByRole("button", { name: "刷新战绩", exact: true }).click();
+    await page.getByRole("button", { name: "刷新数据", exact: true }).click();
     assert.equal(
       await page
         .locator(".global-search button")
         .textContent()
         .then((t) => t.trim()),
-      "查询战绩",
-      "refresh must not animate top-level search",
+      "请稍候…",
+      "refresh should explain why the shared query action is disabled",
     );
     await page.getByRole("tab", { name: "Beta#TEST", exact: true }).click();
     for (let i = 0; !releasePlayerAction && i < 500; i++)
@@ -599,19 +845,17 @@ async function main() {
     );
     assert(
       !(await page.locator(".players-workspace").textContent()).includes(
-        "Alpha history failed",
+        messages.RequestTimeout,
       ),
       "A history failure leaked to B",
     );
     await page.getByRole("tab", { name: "Alpha#TEST", exact: true }).click();
     await page
       .locator(".player-error")
-      .filter({ hasText: "Alpha history failed" })
+      .filter({ hasText: messages.RequestTimeout })
       .waitFor();
     await page.getByRole("tab", { name: "Beta#TEST", exact: true }).click();
-    await page
-      .getByRole("button", { name: "更新玩家资料", exact: true })
-      .click();
+    await page.getByRole("button", { name: "刷新数据", exact: true }).click();
     await page.getByRole("tab", { name: "Alpha#TEST", exact: true }).click();
     for (let i = 0; !releasePlayerAction && i < 500; i++)
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -623,14 +867,14 @@ async function main() {
     );
     assert(
       !(await page.locator(".players-workspace").textContent()).includes(
-        "Beta profile failed",
+        messages.DataUnavailable,
       ),
       "B profile failure leaked to A",
     );
     await page.getByRole("tab", { name: "Beta#TEST", exact: true }).click();
     await page
       .locator(".player-error")
-      .filter({ hasText: "Beta profile failed" })
+      .filter({ hasText: messages.DataUnavailable })
       .waitFor();
     await page
       .locator(".player-error")
@@ -641,16 +885,16 @@ async function main() {
     await page.getByLabel("战绩模式筛选").selectOption("all");
     await page.getByRole("button", { name: "下一页", exact: true }).click();
     await page.waitForFunction(
-      () => document.querySelectorAll(".match-card").length === 1,
+      () => document.querySelectorAll(".players-workspace .match-card").length === 1,
     );
     await page.getByRole("button", { name: "上一页", exact: true }).click();
-    assert.equal(await page.locator(".match-card").count(), 20);
+    assert.equal(await page.locator(".players-workspace .match-card").count(), 20);
     assert(
       (await page
-        .locator(".match-card")
+        .locator(".players-workspace .match-card .match-main .match-identity strong")
         .filter({ hasText: "19 / 2 / 8" })
         .count()) === 1,
-      "an overlapping page must not erase already verified fields",
+      "an overlapping page must not erase already verified fields: " + JSON.stringify(await page.locator(".players-workspace .match-card .match-identity strong").allTextContents()),
     );
     assert.equal(
       await page
@@ -660,7 +904,7 @@ async function main() {
     );
     await page.getByLabel("战绩模式筛选").selectOption("420");
     await search("Missing#TEST");
-    await page.getByRole("alert").filter({ hasText: "无法确认" }).waitFor();
+    await page.getByRole("alert").filter({ hasText: messages.PlayerIdentityUnavailable }).waitFor();
     assert.equal(
       await page
         .getByRole("heading", { name: "Alpha#TEST", exact: true })
@@ -670,6 +914,20 @@ async function main() {
     if (process.env.WORKSPACE_SCREENSHOT)
       await page.screenshot({ path: process.env.WORKSPACE_SCREENSHOT });
     await page.setViewportSize({ width: 880, height: 620 });
+    assert(
+      await page.locator(".window-controls").evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        const titlebar = el
+          .closest(".desktop-titlebar")
+          .getBoundingClientRect();
+        return (
+          rect.top === 0 &&
+          rect.right <= innerWidth &&
+          rect.bottom <= titlebar.bottom
+        );
+      }),
+      "window controls must remain at the top edge at minimum size",
+    );
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth > innerWidth,
@@ -684,6 +942,39 @@ async function main() {
         .waitFor();
     }
     assert.equal(await page.getByRole("tab").count(), 8);
+    const navigationCalls = calls.length;
+    async function assertFocusedTab(index) {
+      await page.waitForFunction((i) => {
+        const tabs = document.querySelectorAll('.player-tabs [role="tab"]');
+        const tab = tabs[i];
+        const panel = document.getElementById("player-panel");
+        return (
+          tab?.getAttribute("aria-selected") === "true" &&
+          document.activeElement === tab &&
+          tab.tabIndex === 0 &&
+          panel?.getAttribute("aria-labelledby") === tab.id &&
+          [...tabs].filter((t) => t.tabIndex === 0).length === 1
+        );
+      }, index);
+    }
+    await page.getByRole("tablist", {name:"已查看玩家"}).getByRole("tab", { selected: true }).press("Home");
+    await assertFocusedTab(0);
+    await page.getByRole("tablist", {name:"已查看玩家"}).getByRole("tab", { selected: true }).press("ArrowLeft");
+    await assertFocusedTab(7);
+    await page.getByRole("tablist", {name:"已查看玩家"}).getByRole("tab", { selected: true }).press("ArrowRight");
+    await assertFocusedTab(0);
+    await page.getByRole("tablist", {name:"已查看玩家"}).getByRole("tab", { selected: true }).press("End");
+    await assertFocusedTab(7);
+    const restoredCalls = calls.slice(navigationCalls);
+    assert(restoredCalls.length <= 2 && restoredCalls.every(method => method === "EnsureProfile"),
+      "reactivation may only repair missing profiles once per player, without refetching history: " + JSON.stringify(restoredCalls));
+    await page.getByRole("tablist", {name:"已查看玩家"}).getByRole("tab", { selected: true }).press("Delete");
+    assert.equal(await page.getByRole("tab").count(), 7);
+    await assertFocusedTab(6);
+    await search("Extra5#TEST");
+    await page
+      .getByRole("heading", { name: "Extra5#TEST", exact: true })
+      .waitFor();
     await page.getByRole("tab", { name: "Alpha#TEST", exact: true }).click();
     snapshot = {
       ...snapshot,
@@ -701,329 +992,102 @@ async function main() {
       });
     }, snapshot);
     assert(
-      (await page.locator(".sidebar-bottom").textContent()).includes("对局中"),
+      (await page.locator(".toolbar-status").textContent()).includes("对局中"),
       "old snapshots must not overwrite new game state",
     );
-    await page
-      .getByRole("navigation", { name: "工作区" })
-      .getByRole("button", { name: /当前对局/ })
-      .click();
-    await page
-      .getByRole("button", { name: "刷新对局名单", exact: true })
-      .click();
-    if (process.env.UI_SCREENSHOT_PREFIX)
-      await page.screenshot({
-        path: process.env.UI_SCREENSHOT_PREFIX + "-match.png",
-      });
-    await page.locator(".player-row").nth(5).click();
-    await page
-      .getByRole("button", { name: "手动查询此玩家", exact: true })
-      .click();
-    await page
-      .locator(".player-drawer")
-      .getByRole("heading", { name: "测试玩家5#TEST" })
-      .waitFor();
-    assert.equal(
-      await page.locator(".player-drawer .match-card").count(),
-      20,
-      "successful selected-player result must survive roster replacement",
-    );
-    snapshot = {
-      ...snapshot,
-      generation: 11,
-      updatedAt: new Date().toISOString(),
-      participants: [
-        {
-          ...player("测试玩家5#TEST", "test-5"),
-          team: "enemy",
-          history: history.slice(0, 1),
-          historyMeta: { fetchedAt: new Date(Date.now() + 1000).toISOString() },
-        },
-        { ...player("测试玩家6#TEST", "test-6"), team: "enemy" },
-      ],
-    };
-    await page.evaluate(
-      (s) =>
-        window._wails.dispatchWailsEvent({
-          name: "leaguepingo:snapshot",
-          data: s,
-        }),
-      snapshot,
-    );
-    await page.waitForFunction(
-      () =>
-        document.querySelectorAll(".player-drawer .match-card").length === 1,
-    );
-    await page
-      .locator(".player-drawer")
-      .getByRole("button", { name: "刷新战绩", exact: true })
-      .click();
-    await page.waitForFunction(
-      () =>
-        document.querySelector(".player-drawer .history-actions button")
-          ?.disabled,
-    );
-    await page.locator(".player-row").nth(1).click();
-    for (let i = 0; !releaseRefresh && i < 500; i++)
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    assert(releaseRefresh, "refresh request did not reach the bridge");
-    releaseRefresh();
-    await page.waitForFunction(
-      () =>
-        !document.querySelector(".player-drawer .history-actions button")
-          ?.disabled,
-    );
-    assert(
-      !(await page.locator(".player-drawer").textContent()).includes(
-        "A query failed",
-      ),
-      "A failure must not appear on B",
-    );
-    await page
-      .locator(".player-drawer")
-      .getByRole("button", { name: "更新玩家资料", exact: true })
-      .click();
-    await page
-      .locator(".player-drawer")
-      .getByText("生涯不公开（客户端明确返回）", { exact: false })
-      .waitFor();
-    snapshot = {
-      ...snapshot,
-      updatedAt: new Date(Date.now() + 1000).toISOString(),
-      participants: snapshot.participants.map((p) => ({
-        ...p,
-        privacyState: "public",
-        profile: {
-          updatedAt: "2026-01-01T00:00:00Z",
-          privacyState: "public",
-          rankState: "unavailable",
-          ranks: [],
-        },
-      })),
-    };
-    await page.evaluate(
-      (s) =>
-        window._wails.dispatchWailsEvent({
-          name: "leaguepingo:snapshot",
-          data: s,
-        }),
-      snapshot,
-    );
-    assert(
-      (await page.locator(".player-drawer").textContent()).includes(
-        "生涯不公开（客户端明确返回）",
-      ),
-      "older profile with equal history timestamp overwrote explicit update",
-    );
-    await page
-      .getByRole("navigation", { name: "工作区" })
-      .getByRole("button", { name: /玩家战绩/ })
-      .click();
-    assert.equal(
-      await page.locator(".players-workspace .player-profile h1").textContent(),
-      (await page.getByRole("tab", { selected: true }).textContent()).trim(),
-      "background results must keep a valid active tab after eviction",
-    );
-    assert(calls.includes("LookupPlayer") && calls.includes("RefreshRoster"));
+    // Live roster interaction moved to the phase-aware auxiliary window;
+    // companion-browser covers those transitions and frozen review isolation.
     await page.getByRole("button", { name: "设置与诊断", exact: true }).click();
     await page.getByRole("dialog", { name: "设置与诊断" }).waitFor();
+    assert.deepEqual(
+      await page
+        .locator(".window-controls button")
+        .evaluateAll((buttons) => buttons.map((button) => button.tabIndex)),
+      [-1, -1, -1],
+    );
+    await page.getByRole("button", { name: "最小化窗口", exact: true }).click();
+    assert(
+      await page
+        .getByRole("dialog", { name: "设置与诊断" })
+        .evaluate((el) => el === document.activeElement),
+      "caption controls must remain available without stealing modal focus",
+    );
+    assert.equal(await page.locator(".app-main").getAttribute("inert"), "");
+    assert.equal(await page.locator(".toolbar-content").getAttribute("inert"), "", "modal background includes toolbar interactions but excludes window controls");
+    await page.getByRole("dialog", { name: "设置与诊断" }).press("Shift+Tab");
+    assert.equal(
+      await page
+        .getByRole("dialog", { name: "设置与诊断" })
+        .evaluate((el) => el.contains(document.activeElement)),
+      true,
+    );
+    await page.keyboard.press("Tab");
+    assert.equal(
+      await page
+        .getByRole("button", { name: "关闭设置" })
+        .evaluate((el) => el === document.activeElement),
+      true,
+    );
+    await page.getByRole("tab", { name: "诊断与关于" }).click();
     await page.getByText(/0.2.0-dev · synthetic/).waitFor();
+    await page.getByRole("tab", { name: "游戏辅助" }).click();
+    await page.getByText('只监听已配置的按键，不记录其他输入。不可用时，可使用主窗口或托盘的“显示／收起游戏助手”。', { exact: true }).waitFor();
     await page
       .getByLabel("快览快捷键", { exact: true })
       .selectOption("Ctrl+Shift+X");
-    await page.getByRole("button", { name: "保存快捷键" }).click();
+    await page.getByRole("button", { name: "保存游戏辅助设置" }).click();
     await page.getByRole("alert").filter({ hasText: "原设置保留" }).waitFor();
     assert.equal(info.shortcut, "Ctrl+Shift+P");
     await page
       .getByLabel("快览快捷键", { exact: true })
       .selectOption("Ctrl+Shift+L");
-    await page.getByRole("button", { name: "保存快捷键" }).click();
+    await page.getByRole("button", { name: "保存游戏辅助设置" }).click();
     await page
-      .getByText("快捷键已保存；窗口位置和置顶状态也会记住。")
+      .getByText("游戏辅助设置已保存。")
       .waitFor();
+    await page.getByLabel("启用局内按住快览").uncheck();
+    await page.getByLabel("局内按住键").selectOption("F9");
+    await page.getByRole("button", { name: "保存游戏辅助设置" }).click();
+    await page
+      .getByRole("alert")
+      .filter({ hasText: messages.SettingsWriteFailed })
+      .waitFor();
+    assert.notEqual(info.holdKey, "F9");
+    rejectHold = false;
+    await page.getByRole("button", { name: "保存游戏辅助设置" }).click();
+    await page.getByText("游戏辅助设置已保存。").waitFor();
+    assert.equal(info.holdKey, "F9");
+    assert.equal(info.holdEnabled, false);
+    await page.getByRole("tab", { name: "诊断与关于" }).click();
     await page.getByRole("button", { name: "导出脱敏诊断" }).click();
     await page.getByText(/已保存本地诊断/).waitFor();
     await page.getByRole("button", { name: "关闭设置" }).click();
-    const avatarCalls = calls.filter((c) =>
-      /Lookup|History|Profile/.test(c),
-    ).length;
-    const avatarData =
-      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP1sAAAAASUVORK5CYII=";
-    snapshot = {
-      ...snapshot,
-      generation: 100,
-      stage: "preparing",
-      phase: "ChampSelect",
-      knownCount: 3,
-      readyCount: 3,
-      participants: [
-        {
-          ...player("未选英雄#TEST", "avatar-ready"),
-          team: "ally",
-          championState: "unselected",
-          profile: { profileIconData: avatarData },
-        },
-        {
-          ...player("未读到英雄#TEST", "avatar-missing"),
-          team: "ally",
-          championState: "unavailable",
-        },
-        {
-          ...player("已选英雄#TEST", "avatar-champion"),
-          team: "enemy",
-          championId: 23,
-          championState: "selected",
-          profile: { profileIconData: avatarData },
-        },
-      ],
-    };
-    async function publishSnapshot() {
-      snapshot = {
-        ...snapshot,
-        generation: snapshot.generation + 1,
-        updatedAt: new Date().toISOString(),
-      };
-      await page.evaluate(
-        (s) =>
-          window._wails.dispatchWailsEvent({
-            name: "leaguepingo:snapshot",
-            data: s,
-          }),
-        snapshot,
-      );
-    }
-    await publishSnapshot();
-    await page
-      .getByRole("navigation", { name: "工作区" })
-      .getByRole("button", { name: /当前对局/ })
-      .click();
+    assert.deepEqual(
+      await page
+        .locator(".window-controls button")
+        .evaluateAll((buttons) => buttons.map((button) => button.tabIndex)),
+      [0, 0, 0],
+    );
     await page.waitForFunction(
-      () => document.querySelectorAll(".player-row").length === 3,
+      () => document.activeElement?.getAttribute("aria-label") === "设置与诊断",
     );
-    const rosterRows = page.locator(".player-row");
-    await page.waitForFunction(() => {
-      const img = document.querySelector(".player-row .participant-avatar img");
-      return img?.complete && img.naturalWidth > 0;
+    await page.getByRole("button", { name: "设置与诊断", exact: true }).click();
+    await page.getByRole("dialog", { name: "设置与诊断" }).press("Escape");
+    await page.waitForFunction(
+      () =>
+        !document.querySelector('[role="dialog"]') &&
+        document.activeElement?.getAttribute("aria-label") === "设置与诊断",
+    );
+    // The manual entry must remain usable after disabling the physical hook.
+    const toggleCalls = calls.filter(method => method === 'ToggleOverlay').length;
+    const toggled = page.waitForResponse(response => {
+      const request = response.request();
+      if (!request.url().endsWith('/wails/runtime') || request.method() !== 'POST') return false;
+      return methods[request.postDataJSON()?.args?.methodID] === 'ToggleOverlay';
     });
-    assert.equal(
-      await rosterRows.nth(0).locator(".participant-avatar img").count(),
-      1,
-    );
-    assert((await rosterRows.nth(0).textContent()).includes("暂未选择英雄"));
-    assert.equal(
-      await rosterRows.nth(1).locator(".participant-avatar .app-icon").count(),
-      1,
-    );
-    assert(
-      (await rosterRows.nth(1).textContent()).includes("英雄信息暂不可用"),
-    );
-    assert.equal(
-      await rosterRows.nth(2).locator(".participant-avatar .game-icon").count(),
-      1,
-    );
-    for (const hero of [24, 25, 0]) {
-      snapshot.participants[0] = {
-        ...snapshot.participants[0],
-        championId: hero,
-        championState: hero ? "selected" : "unselected",
-      };
-      await publishSnapshot();
-      if (hero)
-        await rosterRows
-          .nth(0)
-          .locator(".participant-avatar .game-icon")
-          .waitFor();
-      else await rosterRows.nth(0).locator(".participant-avatar img").waitFor();
-    }
-    await rosterRows
-      .nth(0)
-      .locator(".participant-avatar img")
-      .dispatchEvent("error");
-    await rosterRows.nth(0).locator(".participant-avatar .app-icon").waitFor();
-    snapshot.participants[1] = {
-      ...snapshot.participants[1],
-      championId: 24,
-      championState: "intent",
-    };
-    await publishSnapshot();
-    await rosterRows.nth(1).getByText("预选英雄", { exact: true }).waitFor();
-    assert.equal(
-      await rosterRows.nth(0).locator(".participant-avatar img").count(),
-      0,
-      "unchanged failed image retried on unrelated snapshot",
-    );
-    assert.equal(
-      calls.filter((c) => /Lookup|History|Profile/.test(c)).length,
-      avatarCalls,
-      "avatar changes requested player data",
-    );
-    assert(
-      !(await page.locator(".player-row .participant-avatar").allTextContents())
-        .join("")
-        .includes("?"),
-    );
-    await page
-      .getByRole("button", { name: "关闭玩家详情", exact: true })
-      .click();
-    const historyBeforeOpening = calls.filter((c) =>
-      /Lookup|History/.test(c),
-    ).length;
-    const ensureBeforeOpening = calls.filter(
-      (c) => c === "EnsureProfile",
-    ).length;
-    delayEnsure = true;
-    await rosterRows.nth(0).click();
-    for (let i = 0; !releaseEnsure && i < 200; i++)
-      await page.waitForTimeout(10);
-    assert(
-      releaseEnsure,
-      "opening roster did not request missing basic profile",
-    );
-    await rosterRows.nth(0).click();
-    await rosterRows.nth(1).click();
-    delayEnsure = false;
-    releaseEnsure();
-    await page
-      .locator(".player-drawer")
-      .getByRole("heading", { name: "未读到英雄#TEST", exact: true })
-      .waitFor();
-    await page.waitForFunction(() => {
-      const img = document.querySelector(".player-drawer .profile-avatar img");
-      return img?.complete && img.naturalWidth > 0;
-    });
-    assert.equal(
-      calls.filter((c) => c === "EnsureProfile").length - ensureBeforeOpening,
-      2,
-      "same-player repeat not coalesced or latest opening lost",
-    );
-    assert.equal(
-      calls.filter((c) => /Lookup|History/.test(c)).length,
-      historyBeforeOpening,
-      "opening profile reloaded history or identity",
-    );
-    await rosterRows.nth(1).click();
-    await page
-      .getByRole("button", { name: "在战绩页打开 ↗", exact: true })
-      .click();
-    await page
-      .getByRole("heading", { name: "未读到英雄#TEST", exact: true })
-      .waitFor();
-    assert.equal(
-      calls.filter((c) => c === "EnsureProfile").length - ensureBeforeOpening,
-      2,
-      "opening cached profile repeated request",
-    );
-    await page
-      .getByRole("navigation", { name: "工作区" })
-      .getByRole("button", { name: /当前对局/ })
-      .click();
-    await page
-      .getByRole("button", { name: "关闭玩家详情", exact: true })
-      .click();
-    if (process.env.UI_SCREENSHOT_PREFIX)
-      await page.screenshot({
-        path: process.env.UI_SCREENSHOT_PREFIX + "-selection.png",
-      });
+    await page.getByRole('button', { name: '显示／收起游戏助手', exact: true }).click();
+    await toggled;
+    assert.equal(calls.filter(method => method === 'ToggleOverlay').length, toggleCalls + 1);
     snapshot = {
       ...snapshot,
       knownCount: 10,
@@ -1037,8 +1101,17 @@ async function main() {
       })),
     };
     await page.goto("http://127.0.0.1:43199/?view=overlay");
-    await page.setViewportSize({ width: 540, height: 660 });
+    assert.equal(
+      await page.locator(".desktop-titlebar").count(),
+      0,
+      "overlay keeps its own compact title bar",
+    );
+    await page.setViewportSize({ width: 1100, height: 640 });
     await page.getByRole("button", { name: "取消置顶", exact: true }).waitFor();
+    await page.locator(".overlay-head img.brand-mark").evaluate(async img => {
+      await img.decode();
+      if (!img.currentSrc.includes("/brand/icon-") || getComputedStyle(img).clipPath !== "none") throw new Error("Overlay brand icon is missing or cropped");
+    });
     assert.equal(
       await page
         .locator(".overlay-head")
@@ -1062,7 +1135,7 @@ async function main() {
       0,
     );
     const bounds = await page.locator(".overlay-footer").boundingBox();
-    assert(bounds.y + bounds.height <= 660);
+    assert(bounds.y + bounds.height <= 640);
     const visiblePlayers = await page.locator(".overlay-player").evaluateAll(
       (rows) =>
         rows.filter((row) => {
@@ -1078,7 +1151,7 @@ async function main() {
     assert.equal(
       visiblePlayers,
       10,
-      "normal ten-player quick view must fit without scrolling at 540x660",
+      "normal ten-player quick view must fit without scrolling at 1100x640",
     );
     if (process.env.OVERLAY_SCREENSHOT)
       await page.screenshot({ path: process.env.OVERLAY_SCREENSHOT });
@@ -1100,7 +1173,9 @@ async function main() {
       snapshot,
     );
     await page.waitForFunction(
-      () => document.querySelectorAll(".overlay-data").length === 10,
+      () =>
+        document.querySelectorAll(".overlay-player .overview-metrics")
+          .length === 10,
     );
     const allReady = await page.locator(".overlay-player").evaluateAll((rows) =>
       rows.every((row) => {
@@ -1109,34 +1184,35 @@ async function main() {
         return r.top >= v.top && r.bottom <= v.bottom;
       }),
     );
-    assert(allReady, "all ten ready players must fit at 540x660");
+    assert(allReady, "all ten ready players must fit at 1100x640");
     assert.equal(
       await page
-        .locator(".overlay-metrics small")
-        .filter({ hasText: /^胜率$/ })
+        .locator(".overlay-player .scout-rings")
         .count(),
       10,
     );
     assert.equal(
       await page
-        .locator(".overlay-metrics small")
-        .filter({ hasText: /^KDA$/ })
+        .locator(".overlay-player .scout-scope")
         .count(),
       10,
     );
-    assert.equal(await page.locator(".overlay-count").count(), 10);
+    assert.equal(
+      await page.locator(".overlay-player .sample-size").count(),
+      10,
+    );
     const nonOverlapping = await page
-      .locator(".overlay-data")
+      .locator(".overlay-player .card-details")
       .evaluateAll((rows) =>
         rows.every((row) => {
           const metrics = row
-            .querySelector(".overlay-metrics")
+            .querySelector(".overview-metrics")
             .getBoundingClientRect();
           const form = row
-            .querySelector(".recent-form")
+            .querySelector(".recent-block")
             .getBoundingClientRect();
           return (
-            metrics.right + 3 <= form.left &&
+            metrics.bottom <= form.top &&
             form.right <= row.getBoundingClientRect().right + 1
           );
         }),
@@ -1150,23 +1226,28 @@ async function main() {
         path: process.env.UI_SCREENSHOT_PREFIX + "-overlay.png",
       });
     await page.setViewportSize({ width: 400, height: 360 });
+    assert(await page.locator('.overlay-player').evaluateAll(rows=>rows.every(row=>row.getBoundingClientRect().width>=160)), 'minimum overlay must retain two readable columns, not halve each team column again');
     const compactOverlay = await page
       .locator(".overlay-content")
       .evaluate((el) => ({
         width: el.clientWidth,
         scroll: el.scrollWidth,
-        rowsFit: [...el.querySelectorAll(".overlay-data")].every((row) => {
+        rowsFit: [
+          ...el.querySelectorAll(".overlay-player .card-details"),
+        ].every((row) => {
           const box = row.getBoundingClientRect();
           const metrics = row
-            .querySelector(".overlay-metrics")
+            .querySelector(".overview-metrics")
             .getBoundingClientRect();
           const form = row
-            .querySelector(".recent-form")
+            .querySelector(".recent-block")
             .getBoundingClientRect();
           return (
             metrics.right <= box.right + 1 &&
             form.right <= box.right + 1 &&
-            (metrics.right + 3 <= form.left || metrics.bottom <= form.top)
+            (form.width === 0 ||
+              metrics.right + 3 <= form.left ||
+              metrics.bottom <= form.top)
           );
         }),
       }));
@@ -1174,6 +1255,47 @@ async function main() {
       compactOverlay.scroll <= compactOverlay.width + 1 &&
         compactOverlay.rowsFit,
       "minimum 400x360 quick view may scroll vertically but must not clip or overlap metrics",
+    );
+    const readsBeforeHold = calls.filter((c) =>
+      /History|Lookup|Profile|RefreshRoster|RefreshData/.test(c),
+    ).length;
+    state = {
+      ...state,
+      mode: "hold",
+      holdKey: "Backquote",
+      revision: state.revision + 1,
+    };
+    await page.evaluate(
+      (s) =>
+        window._wails.dispatchWailsEvent({
+          name: "leaguepingo:overlay",
+          data: s,
+        }),
+      state,
+    );
+    await page.getByText("松开 ~ 隐藏 · 鼠标操作传给游戏").waitFor();
+    assert.equal(await page.locator(".overlay-controls").count(), 0);
+    assert.equal(
+      await page
+        .locator(".overlay-shell")
+        .evaluate((el) => getComputedStyle(el).pointerEvents),
+      "none",
+    );
+    state = { ...state, mode: "persistent", revision: state.revision + 1 };
+    await page.evaluate(
+      (s) =>
+        window._wails.dispatchWailsEvent({
+          name: "leaguepingo:overlay",
+          data: s,
+        }),
+      state,
+    );
+    assert.equal(
+      calls.filter((c) =>
+        /History|Lookup|Profile|RefreshRoster|RefreshData/.test(c),
+      ).length,
+      readsBeforeHold,
+      "showing overlay triggered data reads",
     );
     await page.getByRole("button", { name: "关闭对局快览" }).click();
     await page.waitForFunction(
@@ -1189,7 +1311,7 @@ async function main() {
       "game icons must not use remote runtime requests",
     );
     console.log(
-      "PASS: 20-match rendering/density, filtering/tab state, failure retention, roster transition, local game icons/details, settings/shortcut conflict/diagnostic export, minimum layout and overlay controls (mock bridge).",
+      "PASS: 20-match rendering/density, filtering/tab state, failure retention, local game icons/details, settings/shortcut conflict/diagnostic export, minimum layout and overlay controls (mock bridge).",
     );
   } finally {
     await browser.close();

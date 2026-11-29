@@ -17,70 +17,21 @@ import (
 	"strconv"
 	"syscall"
 	"time"
-	"unsafe"
 
-	"golang.org/x/sys/windows"
+	"leaguepingo/internal/processstats"
 )
 
 type counters struct {
-	created uint64
-	cpu     float64
-	private uint64
-	working uint64
-}
-type memoryCounters struct {
-	Size                                                                                            uint32
-	PageFaults                                                                                      uint32
-	PeakWorking, Working, PeakPaged, Paged, PeakNonPaged, NonPaged, Pagefile, PeakPagefile, Private uintptr
+	created          uint64
+	cpu              float64
+	private, working uint64
 }
 
-var getMemory = windows.NewLazySystemDLL("psapi.dll").NewProc("GetProcessMemoryInfo")
-
-func filetime(f windows.Filetime) uint64 { return uint64(f.HighDateTime)<<32 | uint64(f.LowDateTime) }
 func readCounters(pid uint32) (counters, error) {
-	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.PROCESS_VM_READ, false, pid)
-	if err != nil {
-		return counters{}, err
-	}
-	defer windows.CloseHandle(h)
-	var created, exited, kernel, user windows.Filetime
-	if err = windows.GetProcessTimes(h, &created, &exited, &kernel, &user); err != nil {
-		return counters{}, err
-	}
-	mem := memoryCounters{}
-	mem.Size = uint32(unsafe.Sizeof(mem))
-	ok, _, err := getMemory.Call(uintptr(h), uintptr(unsafe.Pointer(&mem)), uintptr(mem.Size))
-	if ok == 0 {
-		return counters{}, err
-	}
-	return counters{created: filetime(created), cpu: float64(filetime(kernel)+filetime(user)) / 1e7, private: uint64(mem.Private), working: uint64(mem.Working)}, nil
+	c, err := processstats.Read(pid)
+	return counters{c.Created, c.CPUSeconds, c.PrivateBytes, c.WorkingSetBytes}, err
 }
-func descendants(root uint32) (map[uint32]bool, error) {
-	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
-	if err != nil {
-		return nil, err
-	}
-	defer windows.CloseHandle(snapshot)
-	entry := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
-	parents := map[uint32]uint32{}
-	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
-		parents[entry.ProcessID] = entry.ParentProcessID
-	}
-	if !errors.Is(err, windows.ERROR_NO_MORE_FILES) {
-		return nil, err
-	}
-	members := map[uint32]bool{root: true}
-	for changed := true; changed; {
-		changed = false
-		for id, parent := range parents {
-			if members[parent] && !members[id] {
-				members[id] = true
-				changed = true
-			}
-		}
-	}
-	return members, nil
-}
+func descendants(root uint32) (map[uint32]bool, error) { return processstats.Descendants(root) }
 func run() error {
 	rootFlag := flag.Uint("pid", 0, "existing assistant PID; read-only sampling")
 	executable := flag.String("exe", "", "launch an isolated hidden offline instance instead")
@@ -143,12 +94,50 @@ func run() error {
 	if err = writer.Write([]string{"scenario", "elapsedSeconds", "processCount", "cpuPercentMachine", "cpuPercentOneCore", "privateMiB", "workingSetSumMiB"}); err != nil {
 		return err
 	}
+	metrics, err := sampleProcessTree(root, identity, *seconds, *scenario, writer)
+	if err != nil {
+		return err
+	}
+	writer.Flush()
+	if err = writer.Error(); err != nil {
+		return err
+	}
+	if metrics.samples < 2 {
+		return errors.New("insufficient samples")
+	}
+	if done != nil {
+		select {
+		case err := <-done:
+			if err != nil {
+				return err
+			}
+		case <-time.After(20 * time.Second):
+			return errors.New("isolated probe did not self-exit; no process was stopped")
+		}
+	}
+	return json.NewEncoder(os.Stdout).Encode(struct {
+		Scenario          string  `json:"scenario"`
+		Samples           int     `json:"samples"`
+		LogicalProcessors int     `json:"logicalProcessors"`
+		AverageCPU        float64 `json:"averageCPUPercentMachine"`
+		PeakPrivate       float64 `json:"peakPrivateMiB"`
+		PeakWorking       float64 `json:"peakWorkingSetSumMiB"`
+		Limitations       string  `json:"limitations"`
+	}{*scenario, metrics.samples, runtime.NumCPU(), metrics.sumCPU / float64(metrics.samples), metrics.peakPrivate, metrics.peakWS, "Includes readable descendant WebView2 counters. Working sets may double-count shared pages; one-second samples miss short-lived processes. No FPS, ping or game A/B measured."})
+}
+
+type probeSamples struct {
+	sumCPU, peakPrivate, peakWS float64
+	samples                     int
+}
+
+func sampleProcessTree(root uint32, identity counters, seconds int, scenario string, writer *csv.Writer) (probeSamples, error) {
 	previous := map[string]float64{}
 	start := time.Now()
 	last := start
 	var sumCPU, peakPrivate, peakWS float64
 	var samples int
-	for i := 0; i <= *seconds; i++ {
+	for i := 0; i <= seconds; i++ {
 		if i > 0 {
 			time.Sleep(time.Second)
 		}
@@ -158,7 +147,7 @@ func run() error {
 		}
 		members, err := descendants(root)
 		if err != nil {
-			return err
+			return probeSamples{}, err
 		}
 		var delta float64
 		var private, ws uint64
@@ -192,37 +181,13 @@ func run() error {
 		peakWS = max(peakWS, working)
 		samples++
 		f := func(n float64) string { return strconv.FormatFloat(n, 'f', 3, 64) }
-		if err = writer.Write([]string{*scenario, f(now.Sub(start).Seconds()), strconv.Itoa(count), f(machine), f(oneCore), f(priv), f(working)}); err != nil {
-			return err
+		if err = writer.Write([]string{scenario, f(now.Sub(start).Seconds()), strconv.Itoa(count), f(machine), f(oneCore), f(priv), f(working)}); err != nil {
+			return probeSamples{}, err
 		}
 	}
-	writer.Flush()
-	if err = writer.Error(); err != nil {
-		return err
-	}
-	if samples < 2 {
-		return errors.New("insufficient samples")
-	}
-	if done != nil {
-		select {
-		case err := <-done:
-			if err != nil {
-				return err
-			}
-		case <-time.After(20 * time.Second):
-			return errors.New("isolated probe did not self-exit; no process was stopped")
-		}
-	}
-	return json.NewEncoder(os.Stdout).Encode(struct {
-		Scenario          string  `json:"scenario"`
-		Samples           int     `json:"samples"`
-		LogicalProcessors int     `json:"logicalProcessors"`
-		AverageCPU        float64 `json:"averageCPUPercentMachine"`
-		PeakPrivate       float64 `json:"peakPrivateMiB"`
-		PeakWorking       float64 `json:"peakWorkingSetSumMiB"`
-		Limitations       string  `json:"limitations"`
-	}{*scenario, samples, runtime.NumCPU(), sumCPU / float64(samples), peakPrivate, peakWS, "Includes readable descendant WebView2 counters. Working sets may double-count shared pages; one-second samples miss short-lived processes. No FPS, ping or game A/B measured."})
+	return probeSamples{sumCPU: sumCPU, peakPrivate: peakPrivate, peakWS: peakWS, samples: samples}, nil
 }
+
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)

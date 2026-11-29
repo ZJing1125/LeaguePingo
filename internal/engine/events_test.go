@@ -28,7 +28,9 @@ func TestPhaseEventsCancelPrefetchAndWakePollingBeforeNormalInterval(t *testing.
 	fake := &phaseEventClient{fakeClient: &fakeClient{phase: "ChampSelect", roster: fullTestRoster(), gameID: 42}}
 	var historyCalls atomic.Int32
 	fake.historyFn = func(ctx context.Context, _ string) (core.HistoryResult, error) {
-		historyCalls.Add(1)
+		if historyCalls.Add(1) != 1 {
+			return core.HistoryResult{}, nil
+		}
 		started <- struct{}{}
 		<-ctx.Done()
 		stopped <- struct{}{}
@@ -78,8 +80,17 @@ func TestPhaseEventsCancelPrefetchAndWakePollingBeforeNormalInterval(t *testing.
 	for e.Snapshot().Stage != "in-game" && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
 	}
-	if e.Snapshot().Stage != "in-game" || historyCalls.Load() != 1 {
-		t.Fatal("event did not wake phase verification, or started in-game history")
+	if e.Snapshot().Stage != "in-game" {
+		t.Fatal("event did not wake phase verification")
+	}
+	waitInitialMatch(t, e)
+	if historyCalls.Load() != 11 {
+		t.Fatal("entry did not replace the cancelled pregame flight with one bounded batch")
+	}
+	for _, p := range e.Snapshot().Participants {
+		if !historyCached(p) {
+			t.Fatal("cancelled pregame flight left an entry player unprepared")
+		}
 	}
 	cancel()
 	select {
@@ -102,7 +113,7 @@ func TestFailedPhaseWatchIsCooledDownAndPollingStillWorks(t *testing.T) {
 	deadline := time.Now().Add(time.Second)
 	for time.Now().Before(deadline) {
 		e.mu.RLock()
-		failed := !e.phaseWatchRetry.IsZero()
+		failed := !e.phaseEvents.retry.IsZero()
 		e.mu.RUnlock()
 		if failed {
 			break
@@ -127,16 +138,16 @@ func TestFailedPhaseWatchIsCooledDownAndPollingStillWorks(t *testing.T) {
 func TestPhaseEventsRejectLateConnectionsAndCoalesce(t *testing.T) {
 	e := New(nil, nil)
 	e.client = &fakeClient{}
-	e.clientVersion, e.phaseWatchSeq = 2, 10
+	e.clientVersion, e.phaseEvents.sequence = 2, 10
 	e.observePhase(1, 10, "InProgress")
 	e.observePhase(2, 9, "InProgress")
-	if e.phaseEpoch != 0 || len(e.phaseWake) != 0 {
+	if e.phaseEpoch != 0 || len(e.phaseEvents.wake) != 0 {
 		t.Fatal("late stream mutated current connection")
 	}
 	for i := 0; i < 1000; i++ {
 		e.observePhase(2, 10, "InProgress")
 	}
-	if len(e.phaseWake) != 1 || e.phaseEpoch != 1 {
+	if len(e.phaseEvents.wake) != 1 || e.phaseEpoch != 1 {
 		t.Fatal("duplicate phases built an unbounded queue")
 	}
 }
@@ -144,13 +155,13 @@ func TestPhaseEventsRejectLateConnectionsAndCoalesce(t *testing.T) {
 func TestPhaseEventDiscardsOlderInFlightPhaseResponse(t *testing.T) {
 	e := New(nil, nil)
 	fake := &fakeClient{phase: "ChampSelect"}
-	e.client, e.clientVersion, e.phaseWatchSeq = fake, 2, 10
+	e.client, e.clientVersion, e.phaseEvents.sequence = fake, 2, 10
 	fake.phaseFn = func() (string, error) {
 		e.observePhase(2, 10, "InProgress")
 		return "ChampSelect", nil
 	}
 	e.poll(context.Background())
-	if e.Snapshot().Phase == "ChampSelect" || e.prepareRunning || len(e.phaseWake) != 1 {
+	if e.Snapshot().Phase == "ChampSelect" || preparationForTest(e).running || len(e.phaseEvents.wake) != 1 {
 		t.Fatal("old HTTP response restarted preparation after game-start event")
 	}
 }

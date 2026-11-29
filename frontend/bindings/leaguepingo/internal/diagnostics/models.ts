@@ -7,4 +7,7 @@ export interface Metric {
     "totalMs": number;
     "maxMs": number;
     "lastStatus": number;
+    "recentSamples": number;
+    "p50Ms": number | null;
+    "p95Ms": number | null;
 }

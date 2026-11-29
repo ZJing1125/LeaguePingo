@@ -17,10 +17,12 @@ import (
 	"github.com/go-ole/go-ole"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+	"leaguepingo/internal/settings"
 )
 
-// A hidden, isolated Wails process: no League engine, tray, game API or global
-// shortcuts. This checks the native single-instance IPC and window operations.
+// An isolated Wails process: no League engine, tray, game API or global
+// shortcuts. The main probe is hidden; a temporary non-activating window briefly
+// checks hold visibility, input and focus before being hidden again.
 func TestDesktopProbeProcess(t *testing.T) {
 	if os.Getenv("LEAGUEPINGO_DESKTOP_PROBE") != "1" {
 		t.Skip("subprocess helper")
@@ -42,7 +44,11 @@ func TestDesktopProbeProcess(t *testing.T) {
 	})
 	options.UniqueID = os.Getenv("LEAGUEPINGO_PROBE_ID")
 	app = application.New(application.Options{Name: "LeaguePingo isolated test", SingleInstance: options})
-	w := app.Window.NewWithOptions(application.WebviewWindowOptions{Name: "probe", Hidden: true, Frameless: true, Width: 400, Height: 300, HTML: "<html><body>Isolated desktop smoke test</body></html>"})
+	windowOptions := mainWindowOptions(true)
+	windowOptions.Name = "probe"
+	windowOptions.URL = ""
+	windowOptions.HTML = "<html><body>Isolated desktop smoke test</body></html>"
+	w := app.Window.NewWithOptions(windowOptions)
 	var probeErr error
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		if w.IsIgnoreMouseEvents() {
@@ -54,6 +60,40 @@ func TestDesktopProbeProcess(t *testing.T) {
 		if x, y := w.Position(); x != 120 || y != 140 {
 			probeErr = fmt.Errorf("native position did not change")
 		}
+
+		temporary := app.Window.NewWithOptions(application.WebviewWindowOptions{Name: "hold-probe", Width: 1100, Height: 640, Hidden: true, Frameless: true, HTML: "<html><body>Hold view</body></html>"})
+		restored := false
+		adapter := &nativeOverlay{WebviewWindow: temporary, restore: func() { restored = true }}
+		application.InvokeSync(func() {
+			before, _, _ := overlayUser.NewProc("GetForegroundWindow").Call()
+			if err := adapter.showHold(); err != nil {
+				probeErr = err
+			} else {
+				after, _, _ := overlayUser.NewProc("GetForegroundWindow").Call()
+				if before != after || !temporary.IsIgnoreMouseEvents() || !temporary.IsVisible() {
+					probeErr = fmt.Errorf("hold view changed focus or did not pass mouse events")
+				}
+			}
+			temporary.Hide()
+			adapter.endHold()
+			if temporary.IsIgnoreMouseEvents() || !restored {
+				probeErr = fmt.Errorf("persistent view input/geometry was not restored")
+			}
+			before, _, _ = overlayUser.NewProc("GetForegroundWindow").Call()
+			if err := adapter.showSidebar(settings.Rect{X: 120, Y: 140, Width: 320, Height: 720}); err != nil {
+				probeErr = err
+			} else {
+				after, _, _ := overlayUser.NewProc("GetForegroundWindow").Call()
+				if before != after || temporary.IsIgnoreMouseEvents() || !temporary.IsVisible() || temporary.Resizable() {
+					probeErr = fmt.Errorf("sidebar changed focus, blocked input or allowed detached resizing")
+				}
+			}
+			temporary.Hide()
+			adapter.prepareManual()
+			if !temporary.Resizable() {
+				probeErr = fmt.Errorf("manual glance did not regain resizing")
+			}
+		})
 		if probeErr != nil {
 			_ = os.WriteFile(filepath.Join(dir, "failed"), []byte(probeErr.Error()), 0600)
 			app.Quit()

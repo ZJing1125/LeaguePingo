@@ -4,70 +4,49 @@ import (
 	"context"
 	"time"
 
-	"leaguepingo/internal/core"
 	"leaguepingo/internal/source"
 )
-
-func readRoster(ctx context.Context, client Client, stage string) (int64, []core.Participant, error) {
-	if stage == "preparing" {
-		if selection, ok := client.(source.ChampSelectSource); ok {
-			return selection.ChampSelectRoster(ctx)
-		}
-	}
-	return client.Roster(ctx)
-}
 
 func (e *Engine) syncChampSelectEvents(ctx context.Context) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if ctx.Err() != nil || e.client == nil || !e.snapshot.Connected || e.snapshot.Stage != "preparing" || (e.phaseHint != "" && e.phaseHint != "ChampSelect") {
+	if ctx.Err() != nil || e.client == nil || !e.snapshot.Connected || snapshotStage(e.snapshot.Stage) != StagePreparing || (e.phaseHint != PhaseUnknown && e.phaseHint != PhaseChampSelect) {
 		e.stopChampSelectEventsLocked()
-		return
-	}
-	if e.champWatchCancel != nil || (e.champWatchVersion == e.clientVersion && time.Now().Before(e.champWatchRetry)) {
 		return
 	}
 	stream, ok := e.client.(source.ChampSelectEventSource)
 	if !ok {
 		return
 	}
-	watchCtx, cancel := context.WithCancel(ctx)
-	e.champWatchCancel, e.champWatchVersion = cancel, e.clientVersion
-	e.champWatchSeq++
-	version, sequence := e.clientVersion, e.champWatchSeq
+	version := e.clientVersion
+	watchCtx, cancel, sequence, started := e.champEvents.begin(ctx, version, time.Now())
+	if !started {
+		return
+	}
 	go func() {
 		defer cancel()
 		_ = stream.WatchChampSelect(watchCtx, func() { e.observeChampSelect(version, sequence) })
 		e.mu.Lock()
 		defer e.mu.Unlock()
-		if e.clientVersion == version && e.champWatchSeq == sequence {
-			e.champWatchCancel = nil
-			e.champWatchRetry = time.Now().Add(time.Minute)
-			e.champWatchSeq++
+		if e.clientVersion == version {
+			e.champEvents.finish(version, sequence, time.Now(), true)
 		}
 	}()
 }
 
 func (e *Engine) stopChampSelectEventsLocked() {
-	if e.champWatchCancel != nil {
-		e.champWatchCancel()
-	}
-	e.champWatchCancel = nil
-	e.champWatchSeq++
+	e.champEvents.stop(false)
 	e.champEpoch++
 }
 
 func (e *Engine) observeChampSelect(version, sequence uint64) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if e.client == nil || e.clientVersion != version || e.champWatchSeq != sequence || e.snapshot.Stage != "preparing" || (e.phaseHint != "" && e.phaseHint != "ChampSelect") {
+	if e.client == nil || e.clientVersion != version || !e.champEvents.current(sequence) || snapshotStage(e.snapshot.Stage) != StagePreparing || (e.phaseHint != PhaseUnknown && e.phaseHint != PhaseChampSelect) {
 		return
 	}
 	e.champEpoch++
-	select {
-	case e.champWake <- struct{}{}:
-	default:
-	}
+	e.champEvents.notify()
 }
 
 // The event path only verifies phase and the local selection roster. It does
@@ -75,54 +54,53 @@ func (e *Engine) observeChampSelect(version, sequence uint64) {
 func (e *Engine) refreshChampSelect(ctx context.Context) {
 	e.mu.RLock()
 	client, version, generation, epoch, phaseEpoch := e.client, e.clientVersion, e.snapshot.Generation, e.champEpoch, e.phaseEpoch
-	eligible := e.snapshot.Connected && e.snapshot.Stage == "preparing" && (e.phaseHint == "" || e.phaseHint == "ChampSelect")
+	previous := e.selectionModeLocked(StagePreparing)
+	eligible := e.snapshot.Connected && snapshotStage(e.snapshot.Stage) == StagePreparing && (e.phaseHint == PhaseUnknown || e.phaseHint == PhaseChampSelect)
 	e.mu.RUnlock()
 	if client == nil || !eligible {
 		return
 	}
 	requestCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	phase, err := client.Phase(requestCtx)
+	phaseValue, err := client.Phase(requestCtx)
 	if err != nil {
 		return
 	} // Periodic polling remains responsible for connectivity.
-	if phase != "ChampSelect" {
+	if Phase(phaseValue) != PhaseChampSelect {
 		e.mu.Lock()
 		if e.clientVersion == version && e.phaseEpoch == phaseEpoch {
 			e.stopChampSelectEventsLocked()
-			if e.cancel != nil {
-				e.cancel()
-			}
-			select {
-			case e.phaseWake <- struct{}{}:
-			default:
-			}
+			e.preparation.stop()
+			e.phaseEvents.notify()
 		}
 		e.mu.Unlock()
 		return
 	}
 	e.mu.RLock()
-	stillEligible := e.clientVersion == version && e.phaseEpoch == phaseEpoch && e.snapshot.Generation == generation && e.snapshot.Stage == "preparing"
+	stillEligible := e.clientVersion == version && e.phaseEpoch == phaseEpoch && e.snapshot.Generation == generation && snapshotStage(e.snapshot.Stage) == StagePreparing
 	e.mu.RUnlock()
 	if !stillEligible {
 		return
 	}
-	gameID, roster, err := readRoster(requestCtx, client, "preparing")
+	gameID, roster, mode, err := readStageRoster(requestCtx, client, StagePreparing, previous)
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if e.clientVersion != version || e.snapshot.Generation != generation || e.champEpoch != epoch || e.phaseEpoch != phaseEpoch || e.snapshot.Stage != "preparing" {
+	if e.clientVersion != version || e.snapshot.Generation != generation || e.champEpoch != epoch || e.phaseEpoch != phaseEpoch || snapshotStage(e.snapshot.Stage) != StagePreparing {
 		return
 	}
 	if err != nil || len(roster) == 0 {
 		return
 	} // Never erase a usable roster on a transient failure.
-	for i := range roster {
-		roster[i].ConnectionID = version
-	}
-	if gameID == 0 {
+	roster = rosterForConnection(roster, version)
+	if gameID == 0 && !e.newSelectionLocked(mode) {
 		gameID = e.snapshot.GameID
 	}
+	modeChanged := e.updateSessionLocked(StagePreparing, gameID, mode, true, nil)
 	if gameID != e.snapshot.GameID || rosterChanged(e.snapshot.Participants, roster) {
-		e.replaceLocked("preparing", "ChampSelect", gameID, roster, "")
+		e.replaceLocked(StagePreparing, PhaseChampSelect, gameID, roster, "")
+	} else if modeChanged {
+		e.snapshot.Generation++
+		e.snapshot.UpdatedAt = time.Now()
+		e.publishLocked()
 	}
 }

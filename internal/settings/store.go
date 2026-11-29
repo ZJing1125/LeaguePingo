@@ -8,6 +8,10 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+
+	"leaguepingo/internal/apperrors"
+	"leaguepingo/internal/postgame"
+	"leaguepingo/internal/readycheck"
 )
 
 type Rect struct {
@@ -17,11 +21,26 @@ type Rect struct {
 	Height int `json:"height"`
 }
 type Config struct {
-	Schema   int    `json:"schema"`
-	Shortcut string `json:"shortcut"`
-	Pinned   bool   `json:"pinned"`
-	Main     Rect   `json:"main"`
-	Overlay  Rect   `json:"overlay"`
+	AutoAnalysisBrief   bool   `json:"autoAnalysisBrief"`
+	AnalysisAudience    string `json:"analysisAudience"`
+	AnalysisIncludeSelf bool   `json:"analysisIncludeSelf"`
+	AutoSkipHonor       bool   `json:"autoSkipHonor"`
+	AutoReturnEnabled   bool   `json:"autoReturnEnabled"`
+	AutoQueueEnabled    bool   `json:"autoQueueEnabled"`
+	AutoQueueDelay      int    `json:"autoQueueDelay"`
+	AutoAcceptEnabled   bool   `json:"autoAcceptEnabled"`
+	AutoAcceptDelay     int    `json:"autoAcceptDelay"`
+	Schema              int    `json:"schema"`
+	Shortcut            string `json:"shortcut"`
+	Pinned              bool   `json:"pinned"`
+	HoldEnabled         bool   `json:"holdEnabled"`
+	HoldKey             string `json:"holdKey"`
+	Main                Rect   `json:"main"`
+	Overlay             Rect   `json:"overlay"`
+	SidebarEnabled      bool   `json:"sidebarEnabled"`
+	PreviewEnabled      bool   `json:"previewEnabled"`
+	SidebarWidth        int    `json:"sidebarWidth"`
+	GuidesEnabled       bool   `json:"guidesEnabled"`
 }
 type Store struct {
 	mu     sync.Mutex
@@ -30,7 +49,7 @@ type Store struct {
 }
 
 func Default() Config {
-	return Config{Schema: 1, Shortcut: "Ctrl+Shift+P", Pinned: true, Main: Rect{Width: 1100, Height: 760}, Overlay: Rect{Width: 540, Height: 660}}
+	return Config{AnalysisAudience: "team", AnalysisIncludeSelf: true, Schema: 1, AutoQueueDelay: 10, AutoAcceptDelay: 1, Shortcut: "Ctrl+Shift+P", Pinned: true, HoldEnabled: true, HoldKey: "Backquote", SidebarEnabled: true, PreviewEnabled: true, SidebarWidth: 320, GuidesEnabled: true, Main: Rect{Width: 1280, Height: 800}, Overlay: Rect{Width: 1100, Height: 640}}
 }
 func Open(path string) (*Store, error) {
 	s := &Store{path: path, config: Default()}
@@ -39,17 +58,34 @@ func Open(path string) (*Store, error) {
 		return s, nil
 	}
 	if err != nil {
-		return s, errors.New("无法读取本地设置，已使用默认值")
+		return s, apperrors.New(apperrors.SettingsReadFailed)
 	}
 	c := Default()
 	if json.Unmarshal(b, &c) != nil || c.Schema != 1 {
-		return s, errors.New("本地设置格式不兼容，已使用默认值")
+		return s, apperrors.New(apperrors.SettingsReadFailed)
 	}
 	key, err := NormalizeShortcut(c.Shortcut)
 	if err != nil {
-		return s, errors.New("本地快捷键无效，已使用默认值")
+		return s, apperrors.New(apperrors.SettingsReadFailed)
+	}
+	if !readycheck.ValidDelay(c.AutoAcceptDelay) {
+		c.AutoAcceptDelay = 1
+		c.AutoAcceptEnabled = false
+	}
+	if c.AnalysisAudience != "team" && c.AnalysisAudience != "self" {
+		c.AutoAnalysisBrief, c.AnalysisAudience = false, "team"
+	}
+	if !postgame.ValidDelay(c.AutoQueueDelay) {
+		c.AutoQueueDelay = 10
+		c.AutoReturnEnabled = false
+		c.AutoQueueEnabled = false
 	}
 	c.Shortcut = key
+	c.SidebarWidth = max(280, min(c.SidebarWidth, 420))
+	if !ValidHoldKey(c.HoldKey) {
+		c.HoldKey = "Backquote"
+		c.HoldEnabled = false
+	}
 	s.config = c
 	return s, nil
 }
@@ -68,19 +104,33 @@ func (s *Store) SetBounds(main bool, r Rect) {
 }
 func (s *Store) SetPinned(p bool)       { s.mu.Lock(); s.config.Pinned = p; s.mu.Unlock() }
 func (s *Store) SetShortcut(key string) { s.mu.Lock(); s.config.Shortcut = key; s.mu.Unlock() }
+func ValidHoldKey(key string) bool {
+	return key == "Backquote" || key == "F8" || key == "F9" || key == "F10"
+}
+func (s *Store) SetHold(enabled bool, key string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.HoldEnabled, s.config.HoldKey = enabled, key
+}
+func (s *Store) SetCompanion(sidebar, preview bool, width int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.SidebarEnabled, s.config.PreviewEnabled, s.config.SidebarWidth = sidebar, preview, max(280, min(width, 420))
+}
+func (s *Store) SetGuides(enabled bool) { s.mu.Lock(); s.config.GuidesEnabled = enabled; s.mu.Unlock() }
 func (s *Store) Save() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	b, err := json.MarshalIndent(s.config, "", "  ")
 	if err != nil {
-		return errors.New("无法编码本地设置")
+		return apperrors.New(apperrors.SettingsWriteFailed)
 	}
 	if os.MkdirAll(filepath.Dir(s.path), 0700) != nil {
-		return errors.New("无法创建本地设置目录")
+		return apperrors.New(apperrors.SettingsWriteFailed)
 	}
 	f, err := os.CreateTemp(filepath.Dir(s.path), "settings-*.tmp")
 	if err != nil {
-		return errors.New("无法创建设置临时文件")
+		return apperrors.New(apperrors.SettingsWriteFailed)
 	}
 	name := f.Name()
 	defer os.Remove(name)
@@ -89,17 +139,20 @@ func (s *Store) Save() error {
 	}
 	closeErr := f.Close()
 	if err != nil || closeErr != nil {
-		return errors.New("无法保存本地设置")
+		return apperrors.New(apperrors.SettingsWriteFailed)
 	}
 	if os.Rename(name, s.path) != nil {
-		return errors.New("无法替换本地设置文件")
+		return apperrors.New(apperrors.SettingsWriteFailed)
 	}
 	return nil
 }
+
+var shortcutPattern = regexp.MustCompile(`^CTRL\+SHIFT\+[A-Z]$`)
+
 func NormalizeShortcut(key string) (string, error) {
 	key = strings.ToUpper(strings.TrimSpace(key))
-	if !regexp.MustCompile(`^CTRL\+SHIFT\+[A-Z]$`).MatchString(key) {
-		return "", errors.New("快捷键仅支持 Ctrl+Shift+A 到 Ctrl+Shift+Z")
+	if !shortcutPattern.MatchString(key) {
+		return "", apperrors.New(apperrors.InvalidShortcut)
 	}
 	return "Ctrl+Shift+" + key[len(key)-1:], nil
 }
@@ -122,4 +175,28 @@ func Clamp(r Rect, areas []Rect, minWidth, minHeight int) Rect {
 	r.X = max(area.X, min(r.X, area.X+area.Width-r.Width))
 	r.Y = max(area.Y, min(r.Y, area.Y+area.Height-r.Height))
 	return r
+}
+
+func (s *Store) SetAutoAccept(enabled bool, delay int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.AutoAcceptEnabled, s.config.AutoAcceptDelay = enabled, delay
+}
+
+func (s *Store) SetPostGame(ret, queue bool, delay int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.AutoReturnEnabled, s.config.AutoQueueEnabled, s.config.AutoQueueDelay = ret, queue, delay
+}
+
+func (s *Store) SetSkipHonor(enabled bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.AutoSkipHonor = enabled
+}
+
+func (s *Store) SetAnalysisBrief(enabled bool, audience string, self bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.AutoAnalysisBrief, s.config.AnalysisAudience, s.config.AnalysisIncludeSelf = enabled, audience, self
 }

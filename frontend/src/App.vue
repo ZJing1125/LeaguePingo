@@ -1,400 +1,141 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
+import { uiText } from "./uiText";
+import { useGuide } from "./useGuide";
+import AutoAcceptNotice from "./components/AutoAcceptNotice.vue";
+import PostGameNotice from "./components/PostGameNotice.vue";
+import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from "vue";
 import { Events } from "@wailsio/runtime";
 import * as Service from "../bindings/leaguepingo/appservice";
-import type {
-  Participant,
-  Snapshot as SnapshotModel,
-} from "../bindings/leaguepingo/internal/core/models";
+import type { Snapshot as SnapshotModel } from "../bindings/leaguepingo/internal/core/models";
 import type { OverlayState } from "../bindings/leaguepingo/models";
 import PlayerView from "./components/PlayerView.vue";
-import OverlayView from "./components/OverlayView.vue";
-import ParticipantAvatar from "./components/ParticipantAvatar.vue";
+import PlayerTabs from "./components/PlayerTabs.vue";
 import TransientNotice from "./components/TransientNotice.vue";
 import SettingsPanel from "./components/SettingsPanel.vue";
 import AppIcon from "./components/AppIcon.vue";
-import RecentForm from "./components/RecentForm.vue";
-import { historyBrowseBusy } from "./historyBrowser";
+import BrandIcon from "./components/BrandIcon.vue";
+import DesktopTitleBar from "./components/DesktopTitleBar.vue";
+import HomeView from "./components/HomeView.vue";
+import MatchRoom from "./components/MatchRoom.vue";
+import AutomationView from "./components/AutomationView.vue";
+import { useAutomation } from "./composables/useAutomation";
 import { useTransientMessages } from "./transientMessages";
-import {
-  errorMessage,
-  normalizeRiotIDInput,
-  percent,
-  decimal,
-  preparationLabel,
-  type PlayerViewState,
-} from "./presentation";
+import { errorMessage, normalizeRiotIDInput } from "./presentation";
+import { newestPlayer, operationKey, playerTabId } from "./playerState";
+import { useLeagueSnapshot } from "./composables/useLeagueSnapshot";
+import { usePlayerWorkspace } from "./composables/usePlayerWorkspace";
+import { usePlayerActions } from "./composables/usePlayerActions";
+import { useOverlayControls } from "./composables/useOverlayControls";
+import { useTheme, type ThemePreference } from "./composables/useTheme";
+import { playerHistoryNavigation } from "./playerHistoryNavigation";
+import { useHomePlayer } from "./composables/useHomePlayer";
+import { useAppUpdate } from "./composables/useAppUpdate";
 
-const isOverlay =
-  new URLSearchParams(location.search).get("view") === "overlay";
+const { preference: themePreference, resolved: resolvedTheme, saveError: themeError, setTheme } = useTheme();
 const settingsOpen = ref(false);
-const navCollapsed = ref(true);
-const snapshot = ref<SnapshotModel | null>(null),
-  overlay = ref<OverlayState | null>(null);
-const view = ref<"players" | "match">("players"),
-  query = ref(""),
-  searching = ref(false);
+const settingsInitialArea = ref("appearance");
+const appUpdate = useAppUpdate(() => {
+  settingsInitialArea.value = "diagnostics";
+  settingsOpen.value = true;
+});
+function openSettings() {
+  settingsInitialArea.value = appUpdate.hasUpdate.value ? "diagnostics" : "appearance";
+  settingsOpen.value = true;
+}
+const mainElement = ref<HTMLElement | null>(null);
 const { messages: playerErrors, setMessage } = useTransientMessages();
+const historyJumpError = computed(() => playerErrors.historyJump || "");
 const searchError = computed(() => playerErrors.search || "");
-const rosterError = computed(() => playerErrors.roster || "");
-const rosterBusy = ref(false),
-  overlayBusy = ref(false),
-  overlayError = ref("");
-const tabs = ref<Participant[]>([]),
-  activeKey = ref(""),
-  selectedKey = ref(""),
-  selectedResult = ref<Participant | null>(null);
-const viewStates = reactive<Record<string, PlayerViewState>>({});
-const playerOperation = ref<{
-  key: string;
-  kind: "history" | "profile" | "lookup";
-} | null>(null);
-const manualBusy = computed(
-  () =>
-    searching.value ||
-    playerOperation.value !== null ||
-    historyBrowseBusy.value,
-);
-const pendingProfile = ref<Participant | null>(null);
-const profileOpening = ref(false);
-let componentAlive = true;
-const actionBusy = computed(() => manualBusy.value || rosterBusy.value);
-function requestMissingProfile(player: Participant) {
-  pendingProfile.value = null;
-  if (
-    profileOpening.value &&
-    playerOperation.value?.key === operationKey(player)
-  )
-    return;
-  if (
-    player.identityState !== "known" ||
-    player.stale ||
-    !snapshot.value?.connected
-  )
-    return;
-  if (player.profile?.profileIconData && player.profile?.level != null) return;
-  pendingProfile.value = player;
-  void flushMissingProfile();
-}
-function acceptProfile(result: Participant) {
-  if (
-    !componentAlive ||
-    !result?.key ||
-    !snapshot.value?.connected ||
-    (result.connectionId ?? 0) !== (snapshot.value.connectionId ?? 0)
-  )
-    return;
-  const merge = (p: Participant) =>
-    newestPlayer(p, {
-      ...p,
-      profile: result.profile,
-      privacyState: result.privacyState,
-    })!;
-  for (let i = 0; i < tabs.value.length; i++) {
-    if (operationKey(tabs.value[i]!) === operationKey(result))
-      tabs.value[i] = merge(tabs.value[i]!);
-  }
-  if (
-    operationKey(selected.value ?? result) === operationKey(result) &&
-    selectedKey.value === result.key
-  ) {
-    selectedResult.value = merge(selected.value ?? result);
-  }
-  snapshot.value.participants = (snapshot.value.participants ?? []).map((p) =>
-    operationKey(p) === operationKey(result) ? merge(p) : p,
-  );
-}
-async function flushMissingProfile() {
-  if (
-    !componentAlive ||
-    !pendingProfile.value ||
-    actionBusy.value ||
-    profileOpening.value
-  )
-    return;
-  const target = pendingProfile.value;
-  pendingProfile.value = null;
-  if (
-    !snapshot.value?.connected ||
-    (target.connectionId ?? 0) !== (snapshot.value.connectionId ?? 0)
-  )
-    return;
-  profileOpening.value = true;
-  playerOperation.value = { key: operationKey(target), kind: "profile" };
-  try {
-    acceptProfile(await Service.EnsureProfile(target.key, target.connectionId));
-  } catch (reason) {
-    if (
-      componentAlive &&
-      snapshot.value?.connected &&
-      (target.connectionId ?? 0) === (snapshot.value.connectionId ?? 0)
-    )
-      setMessage(operationKey(target), errorMessage(reason));
-  } finally {
-    playerOperation.value = null;
-    profileOpening.value = false;
-    void flushMissingProfile();
-  }
-}
-watch(actionBusy, (busy) => {
-  if (!busy) void flushMissingProfile();
+const league = useLeagueSnapshot();
+useGuide(); // Subscribe once at startup; navigating to the guide is a memory-only view.
+const { activeCount: automationCount, warning: automationWarning } = useAutomation();
+const { snapshot, status } = league;
+const workspace = usePlayerWorkspace(snapshot, (player) => {
+  delete playerErrors[operationKey(player)];
 });
-function openPlayerDetails(player: Participant) {
-  openPlayer(player);
-  requestMissingProfile(player);
-}
-function refreshing(player: Participant) {
-  return (
-    playerOperation.value?.key === operationKey(player) &&
-    playerOperation.value.kind === "history"
-  );
-}
-function operationKey(player: Participant) {
-  return `${player.connectionId ?? 0}:${player.key}`;
-}
-const players = computed(() => snapshot.value?.participants ?? []);
-const active = computed(
-  () => tabs.value.find((p) => p.key === activeKey.value) ?? null,
-);
-const selected = computed(() =>
-  newestPlayer(
-    players.value.find((p) => p.key === selectedKey.value) ?? null,
-    selectedResult.value?.key === selectedKey.value
-      ? selectedResult.value
-      : null,
-  ),
-);
-function newestPlayer(
-  current: Participant | null,
-  retained: Participant | null,
-) {
-  if (!retained) return current;
-  if (!current) return retained;
-  if ((current.connectionId ?? 0) !== (retained.connectionId ?? 0))
-    return (current.connectionId ?? 0) > (retained.connectionId ?? 0)
-      ? current
-      : retained;
-  const currentTime = Date.parse(current.historyMeta?.fetchedAt ?? "") || 0;
-  const retainedTime = Date.parse(retained.historyMeta?.fetchedAt ?? "") || 0;
-  const history = currentTime >= retainedTime ? current : retained;
-  const currentProfileTime = Date.parse(current.profile?.updatedAt ?? "") || 0;
-  const retainedProfileTime =
-    Date.parse(retained.profile?.updatedAt ?? "") || 0;
-  const profile =
-    (currentProfileTime >= retainedProfileTime
-      ? current.profile
-      : retained.profile) ??
-    current.profile ??
-    retained.profile;
-  return profile
-    ? { ...history, profile, privacyState: profile.privacyState }
-    : history;
-}
+const {
+  view,
+  tabs,
+  activeKey,
+  active,
+  stateFor,
+  closeTab,
+} = workspace;
+const reviewModalOpen = ref(false);
+const homeModalOpen = ref(false);
+const matchModalOpen = computed(() => view.value === "match" && reviewModalOpen.value || view.value === "home" && homeModalOpen.value);
 function acceptSnapshot(next: SnapshotModel) {
-  const current = snapshot.value;
-  if (
-    current &&
-    ((next.generation ?? 0) < (current.generation ?? 0) ||
-      (next.generation === current.generation &&
-        Date.parse(next.updatedAt) < Date.parse(current.updatedAt)))
-  )
-    return;
-  snapshot.value = next;
-  for (const tab of tabs.value) {
-    if (!next.connected || (tab.connectionId ?? 0) !== (next.connectionId ?? 0))
-      tab.stale = true;
-  }
-  if (
-    selectedResult.value &&
-    (!next.connected ||
-      (selectedResult.value.connectionId ?? 0) !== (next.connectionId ?? 0))
-  )
-    selectedResult.value.stale = true;
-  // Update only newer verified histories; a stage change cannot erase tabs.
-  for (const player of next.participants ?? []) {
-    const index = tabs.value.findIndex((p) => p.key === player.key);
-    if (index >= 0)
-      tabs.value[index] = newestPlayer(player, tabs.value[index]!)!;
-  }
+  if (league.acceptSnapshot(next)) workspace.acceptSnapshot(next);
 }
-const canRefresh = computed(
-  () =>
-    snapshot.value?.connected &&
-    [
-      "Lobby",
-      "Matchmaking",
-      "ReadyCheck",
-      "ChampSelect",
-      "GameStart",
-      "InProgress",
-      "Reconnect",
-    ].includes(snapshot.value.phase),
-);
-const status = computed(() => {
-  const s = snapshot.value;
-  if (!s?.connected) return s?.frozen ? "连接中断 · 保留资料" : "等待客户端";
-  const phases: Record<string, string> = {
-    Lobby: "组队大厅",
-    Matchmaking: "正在排队",
-    ReadyCheck: "确认对局",
-    ChampSelect: "选人 · 准备资料",
-    GameStart: "对局载入 · 自动预取暂停",
-    InProgress: "对局中 · 自动预取暂停",
-    Reconnect: "重连中",
-    WatchInProgress: "观战中",
-    WaitingForStats: "等待结算",
-    PreEndOfGame: "正在结算",
-    EndOfGame: "对局结束",
-  };
-  return phases[s.phase] ?? "客户端已连接";
-});
-function stateFor(key: string) {
-  return viewStates[key] ?? (viewStates[key] = { queue: "all", expanded: [] });
-}
-function openPlayer(player: Participant, activate = true) {
-  const index = tabs.value.findIndex((p) => p.key === player.key);
-  if (index >= 0) tabs.value[index] = newestPlayer(player, tabs.value[index]!)!;
-  else {
-    if (tabs.value.length >= 8) {
-      const removed = tabs.value.shift();
-      if (removed) {
-        delete viewStates[removed.key];
-        delete playerErrors[operationKey(removed)];
-        if (activeKey.value === removed.key)
-          activeKey.value = tabs.value[0]?.key ?? "";
-      }
+const {
+  query,
+  searching,
+  rosterBusy,
+  manualBusy,
+  refreshing,
+  openPlayerDetails,
+  search,
+  canOpenHistory,
+  openHistory,
+  refreshPlayer,
+} = usePlayerActions(snapshot, workspace, acceptSnapshot, setMessage);
+provide(playerHistoryNavigation, {
+  available: canOpenHistory,
+  busy: manualBusy,
+  error: historyJumpError,
+  async open(target) {
+    const opening = openHistory(target);
+    await nextTick();
+    document.getElementById(playerTabId(workspace.activeKey.value))?.focus({ preventScroll: true });
+    const player = await opening;
+    if (player) {
+      await nextTick();
+      document.getElementById(playerTabId(player.key))?.focus({ preventScroll: true });
     }
-    tabs.value.push(player);
-  }
-  stateFor(player.key);
-  if (!activeKey.value) activeKey.value = player.key;
-  if (activate) {
-    activeKey.value = player.key;
-    view.value = "players";
-  }
-}
-function closeTab(key: string) {
-  const old = tabs.value.find((p) => p.key === key);
-  if (old) delete playerErrors[operationKey(old)];
-  const i = tabs.value.findIndex((p) => p.key === key);
-  tabs.value = tabs.value.filter((p) => p.key !== key);
-  delete viewStates[key];
-  if (activeKey.value === key)
-    activeKey.value = tabs.value[Math.min(i, tabs.value.length - 1)]?.key ?? "";
-}
-async function search() {
-  if (manualBusy.value) return;
-  const id = normalizeRiotIDInput(query.value);
-  query.value = id;
-  if (!/^[^#]+#[^#]+$/.test(id) || /[\u0000-\u001f\u007f-\u009f]/.test(id)) {
-    setMessage("search", "请输入完整的 玩家名#标签");
+  },
+});
+const home = useHomePlayer(snapshot, view, computed(() => manualBusy.value || rosterBusy.value));
+const { player: homePlayer, loading: homeLoading, error: homeError } = home;
+const queuedSearch = ref(false);
+let queuedConnection = 0;
+function submitSearch() {
+  if (queuedSearch.value) { queuedSearch.value = false; setMessage("search", ""); return; }
+  if (homeLoading.value && !manualBusy.value && /^[^#]+#[^#]+$/.test(normalizeRiotIDInput(query.value))) {
+    queuedSearch.value = true;
+    queuedConnection = snapshot.value?.connectionId ?? 0;
+    setMessage("search", uiText.app.queuedSearch);
     return;
   }
-  searching.value = true;
-  setMessage("search", "");
-  try {
-    openPlayer(await Service.Lookup(id));
-  } catch (reason) {
-    setMessage("search", errorMessage(reason));
-  } finally {
-    searching.value = false;
+  void search();
+}
+watch(query, () => { if (queuedSearch.value) setMessage("search", ""); queuedSearch.value = false; });
+watch([homeLoading, manualBusy], ([homeBusy, actionBusy]) => {
+  if (!homeBusy && !actionBusy && queuedSearch.value) {
+    queuedSearch.value = false;
+    if (snapshot.value?.connected && queuedConnection === snapshot.value.connectionId) void search();
   }
+});
+watch(() => [snapshot.value?.connected, snapshot.value?.connectionId], () => {
+  if (!snapshot.value?.connected || queuedConnection !== snapshot.value.connectionId) queuedSearch.value = false;
+});
+async function refreshHome() {
+  if (homePlayer.value) {
+    const result = await refreshPlayer(homePlayer.value);
+    if (result) home.accept(result);
+  } else await home.retry();
 }
-async function refreshPlayer(player: Participant) {
-  if (manualBusy.value) return;
-  const requestKey = operationKey(player);
-  playerOperation.value = { key: requestKey, kind: "history" };
-  setMessage(requestKey, "");
-  try {
-    const result = await Service.RefreshHistory(
-      player.key,
-      player.connectionId,
-    );
-    if (selectedKey.value === player.key) selectedResult.value = result;
-    openPlayer(result, false);
-  } catch (reason) {
-    setMessage(requestKey, errorMessage(reason));
-  } finally {
-    playerOperation.value = null;
-  }
-}
-function selectPlayer(player: Participant) {
-  selectedKey.value = player.key;
-  selectedResult.value = null;
-  void Service.PrioritizePlayer(player.key);
-  requestMissingProfile(player);
-}
-async function lookupSelected() {
-  if (!selected.value || manualBusy.value) return;
-  const target = selected.value;
-  const requestKey = operationKey(target);
-  playerOperation.value = { key: requestKey, kind: "lookup" };
-  setMessage(requestKey, "");
-  try {
-    const result = await Service.LookupPlayer(target.key);
-    if (selectedKey.value === target.key) selectedResult.value = result;
-    openPlayer(result, false);
-  } catch (reason) {
-    setMessage(requestKey, errorMessage(reason));
-  } finally {
-    playerOperation.value = null;
-  }
-}
-async function refreshRoster() {
-  if (rosterBusy.value) return;
-  rosterBusy.value = true;
-  setMessage("roster", "");
-  try {
-    acceptSnapshot(await Service.RefreshRoster());
-  } catch (reason) {
-    setMessage("roster", errorMessage(reason));
-  } finally {
-    rosterBusy.value = false;
-  }
-}
-async function loadProfile(player: Participant) {
-  if (manualBusy.value) return;
-  const requestKey = operationKey(player);
-  playerOperation.value = { key: requestKey, kind: "profile" };
-  setMessage(requestKey, "");
-  try {
-    const result = await Service.LoadProfile(player.key, player.connectionId);
-    openPlayer(result, false);
-    if (selectedKey.value === player.key) selectedResult.value = result;
-  } catch (reason) {
-    setMessage(requestKey, errorMessage(reason));
-  } finally {
-    playerOperation.value = null;
-  }
-}
-function acceptOverlay(state: OverlayState) {
-  if (!overlay.value || state.revision >= overlay.value.revision)
-    overlay.value = state;
-}
-async function control(action: () => Promise<OverlayState>) {
-  if (overlayBusy.value) return;
-  overlayBusy.value = true;
-  overlayError.value = "";
-  try {
-    acceptOverlay(await action());
-  } catch (reason) {
-    overlayError.value = errorMessage(reason);
-  } finally {
-    overlayBusy.value = false;
-  }
-}
-function hideOverlay() {
-  return control(() => Service.HideOverlay());
-}
-function pinOverlay() {
-  return control(() => Service.SetOverlayPinned(!overlay.value?.pinned));
-}
-async function toggleOverlay() {
-  try {
-    await Service.ToggleOverlay();
-  } catch (reason) {
-    overlayError.value = errorMessage(reason);
-  }
+const {
+  overlay,
+  overlayError,
+  acceptOverlay,
+  toggleOverlay,
+} = useOverlayControls();
+async function showCompanion() {
+  if (['Lobby','Matchmaking','ReadyCheck','ChampSelect'].includes(snapshot.value?.phase || '')) {
+    if (overlay.value?.sidebarEnabled === false) {setMessage('search',uiText.app.sidebarDisabled);return;}
+    try {acceptOverlay(await Service.SetSidebarCollapsed(false));}
+    catch (reason) {setMessage('search',errorMessage(reason));}
+  } else await toggleOverlay();
 }
 function onKey(event: KeyboardEvent) {
   if (event.key === "Escape") {
@@ -402,14 +143,36 @@ function onKey(event: KeyboardEvent) {
       settingsOpen.value = false;
       return;
     }
-    if (isOverlay) void hideOverlay();
-    else selectedKey.value = "";
   }
 }
+let componentAlive = true;
+const pendingPlayers=new Map<string,import('../bindings/leaguepingo/internal/core/models').Participant>();
+function readingPlayer(key:string){
+  return homeModalOpen.value && key===snapshot.value?.selfKey || view.value==='players' && active.value?.key===key && workspace.stateFor(key).expanded.length>0;
+}
+function playerUpdate(p:import('../bindings/leaguepingo/internal/core/models').Participant){
+  if(!snapshot.value?.connected || p.connectionId!==snapshot.value.connectionId)return;
+  if(readingPlayer(p.key)){
+    if(!pendingPlayers.has(p.key) && pendingPlayers.size>=64)pendingPlayers.delete(pendingPlayers.keys().next().value!);
+    pendingPlayers.set(p.key,newestPlayer(p,pendingPlayers.get(p.key)??null)!);return;
+  }
+  workspace.acceptRecovery(p);home.accept(p);
+}
+watch(()=>[homeModalOpen.value,view.value,active.value?.key,active.value?workspace.stateFor(active.value.key).expanded.length:0,snapshot.value?.connected,snapshot.value?.connectionId],()=>{
+  for(const [key,p] of pendingPlayers){
+    if(!snapshot.value?.connected || p.connectionId!==snapshot.value.connectionId){pendingPlayers.delete(key);continue;}
+    if(!readingPlayer(key)){pendingPlayers.delete(key);playerUpdate(p);}
+  }
+});
+let stopPlayer: (()=>void)|undefined;
 let stopSnapshot: (() => void) | undefined,
   stopOverlay: (() => void) | undefined;
 onMounted(async () => {
   window.addEventListener("keydown", onKey);
+  stopPlayer=Events.On('leaguepingo:player-updated',event=>{
+    const p=event.data as import('../bindings/leaguepingo/internal/core/models').Participant;
+    playerUpdate(p);
+  });
   stopSnapshot = Events.On("leaguepingo:snapshot", (event) => {
     acceptSnapshot(event.data as SnapshotModel);
   });
@@ -420,6 +183,7 @@ onMounted(async () => {
     Service.Snapshot(),
     Service.OverlayStatus(),
   ]);
+  if (!componentAlive) return;
   if (initial[0].status === "fulfilled") acceptSnapshot(initial[0].value);
   else setMessage("search", errorMessage(initial[0].reason));
   if (initial[1].status === "fulfilled") acceptOverlay(initial[1].value);
@@ -427,80 +191,61 @@ onMounted(async () => {
 });
 onUnmounted(() => {
   componentAlive = false;
-  pendingProfile.value = null;
   stopSnapshot?.();
+  stopPlayer?.();
   stopOverlay?.();
   window.removeEventListener("keydown", onKey);
 });
 </script>
 
 <template>
-  <OverlayView
-    v-if="isOverlay"
-    :snapshot="snapshot"
-    :state="overlay"
-    :status="status"
-    :busy="overlayBusy"
-    :error="overlayError"
-    @hide="hideOverlay"
-    @pin="pinOverlay"
-  />
-  <main v-else class="desktop-app" :class="{ 'nav-collapsed': navCollapsed }">
-    <aside class="app-sidebar">
-      <div class="app-brand">
-        <span class="brand-mark">P</span>
-        <div><strong>LeaguePingo</strong><small>战绩助手</small></div>
-      </div>
-      <nav aria-label="工作区">
-        <button
-          :class="{ active: view === 'players' }"
-          :aria-current="view === 'players' ? 'page' : undefined"
-          aria-label="玩家战绩"
-          title="玩家战绩"
-          @click="view = 'players'"
+  <main class="desktop-app">
+    <DesktopTitleBar :modal-open="settingsOpen || matchModalOpen">
+        <span class="nav-wordmark window-brand"
+          ><BrandIcon />League<span>Pingo</span></span
         >
-          <AppIcon name="history" /><span>玩家战绩</span></button
-        ><button
-          :class="{ active: view === 'match' }"
-          :aria-current="view === 'match' ? 'page' : undefined"
-          aria-label="当前对局"
-          title="当前对局"
-          @click="view = 'match'"
-        >
-          <AppIcon name="match" /><span>当前对局</span
-          ><i v-if="players.length">{{ players.length }}</i>
-        </button>
-      </nav>
-      <div class="sidebar-bottom">
-        <button
-          class="icon-button nav-toggle square"
-          :aria-label="navCollapsed ? '展开导航' : '收起导航'"
-          :title="navCollapsed ? '展开导航' : '收起导航'"
-          :aria-expanded="!navCollapsed"
-          @click="navCollapsed = !navCollapsed"
-        >
-          <AppIcon name="panel" />
-        </button>
-        <button
-          class="text-button settings-trigger"
-          aria-label="设置与诊断"
-          title="设置与诊断"
-          @click="settingsOpen = true"
-        >
-          <AppIcon name="settings" /><span>设置与诊断</span>
-        </button>
-        <div class="sidebar-connection">
-          <span
-            class="connection-light"
-            :class="{ online: snapshot?.connected }"
-          ></span
-          >{{ status }}<small>局内仅主动查询战绩</small>
-        </div>
-      </div>
-    </aside>
-    <div class="app-main">
-      <header class="app-toolbar">
-        <strong>{{ view === "players" ? "玩家战绩" : "当前对局" }}</strong>
+        <nav class="workspace-nav" :aria-label="uiText.app.workspace">
+          <button
+            :class="{ active: view === 'home' }"
+            :aria-current="view === 'home' ? 'page' : undefined"
+            :aria-label="uiText.common.home"
+            @click="view = 'home'"
+          >{{ uiText.common.home }}</button>
+          <button
+            :class="{ active: view === 'match' }"
+            :aria-current="view === 'match' ? 'page' : undefined"
+            :aria-label="uiText.common.matchRoom"
+            @click="view = 'match'"
+          >{{ uiText.app.matchRoomNav }}</button
+          ><button
+            :class="{ active: view === 'players' }"
+            :aria-current="view === 'players' ? 'page' : undefined"
+            :aria-label="uiText.common.playerHistory"
+            @click="view = 'players'"
+          >{{ uiText.app.playerHistoryNav }}</button
+          ><button
+            :class="{ active: view === 'automation' }"
+            :aria-current="view === 'automation' ? 'page' : undefined"
+            :aria-label="uiText.common.automation"
+            @click="view = 'automation'"
+          >
+            <span class="nav-full">{{ uiText.common.automation }}</span><span class="nav-short">{{ uiText.app.automationShort }}</span>
+          </button>
+        </nav>
+        <form class="global-search" @submit.prevent="submitSearch()" :aria-busy="searching || queuedSearch" :title="queuedSearch ? uiText.app.queuedSearchHint : manualBusy && !searching ? uiText.app.busySearchHint : uiText.app.searchHint">
+          <AppIcon name="search" :size="16" />
+          <input
+            v-model="query"
+            :aria-label="uiText.common.playerId"
+            :placeholder="uiText.app.searchPlaceholder"
+            autocomplete="off"
+          /><button class="primary" :disabled="manualBusy && !queuedSearch">
+            {{ searching ? uiText.common.searching : queuedSearch ? uiText.app.cancelWait : manualBusy ? uiText.app.pleaseWait : uiText.common.search }}
+          </button>
+        </form>
+        <select class="theme-select" :aria-label="uiText.common.theme" :value="themePreference" @change="setTheme(($event.target as HTMLSelectElement).value as ThemePreference)">
+          <option value="light">{{ uiText.common.light }}</option><option value="dark">{{ uiText.common.dark }}</option><option value="system">{{ uiText.common.system }}</option>
+        </select>
         <span class="toolbar-status" :title="status"
           ><span
             class="connection-light"
@@ -508,34 +253,44 @@ onUnmounted(() => {
           ></span
           >{{ status.split(" · ")[0] }}</span
         >
-        <form class="global-search" @submit.prevent="search">
-          <AppIcon name="search" :size="16" />
-          <input
-            v-model="query"
-            aria-label="玩家完整 ID"
-            placeholder="搜索 玩家名#标签"
-            autocomplete="off"
-          /><button class="primary" :disabled="manualBusy">
-            {{ searching ? "查询中…" : "查询战绩" }}
-          </button>
-        </form>
+        <button
+          v-if="automationCount > 0"
+          class="automation-chip"
+          :class="{ warn: automationWarning }"
+          :aria-label="uiText.app.automationEnabledHint(automationCount)"
+          :title="automationWarning ? uiText.app.automationWarning : uiText.app.automationEnabled"
+          @click="view = 'automation'"
+        >
+          <span class="dot" />{{ uiText.app.automationCount(automationCount) }}</button>
+        <button
+          class="icon-button settings-trigger"
+          :aria-label="uiText.common.settings"
+          :title="appUpdate.hasUpdate.value ? uiText.settingsPanel.updateBadge : uiText.common.settings"
+          @click="openSettings"
+        >
+          <AppIcon name="settings" />
+          <span v-if="appUpdate.hasUpdate.value" class="update-dot" aria-hidden="true" />
+        </button>
         <button
           class="icon-button"
-          aria-label="显示／隐藏快览"
-          title="显示／隐藏快览"
+          :aria-label="uiText.common.toggleAssistant"
+          :title="uiText.common.toggleAssistant"
           @click="toggleOverlay"
         >
-          <AppIcon name="panel" /><span>对局快览</span></button
-        ><button class="icon-button small-control" @click="hideOverlay">
-          隐藏快览
+          <AppIcon name="panel" />
         </button>
-      </header>
+    </DesktopTitleBar>
+    <div
+      ref="mainElement"
+      class="app-main"
+      :inert="settingsOpen || matchModalOpen"
+    >
       <p
-        v-if="overlayError || overlay?.warning"
+        v-if="overlayError || overlay?.warning || overlay?.holdWarning"
         class="error-banner workspace-message"
         role="status"
       >
-        {{ overlayError || overlay?.warning }}
+        {{ overlayError || overlay?.warning || overlay?.holdWarning }}
       </p>
       <p
         v-if="!snapshot?.connected && snapshot?.message"
@@ -544,210 +299,433 @@ onUnmounted(() => {
         {{ snapshot.message }}
       </p>
       <TransientNotice
-        :message="searchError"
+        :message="searchError || historyJumpError"
         banner-class="workspace-message"
       />
+      <AutoAcceptNotice class="workspace-message" />
+      <PostGameNotice class="workspace-message" />
+      <HomeView
+        v-show="view === 'home'"
+        :active="view === 'home'"
+        :player="homePlayer"
+        :snapshot="snapshot"
+        :status="status"
+        :loading="homeLoading"
+        :busy="manualBusy"
+        :error="homeError || (homePlayer ? playerErrors[operationKey(homePlayer)] || '' : '')"
+        @modal="homeModalOpen = $event" @open="openPlayerDetails"
+        @match="view = 'match'"
+        @refresh="refreshHome"
+        @recovered="home.accept"
+      />
       <section v-show="view === 'players'" class="players-workspace">
-        <div
+        <PlayerTabs
           v-if="tabs.length"
-          class="player-tabs"
-          role="tablist"
-          aria-label="已查看玩家"
-        >
-          <div
-            v-for="player in tabs"
-            :key="player.key"
-            class="player-tab"
-            :class="{ active: activeKey === player.key }"
-          >
-            <button
-              role="tab"
-              :aria-selected="activeKey === player.key"
-              :title="player.displayName"
-              @click="activeKey = player.key"
-            >
-              {{ player.displayName }}</button
-            ><button
-              class="tab-close"
-              :aria-label="`关闭 ${player.displayName}`"
-              @click="closeTab(player.key)"
-            >
-              ×
-            </button>
-          </div>
-        </div>
+          :players="tabs"
+          :active-key="activeKey"
+          @select="activeKey = $event"
+          @close="closeTab"
+        />
         <PlayerView
           v-if="active"
+          id="player-panel"
+          role="tabpanel"
+          :aria-labelledby="playerTabId(active.key)"
+          tabindex="0"
           :player="active"
           :state="stateFor(active.key)"
+          :self="active.key === snapshot?.selfKey && active.connectionId === snapshot?.connectionId"
+          :active="view === 'players'"
           :busy="manualBusy"
           :refreshing="refreshing(active)"
           :connected="snapshot?.connected"
+          :automatic-history="snapshot?.stage==='idle'"
           :error="playerErrors[operationKey(active)] || active.error"
           @refresh="refreshPlayer"
-          @profile="loadProfile"
+          @recovered="workspace.acceptRecovery"
         />
         <div v-else class="empty-state initial-empty">
           <AppIcon name="search" :size="42" />
-          <h1>查看玩家近期表现</h1>
-          <p>输入完整 ID 查询战绩，或从当前对局中选择玩家。</p>
-          <button class="secondary" @click="view = 'match'">
-            查看当前对局
-          </button>
+          <h1>{{ uiText.app.playerOverview }}</h1>
+          <p>{{ uiText.app.emptyWorkspace }}</p>
+          <button class="secondary" @click="view = 'match'">{{ uiText.app.openMatchRoom }}</button>
         </div>
       </section>
-      <section v-show="view === 'match'" class="match-workspace">
-        <header class="roster-toolbar">
-          <div>
-            <h1>
-              {{ snapshot?.stage === "party" ? "当前房间成员" : "本局名单" }}
-            </h1>
-            <span class="muted"
-              >{{ status }} · 身份 {{ snapshot?.knownCount ?? 0 }}/{{
-                players.length
-              }}
-              · 战绩 {{ snapshot?.readyCount ?? 0 }}/{{
-                players.length
-              }}
-              已准备</span
-            >
-          </div>
-          <button
-            class="secondary"
-            :disabled="rosterBusy || !canRefresh"
-            @click="refreshRoster"
-          >
-            {{ rosterBusy ? "刷新中…" : "刷新对局名单" }}
-          </button>
-        </header>
-        <TransientNotice :message="rosterError" />
-        <p
-          v-if="!rosterError && snapshot?.rosterError"
-          class="error-banner"
-          role="alert"
-        >
-          {{ snapshot?.rosterError }}
-        </p>
-        <div class="match-layout">
-          <div v-if="!players.length" class="empty-state">
-            <h2>尚无对局名单</h2>
-            <p>选人或进入对局后，显示客户端提供的身份。</p>
-            <p class="muted">排队和接受确认阶段通常无法取得双方十人的身份。</p>
-          </div>
-          <div v-else class="team-columns">
-            <section
-              v-for="team in ['ally', 'enemy']"
-              :key="team"
-              class="team-section"
-            >
-              <h2>
-                {{
-                  snapshot?.stage === "party"
-                    ? team === "ally"
-                      ? "房间成员"
-                      : "对手未确定"
-                    : team === "ally"
-                      ? "我方"
-                      : "对方"
-                }}<small
-                  >{{ players.filter((p) => p.team === team).length }} 人</small
-                >
-              </h2>
-              <button
-                v-for="player in players.filter((p) => p.team === team)"
-                :key="player.key"
-                class="player-row"
-                :class="{ selected: selectedKey === player.key }"
-                @click="selectPlayer(player)"
-              >
-                <ParticipantAvatar :player="player" />
-                <span class="roster-identity"
-                  ><strong :title="player.displayName">{{
-                    player.displayName
-                  }}</strong
-                  ><small v-if="player.championState === 'intent'"
-                    >预选英雄</small
-                  ><small v-if="!player.championId">{{
-                    player.championState === "unselected"
-                      ? "暂未选择英雄"
-                      : "英雄信息暂不可用"
-                  }}</small
-                  ><small
-                    >{{ preparationLabel(player)
-                    }}<template v-if="player.historyState === 'ready'">
-                      · {{ player.stats.games }} 场样本</template
-                    ></small
-                  ><RecentForm
-                    v-if="player.historyState === 'ready'"
-                    :matches="player.history"
-                /></span>
-                <span class="roster-metrics" :title="preparationLabel(player)"
-                  ><template v-if="player.historyState === 'ready'"
-                    ><b>{{ percent(player.stats.winRate) }}</b
-                    ><small
-                      >{{ decimal(player.stats.kda) }} KDA</small
-                    ></template
-                  ><span v-else class="status-badge">{{
-                    player.identityState === "unavailable"
-                      ? "身份未知"
-                      : "待准备"
-                  }}</span></span
-                >
-              </button>
-            </section>
-          </div>
-          <aside v-if="selected" class="player-drawer">
-            <div class="drawer-toolbar">
-              <button class="text-button" @click="openPlayerDetails(selected)">
-                在战绩页打开 ↗</button
-              ><button
-                class="icon-button"
-                aria-label="关闭玩家详情"
-                @click="selectedKey = ''"
-              >
-                ×
-              </button>
-            </div>
-            <p
-              v-if="selected.identityState === 'unavailable'"
-              class="quality-warning"
-            >
-              客户端未提供身份，可刷新名单或输入完整 ID。
-            </p>
-            <button
-              v-else-if="!['ready', 'empty'].includes(selected.historyState)"
-              class="primary drawer-query"
-              :disabled="manualBusy"
-              @click="lookupSelected"
-            >
-              {{
-                playerOperation?.key === operationKey(selected) &&
-                playerOperation?.kind === "lookup"
-                  ? "查询中…"
-                  : "手动查询此玩家"
-              }}
-            </button>
-            <p
-              v-if="!players.some((p) => p.key === selectedKey)"
-              class="quality-warning"
-            >
-              该玩家不在当前名单，保留上次查看资料。
-            </p>
-            <PlayerView
-              :player="selected"
-              :state="stateFor(selected.key)"
-              :busy="manualBusy"
-              :refreshing="refreshing(selected)"
-              :connected="snapshot?.connected"
-              :error="playerErrors[operationKey(selected)] || selected.error"
-              compact
-              @refresh="refreshPlayer"
-              @profile="loadProfile"
-            />
-          </aside>
-        </div>
+      <section v-show="view === 'match'" class="match-workspace review-host">
+        <MatchRoom :snapshot="snapshot" :active="view === 'match'" @snapshot="acceptSnapshot" @modal="reviewModalOpen = $event" @companion="showCompanion"/>
+      </section>
+      <section v-if="view === 'automation'" class="automation-host">
+        <AutomationView @settings="settingsOpen = true" />
       </section>
     </div>
-    <SettingsPanel v-if="settingsOpen" @close="settingsOpen = false" />
+    <SettingsPanel
+      :overlay-state="overlay"
+      :theme="themePreference"
+      :resolved-theme="resolvedTheme"
+      :theme-error="themeError"
+      :initial-area="settingsInitialArea"
+      :update-state="appUpdate.state.value"
+      :update-error="appUpdate.error.value"
+      @theme="setTheme"
+      @automation="settingsOpen = false; view = 'automation'"
+      @check-update="appUpdate.check"
+      @install-update="appUpdate.install"
+      @cancel-update="appUpdate.cancel"
+      v-if="settingsOpen"
+      @close="settingsOpen = false"
+    />
   </main>
 </template>
+<style scoped>
+/* Scope inside :where and retain original specificity with :is; child boundaries use :deep. */
+:where(.workspace-message):is(.workspace-message) {
+  margin: 8px 20px 0;
+}
+:where(.window-brand):is(.window-brand) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-left: 16px;
+  min-width: 0;
+}
+:where(.window-brand):is(.window-inactive .window-brand) {
+  opacity: 0.6;
+}
+:where(.settings-trigger):is(.settings-trigger) {
+  justify-content: flex-start;
+  padding: 7px 0;
+}
+:where(.toolbar-status):is(.toolbar-status) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+:where(.app-main):is(.app-main) {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+:where(.global-search):is(.global-search) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  width: min(450px, 55%);
+  padding: 3px 4px 3px 12px;
+  border: 1px solid var(--border);
+  background: #171b24;
+  border-radius: 7px;
+}
+:where(.global-search):is(.global-search) :deep(input) {
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  min-width: 80px;
+  width: 100%;
+  font-size: 12px;
+}
+:where(.global-search):is(.global-search) :deep(button) {
+  padding: 4px 10px;
+}
+:where(.players-workspace):is(.players-workspace) {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+:where(.initial-empty):is(.initial-empty) {
+  flex: 1;
+}
+:where(.match-workspace):is(.match-workspace) {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px 0;
+}
+:where(.match-workspace):is(.match-workspace) :deep(>.error-banner) {
+  margin-bottom: 8px;
+}
+@media (max-width: 1000px) {
+  :where(.settings-trigger):is(.settings-trigger) {
+    justify-content: center;
+  }
+}
+@media (max-width: 760px) {
+  :where(.global-search):is(.global-search) {
+    width: auto;
+    flex: 1;
+  }
+}
+@media (max-width: 760px) {
+  :where(.toolbar-status):is(.toolbar-status) {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  :where(.match-workspace):is(.match-workspace) {
+    padding: 15px 12px 0;
+  }
+}
+:where(.theme-select):is(.theme-select) {
+  flex: none;
+  font-size: 12px;
+  max-width: 102px;
+  padding: 6px 5px;
+  cursor: pointer;
+}
+@media (max-width: 1150px) {
+  :where(.workspace-nav):is(.workspace-nav) { gap: 14px; }
+}
+@media (max-width: 1150px) {
+  :where(.global-search):is(.global-search) { flex: 1; min-width: 200px; }
+}
+@media (max-width: 999px) {
+  :where(.nav-wordmark):is(.app-toolbar .nav-wordmark) { font-size: 13px; }
+}
+@media (max-width: 999px) {
+  :where(.workspace-nav):is(.app-toolbar .workspace-nav) { gap: 10px; }
+}
+@media (max-width: 999px) {
+  :where(.global-search):is(.app-toolbar .global-search) { min-width: 180px; }
+}
+@media (max-width: 999px) {
+  :where(.theme-select):is(.theme-select) { max-width: 88px; font-size: 11px; }
+}
+:where(.match-workspace):is(.desktop-app .match-workspace) :deep(.roster-toolbar) { height: 46px; padding-block: 3px; }
+:where(.match-workspace):is(.match-workspace) :deep(.roster-toolbar .section-eyebrow) { display: none; }
+:where(.match-workspace):is(.match-workspace) :deep(.roster-toolbar h1) { font-size: 23px; line-height: 26px; margin: 0 0 2px; }
+:where(.match-workspace):is(.desktop-app .match-workspace) :deep(.roster-progress) { height: 22px; min-height: 22px; margin-bottom: 2px; padding-block: 2px; }
+:where(.window-brand):is(.window-brand) {
+  gap: 0;
+  padding-left: 0;
+}
+:where(.window-brand):is(.window-inactive .window-brand) {
+  opacity: 0.65;
+}
+:where(.app-main):is(.app-main) {
+  width: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 55% 0, var(--page-glow), transparent 65%), var(--surface);
+}
+:where(.nav-wordmark):is(.nav-wordmark) {
+  display: flex;
+  align-items: center;
+  font-size: 18px;
+  letter-spacing: -0.6px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+:where(.nav-wordmark):is(.nav-wordmark) :deep(>span:last-child) {
+  color: var(--accent-art);
+}
+:where(.workspace-nav):is(.workspace-nav) {
+  display: flex;
+  height: 100%;
+  gap: 22px;
+  flex: none;
+  margin-left: 14px;
+}
+:where(.workspace-nav):is(.workspace-nav) :deep(button) {
+  position: relative;
+  padding: 0 2px;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+}
+:where(.workspace-nav):is(.workspace-nav) :deep(button.active) {
+  color: var(--text);
+}
+:where(.workspace-nav):is(.workspace-nav) :deep(button.active:after) {
+  content: "";
+  height: 3px;
+  background: var(--accent-art);
+  position: absolute;
+  bottom: 0;
+  left: 0;  right: 0;
+}
+:where(.nav-short):is(.workspace-nav .nav-short) { display: none; }
+:where(.automation-chip):is(.automation-chip) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--text);
+  background: none;
+}
+:where(.automation-chip):is(.automation-chip) :deep(.dot) { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+:where(.automation-chip.warn):is(.automation-chip.warn) { color: var(--danger, #e06c6c); border-color: currentColor; }
+:where(.automation-chip.warn):is(.automation-chip.warn) :deep(.dot) { background: currentColor; }
+:where(.automation-host):is(.automation-host) { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+:where(.global-search):is(.global-search) {
+  flex: 1;
+  width: auto;
+  min-width: 180px;
+  max-width: 360px;
+  background: var(--search-bg);
+  border: 0;
+  border-radius: 3px;
+  margin-left: auto;
+}
+:where(.global-search):is(.global-search) :deep(button) {
+  font-size: 11px;
+}
+:where(.toolbar-status):is(.toolbar-status) {
+  font-size: 11px;
+  white-space: nowrap;
+  max-width: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:where(.match-workspace):is(.match-workspace) {
+  padding: 0 28px 14px;
+  gap: 0;
+  overflow: hidden;
+}
+:where(.match-workspace):is(.match-workspace) :deep(>.roster-message) {
+  font-size: 10px;
+  margin: 0 0 4px;
+  line-height: 16px;
+  flex: none;
+}
+:where(.players-workspace):is(.players-workspace) {
+  overflow: hidden;
+}
+@media (max-width: 1150px) {
+  :where(.workspace-nav):is(.workspace-nav) {
+    margin-left: 2px;
+    gap: 15px;
+  }
+
+}
+@media (max-width: 1150px) {
+  :where(.nav-wordmark):is(.nav-wordmark) {
+    font-size: 16px;
+  }
+
+}
+@media (max-width: 1150px) {
+  :where(.global-search):is(.global-search) {
+    width: auto;
+  }
+
+}
+@media (max-width: 1150px) {
+  :where(.toolbar-status):is(.toolbar-status) {
+    display: none;
+  }
+
+}
+@media (max-width: 1150px) {
+  :where(.match-workspace):is(.match-workspace) {
+    padding-inline: 20px;
+  }
+
+}
+@media (max-width: 999px) {
+  :where(.nav-wordmark):is(.nav-wordmark) {
+    font-size: 14px;
+  }
+}
+@media (max-width: 999px) {
+  :where(.workspace-nav):is(.workspace-nav) {
+    gap: 13px;
+  }
+}
+@media (max-width: 999px) {
+  :where(.workspace-nav):is(.workspace-nav) :deep(button) {
+    font-size: 11px;
+  }
+}
+@media (max-width: 999px) {
+  :where(.global-search):is(.global-search) {
+    width: auto;
+    gap: 5px;
+  }
+}
+@media (max-width: 999px) {
+  :where(.global-search):is(.global-search) :deep(button) {
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 999px) {
+  :where(.match-workspace):is(.match-workspace) {
+    padding-inline: 18px;
+  }
+}
+:where(.players-workspace):is(.players-workspace) :deep(.rank-query) {
+  color: #f4e5c8;
+  border-color: #a1ad8e80;
+  background: #243b34;
+}
+:where(.match-workspace):is(.match-workspace) :deep(.card-intent) {
+  top: 58px;
+  right: 10px;
+  font-size: 10px;
+}
+:where(.match-workspace):is(.match-workspace) :deep(.current-hero) {
+  min-height: 25px;
+  gap: 5px;
+  font-size: 12px;
+  padding: 4px 0;
+}
+:where(.match-workspace):is(.match-workspace) :deep(.current-hero>span) {
+  font-size: 12px;
+}
+:where(.match-workspace):is(.match-workspace) :deep(.current-hero>b) {
+  font-size: 12px;
+}
+:where(.match-workspace):is(.match-workspace) :deep(.current-hero>small) {
+  display: none;
+}
+:where(.match-workspace):is(.match-workspace) :deep(.block-caption) {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+}
+:where(.match-workspace):is(.match-workspace) :deep(.block-caption small) {
+  font-size: 10px;
+}
+:where(.match-workspace):is(.match-workspace) :deep(.recent-games) {
+  gap: 5px;
+}
+:where(.match-workspace):is(.match-workspace) :deep(.recent-game>small) {
+  font-size: 10px;
+}
+:where(.match-workspace):is(.match-workspace) :deep(.main-heroes-row) {
+  display: flex;
+  min-height: 24px;
+  gap: 6px;
+}
+:where(.match-workspace):is(.match-workspace) :deep(.main-heroes-row>span:first-child) {
+  font-size: 11px;
+}
+:where(.match-workspace):is(.match-workspace) :deep(.main-hero small) {
+  font-size: 11px;
+}
+:where(.match-workspace):is(.match-workspace) :deep(.main-heroes) {
+  gap: 7px;
+}
+:where(.match-workspace):is(.match-workspace) :deep(.card-freshness) {
+  font-size: 11px;
+}
+@media (max-width: 1150px) { :where(.nav-full):is(.workspace-nav .nav-full) { display: none; } }
+@media (max-width: 1150px) { :where(.nav-short):is(.workspace-nav .nav-short) { display: inline; } }
+:where(.match-workspace.review-host):is(.match-workspace.review-host) {padding:0;overflow:hidden;}
+.settings-trigger { position: relative; }
+.update-dot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+</style>

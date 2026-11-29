@@ -16,7 +16,7 @@ func waitPreparationStopped(t *testing.T, e *Engine) {
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
 		e.mu.RLock()
-		running := e.prepareRunning
+		running := preparationForTest(e).running
 		e.mu.RUnlock()
 		if !running {
 			return
@@ -44,8 +44,10 @@ func TestPreparationRecoversAfterTransientPhaseFailureWithoutRosterChange(t *tes
 		}
 	}
 	e.mu.Lock()
-	deadline := e.prepareDeadline
-	e.prepareRetryAt = time.Time{} // Advance retry eligibility without a wall-clock sleep.
+	deadline := preparationForTest(e).deadline
+	e.preparation.mu.Lock()
+	e.preparation.retryAt = time.Time{}
+	e.preparation.mu.Unlock() // Advance retry eligibility without a wall-clock sleep.
 	e.mu.Unlock()
 	e.poll(context.Background())
 	waitPreparationStopped(t, e)
@@ -54,7 +56,7 @@ func TestPreparationRecoversAfterTransientPhaseFailureWithoutRosterChange(t *tes
 			t.Fatal("unchanged roster did not resume preparation")
 		}
 	}
-	if e.prepareDeadline != deadline {
+	if preparationForTest(e).deadline != deadline {
 		t.Fatal("retry renewed the session time budget")
 	}
 }
@@ -115,16 +117,16 @@ func TestInGameReconnectRenewsRosterBudgetWithoutAutomaticHistory(t *testing.T) 
 	e := New(func() (Client, error) { return fake, nil }, nil)
 	e.poll(context.Background())
 	first := e.Snapshot().ConnectionID
-	if !e.matchRosterComplete {
+	if !e.roster.view().complete {
 		t.Fatal("initial roster incomplete")
 	}
 	fake.phaseErr = errors.New("temporary disconnect")
 	e.poll(context.Background())
 	fake.phaseErr = nil
-	e.lastLookup = time.Time{}
+	resetDiscoveryForTest(e)
 	e.poll(context.Background())
 	s := e.Snapshot()
-	if s.ConnectionID <= first || !s.Connected || !e.matchRosterComplete {
+	if s.ConnectionID <= first || !s.Connected || !e.roster.view().complete {
 		t.Fatal("reconnection did not recover roster")
 	}
 	for _, p := range s.Participants {
@@ -150,7 +152,7 @@ func TestFirstHistoryFailureRetainsQueryableIdentityAndProfile(t *testing.T) {
 	e := New(nil, nil)
 	e.client = fake
 	p, err := e.Lookup(context.Background(), "Manual#TEST")
-	if err != nil || p.IdentityState != core.IdentityKnown || p.HistoryState != core.HistoryFailed || p.PrivacyState != "private" || p.Error == "" {
+	if err != nil || p.IdentityState != core.IdentityKnown || p.HistoryState != core.HistoryFailed || p.Error == "" {
 		t.Fatalf("identity/profile lost on first history failure: %v", err)
 	}
 	if _, err = e.LoadProfile(context.Background(), p.Key, p.ConnectionID); err != nil {
@@ -181,7 +183,7 @@ func TestAccountChangeWithoutNoneInvalidatesCacheOnlyBeforeGame(t *testing.T) {
 	e.snapshot.Participants = []core.Participant{p}
 	fake.account = "account-b"
 	e.poll(context.Background())
-	if e.clientVersion <= old || len(e.cache) != 0 || e.Snapshot().ConnectionID != e.clientVersion || len(e.Snapshot().Participants) != 0 {
+	if e.clientVersion <= old || cacheCountsForTest(e).players != 0 || e.Snapshot().ConnectionID != e.clientVersion || len(e.Snapshot().Participants) != 0 {
 		t.Fatal("same-connection account change retained old identity/cache")
 	}
 	fake.phase = "InProgress"

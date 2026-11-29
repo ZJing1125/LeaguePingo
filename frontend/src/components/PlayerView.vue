@@ -1,29 +1,33 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { uiText } from "../uiText";
+import { computed, ref } from "vue";
 import type { Participant } from "../../bindings/leaguepingo/internal/core/models";
 import {
   date,
   decimal,
-  duration,
-  number,
-  tierName,
-  kda,
-  outcome,
   percent,
   queueName,
-  mapName,
-  positionName,
-  runeName,
   sampleStats,
   type PlayerViewState,
 } from "../presentation";
+import PlayerProfileHeader from "./PlayerProfileHeader.vue";
+import MatchHistoryRow from "./MatchHistoryRow.vue";
 import HistoryNotice from "./HistoryNotice.vue";
-import GameIcon from "./GameIcon.vue";
+import HistoryServiceStatus from './HistoryServiceStatus.vue';
+
 import AppIcon from "./AppIcon.vue";
 import MatchDetails from "./MatchDetails.vue";
-import RecentForm from "./RecentForm.vue";
+
 import TransientNotice from "./TransientNotice.vue";
-import { championName } from "../gameAssets";
+import OverviewPerformance from './OverviewPerformance.vue';
+import PlayerAnalysisPanel from './PlayerAnalysisPanel.vue';
+import RankPanel from './RankPanel.vue';
+import ChampionAnalysis from './ChampionAnalysis.vue';
+import PlaystylePanel from './PlaystylePanel.vue';
+import MasteryPanel from './MasteryPanel.vue';
+
+import { isArena } from '../matchStats';
+import { scoutStats, roleNames } from "../scoutStats";
 import {
   HISTORY_PAGE_SIZE,
   SAMPLE_SIZES,
@@ -36,13 +40,23 @@ const props = defineProps<{
   refreshing?: boolean;
   connected?: boolean;
   compact?: boolean;
+  active?: boolean;
   error?: string;
+  scoutQueue?: number;
+  captured?: boolean;
+  prepared?: boolean;
+  automaticHistory?: boolean;
+  self?: boolean;
 }>();
 const emit = defineEmits<{
   refresh: [player: Participant];
-  profile: [player: Participant];
+  recovered:[player:Participant];
 }>();
 const historyScroll = ref<HTMLElement | null>(null);
+const profileCollapsed = ref(false);
+const scouting = computed(() => scoutStats(props.player, props.scoutQueue ?? 420));
+const roleDistribution = computed(() => scouting.value.role.positions
+  .map(p => uiText.playerCardData.roleCount(roleNames[p.position], p.games)).join('、') || uiText.playerView.noValidRecords);
 const {
   allMatches,
   matches,
@@ -61,46 +75,11 @@ const {
   goPage,
   fill,
 } = useHistoryBrowser(props, historyScroll);
+const arenaOnly = computed(() => analysisMatches.value.length > 0 && analysisMatches.value.every(isArena));
 const stats = computed(() => sampleStats(analysisMatches.value));
 const modes = computed(() => [
   ...new Set([420, 440, 450, 2400, ...allMatches.value.map((m) => m.queueId)]),
 ]);
-const heroes = computed(() =>
-  [...new Set(analysisMatches.value.map((m) => m.championId).filter(Boolean))]
-    .map((id) => ({
-      id,
-      stats: sampleStats(
-        analysisMatches.value.filter((m) => m.championId === id),
-      ),
-    }))
-    .sort((a, b) => b.stats.games - a.stats.games)
-    .slice(0, 5),
-);
-const copyNotice = ref("");
-const avatarBroken = ref(false);
-watch(
-  [() => props.player.key, () => props.player.profile?.profileIconData],
-  () => {
-    avatarBroken.value = false;
-  },
-);
-const hasRetainedProfile = computed(() =>
-  Object.values(props.player.profile?.fields ?? {}).some(
-    (field) => field?.state === "retained",
-  ),
-);
-function fieldTitle(field: string) {
-  const meta = props.player.profile?.fields?.[field];
-  return `${meta?.state === "retained" ? "本次未更新，保留旧值" : "资料获取时间"} · ${date(meta?.fetchedAt)}`;
-}
-async function copyID() {
-  try {
-    await navigator.clipboard.writeText(props.player.displayName);
-    copyNotice.value = "已复制完整 ID";
-  } catch {
-    copyNotice.value = "复制未成功，可选中名称手动复制";
-  }
-}
 function toggle(id: number) {
   const i = props.state.expanded.indexOf(id);
   if (i < 0) props.state.expanded.push(id);
@@ -108,205 +87,40 @@ function toggle(id: number) {
 }
 </script>
 <template>
-  <section class="player-view" :class="{ compact }">
-    <header class="player-profile">
-      <div
-        class="profile-avatar"
-        :title="
-          player.profile?.profileIconData
-            ? fieldTitle('avatar')
-            : '玩家头像尚未获取'
-        "
-      >
-        <img
-          v-if="player.profile?.profileIconData && !avatarBroken"
-          :src="player.profile.profileIconData"
-          alt="玩家头像"
-          @error="avatarBroken = true"
-        />
-        <AppIcon v-else name="user" :size="26" />
-      </div>
-      <div class="profile-identity">
-        <div class="identity-title">
-          <h1 :title="player.displayName">{{ player.displayName }}</h1>
-          <button
-            class="icon-button square"
-            aria-label="复制玩家完整 ID"
-            title="复制完整 ID"
-            @click="copyID"
-          >
-            <AppIcon name="copy" :size="15" />
-          </button>
-        </div>
-        <div class="profile-meta">
-          <span :title="fieldTitle('level')"
-            >{{
-              player.profile?.level != null
-                ? `等级 ${player.profile.level}`
-                : "等级 —"
-            }}<small
-              v-if="player.profile?.fields?.level?.state === 'retained'"
-              class="warning-text"
-            >
-              · 旧</small
-            ></span
-          ><span v-if="player.stale" class="status-badge warning">旧资料</span
-          ><span v-else-if="player.cached">缓存资料</span
-          ><span
-            v-if="player.privacyState === 'private'"
-            class="status-badge"
-            :title="fieldTitle('privacy')"
-            >生涯不公开（客户端明确返回）<small
-              v-if="player.profile?.fields?.privacy?.state === 'retained'"
-              class="warning-text"
-            >
-              · 旧</small
-            ></span
-          ><span
-            v-else-if="player.privacyState === 'unknown'"
-            class="privacy-unknown"
-            >隐私未核验</span
-          >
-          <span
-            v-if="player.privacyState === 'public'"
-            :title="fieldTitle('privacy')"
-            >生涯公开<small
-              v-if="player.profile?.fields?.privacy?.state === 'retained'"
-              class="warning-text"
-            >
-              · 旧</small
-            ></span
-          >
-        </div>
-      </div>
-      <div v-if="!compact" class="profile-ranks">
-        <div
-          v-for="queue in ['RANKED_SOLO_5x5', 'RANKED_FLEX_SR']"
-          :key="queue"
-          class="rank-card"
-        >
-          <AppIcon name="shield" :size="24" />
-          <div>
-            <small>{{
-              queue === "RANKED_SOLO_5x5" ? "单双排" : "灵活排位"
-            }}</small
-            ><template
-              v-for="rank in (player.profile?.ranks ?? []).filter(
-                (r) => r.queue === queue,
-              )"
-              :key="rank.queue"
-              ><strong :title="fieldTitle('rank')"
-                >{{ tierName(rank.tier) }} {{ rank.division }}
-                <span>{{ number(rank.lp) }} LP</span
-                ><small
-                  v-if="player.profile?.fields?.rank?.state === 'retained'"
-                  class="warning-text"
-                  >旧段位</small
-                ></strong
-              ><small
-                >{{ number(rank.wins) }} 胜 /
-                {{ number(rank.losses) }} 负</small
-              ></template
-            ><strong
-              v-if="
-                !(player.profile?.ranks ?? []).some((r) => r.queue === queue)
-              "
-              class="muted"
-              >段位未获取</strong
-            >
-          </div>
-        </div>
-      </div>
-      <button
-        class="icon-button profile-update"
-        aria-label="更新玩家资料"
-        title="更新等级、段位与隐私"
-        :disabled="
-          busy || !connected || player.stale || player.identityState !== 'known'
-        "
-        @click="emit('profile', player)"
-      >
-        <AppIcon name="refresh" :size="16" /><span>更新资料</span>
-      </button>
-    </header>
-    <p v-if="hasRetainedProfile" class="profile-freshness" role="status">
-      部分资料未更新，标“旧”的字段保留了上次结果；悬停查看获取时间。
-    </p>
-    <p v-if="copyNotice" class="inline-status" role="status">
-      {{ copyNotice }}
-    </p>
+  <section class="player-view analysis-layout" :class="{ compact, 'profile-collapsed': !compact && profileCollapsed }">
+    <PlayerProfileHeader
+      :player="player"
+      :busy="busy"
+      :connected="connected"
+      :compact="compact"
+      :hide-ranks="!compact"
+    />
     <TransientNotice :message="error" banner-class="player-error" />
     <div class="player-columns">
-      <aside v-if="!compact" class="player-summary">
-        <div class="section-heading">
-          <h2>近期表现</h2>
-          <select
-            v-model.number="state.sampleSize"
-            aria-label="分析样本场数"
-            :disabled="busy || state.pageBusy"
-            @change="changeCriteria"
-          >
-            <option v-for="size in SAMPLE_SIZES" :key="size" :value="size">
-              {{ size }} 场
-            </option>
-          </select>
-        </div>
-        <p class="sample-scope" role="status">{{ sampleLabel }}</p>
-        <div class="winrate-display">
-          <strong>{{ percent(stats.winRate) }}</strong
-          ><span
-            >胜率
-            <small>{{ stats.wins }} 胜 / {{ stats.losses }} 负</small></span
-          >
-        </div>
-        <dl class="summary-numbers">
-          <div>
-            <dt>汇总 KDA</dt>
-            <dd>{{ decimal(stats.kda) }}</dd>
-          </div>
-          <div>
-            <dt>有效胜负</dt>
-            <dd>{{ stats.outcomeGames }} 场</dd>
-          </div>
-        </dl>
-        <RecentForm :matches="analysisMatches" />
-        <div class="section-heading heroes-heading">
-          <h2>常用英雄</h2>
-          <span>分析样本</span>
-        </div>
-        <p v-if="!heroes.length" class="muted">暂无有效样本</p>
-        <div v-for="hero in heroes" :key="hero.id" class="common-hero">
-          <GameIcon :id="hero.id" :size="32" />
-          <div>
-            <strong :title="championName(hero.id)">{{
-              championName(hero.id).split("·")[0]
-            }}</strong
-            ><small
-              >{{ hero.stats.games }} 场 ·
-              {{ percent(hero.stats.winRate) }} 胜率</small
-            >
-          </div>
-          <b>{{ decimal(hero.stats.kda) }}</b>
-        </div>
-        <p class="sample-caption">
-          胜率、KDA、近况和常用英雄均使用当前模式最近
-          {{ stats.games }} 场；翻页不改变分析范围。
-        </p>
+      <aside v-if="!compact && !profileCollapsed" class="analysis-sidebar">
+        <PlayerAnalysisPanel v-if="scouting.report" :response-id="scouting.report?.responseId" :analysis="scouting.analysis" :rating="scouting.rating?.queueId === scouting.mode?.queueId ? scouting.rating ?? undefined : undefined" :mode="scouting.queueLabel"/>
+        <RankPanel :player="player"/>
+        <RankPanel :player="player" queue="RANKED_FLEX_SR"/>
+        <ChampionAnalysis :matches="analysisMatches" :scope="sampleLabel" :fetched-at="player.historyMeta?.fetchedAt"/>
+        <PlaystylePanel :matches="analysisMatches" :scope="sampleLabel"/>
+        <MasteryPanel :player="player"/>
       </aside>
       <div class="history-column">
+        <PlayerAnalysisPanel v-if="compact && scouting.analysis && scouting.analysis.version>=2" :analysis="scouting.analysis" :rating="scouting.rating?.queueId === scouting.mode?.queueId ? scouting.rating ?? undefined : undefined" :mode="scouting.queueLabel"/>
+ <details v-if="!compact" class="analysis-overview"><summary><strong>{{ uiText.playerView.recentAnalysis }}</strong><span>{{arenaOnly ? uiText.arena.firstRate : stats.outcomeGames?uiText.playerView.outcomes(stats.wins, stats.losses):uiText.playerView.pendingOutcome}} <b class="analysis-sample-win">{{percent(arenaOnly ? stats.arena?.firstPlaceRate : stats.winRate)}}</b></span><span>KDA <b class="analysis-sample-kda">{{decimal(stats.kda)}}</b></span><small class="analysis-scope">{{sampleLabel}}</small><span class="overview-expand">{{ uiText.playerView.expandAnalysis }}</span></summary><OverviewPerformance :matches="analysisMatches" :scope="sampleLabel"/></details>
         <div class="history-toolbar">
           <div class="history-filter">
             <strong class="history-count"
-              >战绩 <span>{{ matches.length }}</span></strong
+              >{{ uiText.playerView.historyHeading }}<span>{{ matches.length }}</span></strong
             ><label
-              ><span class="sr-only">模式</span
+              ><span class="sr-only">{{ uiText.playerView.mode }}</span
               ><select
                 v-model="state.queue"
-                aria-label="战绩模式筛选"
-                :disabled="busy || state.pageBusy"
-                @change="changeCriteria"
+                :aria-label="uiText.playerView.modeFilter"
+                :disabled="busy"
+                @change="changeCriteria()"
               >
-                <option value="all">全部模式</option>
+                <option value="all">{{ uiText.common.allModes }}</option>
                 <option
                   v-if="
                     state.queue !== 'all' &&
@@ -314,58 +128,59 @@ function toggle(id: number) {
                   "
                   :value="state.queue"
                 >
-                  {{ queueName(Number(state.queue)) }}（无记录）
-                </option>
+                  {{ uiText.playerView.emptyMode(queueName(Number(state.queue))) }}</option>
                 <option v-for="mode in modes" :key="mode" :value="String(mode)">
                   {{ queueName(mode) }}
                 </option>
               </select></label
             >
+            <select
+              v-model.number="state.sampleSize"
+              :aria-label="uiText.playerView.sampleSize"
+              :disabled="busy"
+              @change="changeCriteria('samples')"
+            >
+              <option v-for="size in SAMPLE_SIZES" :key="size" :value="size">{{ uiText.playerView.recentGames(size) }}</option>
+            </select>
           </div>
           <div class="history-actions">
+            <button v-if="!compact" class="text-button profile-toggle" :aria-expanded="!profileCollapsed" @click="profileCollapsed = !profileCollapsed">{{ profileCollapsed ? uiText.playerView.expandProfile : uiText.playerView.collapseProfile }}</button>
             <span
               class="toolbar-time"
-              :title="`战绩获取于 ${date(player.historyMeta?.fetchedAt)}`"
-              >{{ date(player.historyMeta?.fetchedAt) }}</span
+              :title="uiText.playerView.fetchedAt(date(player.historyMeta?.fetchedAt))"
+              ><HistoryServiceStatus inline readonly :player="player"/></span
             ><button
               class="secondary"
               :disabled="busy || !connected || player.identityState !== 'known'"
               @click="emit('refresh', player)"
             >
               <AppIcon name="refresh" :size="14" />{{
-                refreshing ? "刷新中…" : "刷新战绩"
+                refreshing ? uiText.common.refreshing : uiText.common.refresh
               }}
             </button>
           </div>
         </div>
+        <HistoryServiceStatus :player="player" :connected="connected" :busy="busy || state.pageBusy || state.warmBusy" :readonly="compact || captured || prepared" :automatic="automaticHistory && active!==false && state.expanded.length===0 && (state.page??1)===1" @recovered="emit('recovered',$event)" @retry="emit('refresh',player)"/>
+        <details v-if="compact && player.scout" class="scout-explanation">
+          <summary>{{ uiText.playerView.statistics(scouting.queueLabel) }}</summary>
+          <p v-if="scouting.hero?.games != null && scouting.report?.season">{{ uiText.playerView.championRecords(scouting.report.season.name, scouting.report.complete ? uiText.common.allModes : uiText.playerView.allModes, scouting.hero.games) }}</p>
+          <p v-if="scouting.hero?.mastery">{{ uiText.playerView.mastery(scouting.hero.mastery.level, scouting.hero.mastery.points.toLocaleString()) }}</p>
+          <p>{{ uiText.playerView.rankedCutoff(date(scouting.report?.fetchedAt), scouting.report?.retained ? uiText.playerView.retained : '', scouting.overall.outcomeGames ?? 0, scouting.overall.kdaGames ?? 0, scouting.report?.complete30 ? '' : uiText.playerView.readRange) }}</p>
+          <p v-if="scouting.roles">{{ uiText.playerView.role(roleDistribution) }}</p>
+        </details>
         <details
           v-if="noticePlayer.historyMeta?.excluded"
           class="quality-warning"
         >
           <summary>
-            {{ noticePlayer.historyMeta.excluded }} 条记录未纳入统计
-            <span>查看原因</span>
+            {{ uiText.playerView.excludedRecords(noticePlayer.historyMeta.excluded) }}<span>{{ uiText.playerView.reason }}</span>
           </summary>
-          <p>
-            数据不完整：{{ noticePlayer.historyMeta.returned }} 条中核验
-            {{ noticePlayer.historyMeta.parsed }} 场，排除或去重
-            {{ noticePlayer.historyMeta.excluded }} 条。统计只使用已核验记录。
-          </p>
+          <p>{{ uiText.playerView.incomplete(noticePlayer.historyMeta.returned, noticePlayer.historyMeta.parsed, noticePlayer.historyMeta.excluded) }}</p>
         </details>
         <div v-if="compact" class="compact-stats">
-          <select
-            v-model.number="state.sampleSize"
-            aria-label="分析样本场数"
-            :disabled="busy || state.pageBusy"
-            @change="changeCriteria"
-          >
-            <option v-for="size in SAMPLE_SIZES" :key="size" :value="size">
-              最近 {{ size }} 场
-            </option>
-          </select>
-          <span>{{ stats.games }} / {{ state.sampleSize }} 场</span
+          <span>{{ uiText.homeView.sampleCount(stats.games, state.sampleSize) }}</span
           ><span
-            >胜率 <b>{{ percent(stats.winRate) }}</b></span
+            >{{ uiText.playerView.winRate }}<b>{{ percent(stats.winRate) }}</b></span
           ><span
             >KDA <b>{{ decimal(stats.kda) }}</b></span
           >
@@ -373,6 +188,7 @@ function toggle(id: number) {
         <div
           v-if="
             state.pageBusy ||
+            state.warmBusy ||
             state.pageError ||
             state.browseNotice ||
             needsSamples
@@ -381,19 +197,16 @@ function toggle(id: number) {
           role="status"
         >
           <span v-if="state.pageBusy"
-            >正在查找{{
-              state.queue === "all" ? "战绩" : queueName(Number(state.queue))
-            }}{{
-              (state.browseTarget ?? 1) > 1
-                ? `第 ${state.browseTarget} 页`
-                : ""
-            }}，已找到 {{ matches.length }} 场…</span
+            >{{ uiText.playerView.searching(state.queue === "all" ? uiText.playerView.history : queueName(Number(state.queue)), (state.browseTarget ?? 1) > 1
+                ? uiText.playerView.page(state.browseTarget)
+                : "", matches.length) }}</span
           >
+          <span v-else-if="state.warmBusy">{{ uiText.playerView.backgroundRanked }}</span>
           <span v-else-if="state.pageError" class="warning-text"
-            >{{ state.pageError }} · 已有记录保留</span
+            >{{ uiText.playerView.retainedRecords(state.pageError) }}</span
           >
           <span v-else>{{
-            state.browseNotice || "当前样本尚未补齐，可按需继续获取。"
+            prepared ? uiText.playerView.capturedHistory : captured ? uiText.playerView.archivedHistory : state.browseNotice || uiText.playerView.incompleteSample
           }}</span>
           <button
             v-if="state.pageBusy"
@@ -401,20 +214,20 @@ function toggle(id: number) {
             :disabled="state.stopRequested"
             @click="state.stopRequested = true"
           >
-            {{ state.stopRequested ? "正在停止…" : "停止查找" }}
+            {{ state.stopRequested ? uiText.playerView.stopping : uiText.playerView.stop }}
           </button>
           <button
-            v-else-if="state.hasMore && canFetch"
+            v-else-if="!state.warmBusy && state.hasMore && canFetch"
             class="text-button"
             :disabled="busy"
-            @click="fill(state.browseTarget ?? state.page ?? 1)"
+            @click="fill(state.browseTarget ?? state.page ?? 1, state.pageError || state.browseNotice ? state.browseKind : 'samples')"
           >
             {{
               state.pageError
-                ? "重试"
+                ? uiText.common.retryAction
                 : state.browseNotice
-                  ? "继续查找"
-                  : "补齐样本"
+                  ? uiText.homeView.continueSearch
+                  : uiText.playerView.completeSample
             }}
           </button>
         </div>
@@ -423,166 +236,66 @@ function toggle(id: number) {
             <div v-if="!matches.length" class="empty-state">
               <AppIcon name="history" :size="32" /><strong>{{
                 ["pending", "failed", "loading"].includes(player.historyState)
-                  ? "资料尚未准备完成"
+                  ? captured ? uiText.playerView.incompleteArchive : uiText.playerView.pendingProfile
                   : state.pageError || state.sourceLimit
-                    ? "尚未取得该模式的战绩"
-                    : "当前没有可展示的战绩"
+                    ? uiText.playerView.missingMode
+                    : uiText.playerView.empty
               }}</strong>
               <p>
                 {{
                   player.identityState === "known"
                     ? state.pageError || state.sourceLimit
-                      ? "数据获取受限，不能据此判断该玩家没有此模式战绩。"
-                      : "可以刷新战绩，或切换模式筛选。"
-                    : "客户端尚未提供有效身份。"
+                      ? uiText.playerView.restricted
+                      : prepared ? uiText.playerView.capturedModeEmpty : captured ? uiText.playerView.archivedModeEmpty : uiText.playerView.emptyHelp
+                    : uiText.playerView.missingIdentity
                 }}
               </p>
             </div>
-            <article
+            <MatchHistoryRow
               v-for="match in pageMatches"
               :key="match.gameId"
-              class="match-card"
-              :class="
-                match.win == null ? 'unknown' : match.win ? 'won' : 'lost'
-              "
+              :match="match"
+              :connection-id="player.connectionId"
+              :expanded="state.expanded.includes(match.gameId)"
+              :self="self"
+              :compact="compact"
+              @toggle="toggle(match.gameId)"
             >
-              <button
-                class="match-main"
-                :aria-expanded="state.expanded.includes(match.gameId)"
-                @click="toggle(match.gameId)"
-              >
-                <span class="match-context"
-                  ><strong>{{ queueName(match.queueId) }}</strong
-                  ><small>{{ date(match.playedAt) }}</small
-                  ><b class="outcome"
-                    >{{ outcome(match) }}
-                    <span>{{ duration(match.duration) }}</span></b
-                  ></span
-                >
-                <span class="match-hero"
-                  ><GameIcon
-                    :id="match.championId"
-                    :size="compact ? 32 : 40"
-                  /><small>{{
-                    championName(match.championId).split("·")[0]
-                  }}</small></span
-                >
-                <span class="match-spells"
-                  ><GameIcon
-                    kind="spells"
-                    :id="match.spell1"
-                    :size="19" /><GameIcon
-                    kind="spells"
-                    :id="match.spell2"
-                    :size="19"
-                /></span>
-                <span class="match-performance"
-                  ><strong>{{ kda(match) }}</strong
-                  ><small>{{ decimal(sampleStats([match]).kda) }} KDA</small
-                  ><small
-                    >补刀 {{ number(match.cs) }} · 伤害
-                    {{ number(match.damage) }}</small
-                  ></span
-                >
-                <span class="match-items" aria-label="本玩家终局装备"
-                  ><GameIcon
-                    v-for="slot in 7"
-                    :key="slot"
-                    kind="items"
-                    :id="match.items?.[slot - 1]"
-                    :size="compact ? 17 : 24"
-                /></span>
-                <span class="expand-indicator"
-                  ><AppIcon name="chevron" :size="16"
-                /></span>
-              </button>
-              <div
-                v-if="state.expanded.includes(match.gameId)"
-                class="match-expanded"
-              >
-                <div class="detail-metrics">
-                  <span>时长 {{ duration(match.duration) }}</span
-                  ><span>补刀 {{ number(match.cs) }}</span
-                  ><span>金币 {{ number(match.gold) }}</span
-                  ><span>英雄伤害 {{ number(match.damage) }}</span>
-                </div>
-                <div class="match-context-detail" aria-label="对局上下文">
-                  <span>{{ mapName(match.mapId) }}</span>
-                  <span>{{ positionName(match.position) }}</span>
-                  <span v-if="match.lane && !match.position"
-                    >客户端线路：{{ match.lane }}</span
-                  >
-                  <span
-                    v-if="match.earlyEnd === true"
-                    class="early-end"
-                    title="客户端标记提前结束；不等同于确认重开，不自动从统计中排除"
-                    >提前结束</span
-                  >
-                  <span v-else-if="match.earlyEnd == null"
-                    >提前结束信号未获取</span
-                  >
-                </div>
-                <div class="match-runes" aria-label="本玩家符文">
-                  <template v-if="match.runeIds?.length">
-                    <span
-                      v-for="(rune, index) in match.runeIds"
-                      :key="`${rune}:${index}`"
-                      :title="`符文 #${rune}`"
-                      >{{ runeName(rune) }}</span
-                    >
-                    <small v-if="match.runePrimary || match.runeSecondary"
-                      >{{
-                        match.runePrimary
-                          ? runeName(match.runePrimary)
-                          : "主系未知"
-                      }}
-                      /
-                      {{
-                        match.runeSecondary
-                          ? runeName(match.runeSecondary)
-                          : "副系未知"
-                      }}</small
-                    >
-                  </template>
-                  <small v-else>符文未获取</small>
-                </div>
+              <template #details>
                 <MatchDetails
                   :player="player"
                   :game-id="match.gameId"
+                  :match="match"
+                  :self="self"
                   :connected="connected"
-                /><span class="detail-note"
-                  >对局 #{{ match.gameId }} · 双方详情按需读取 · 缺失字段显示
-                  —</span
-                >
-              </div>
-            </article>
+                />
+              </template>
+            </MatchHistoryRow>
             <HistoryNotice
               :player="noticePlayer"
               :stats="stats"
               :filtered="state.queue !== 'all'"
             />
           </div>
-          <nav class="history-pagination" aria-label="战绩分页">
+          <nav class="history-pagination" :aria-label="uiText.playerView.pagination">
             <span
               >{{
                 pageMatches.length
-                  ? `${((state.page ?? 1) - 1) * HISTORY_PAGE_SIZE + 1}–${((state.page ?? 1) - 1) * HISTORY_PAGE_SIZE + pageMatches.length} 场`
-                  : "暂无记录"
-              }}<small>每页 {{ HISTORY_PAGE_SIZE }} 场</small></span
+                  ? uiText.playerView.gameRange(((state.page ?? 1) - 1) * HISTORY_PAGE_SIZE + 1, ((state.page ?? 1) - 1) * HISTORY_PAGE_SIZE + pageMatches.length)
+                  : uiText.common.noRecords
+              }}<small>{{ uiText.playerView.pageSize(HISTORY_PAGE_SIZE) }}</small></span
             >
             <div class="page-controls">
               <button
                 class="secondary"
                 :disabled="busy || state.pageBusy || (state.page ?? 1) <= 1"
                 @click="goPage((state.page ?? 1) - 1)"
-              >
-                上一页
-              </button>
+              >{{ uiText.playerView.previous }}</button>
               <span class="page-indicator"
-                >第 {{ state.page ?? 1 }} 页<small>{{
+                >{{ uiText.common.page(state.page ?? 1) }}<small>{{
                   state.hasMore || state.sourceLimit
-                    ? `已找到 ${knownPages} 页`
-                    : `共 ${knownPages} 页`
+                    ? uiText.playerView.foundPages(knownPages)
+                    : uiText.playerView.totalPages(knownPages)
                 }}</small></span
               >
               <button
@@ -594,27 +307,21 @@ function toggle(id: number) {
                     (!state.hasMore || !canFetch))
                 "
                 @click="goPage((state.page ?? 1) + 1)"
-              >
-                下一页
-              </button>
+              >{{ uiText.playerView.next }}</button>
             </div>
             <form class="page-jump" @submit.prevent="jumpPage" novalidate>
               <label
-                >到第
-                <input
+                >{{ uiText.playerView.goTo }}<input
                   v-model="jumpDraft"
-                  aria-label="跳转页码"
+                  :aria-label="uiText.playerView.jumpLabel"
                   :aria-invalid="!!jumpError"
-                  :title="`可输入 1–${maxJumpPage} 页；未获取的页按需查找`"
+                  :title="uiText.playerView.pageRange(maxJumpPage)"
                   inputmode="numeric"
                   autocomplete="off"
                   maxlength="3"
                   :disabled="busy || state.pageBusy"
-                />页
-              </label>
-              <button class="secondary" :disabled="busy || state.pageBusy">
-                跳转
-              </button>
+                />{{ uiText.playerView.pageUnit }}</label>
+              <button class="secondary" :disabled="busy || state.pageBusy">{{ uiText.playerView.jump }}</button>
             </form>
             <p v-if="jumpError" class="page-jump-error" role="alert">
               {{ jumpError }}
@@ -625,3 +332,491 @@ function toggle(id: number) {
     </div>
   </section>
 </template>
+<style scoped>
+/* Scope inside :where and retain original specificity with :is; child boundaries use :deep. */
+:where(.player-view):is(.player-view) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+:where(.player-error):is(.player-error) {
+  margin: 8px 18px;
+}
+:where(.player-columns):is(.player-columns) {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+:where(.compact-stats):is(.compact-stats) :deep(>select) {
+  padding: 4px 6px;
+  font-size: 11px;
+  max-width: 100px;
+}
+:where(.history-pagination):is(.history-pagination) {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 54px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  background: #151a22;
+  font-size: 11px;
+  color: var(--muted);
+}
+:where(.page-controls):is(.history-pagination .page-controls) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:where(.history-pagination):is(.history-pagination) :deep(small) {
+  display: block;
+  font-size: 10px;
+  margin-top: 3px;
+}
+:where(.history-pagination):is(.history-pagination) :deep(button) {
+  padding: 5px 8px;
+  font-size: 11px;
+}
+:where(.page-jump):is(.page-jump) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+:where(.page-jump):is(.page-jump) :deep(label) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+:where(.page-jump):is(.page-jump) {
+  margin: 0;
+}
+:where(.page-jump):is(.page-jump) :deep(input) {
+  width: 42px;
+  padding: 5px 4px;
+  font-size: 11px;
+  text-align: center;
+}
+:where(.page-jump):is(.page-jump) :deep(input[aria-invalid="true"]) {
+  border-color: var(--loss);
+}
+:where(.page-indicator):is(.page-indicator) {
+  text-align: center;
+  min-width: 60px;
+  color: var(--text);
+}
+:where(.browse-status):is(.browse-status) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+  padding: 8px 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+:where(.browse-status):is(.browse-status) :deep(button) {
+  flex: none;
+  color: var(--accent);
+}
+:where(.history-column):is(.history-column) {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  padding: 0 18px 14px;
+}
+:where(.history-panel):is(.history-panel) {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+:where(.history-scroll):is(.history-panel>.history-scroll) {
+  padding: 8px 8px 4px;
+}
+:where(.history-toolbar):is(.history-toolbar) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+  min-height: 46px;
+}
+:where(.history-filter):is(.history-filter) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+:where(.history-actions):is(.history-actions) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+:where(.history-count):is(.history-count) {
+  font-size: 13px;
+  white-space: nowrap;
+}
+:where(.history-count):is(.history-count) :deep(>span) {
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 4px;
+}
+:where(.history-toolbar):is(.history-toolbar) :deep(select) {
+  max-width: 170px;
+  font-size: 12px;
+  padding: 5px 8px;
+}
+:where(.toolbar-time):is(.toolbar-time) {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+:where(.history-actions):is(.history-actions) :deep(button) {
+  padding: 5px 9px;
+}
+:where(.history-column):is(.history-column) :deep(>.quality-warning) {
+  margin-bottom: 9px;
+}
+:where(.history-scroll):is(.history-scroll) {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding-right: 3px;
+  scrollbar-gutter: stable;
+}
+:where(.history-column):is(.compact .history-column) {
+  padding: 0 10px 10px;
+}
+:where(.history-pagination):is(.compact .history-pagination) {
+  gap: 6px;
+  padding: 7px 8px;
+}
+:where(.page-jump):is(.compact .history-pagination .page-jump) {
+  width: 100%;
+  justify-content: flex-end;
+}
+:where(.history-toolbar):is(.compact .history-toolbar) {
+  min-height: 48px;
+}
+:where(.history-count):is(.compact .history-count) {
+  display: none;
+}
+:where(.toolbar-time):is(.compact .toolbar-time) {
+  display: none;
+}
+:where(.history-filter):is(.compact .history-filter) {
+  gap: 7px;
+}
+:where(.history-actions):is(.compact .history-actions) {
+  gap: 7px;
+}
+:where(.history-toolbar):is(.compact .history-toolbar) :deep(select) {
+  max-width: 118px;
+  font-size: 11px;
+}
+:where(.history-actions):is(.compact .history-actions) :deep(button) {
+  font-size: 11px;
+  padding: 6px 8px;
+}
+:where(.history-filter):is(.compact .history-filter) {
+  min-width: 0;
+}
+:where(.history-filter):is(.history-filter) :deep(>select) {
+  max-width: 108px;
+}
+:where(.compact-stats):is(.compact-stats) {
+  display: flex;
+  gap: 15px;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 4px 0 12px;
+}
+:where(.compact-stats):is(.compact-stats) :deep(b) {
+  color: var(--text);
+  font-weight: 500;
+}
+@media (max-width: 760px) {
+  :where(.history-column):is(.history-column) {
+    padding: 0 10px;
+  }
+}
+@media (max-width: 760px) {
+  :where(.toolbar-time):is(.toolbar-time) {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  :where(.history-toolbar):is(.history-toolbar) {
+    flex-wrap: wrap;
+    padding: 7px 0;
+  }
+}
+@media (max-width: 620px) {
+  :where(.history-filter):is(.history-filter) {
+    gap: 7px;
+  }
+}
+@media (max-width: 620px) {
+  :where(.history-actions):is(.history-actions) {
+    margin-left: auto;
+  }
+}
+:where(select):is(:is(.desktop-app, .drawer-floating) select) { appearance: none; -webkit-appearance: none; border-radius: var(--control-radius); padding: 6px 28px 6px 10px; background-color: var(--raised); color: var(--text); border: 1px solid var(--border); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%238d929e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 9px center; }
+:where(.player-view.compact):is(.player-drawer .player-view.compact) {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: 0;
+}
+:where(.player-columns):is(.player-drawer .compact>.player-columns) {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  min-height: 0;
+}
+:where(.history-column):is(.player-drawer .history-column) {
+  padding: 0 10px 6px;
+}
+:where(.history-toolbar):is(.player-drawer .history-toolbar) {
+  min-height: 33px;
+  gap: 6px;
+}
+:where(.history-toolbar):is(.player-drawer .history-toolbar) :deep(select) {
+  font-size: 10px;
+  padding: 3px 4px;
+  max-width: 110px;
+}
+:where(.history-filter):is(.player-drawer .history-filter) {
+  gap: 7px;
+}
+:where(.history-count):is(.player-drawer .history-count) {
+  font-size: 10px;
+}
+:where(.history-actions):is(.player-drawer .history-actions) :deep(button) {
+  font-size: 10px;
+}
+:where(.compact-stats):is(.player-drawer .compact-stats) {
+  min-height: 20px;
+  margin: 0;
+  padding: 0;
+  font-size: 10px;
+}
+:where(.history-panel):is(.player-drawer .history-panel) {
+  background: var(--panel);
+}
+:where(.history-pagination):is(.player-drawer .history-pagination) {
+  padding: 3px 7px;
+  min-height: 34px;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+:where(.page-controls):is(.player-drawer .page-controls) {
+  gap: 6px;
+}
+:where(.history-pagination):is(.player-drawer .history-pagination) :deep(button) {
+  font-size: 9px;
+}
+:where(.page-jump):is(.player-drawer .page-jump) {
+  font-size: 9px;
+}
+:where(.page-indicator):is(.player-drawer .page-indicator) {
+  font-size: 9px;
+}
+:where(.history-pagination):is(.player-drawer .history-pagination) :deep(>span) {
+  font-size: 9px;
+}
+:where(.history-pagination):is(.player-drawer .history-pagination) :deep(small) {
+  font-size: 8px;
+}
+:where(.history-pagination):is(.player-drawer .history-pagination) :deep(button) {
+  padding: 3px 5px;
+}
+:where(.page-jump):is(.player-drawer .page-jump) :deep(input) {
+  width: 30px;
+  padding: 2px;
+}
+:where(.browse-status):is(.player-drawer .browse-status) {
+  padding: 2px 0;
+  font-size: 10px;
+  min-height: 22px;
+}
+:where(.player-error):is(.player-drawer .player-error) {
+  grid-column: 1/-1;
+}
+:where(.player-view.compact):is(.drawer-floating .player-view.compact) {
+  display: flex;
+}
+:where(.player-columns):is(.drawer-floating .compact>.player-columns) {
+  flex: 1;
+}
+:where(.history-column):is(.players-workspace .history-column) {
+  padding: 0;
+  flex: 1;
+}
+:where(.history-toolbar):is(.players-workspace .history-toolbar) {
+  min-height: 48px;
+  border-top: 1px solid var(--border);
+}
+:where(.history-panel):is(.history-panel) {
+  border-radius: 3px;
+  background: var(--panel);
+}
+:where(.history-scroll):is(.history-panel>.history-scroll) {
+  padding: 0 9px;
+}
+:where(.history-pagination):is(.history-pagination) {
+  background: var(--raised);
+  border-color: var(--border);
+}
+:where(.player-view):is(.player-view) :deep(>.inline-status) {
+  grid-column: 2;
+  position: absolute;
+  top: 0;
+  right: 28px;
+  max-width: 65%;
+  z-index: 2;
+  font-size: 10px;
+  padding: 3px 8px;
+}
+:where(.player-error):is(.players-workspace .player-error) {
+  grid-column: 2;
+  position: absolute;
+  top: 0;
+  right: 20px;
+  z-index: 3;
+}
+@media (max-width: 999px) {
+  :where(.history-toolbar):is(.history-toolbar) :deep(select) {
+    font-size: 11px;
+    max-width: 140px;
+  }
+}
+@media (max-width: 999px) {
+  :where(.history-filter):is(.history-filter) {
+    gap: 6px;
+  }
+}
+@media (max-width: 999px) {
+  :where(.toolbar-time):is(.toolbar-time) {
+    display: none;
+  }
+}
+:where(.history-count):is(.player-drawer .compact .history-count) {
+  display: block;
+}
+:where(.history-filter):is(.player-drawer .compact .history-filter) {
+  flex-wrap: nowrap;
+}
+:where(.history-pagination):is(.player-drawer .compact .history-pagination) :deep(>span) {
+  white-space: nowrap;
+}
+:where(.page-jump):is(.player-drawer .compact .history-pagination .page-jump) {
+  margin-left: auto;
+}
+:where(.page-controls):is(.player-drawer .compact .history-pagination .page-controls) {
+  margin-left: 5px;
+}
+:where(.history-panel):is(.players-workspace .history-panel) {
+  border-inline: 0;
+  border-top: 0;
+}
+:where(.page-controls):is(.player-drawer .history-pagination .page-controls) {
+  flex: none;
+}
+:where(.history-pagination):is(.player-drawer .history-pagination) {
+  justify-content: space-between;
+}
+:where(.player-view.compact):is(.drawer-floating .player-view.compact) {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+}
+:where(.player-columns):is(.drawer-floating .compact>.player-columns) {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+}
+:where(.history-toolbar):is(.drawer-floating .history-toolbar) {
+  min-height: 51px;
+  padding-block: 8px;
+}
+:where(.compact-stats):is(.drawer-floating .compact-stats) {
+  font-size: 12px;
+  padding: 4px 0 9px;
+}
+:where(.history-pagination):is(.drawer-floating .history-pagination) {
+  padding-block: 10px;
+  min-height: 48px;
+}
+:where(.history-actions):is(.drawer-floating .history-actions) :deep(.secondary) {
+  background: var(--button-bg);
+  color: var(--button-text);
+  border-color: var(--border);
+}
+@media (max-width: 1000px) {
+  :where(.player-view.compact):is(.drawer-floating .player-view.compact) {
+    grid-template-columns: 210px minmax(0, 1fr);
+  }
+}
+:where(.player-view.analysis-layout:not(.compact)):is(.players-workspace>.player-view.analysis-layout:not(.compact)){display:flex;flex-direction:column;padding:14px 20px 16px;gap:8px;min-height:0;overflow:hidden;}
+:where(.player-columns):is(.players-workspace .analysis-layout:not(.compact)>.player-columns){display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;min-height:0;flex:1;}
+:where(.analysis-sidebar):is(.analysis-sidebar){display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:2px;}
+:where(.history-column):is(.players-workspace .analysis-layout:not(.compact) .history-column){display:flex;flex-direction:column;min-width:0;min-height:0;container-type:inline-size;padding:0;}
+:where(.history-toolbar):is(.players-workspace .analysis-layout:not(.compact) .history-toolbar){border-top:0;min-height:44px;gap:8px;}
+:where(.history-panel):is(.players-workspace .analysis-layout:not(.compact) .history-panel){flex:1;min-height:0;border:1px solid var(--border);border-radius:6px;overflow:hidden;}
+:where(.history-scroll):is(.players-workspace .analysis-layout:not(.compact) .history-panel>.history-scroll){padding:0;}
+:where(.player-columns):is(.players-workspace .analysis-layout.profile-collapsed:not(.compact)>.player-columns){grid-template-columns:minmax(0,1fr);}
+:where(.analysis-layout):is(.players-workspace .analysis-layout) :deep(>.inline-status){position:static;grid-column:auto;max-width:none;}
+@media(max-width:1100px){:where(.player-view.analysis-layout:not(.compact)):is(.players-workspace>.player-view.analysis-layout:not(.compact)){padding:12px 16px;gap:10px;}}
+@media(max-width:1100px){:where(.player-columns):is(.players-workspace .analysis-layout:not(.compact)>.player-columns){grid-template-columns:250px minmax(0,1fr);gap:12px;}}
+@media(max-width:1100px){:where(.toolbar-time):is(.players-workspace .analysis-layout .toolbar-time){display:none;}}
+@media(max-width:940px){:where(.player-columns):is(.players-workspace .analysis-layout:not(.compact)>.player-columns){grid-template-columns:230px minmax(0,1fr);gap:10px;}}
+@media(max-width:940px){:where(.history-actions):is(.players-workspace .analysis-layout .history-actions){gap:6px;}}
+@media(max-width:940px){:where(.history-filter):is(.players-workspace .analysis-layout .history-filter){gap:6px;}}
+:where(.analysis-sidebar):is(.analysis-sidebar) :deep(>*){flex:none;}
+:where(.analysis-overview):is(.analysis-overview){flex:none;border:1px solid var(--border);border-radius:6px;background:var(--panel);margin-bottom:8px;min-width:0;}
+:where(.analysis-overview):is(.analysis-overview) :deep(>summary){display:flex;align-items:center;gap:16px;padding:8px 12px;font-size:12px;cursor:pointer;list-style:none;}
+:where(.analysis-overview):is(.analysis-overview) :deep(>summary::-webkit-details-marker){display:none;}
+:where(.analysis-overview):is(.analysis-overview) :deep(>summary>strong){font-size:13px;}
+:where(.analysis-overview):is(.analysis-overview) :deep(>summary>span){color:var(--muted);white-space:nowrap;}
+:where(.analysis-overview):is(.analysis-overview) :deep(>summary b){color:var(--text);font-weight:600;margin-left:5px;}
+:where(.analysis-overview):is(.analysis-overview) :deep(>summary small){font-size:11px;color:var(--muted);margin-left:auto;white-space:nowrap;}
+:where(.overview-expand):is(.analysis-overview .overview-expand){font-size:11px;color:var(--accent);}
+:where(.overview-expand):is(.analysis-overview[open] .overview-expand){visibility:hidden;}
+@media(max-width:1100px){:where(.analysis-overview):is(.analysis-overview) :deep(>summary){gap:10px;}}
+@media(max-width:1100px){:where(.analysis-overview):is(.analysis-overview) :deep(>summary small){display:none;}}
+@media(max-width:1100px){:where(.overview-expand):is(.analysis-overview .overview-expand){margin-left:auto;}}
+:where(.history-column):is(.players-workspace .analysis-layout .history-column) :deep(>.quality-warning){padding:4px 10px;margin-bottom:5px;}
+:where(.player-view.analysis-layout:not(.compact)):is(.players-workspace>.player-view.analysis-layout:not(.compact)){padding-top:10px;padding-bottom:12px;}
+</style>
+<style scoped>
+.scout-explanation { padding: 7px 0; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); flex: none; }
+.scout-explanation summary { cursor: pointer; color: var(--text); }
+.scout-explanation p { margin: 8px 0; line-height: 1.6; }
+.profile-toggle { white-space: nowrap; font-size: 12px; }
+@media (max-width: 1000px) {
+  .drawer-floating .player-view.compact { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .drawer-floating .player-view.compact :deep(.player-profile) { grid-column: 1; grid-row: 1; padding: 10px 14px; flex-wrap: nowrap; align-items: center; gap: 10px; border-right: 0; border-bottom: 1px solid var(--border); }
+  .drawer-floating .player-view.compact :deep(.profile-identity) { flex: 1; flex-basis: auto; }
+  .drawer-floating .player-view.compact :deep(.identity-title h1) { font-size: 15px; }
+  .drawer-floating .player-view.compact :deep(.profile-ranks) { flex: none; flex-basis: auto; flex-direction: row; align-items: center; gap: 12px; margin: 0; }
+  .drawer-floating .player-view.compact :deep(.rank-card) { display: flex; gap: 5px; max-width: 150px; }
+  .drawer-floating .player-view.compact :deep(.rank-card > .rank-emblem) { width: 32px; height: 32px; }
+  .drawer-floating .player-view.compact :deep(.rank-card strong) { font-size: 12px; }
+  .drawer-floating .compact > .player-columns { grid-column: 1; grid-row: 2; }
+  .drawer-floating .compact .history-toolbar { min-height: 44px; }
+  .drawer-floating .player-view.compact :deep(.match-main) { min-height: 60px; gap: 8px; }
+}
+</style>

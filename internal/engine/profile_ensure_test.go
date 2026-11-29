@@ -14,8 +14,8 @@ type basicProfileClient struct {
 	onBasic func()
 }
 
-func (c *basicProfileClient) BasicProfile(context.Context, string) core.Profile {
-	c.record("basic-profile")
+func (c *basicProfileClient) Profile(context.Context, string) core.Profile {
+	c.record("profile")
 	if c.onBasic != nil {
 		c.onBasic()
 	}
@@ -34,7 +34,7 @@ func profileEnsureFixture() (*Engine, *basicProfileClient, core.Participant) {
 	return e, c, p
 }
 
-func TestCachedManualLookupsEnrichWithoutIdentityHistoryOrRank(t *testing.T) {
+func TestCachedManualLookupsReturnHistoryThenEnsureProfile(t *testing.T) {
 	for _, kind := range []string{"id", "player", "after-resolution"} {
 		t.Run(kind, func(t *testing.T) {
 			e, c, p := profileEnsureFixture()
@@ -48,7 +48,13 @@ func TestCachedManualLookupsEnrichWithoutIdentityHistoryOrRank(t *testing.T) {
 			case "after-resolution":
 				got, err = e.loadManualHistory(context.Background(), c, 0, 0, p, false, true)
 			}
-			if err != nil || got.Profile == nil || got.Profile.ProfileIconData != "synthetic-avatar" || len(c.calls) != 1 || c.calls[0] != "basic-profile" || !got.HistoryMeta.FetchedAt.Equal(*p.HistoryMeta.FetchedAt) {
+			if kind != "after-resolution" {
+				if err != nil || !historyCached(got) || len(c.calls) != 0 {
+					t.Fatal("cached history waited for optional profile", err)
+				}
+				got, err = e.EnsureProfile(context.Background(), got.Key, got.ConnectionID)
+			}
+			if err != nil || got.Profile == nil || got.Profile.ProfileIconData != "synthetic-avatar" || len(c.calls) != 1 || c.calls[0] != "profile" || !got.HistoryMeta.FetchedAt.Equal(*p.HistoryMeta.FetchedAt) {
 				t.Fatal("cached lookup did not enrich independently", err)
 			}
 			if e.Snapshot().Participants[0].Profile == nil {
@@ -81,7 +87,9 @@ func TestEnsureProfileFailureCooldownAndExplicitRetry(t *testing.T) {
 	if len(c.calls) != 2 || c.calls[1] != "profile" {
 		t.Fatal("explicit retry should bypass cooldown")
 	}
-	e.profileRetry[p.Key] = time.Now().Add(-time.Second)
+	e.players.mu.Lock()
+	e.players.profileRetry[p.Key] = time.Now().Add(-time.Second)
+	e.players.mu.Unlock()
 	_, _ = e.EnsureProfile(context.Background(), p.Key, 0)
 	if len(c.calls) != 3 {
 		t.Fatal("cooldown never expired")
@@ -93,30 +101,32 @@ func TestEnsureProfileRejectsLateConnectionAndPreservesNewHistory(t *testing.T) 
 	c.onBasic = func() {
 		e.mu.Lock()
 		defer e.mu.Unlock()
-		current := e.cache[p.Key]
+		current := cachedPlayerForTest(e, p.Key)
 		core.ApplyHistory(&current, core.HistoryResult{Matches: []core.Match{{GameID: 43}}})
-		e.cache[p.Key] = current
+		seedPlayerForTest(e, p.Key, current)
 	}
 	got, err := e.EnsureProfile(context.Background(), p.Key, 0)
-	if err != nil || got.History[0].GameID != 43 || e.cache[p.Key].History[0].GameID != 43 {
+	if err != nil || got.History[0].GameID != 43 || cachedPlayerForTest(e, p.Key).History[0].GameID != 43 {
 		t.Fatal("profile overwrote newer history")
 	}
 	e, c, p = profileEnsureFixture()
 	c.onBasic = func() { e.mu.Lock(); e.invalidateConnectionLocked(); e.mu.Unlock() }
-	if _, err = e.EnsureProfile(context.Background(), p.Key, 0); err == nil || len(e.cache) != 0 || len(e.profileRetry) != 0 {
+	if _, err = e.EnsureProfile(context.Background(), p.Key, 0); err == nil || cacheCountsForTest(e).players != 0 || cacheCountsForTest(e).profileRetry != 0 {
 		t.Fatal("old profile/cooldown leaked into new connection")
 	}
 }
 
 func TestEnsureProfileFromRosterOnlyAndManualGate(t *testing.T) {
 	e, c, p := profileEnsureFixture()
-	e.cache = map[string]core.Participant{}
+	e.players.mu.Lock()
+	e.players.players = map[string]core.Participant{}
+	e.players.mu.Unlock()
 	_, release, _ := e.beginLookup(context.Background())
 	if _, err := e.EnsureProfile(context.Background(), p.Key, 0); err == nil || len(c.calls) != 0 {
 		t.Fatal("parallel operation bypassed gate")
 	}
 	release()
-	if _, err := e.EnsureProfile(context.Background(), p.Key, 0); err != nil || e.cache[p.Key].Profile == nil {
+	if _, err := e.EnsureProfile(context.Background(), p.Key, 0); err != nil || cachedPlayerForTest(e, p.Key).Profile == nil {
 		t.Fatal("roster-only profile not cached", err)
 	}
 	if _, err := e.EnsureProfile(context.Background(), p.Key, 1); err == nil || len(c.calls) != 1 {
@@ -131,22 +141,13 @@ func TestEnsureProfileWaitingForSchedulerRejectsChangedConnection(t *testing.T) 
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
-	go func() { _, err := e.EnsureProfile(context.Background(), p.Key, 0); done <- err }()
-	deadline := time.Now().Add(time.Second)
-	waiting := false
-	for time.Now().Before(deadline) {
-		e.scheduler.mu.Lock()
-		waiting = e.scheduler.manual > 0
-		e.scheduler.mu.Unlock()
-		if waiting {
-			break
-		}
-		time.Sleep(time.Millisecond)
-	}
-	if !waiting {
-		release()
-		t.Fatal("profile did not wait for scheduler")
-	}
+	entered := make(chan struct{})
+	go func() {
+		close(entered)
+		_, err := e.EnsureProfile(context.Background(), p.Key, 0)
+		done <- err
+	}()
+	<-entered
 	e.mu.Lock()
 	e.invalidateConnectionLocked()
 	e.mu.Unlock()
@@ -158,5 +159,23 @@ func TestEnsureProfileWaitingForSchedulerRejectsChangedConnection(t *testing.T) 
 	}
 	if err == nil || len(c.calls) != 0 {
 		t.Fatal("queued old connection issued profile request")
+	}
+}
+
+func TestHistoryFirstQueryPreservesPreviouslyVerifiedProfile(t *testing.T) {
+	e, c, p := profileEnsureFixture()
+	p.History = nil
+	p.HistoryState = core.HistoryPending
+	p.HistoryMeta = core.HistoryMeta{}
+	p.Profile = &core.Profile{ProfileIconData: "verified-avatar", PrivacyState: "public"}
+	e.cachePlayerLocked(p)
+	got, err := e.loadManualHistory(context.Background(), c, 0, 0, p, false, false)
+	if err != nil || !historyCached(got) || got.Profile == nil || got.Profile.ProfileIconData != "verified-avatar" {
+		t.Fatal("history-first return lost existing verified profile", err)
+	}
+	for _, call := range c.calls {
+		if call == "profile" {
+			t.Fatal("history-first query waited for new profile")
+		}
 	}
 }

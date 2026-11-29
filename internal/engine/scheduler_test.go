@@ -2,10 +2,11 @@ package engine
 
 import (
 	"context"
-	"leaguepingo/internal/core"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"leaguepingo/internal/core"
 )
 
 func TestSchedulerManualPriorityAndCancellation(t *testing.T) {
@@ -52,6 +53,35 @@ func TestSchedulerManualPriorityAndCancellation(t *testing.T) {
 	}
 }
 
+func TestSchedulerManualPreemptsAutomaticRequest(t *testing.T) {
+	s := newScheduler()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	automaticCtx, releaseAutomatic, err := s.acquireAutomatic(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manualReady := make(chan struct{})
+	go func() {
+		release, acquireErr := s.acquire(ctx, true)
+		if acquireErr == nil {
+			close(manualReady)
+			release()
+		}
+	}()
+	select {
+	case <-automaticCtx.Done():
+	case <-ctx.Done():
+		t.Fatal("manual action did not interrupt the automatic request")
+	}
+	releaseAutomatic()
+	select {
+	case <-manualReady:
+	case <-ctx.Done():
+		t.Fatal("manual action did not acquire the released request lane")
+	}
+}
+
 func TestPreparationSurvivesChampionChangeAndStopsAtGameStart(t *testing.T) {
 	started := make(chan struct{})
 	cancelled := make(chan struct{})
@@ -72,12 +102,12 @@ func TestPreparationSurvivesChampionChangeAndStopsAtGameStart(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("preparation did not start")
 	}
-	token := e.prepareToken
+	token := preparationForTest(e).token
 	fake.mu.Lock()
 	fake.champion = 42
 	fake.mu.Unlock()
 	e.poll(context.Background())
-	if e.prepareToken != token || calls.Load() != 1 {
+	if preparationForTest(e).token != token || calls.Load() != 1 {
 		t.Fatal("champion change restarted the identity's query")
 	}
 	fake.mu.Lock()

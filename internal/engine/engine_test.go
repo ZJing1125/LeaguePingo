@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"leaguepingo/internal/apperrors"
 	"leaguepingo/internal/core"
 )
 
@@ -36,14 +37,14 @@ func (f *optionalProfileClient) Profile(ctx context.Context, _ string) core.Prof
 	f.cancelled = true
 	return core.Profile{RankState: "unavailable"}
 }
-func TestOptionalProfileTimeoutKeepsSuccessfulHistory(t *testing.T) {
+func TestLookupHistoryReturnsBeforeOptionalProfile(t *testing.T) {
 	fake := &optionalProfileClient{fakeClient: &fakeClient{phase: "Lobby"}}
 	e := New(func() (Client, error) { return fake, nil }, nil)
 	e.poll(context.Background())
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
 	p, err := e.Lookup(ctx, "Player#TEST")
-	if err != nil || !historyCached(p) || !fake.cancelled {
+	if err != nil || !historyCached(p) || fake.cancelled {
 		t.Fatalf("optional profile lost history: %v", err)
 	}
 }
@@ -67,19 +68,18 @@ func (f *fakeClient) Phase(context.Context) (string, error) {
 }
 
 func TestDiscoveryFailureIsPublishedAndRecovers(t *testing.T) {
-	discoverErr := errors.New("客户端 lockfile 为空")
+	var discoverErr error = apperrors.New(apperrors.ClientConfigurationInvalid)
 	fake := &fakeClient{phase: "Lobby"}
 	e := New(func() (Client, error) { return fake, discoverErr }, nil)
 	// Observe publication without starting the UI callback worker.
-	e.onChange = func(core.Snapshot) {}
-	e.updates = make(chan core.Snapshot, 4)
+	updates := captureSnapshotsForTest(e, 4)
 	e.poll(context.Background())
 	snapshot := e.Snapshot()
-	if snapshot.Connected || snapshot.Stage != "disconnected" || !strings.Contains(snapshot.Message, "lockfile 为空") {
+	if snapshot.Connected || snapshot.Stage != "disconnected" || snapshot.Message != apperrors.Message(apperrors.ClientConfigurationInvalid) {
 		t.Fatalf("discovery error not exposed: %+v", snapshot)
 	}
 	select {
-	case published := <-e.updates:
+	case published := <-updates:
 		if published.Message != snapshot.Message {
 			t.Fatal("published diagnostic differs from snapshot")
 		}
@@ -87,13 +87,13 @@ func TestDiscoveryFailureIsPublishedAndRecovers(t *testing.T) {
 		t.Fatal("discovery failure not published to UI")
 	}
 	// Repeated identical failures should not flood the event bridge.
-	e.lastLookup = time.Time{}
+	resetDiscoveryForTest(e)
 	e.poll(context.Background())
-	if len(e.updates) != 0 {
+	if len(updates) != 0 {
 		t.Fatal("unchanged discovery failure republished")
 	}
 	discoverErr = nil
-	e.lastLookup = time.Time{}
+	resetDiscoveryForTest(e)
 	e.poll(context.Background())
 	snapshot = e.Snapshot()
 	if !snapshot.Connected || snapshot.Phase != "Lobby" || snapshot.Message != "" {
@@ -101,7 +101,7 @@ func TestDiscoveryFailureIsPublishedAndRecovers(t *testing.T) {
 	}
 }
 
-func TestStartingMidGameRefreshesLocalRosterWithoutHistory(t *testing.T) {
+func TestLocalRosterPollingDoesNotStartPlayerPreparation(t *testing.T) {
 	for _, phase := range []string{"GameStart", "InProgress", "Reconnect", "WatchInProgress", "WaitingForStats", "PreEndOfGame", "EndOfGame"} {
 		t.Run(phase, func(t *testing.T) {
 			fake := &fakeClient{phase: phase}
@@ -112,7 +112,7 @@ func TestStartingMidGameRefreshesLocalRosterWithoutHistory(t *testing.T) {
 				t.Fatalf("mid-game startup not explained: %+v", snapshot)
 			}
 			expected := 1
-			if activeMatch(phase) {
+			if activeMatch(Phase(phase)) {
 				expected = 2
 			}
 			if len(fake.calls) != expected || fake.calls[0] != "phase" || (expected == 2 && fake.calls[1] != "roster") {
@@ -123,7 +123,7 @@ func TestStartingMidGameRefreshesLocalRosterWithoutHistory(t *testing.T) {
 }
 
 func TestFrozenCacheSurvivesPhaseAndDiscoveryFailure(t *testing.T) {
-	fake := &fakeClient{phase: "InProgress", phaseErr: errors.New("LCU HTTP 401"), rosterErr: errors.New("temporarily unavailable")}
+	fake := &fakeClient{phase: "InProgress", phaseErr: apperrors.HTTP(apperrors.LocalClient, 401), rosterErr: errors.New("temporarily unavailable")}
 	var discoverErr error
 	e := New(func() (Client, error) { return fake, discoverErr }, nil)
 	e.client = fake
@@ -132,18 +132,18 @@ func TestFrozenCacheSurvivesPhaseAndDiscoveryFailure(t *testing.T) {
 		Participants: []core.Participant{{Key: "cached", DisplayName: "Cached player"}},
 	}
 	e.poll(context.Background())
-	if snapshot := e.Snapshot(); snapshot.Connected || !snapshot.Frozen || len(snapshot.Participants) != 1 || !strings.Contains(snapshot.Message, "401") {
+	if snapshot := e.Snapshot(); snapshot.Connected || !snapshot.Frozen || len(snapshot.Participants) != 1 || !strings.Contains(snapshot.Message, apperrors.Message(apperrors.NotLoggedIn)) || strings.Contains(snapshot.Message, "401") {
 		t.Fatalf("phase failure lost cache or diagnostic: %+v", snapshot)
 	}
-	discoverErr = errors.New("没有权限查询客户端启动参数")
-	e.lastLookup = time.Time{}
+	discoverErr = apperrors.New(apperrors.ClientPermissionDenied)
+	resetDiscoveryForTest(e)
 	e.poll(context.Background())
 	if snapshot := e.Snapshot(); snapshot.Connected || !snapshot.Frozen || len(snapshot.Participants) != 1 || !strings.Contains(snapshot.Message, discoverErr.Error()) {
 		t.Fatalf("rediscovery failure lost cache or diagnostic: %+v", snapshot)
 	}
 	discoverErr = nil
 	fake.phaseErr = nil
-	e.lastLookup = time.Time{}
+	resetDiscoveryForTest(e)
 	e.poll(context.Background())
 	if snapshot := e.Snapshot(); !snapshot.Connected || !snapshot.Frozen || snapshot.GameID != 42 || len(snapshot.Participants) != 1 {
 		t.Fatalf("cached game did not reconnect: %+v", snapshot)
@@ -190,7 +190,7 @@ func (f *fakeClient) FindByRiotID(context.Context, string) (core.Participant, er
 func TestEnteringGameFreezesSnapshotAndStopsHistoryRequests(t *testing.T) {
 	fake := &fakeClient{phase: "ChampSelect"}
 	e := New(func() (Client, error) { return fake, nil }, nil)
-	e.lastLookup = time.Time{}
+	resetDiscoveryForTest(e)
 	e.poll(context.Background())
 	if len(e.Snapshot().Participants) != 1 {
 		t.Fatalf("expected one player in preparation: %+v", e.Snapshot())
@@ -351,6 +351,115 @@ func TestInGameRosterRetriesAreBoundedAndManualRefreshWorks(t *testing.T) {
 	}
 }
 
+func TestInProgressRenewsBoundedRosterBudgetAfterGameStart(t *testing.T) {
+	fake := &fakeClient{phase: "GameStart", rosterErr: errors.New("roster not ready")}
+	e := New(func() (Client, error) { return fake, nil }, nil)
+	for i := 0; i < inGameRosterAttemptLimit; i++ {
+		e.poll(context.Background())
+	}
+	if e.roster.view().attempts != inGameRosterAttemptLimit || e.roster.view().complete {
+		t.Fatal("GameStart roster retry budget did not stop at its limit")
+	}
+	if e.pollInterval() != 5*time.Second {
+		t.Fatal("GameStart stopped watching for the InProgress transition")
+	}
+	fake.mu.Lock()
+	fake.phase, fake.rosterErr, fake.roster, fake.gameID = "InProgress", nil, fullTestRoster(), 42
+	fake.mu.Unlock()
+	e.poll(context.Background())
+	if !e.roster.view().complete || !completeRoster(e.Snapshot().Participants) {
+		t.Fatal("InProgress did not refresh roster after client readiness transition")
+	}
+	if e.roster.view().attempts != 1 {
+		t.Fatalf("unexpected renewed attempt count: %d", e.roster.view().attempts)
+	}
+	for _, call := range fake.calls {
+		if call == "history" || call == "name" {
+			t.Fatal("local in-game roster refresh requested player data")
+		}
+	}
+}
+
+func TestHigherIdentityCountReplacesLongerIncompleteRoster(t *testing.T) {
+	old := fullTestRoster()
+	for i := range old {
+		if old[i].Team == "enemy" {
+			old[i].PUUID = ""
+			old[i].IdentityState = core.IdentityUnavailable
+			old[i].Key = fmt.Sprintf("enemy-cell-%d", i)
+		}
+	}
+	full := fullTestRoster()
+	partial := append(append([]core.Participant(nil), full[:4]...), full[5:]...) // 4 local + 5 enemy.
+	fake := &fakeClient{phase: "InProgress", roster: partial, gameID: 42}
+	e := New(func() (Client, error) { return fake, nil }, nil)
+	e.client = fake
+	e.clientVersion = 1
+	e.snapshot = core.Snapshot{Stage: "preparing", Phase: "ChampSelect", GameID: 42, Connected: true, ConnectionID: 1, Participants: old}
+	e.poll(context.Background())
+	s := e.Snapshot()
+	if len(s.Participants) != 9 || knownParticipantCount(s.Participants) != 9 {
+		t.Fatalf("newer identities were discarded with shorter roster: %d players", len(s.Participants))
+	}
+	allies, enemies := 0, 0
+	for _, p := range s.Participants {
+		if p.Team == "ally" {
+			allies++
+		} else {
+			enemies++
+		}
+	}
+	if allies != 4 || enemies != 5 {
+		t.Fatalf("unexpected updated side counts: %d/%d", allies, enemies)
+	}
+}
+
+func TestOldCompleteRosterDoesNotEndNewIncompleteMatchBudget(t *testing.T) {
+	fake := &fakeClient{phase: "GameStart", gameID: 43, roster: fullTestRoster()[:5]}
+	e := New(func() (Client, error) { return fake, nil }, nil)
+	e.client, e.clientVersion = fake, 1
+	e.snapshot = core.Snapshot{ConnectionID: 1, Stage: "in-game", Phase: "EndOfGame", GameID: 42, Connected: true, Participants: fullTestRoster()}
+	e.poll(context.Background())
+	if e.roster.view().complete || e.Snapshot().GameID != 43 || len(e.Snapshot().Participants) != 5 {
+		t.Fatal("previous complete roster hid an incomplete new match")
+	}
+}
+
+func TestBothEntryBudgetsStopWithoutAutomaticPlayerRequests(t *testing.T) {
+	fake := &fakeClient{phase: "GameStart", rosterErr: errors.New("not ready")}
+	e := New(func() (Client, error) { return fake, nil }, nil)
+	for _, phase := range []string{"GameStart", "InProgress", "Reconnect", "InProgress"} {
+		fake.mu.Lock()
+		fake.phase = phase
+		fake.mu.Unlock()
+		for i := 0; i < 8; i++ {
+			e.poll(context.Background())
+		}
+	}
+	calls := 0
+	for _, call := range fake.calls {
+		if call == "roster" {
+			calls++
+		}
+		if call == "name" || call == "history" {
+			t.Fatal("automatic player query in-game")
+		}
+	}
+	if calls != 6 || e.pollInterval() != 20*time.Second {
+		t.Fatalf("entry budget did not settle: roster calls=%d interval=%s", calls, e.pollInterval())
+	}
+}
+
+func knownParticipantCount(players []core.Participant) int {
+	count := 0
+	for _, p := range players {
+		if core.IsKnownPUUID(p.PUUID) {
+			count++
+		}
+	}
+	return count
+}
+
 func TestManualLookupAllowedInGameAndDoesNotStartAutomaticPrefetch(t *testing.T) {
 	fake := &fakeClient{phase: "InProgress"}
 	e := New(func() (Client, error) { return fake, nil }, nil)
@@ -409,7 +518,7 @@ func TestNextGameRefreshDoesNotInheritOldMatchHistory(t *testing.T) {
 	fake := &fakeClient{phase: "GameStart", gameID: 43, roster: fullTestRoster()}
 	e := New(func() (Client, error) { return fake, nil }, nil)
 	e.client = fake
-	e.matchRosterAttempts = 3
+	seedRosterForTest(e, 3, e.roster.view().complete)
 	e.snapshot = core.Snapshot{Stage: "in-game", Phase: "EndOfGame", GameID: 42, Frozen: true, Connected: true, Participants: players}
 	e.poll(context.Background())
 	snapshot := e.Snapshot()
@@ -422,15 +531,15 @@ func TestNextGameRetriesAfterFailureDespiteCompleteOldRoster(t *testing.T) {
 	fake := &fakeClient{phase: "GameStart", rosterErr: errors.New("not ready")}
 	e := New(func() (Client, error) { return fake, nil }, nil)
 	e.client = fake
-	e.matchRosterAttempts, e.matchRosterComplete = 3, true
+	seedRosterForTest(e, 3, true)
 	e.snapshot = core.Snapshot{Stage: "in-game", Phase: "EndOfGame", GameID: 42, Frozen: true, Connected: true, Participants: fullTestRoster()}
 	e.poll(context.Background())
-	if e.matchRosterComplete || e.matchRosterAttempts != 1 {
+	if e.roster.view().complete || e.roster.view().attempts != 1 {
 		t.Fatal("old complete roster suppressed the new match's retry budget")
 	}
 	fake.phase, fake.rosterErr, fake.gameID, fake.roster = "InProgress", nil, 43, fullTestRoster()
 	e.poll(context.Background())
-	if e.Snapshot().GameID != 43 || !e.matchRosterComplete || e.matchRosterAttempts != 2 {
+	if e.Snapshot().GameID != 43 || !e.roster.view().complete || e.roster.view().attempts != 1 {
 		t.Fatal("new match roster did not recover after the first attempt failed")
 	}
 	before := len(fake.calls)
@@ -486,16 +595,16 @@ func TestManualRefreshOfNextGameResetsAutomaticBudget(t *testing.T) {
 	e := New(nil, nil)
 	e.client = fake
 	e.snapshot = core.Snapshot{Phase: "EndOfGame", Stage: "in-game", Frozen: true, GameID: 42, Participants: fullTestRoster()}
-	e.matchRosterAttempts, e.matchRosterComplete = 3, true
+	seedRosterForTest(e, 3, true)
 	if _, err := e.RefreshRoster(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if e.matchRosterAttempts != 0 || e.matchRosterComplete {
+	if e.roster.view().attempts != 0 || e.roster.view().complete {
 		t.Fatal("manual next-game refresh kept old completion state")
 	}
 	fake.roster = fullTestRoster()
 	e.poll(context.Background())
-	if !e.matchRosterComplete || !completeRoster(e.Snapshot().Participants) {
+	if !e.roster.view().complete || !completeRoster(e.Snapshot().Participants) {
 		t.Fatal("automatic refresh did not complete the manually detected new game")
 	}
 }
@@ -531,9 +640,21 @@ func TestManualCacheExpiryRefreshAndFailurePreservesData(t *testing.T) {
 		t.Fatal("clipboard direction markers prevented cache reuse")
 	}
 	old := time.Now().Add(-6 * time.Minute)
-	e.cache["manual"] = func() core.Participant { p := e.cache["manual"]; p.HistoryMeta.FetchedAt = &old; return p }()
-	if _, err = e.Lookup(context.Background(), "Manual#TEST"); err != nil || len(fake.calls) == before {
-		t.Fatal("expired cache prevented refresh")
+	seedPlayerForTest(e, "manual", func() core.Participant {
+		p := cachedPlayerForTest(e, "manual")
+		p.HistoryMeta.FetchedAt = &old
+		return p
+	}())
+	if p, err = e.Lookup(context.Background(), "Manual#TEST"); err != nil || !p.Cached || !p.Stale || !p.HistoryMeta.FetchedAt.Equal(old) {
+		t.Fatal("expired cache did not return immediately with its original age")
+	}
+	select {
+	case <-e.PlayerUpdates():
+	case <-time.After(time.Second):
+		t.Fatal("expired cache did not refresh in the background")
+	}
+	if len(fake.calls) != before+1 || fake.calls[len(fake.calls)-1] != "history" {
+		t.Fatal("background refresh repeated identity lookup")
 	}
 	fake.historyFn = func(context.Context, string) (core.HistoryResult, error) {
 		return core.HistoryResult{}, errors.New("temporary failure")
@@ -575,7 +696,7 @@ func TestManualResultFromOldConnectionCannotEnterNewCache(t *testing.T) {
 	if _, err := e.Lookup(context.Background(), "Manual#TEST"); err != nil {
 		t.Fatal(err)
 	}
-	if len(e.cache) != 0 {
+	if cacheCountsForTest(e).players != 0 {
 		t.Fatal("old connection populated new connection cache")
 	}
 }

@@ -1,0 +1,33 @@
+/* Compact comparison cards. Team order and data fetching remain unchanged. */
+:root {
+  --scout-card: #f6f6f0;
+  --scout-head: #e7e9e3;
+  --scout-cell: #eeefe9;
+  --scout-inset: #e2e7e1;
+  --scout-border: #293d4c24;
+  --scout-text: #23333e;
+  --scout-muted: #64717d;
+  --scout-good: #157e61;
+  --scout-bad: #b74958;
+  --scout-warning: #9b6b20;
+  --scout-track: #ced8d3;
+  --scout-accent: #7252b1;
+  --scout-ally: #248ba7;
+  --scout-enemy: #c26573;
+}
+:root[data-theme="dark"] {
+  --scout-card: #344052;
+  --scout-head: #2b3545;
+  --scout-cell: #374456;
+  --scout-inset: #2d394a;
+  --scout-border: #18223380;
+  --scout-text: #f2f5fa;
+  --scout-muted: #b3c0d1;
+  --scout-good: #4cdea8;
+  --scout-bad: #ff8b9a;
+  --scout-warning: #ecc17b;
+  --scout-track: #223043;
+  --scout-accent: #bdacff;
+  --scout-ally: #50c6e3;
+  --scout-enemy: #ef8b9b;
+}

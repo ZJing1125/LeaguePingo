@@ -40,12 +40,18 @@ func champSelectSignature(raw []byte) string {
 	}
 	type member struct {
 		CellID             *int   `json:"cellId"`
+		AssignedPosition   string `json:"assignedPosition"`
+		SelectedPosition   string `json:"selectedPosition"`
 		PUUID              string `json:"puuid"`
 		ChampionID         *int   `json:"championId"`
 		ChampionPickIntent *int   `json:"championPickIntent"`
 	}
 	var data struct {
-		GameID    int64    `json:"gameId"`
+		GameID  int64 `json:"gameId"`
+		QueueID int   `json:"queueId"`
+		Chat    struct {
+			ID json.RawMessage `json:"multiUserChatId"`
+		} `json:"chatDetails"`
 		MyTeam    []member `json:"myTeam"`
 		TheirTeam []member `json:"theirTeam"`
 	}

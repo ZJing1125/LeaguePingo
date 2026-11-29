@@ -7,11 +7,14 @@ import (
 )
 
 type rosterMember struct {
+	TeamParticipantID *int64 `json:"teamParticipantId"`
+	SelectedPosition  string `json:"selectedPosition"`
+	AssignedPosition  string `json:"assignedPosition"`
+	NameFields
 	PUUID              string `json:"puuid"`
 	ChampionID         *int   `json:"championId"`
 	ChampionPickIntent *int   `json:"championPickIntent"`
 	CellID             *int   `json:"cellId"`
-	SummonerName       string `json:"summonerName"`
 }
 
 type gameflowSession struct {
@@ -26,11 +29,22 @@ type champSelectSession struct {
 	GameID    int64          `json:"gameId"`
 	MyTeam    []rosterMember `json:"myTeam"`
 	TheirTeam []rosterMember `json:"theirTeam"`
+	Actions   [][]struct {
+		ActorCellID *int   `json:"actorCellId"`
+		ChampionID  int    `json:"championId"`
+		Type        string `json:"type"`
+		Completed   bool   `json:"completed"`
+		InProgress  bool   `json:"isInProgress"`
+	} `json:"actions"`
 }
 
 func IsKnownPUUID(value string) bool {
 	value = strings.TrimSpace(value)
 	return value != "" && value != "0" && value != "00000000-0000-0000-0000-000000000000"
+}
+
+func IsPlaceholderName(name string) bool {
+	return name == "" || name == "玩家资料加载中" || name == "玩家名称暂不可用"
 }
 
 func ParseGameflowRoster(data []byte) (int64, []Participant, error) {
@@ -64,7 +78,9 @@ func ParseGameflowRosterForPlayer(data []byte, selfPUUID string) (int64, []Parti
 			return session.GameData.GameID, nil, fmt.Errorf("当前账号不在本局名单中，无法确认双方阵营")
 		}
 	}
-	return session.GameData.GameID, mergeRoster(allies, enemies), nil
+	players := mergeRoster(allies, enemies)
+	AssignPremades(players, "lcu")
+	return session.GameData.GameID, players, nil
 }
 
 func ParseChampSelectRoster(data []byte) ([]Participant, error) {
@@ -80,14 +96,30 @@ func ParseChampSelectSession(data []byte) (int64, []Participant, error) {
 	if session.MyTeam == nil || session.TheirTeam == nil {
 		return 0, nil, fmt.Errorf("选人名单格式不可用")
 	}
+	// Active pick actions can contain the current hover before myTeam updates
+	// championId/pickIntent. Bans and other players' actions never become a pick.
+	for _, round := range session.Actions {
+		for _, a := range round {
+			if a.Type != "pick" || a.ActorCellID == nil || !a.InProgress || a.Completed || a.ChampionID <= 0 {
+				continue
+			}
+			for i := range session.MyTeam {
+				member := &session.MyTeam[i]
+				if member.CellID != nil && *member.CellID == *a.ActorCellID && (member.ChampionID == nil || *member.ChampionID == 0) {
+					id := a.ChampionID
+					member.ChampionPickIntent = &id
+				}
+			}
+		}
+	}
 	return session.GameID, mergeRoster(session.MyTeam, session.TheirTeam), nil
 }
 
 func ParseLobbyRoster(data []byte) ([]Participant, error) {
 	var lobby struct {
 		Members []struct {
+			NameFields
 			PUUID     string `json:"puuid"`
-			Name      string `json:"summonerName"`
 			Bot       bool   `json:"isBot"`
 			Spectator bool   `json:"isSpectator"`
 		} `json:"members"`
@@ -98,7 +130,7 @@ func ParseLobbyRoster(data []byte) ([]Participant, error) {
 	members := []rosterMember{}
 	for _, p := range lobby.Members {
 		if !p.Bot && !p.Spectator {
-			members = append(members, rosterMember{PUUID: p.PUUID, SummonerName: p.Name})
+			members = append(members, rosterMember{PUUID: p.PUUID, NameFields: p.NameFields})
 		}
 	}
 	return mergeRoster(members, nil), nil
@@ -125,9 +157,9 @@ func mergeRoster(allies, enemies []rosterMember) []Participant {
 			name := "身份暂不可用"
 			if known {
 				identity = IdentityKnown
-				name = "玩家资料加载中"
-				if member.SummonerName != "" {
-					name = member.SummonerName
+				name = "玩家名称暂不可用"
+				if provided := member.Name(); provided != "" {
+					name = provided
 				}
 			}
 			championID, championState := 0, "unavailable"
@@ -142,7 +174,8 @@ func mergeRoster(allies, enemies []rosterMember) []Participant {
 			}
 			out = append(out, Participant{
 				Key: key, PUUID: member.PUUID, DisplayName: name,
-				Team: team, ChampionID: championID, ChampionState: championState,
+				GroupToken: groupToken(member.TeamParticipantID), Position: rosterPosition(member.SelectedPosition, member.AssignedPosition),
+				Team: team, CellID: member.CellID, ChampionID: championID, ChampionState: championState,
 				IdentityState: identity, PrivacyState: "unknown", HistoryState: HistoryPending,
 			})
 		}

@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { uiText } from "../uiText";
 import { computed, ref, watch } from "vue";
 import type { Participant } from "../../bindings/leaguepingo/internal/core/models";
 import { gameAsset } from "../gameAssets";
 import GameIcon from "./GameIcon.vue";
 import AppIcon from "./AppIcon.vue";
 const props = withDefaults(
-  defineProps<{ player: Participant; size?: number }>(),
+  defineProps<{ player: Participant; size?: number; account?: boolean }>(),
   { size: 38 },
 );
 const broken = ref(false);
@@ -16,14 +17,18 @@ watch(
   },
 );
 const hasChampion = computed(
-  () => !!gameAsset("champions", props.player.championId),
+  () => !props.account && !!gameAsset("champions", props.player.championId),
 );
 const status = computed(() =>
-  props.player.championId
-    ? `英雄图标暂不可用（#${props.player.championId}）`
+  props.account
+    ? props.player.profile?.profileIconData && !broken.value
+      ? uiText.participantAvatar.account
+      : uiText.participantAvatar.missingAccount
+    : props.player.championId
+    ? uiText.participantAvatar.missingChampion(props.player.championId)
     : props.player.championState === "unselected"
-      ? "暂未选择英雄"
-      : "英雄信息暂不可用",
+      ? uiText.participantAvatar.unselected
+      : uiText.participantAvatar.unknownChampion,
 );
 </script>
 <template>
@@ -36,7 +41,7 @@ const status = computed(() =>
       :id="player.championId"
       :size="size"
       :title="
-        player.championState === 'intent' ? '预选英雄（尚未确认）' : undefined
+        player.championState === 'intent' ? uiText.participantAvatar.intent : undefined
       "
     />
     <span
@@ -56,6 +61,14 @@ const status = computed(() =>
     </span>
   </span>
 </template>
+<style scoped>
+/* Scope inside :where and retain original specificity with :is; child boundaries use :deep. */
+:where(.participant-avatar):is(.player-row>.participant-avatar) {
+  grid-row: 1;
+}
+:where(.participant-avatar):is(.overlay-shell .scout-identity .participant-avatar) { width: 28px !important; height: 28px !important; }
+:where(.participant-avatar-fallback):is(.overlay-shell .scout-identity .participant-avatar-fallback) { width: 28px !important; height: 28px !important; }
+</style>
 <style scoped>
 .participant-avatar {
   display: inline-flex;
