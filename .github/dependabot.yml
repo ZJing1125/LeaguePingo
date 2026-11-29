@@ -5,6 +5,7 @@ version: 2
 # together. The existing CI rejects mismatched backend/frontend versions.
 multi-ecosystem-groups:
   desktop:
+    target-branch: dev
     schedule:
       interval: weekly
       day: monday
@@ -14,13 +15,11 @@ multi-ecosystem-groups:
 updates:
   - package-ecosystem: gomod
     directory: "/"
-    target-branch: dev
     patterns: ["*"]
     multi-ecosystem-group: desktop
 
   - package-ecosystem: npm
     directory: "/frontend"
-    target-branch: dev
     patterns: ["*"]
     multi-ecosystem-group: desktop
 
