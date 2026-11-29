@@ -15,16 +15,16 @@
     "test:unit": "vue-tsc --project tsconfig.unit.json && vitest run"
   },
   "dependencies": {
-    "@wailsio/runtime": "3.0.0-beta.29",
-    "vue": "^3.2.45"
+    "@wailsio/runtime": "3.1.0",
+    "vue": "^3.5.46"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^6.0.0",
+    "@vitejs/plugin-vue": "^6.0.11",
     "css-tree": "3.2.1",
-    "playwright": "1.62.1",
-    "typescript": "~5.9.3",
-    "vite": "^8.0.5",
-    "vitest": "5.1.0",
-    "vue-tsc": "^3.3.12"
+    "playwright": "1.65.1",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "5.1.2",
+    "vue-tsc": "^3.3.14"
   }
 }
