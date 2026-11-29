@@ -22,6 +22,9 @@ import * as postgame$0 from "./internal/postgame/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as readycheck$0 from "./internal/readycheck/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as updatecheck$0 from "./internal/updatecheck/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -41,6 +44,14 @@ export function AuxiliaryReady(): $CancellablePromise<void> {
 
 export function CancelPostGame(): $CancellablePromise<postgame$0.State> {
     return $Call.ByID(2530344064);
+}
+
+export function CancelUpdate(): $CancellablePromise<updatecheck$0.State> {
+    return $Call.ByID(41377273);
+}
+
+export function CheckForUpdates(): $CancellablePromise<updatecheck$0.State> {
+    return $Call.ByID(3671876993);
 }
 
 export function ConfigureAnalysisBrief(enabled: boolean, audience: string, includeSelf: boolean): $CancellablePromise<$models.AppInfo> {
@@ -105,6 +116,10 @@ export function HistoryPageForQueue(key: string, connection: number, request: co
 
 export function Info(): $CancellablePromise<$models.AppInfo> {
     return $Call.ByID(3943185810);
+}
+
+export function InstallUpdate(): $CancellablePromise<updatecheck$0.State> {
+    return $Call.ByID(3729456840);
 }
 
 export function LoadProfile(key: string, connectionID: number): $CancellablePromise<core$0.Participant> {
@@ -219,6 +234,10 @@ export function Snapshot(): $CancellablePromise<core$0.Snapshot> {
 
 export function ToggleOverlay(): $CancellablePromise<boolean> {
     return $Call.ByID(2694715394);
+}
+
+export function UpdateStatus(): $CancellablePromise<updatecheck$0.State> {
+    return $Call.ByID(3590124437);
 }
 
 export function VerifyHistoryQueue(): $CancellablePromise<core$0.HistoryQueueVerification> {

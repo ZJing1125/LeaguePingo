@@ -26,6 +26,7 @@ const {mockWindowRuntime,normalizeServiceRequest}=require('./window-runtime.cjs'
  const method=methods[request.args?.methodID],args=request.args?.args??[];calls.push(method);let result=null;
  if(method==='Snapshot')result=snapshot;
  else if (method === 'GuideStatus') result={revision:0,status:'idle',query:{},base:null,matchup:null};
+ else if (method === 'UpdateStatus') result={status:'idle',currentVersion:'0.2.0-dev',canSelfUpdate:false};
  else if (method === 'PostGameStatus') result=postState;
  else if(method==='AutoAcceptStatus')result=state;
  else if(method==='Info')result=info;

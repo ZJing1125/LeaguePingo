@@ -9,6 +9,7 @@ import (
 	"leaguepingo/internal/engine"
 	"leaguepingo/internal/guides"
 	"leaguepingo/internal/settings"
+	"leaguepingo/internal/updatecheck"
 )
 
 // AppService is the small UI boundary; all game data remains inside the Go engine.
@@ -18,6 +19,8 @@ type AppService struct {
 	engine            *engine.Engine
 	overlay           *overlayController
 	settings          *settings.Store
+	updates           *updatecheck.Checker
+	quitApp           func()
 	configDir         string
 	settingsWarning   string
 	configureShortcut func(string) error
@@ -177,4 +180,33 @@ func (s *AppService) HistoryPageForQueue(ctx context.Context, key string, connec
 func (s *AppService) VerifyHistoryQueue(ctx context.Context) (serviceValue core.HistoryQueueVerification, serviceErr error) {
 	defer apperrors.Present(&serviceErr)
 	return s.engine.VerifyHistoryQueue(ctx)
+}
+
+func (s *AppService) UpdateStatus() updatecheck.State {
+	if s.updates == nil {
+		return updatecheck.State{Status: "idle", CurrentVersion: Version, CurrentCommit: Commit}
+	}
+	return s.updates.Snapshot()
+}
+
+func (s *AppService) CheckForUpdates(ctx context.Context) updatecheck.State {
+	if s.updates == nil {
+		return updatecheck.State{Status: "unavailable", CurrentVersion: Version, CurrentCommit: Commit}
+	}
+	return s.updates.Check(ctx)
+}
+
+func (s *AppService) InstallUpdate(ctx context.Context) (serviceValue updatecheck.State, serviceErr error) {
+	defer apperrors.Present(&serviceErr)
+	if s.updates == nil {
+		return updatecheck.State{Status: "unavailable", CurrentVersion: Version, CurrentCommit: Commit}, nil
+	}
+	return s.updates.Install(ctx, s.quitApp)
+}
+
+func (s *AppService) CancelUpdate() updatecheck.State {
+	if s.updates == nil {
+		return updatecheck.State{Status: "idle", CurrentVersion: Version, CurrentCommit: Commit}
+	}
+	return s.updates.Cancel()
 }

@@ -29,9 +29,19 @@ import { useOverlayControls } from "./composables/useOverlayControls";
 import { useTheme, type ThemePreference } from "./composables/useTheme";
 import { playerHistoryNavigation } from "./playerHistoryNavigation";
 import { useHomePlayer } from "./composables/useHomePlayer";
+import { useAppUpdate } from "./composables/useAppUpdate";
 
 const { preference: themePreference, resolved: resolvedTheme, saveError: themeError, setTheme } = useTheme();
 const settingsOpen = ref(false);
+const settingsInitialArea = ref("appearance");
+const appUpdate = useAppUpdate(() => {
+  settingsInitialArea.value = "diagnostics";
+  settingsOpen.value = true;
+});
+function openSettings() {
+  settingsInitialArea.value = appUpdate.hasUpdate.value ? "diagnostics" : "appearance";
+  settingsOpen.value = true;
+}
 const mainElement = ref<HTMLElement | null>(null);
 const { messages: playerErrors, setMessage } = useTransientMessages();
 const historyJumpError = computed(() => playerErrors.historyJump || "");
@@ -255,10 +265,11 @@ onUnmounted(() => {
         <button
           class="icon-button settings-trigger"
           :aria-label="uiText.common.settings"
-          :title="uiText.common.settings"
-          @click="settingsOpen = true"
+          :title="appUpdate.hasUpdate.value ? uiText.settingsPanel.updateBadge : uiText.common.settings"
+          @click="openSettings"
         >
           <AppIcon name="settings" />
+          <span v-if="appUpdate.hasUpdate.value" class="update-dot" aria-hidden="true" />
         </button>
         <button
           class="icon-button"
@@ -352,8 +363,14 @@ onUnmounted(() => {
       :theme="themePreference"
       :resolved-theme="resolvedTheme"
       :theme-error="themeError"
+      :initial-area="settingsInitialArea"
+      :update-state="appUpdate.state.value"
+      :update-error="appUpdate.error.value"
       @theme="setTheme"
       @automation="settingsOpen = false; view = 'automation'"
+      @check-update="appUpdate.check"
+      @install-update="appUpdate.install"
+      @cancel-update="appUpdate.cancel"
       v-if="settingsOpen"
       @close="settingsOpen = false"
     />
@@ -709,4 +726,6 @@ onUnmounted(() => {
 @media (max-width: 1150px) { :where(.nav-full):is(.workspace-nav .nav-full) { display: none; } }
 @media (max-width: 1150px) { :where(.nav-short):is(.workspace-nav .nav-short) { display: inline; } }
 :where(.match-workspace.review-host):is(.match-workspace.review-host) {padding:0;overflow:hidden;}
+.settings-trigger { position: relative; }
+.update-dot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 </style>

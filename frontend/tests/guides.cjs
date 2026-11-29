@@ -1,4 +1,4 @@
-﻿// Synthetic bridge only; no live client, OP.GG traffic, or player identifiers.
+// Synthetic bridge only; no live client, OP.GG traffic, or player identifiers.
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');const path=require('node:path');
 const {chromium}=require('playwright');const {mockWindowRuntime,normalizeServiceRequest}=require('./window-runtime.cjs');
@@ -19,6 +19,7 @@ const {makePlayer,now}=require('./analysis-fixture.cjs');
  if(url.pathname==='/wails/runtime'){const r=normalizeServiceRequest(route.request().postDataJSON());if(await runtime.handle(route,r))return;const name=methods[r.args?.methodID],args=r.args?.args||[];calls.push({name,args});let result=null;
  if(name==='Snapshot')result=snapshot;
  else if(name==='GuideStatus')result=state;
+ else if(name==='UpdateStatus')result={status:'idle',currentVersion:'0.2.0-dev',canSelfUpdate:false};
  else if(name==='GuideCandidates'){assert.equal(args[0],state.scope);assert.equal(args[1],state.query.champion);state={...state,revision:state.revision+1,candidates:args[2]};result=state;for(const p of pages)await p.evaluate(data=>window._wails.dispatchWailsEvent({name:'leaguepingo:guide',data}),state);}
  else if(name==='SelectGuide'){state={...state,revision:state.revision+1,status:'loading',query:{...state.query,position:args[0],opponent:args[1]}};result=state;}
  else if(name==='Info')result={version:'synthetic',commit:'guides-test',requests:{},shortcut:'Ctrl+Shift+P',holdEnabled:true,holdKey:'Backquote',sidebarEnabled:true,sidebarWidth:320};

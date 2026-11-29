@@ -1,4 +1,4 @@
-﻿// Synthetic Wails bridge; no real account, service, process or game interaction.
+// Synthetic Wails bridge; no real account, service, process or game interaction.
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
 const path=require('node:path');
@@ -28,6 +28,7 @@ async function main(){
     else if(method==='EnsureProfile')result=player(args[0]);
     else if(method==='OverlayStatus')result={visible:false,revision:0,pinned:true};
     else if(method==='GuideStatus')result={revision:0,status:'idle',query:{}};
+    else if(method==='UpdateStatus')result={status:'idle',currentVersion:'0.2.0-dev',canSelfUpdate:false};
     else if(method==='AutoAcceptStatus')result={revision:0,enabled:false,status:'off',delaySeconds:1};
     else if(method==='PostGameStatus')result={revision:0,status:'off',returnEnabled:false,queueEnabled:false,delaySeconds:10};
     else if(method==='Lookup')result=player('other');

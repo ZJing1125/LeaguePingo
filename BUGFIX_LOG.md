@@ -4,6 +4,16 @@
 
 历史条目描述当时行为；如后续需求调整，以较新条目为准。当前局内请求边界见 BUG-0043；BUG-0045 仅为临时按住快览恢复鼠标穿透，手动模式保持可交互。
 
+## BUG-0166 / 应用内检查与一键更新（方案1原地替换重启）
+
+2026-11-28。根据用户反馈新增应用内更新能力，免去每次前往官网手动下载：
+1. **多源发现（追踪 `dev` 预发布与正式版）**：`internal/updatecheck` 新增 `NewUpdater` 与 `manifest.go`，读取白名单 HTTPS 清单（`lolpingo.top/downloads.json`、GitHub Pages 备用与 GitHub Releases 公开 API），按语义版本及提交号前缀精确比对；当官网 COS 镜像与 GitHub Release 标签/SHA-256 一致时自动以**上海腾讯云 COS**为主下载链、GitHub Releases 为备用链。
+2. **流式下载与强校验**：`apply.go` 仅在用户主动点击后下载，实时推送进度并支持取消；下载域名及重定向严格限定白名单 HTTPS（COS / GitHub Releases CDN），限制最大字节数并在内存中同步计算 SHA-256，长度或摘要不匹配立即删除暂存文件并报错，绝不运行未校验文件。
+3. **Windows 方案1 原地替换与重启**：`apply_windows.go` 检测程序目录是否可写——免安装便携版将校验后的 `leaguepingo.exe.new` 交由隐藏临时批处理等待当前 PID 退出后备份 `.bak`、覆盖原程序并自动重启（失败自动回滚 `.bak`）；只读安装目录自动改用 `leaguepingo-setup.exe` 拉起安装器并退出旧版。
+4. **极简界面入口**：`AppService` 导出 `UpdateStatus`/`CheckForUpdates`/`InstallUpdate`/`CancelUpdate`（锁定版 `wails3 v3.0.0-beta.29` 同步生成 `frontend/bindings`）；设置页「诊断与关于」提供检查/更新/取消按钮与进度条，有新版时仅在设置图标与托盘显示克制提示点，无弹窗不打扰对局。
+
+验证（Linux开发机）：新增多源合并、COS 回退 GitHub、SHA-256 篡改拒绝与重定向白名单单测；完整 `portable` 门禁、Playwright 浏览器冒烟（`test:smoke`）与 Windows 目标 `go vet` 通过；Windows CI 完整构建及游戏电脑实机原地替换重启待验证。
+
 ## BUG-0165 / 国服60人脱敏分位数校准：对数比值、对称截断[20,100]、非分路全员兜底与方案B区间[38,84]
 
 2026-11-28。基于用户在国服空闲大厅采集的两轮60人76条脱敏队列分位数实测实施定向校准：
