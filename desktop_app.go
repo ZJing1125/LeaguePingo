@@ -129,12 +129,13 @@ func (r *desktopApplication) createMainWindowAndTray() {
 	r.tray.SetTooltip("LeaguePingo")
 	menu := r.app.NewMenu()
 	menu.Add("打开 LeaguePingo").OnClick(func(*application.Context) { r.showMain() })
-	r.updates = updatecheck.New(Version, UpdateManifestURL, nil)
+	r.updates = updatecheck.NewUpdater(Version, Commit, nil, r.onUpdateState)
+	r.backend.updates = r.updates
+	r.backend.quitApp = r.app.Quit
 	r.updateItem = menu.Add("发现新版本").SetHidden(true)
 	r.updateItem.OnClick(func(*application.Context) {
-		if state := r.updates.Snapshot(); state.Status == "available" {
-			_ = r.app.Browser.OpenURL(state.URL)
-		}
+		r.showMain()
+		r.app.Event.Emit("leaguepingo:open-update", r.updates.Snapshot())
 	})
 	r.tray.SetMenu(menu)
 	r.tray.OnClick(r.showMain)

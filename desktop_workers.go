@@ -10,6 +10,7 @@ import (
 	"leaguepingo/internal/core"
 	"leaguepingo/internal/diagnostics"
 	"leaguepingo/internal/hold"
+	"leaguepingo/internal/updatecheck"
 )
 
 func (r *desktopApplication) observeSnapshot(snapshot core.Snapshot) {
@@ -95,18 +96,29 @@ func (r *desktopApplication) started() {
 }
 
 func (r *desktopApplication) checkUpdates() {
-	state := r.updates.Check(r.ctx)
-	if state.Status != "available" || r.ctx.Err() != nil {
+	r.updates.Check(r.ctx)
+}
+
+func (r *desktopApplication) onUpdateState(state updatecheck.State) {
+	if r.ctx.Err() != nil {
 		return
+	}
+	r.app.Event.Emit("leaguepingo:update", state)
+	if state.Status != "available" {
+		return
+	}
+	label := state.LatestTag
+	if label == "" {
+		label = state.LatestVersion
 	}
 	application.InvokeSync(func() {
 		if r.ctx.Err() != nil {
 			return
 		}
-		r.updateItem.SetLabel("发现新版本 " + state.LatestVersion + "（打开下载页）").SetHidden(false)
+		r.updateItem.SetLabel("发现新版本 " + label).SetHidden(false)
 	})
 	if r.ctx.Err() == nil {
-		r.tray.SetTooltip("LeaguePingo · 有新版本 " + state.LatestVersion)
+		r.tray.SetTooltip("LeaguePingo · 有新版本 " + label)
 	}
 }
 

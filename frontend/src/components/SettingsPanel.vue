@@ -3,14 +3,29 @@ import { uiText } from "../uiText";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import * as Service from "../../bindings/leaguepingo/appservice";
 import type { OverlayState, AppInfo } from "../../bindings/leaguepingo/models";
+import type { State as UpdateState } from "../../bindings/leaguepingo/internal/updatecheck/models";
 import { errorMessage } from "../presentation";
 import { assetVersion } from "../gameAssets";
 import type { ThemePreference } from "../composables/useTheme";
 import AppIcon from "./AppIcon.vue";
-defineProps<{ overlayState?: OverlayState | null; theme: ThemePreference; resolvedTheme: string; themeError: string }>();
-defineEmits<{ close: []; theme: [value: ThemePreference]; automation: [] }>();
+const props = defineProps<{ overlayState?: OverlayState | null; theme: ThemePreference; resolvedTheme: string; themeError: string; initialArea?: string; updateState?: UpdateState | null; updateError?: string }>();
+defineEmits<{ close: []; theme: [value: ThemePreference]; automation: []; checkUpdate: []; installUpdate: []; cancelUpdate: [] }>();
 const areas = [{ id: 'appearance', label: uiText.settingsPanel.appearance }, { id: 'game', label: uiText.common.automation }, { id: 'diagnostics', label: uiText.settingsPanel.about }];
-const area = ref('appearance');
+const area = ref(props.initialArea || 'appearance');
+const updateBusy = computed(() => ['checking', 'downloading', 'verifying', 'applying'].includes(props.updateState?.status ?? ''));
+const updateTag = computed(() => props.updateState?.latestTag || props.updateState?.latestVersion || '');
+const updateStatusText = computed(() => {
+  const s = props.updateState;
+  if (!s || s.status === 'idle') return '';
+  if (s.status === 'checking') return uiText.settingsPanel.checkingUpdate;
+  if (s.status === 'current') return uiText.settingsPanel.updateCurrent;
+  if (s.status === 'available') return uiText.settingsPanel.updateAvailable(updateTag.value);
+  if (s.status === 'downloading') return uiText.settingsPanel.updateDownloading(s.progress ?? 0);
+  if (s.status === 'verifying') return uiText.settingsPanel.updateVerifying;
+  if (s.status === 'applying') return uiText.settingsPanel.updateApplying;
+  if (s.status === 'error') return s.errorMessage || props.updateError || uiText.settingsPanel.updateUnavailable;
+  return uiText.settingsPanel.updateUnavailable;
+});
 const holdEnabled = ref(true), holdKey = ref('Backquote'), shortcut = ref('Ctrl+Shift+P');
 const sidebarEnabled = ref(true), previewEnabled = ref(true), sidebarWidth = ref(320);
 const guidesEnabled = ref(true);
@@ -89,7 +104,7 @@ onUnmounted(() => { alive = false; queueCheck?.cancel(); void nextTick(() => { i
     <section ref="panel" tabindex="-1" class="settings-panel" role="dialog" aria-modal="true" :aria-label="uiText.common.settings" @keydown="trapFocus" @keydown.esc.stop="$emit('close')">
       <header><h1>{{ uiText.common.settings }}</h1><button class="icon-button" :aria-label="uiText.settingsPanel.close" @click="$emit('close')"><AppIcon name="close" :size="18" /></button></header>
       <nav class="settings-tabs" role="tablist" :aria-label="uiText.settingsPanel.categories">
-        <button v-for="(item, index) in areas" :id="`settings-tab-${item.id}`" :key="item.id" role="tab" :aria-selected="area === item.id" :aria-controls="`settings-area-${item.id}`" :tabindex="area === item.id ? 0 : -1" @click="area = item.id" @keydown="moveArea($event, index)">{{ item.label }}<span v-if="item.id === 'game' && dirty" class="settings-unsaved" :aria-label="uiText.settingsPanel.unsaved"> ·</span></button>
+        <button v-for="(item, index) in areas" :id="`settings-tab-${item.id}`" :key="item.id" role="tab" :aria-selected="area === item.id" :aria-controls="`settings-area-${item.id}`" :tabindex="area === item.id ? 0 : -1" @click="area = item.id" @keydown="moveArea($event, index)">{{ item.label }}<span v-if="item.id === 'game' && dirty" class="settings-unsaved" :aria-label="uiText.settingsPanel.unsaved"> ·</span><span v-else-if="item.id === 'diagnostics' && updateState?.status === 'available'" class="settings-unsaved" :aria-label="uiText.settingsPanel.updateBadge"> ·</span></button>
       </nav>
       <div :id="`settings-area-${area}`" class="settings-area" role="tabpanel" :aria-labelledby="`settings-tab-${area}`">
         <template v-if="area === 'appearance'">
@@ -121,6 +136,13 @@ onUnmounted(() => { alive = false; queueCheck?.cancel(); void nextTick(() => { i
         <template v-else>
           <h2>LeaguePingo {{ info?.version ?? uiText.common.loading }} · {{ info?.commit ?? '—' }}</h2>
           <p class="muted">{{ uiText.settingsPanel.build(info?.buildTime ?? '—', assetVersion) }}</p>
+          <div class="update-row">
+            <button v-if="updateState?.status === 'available' || updateState?.status === 'error'" type="button" class="primary" :disabled="updateBusy" @click="$emit('installUpdate')">{{ updateState?.status === 'error' ? uiText.settingsPanel.updateRetry : uiText.settingsPanel.installUpdate(updateTag) }}</button>
+            <button v-if="updateState?.status === 'downloading'" type="button" class="secondary" @click="$emit('cancelUpdate')">{{ uiText.settingsPanel.cancelUpdate }}</button>
+            <button v-else type="button" class="secondary" :disabled="updateBusy" @click="$emit('checkUpdate')">{{ updateState?.status === 'checking' ? uiText.settingsPanel.checkingUpdate : uiText.settingsPanel.checkUpdate }}</button>
+            <span v-if="updateStatusText" class="update-status" :class="{ 'is-error': updateState?.status === 'error' }" role="status">{{ updateStatusText }}</span>
+          </div>
+          <div v-if="updateState?.status === 'downloading' || updateState?.status === 'verifying'" class="update-progress" role="progressbar" :aria-valuenow="updateState.progress ?? 0" aria-valuemin="0" aria-valuemax="100"><span :style="{ width: `${updateState.progress ?? 0}%` }" /></div>
           <section class="settings-validation" :aria-label="uiText.settingsPanel.validationLabel"><h2>{{ uiText.settingsPanel.validation }}</h2><p class="muted">{{ uiText.settingsPanel.validationHelp }}</p></section>
           <h2>{{ uiText.settingsPanel.diagnostics }}</h2><p class="muted">{{ uiText.settingsPanel.diagnosticsHelp }}</p>
           <div v-if="info" class="runtime-summary"><span>{{ uiText.settingsPanel.heap((info.goHeapBytes / 1048576).toFixed(1)) }}</span><span>{{ uiText.settingsPanel.goroutines(info.goroutines) }}</span><small>{{ info.performanceScope }}</small></div>
@@ -291,4 +313,9 @@ onUnmounted(() => { alive = false; queueCheck?.cancel(); void nextTick(() => { i
 .settings-actions > .muted { margin-left: auto; font-size: 12px; }
 .settings-applied { padding-top: 12px; }
 .diagnostic-table :is(th, td):not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.update-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 8px; }
+.update-status { font-size: 12px; color: var(--muted); }
+.update-status.is-error { color: var(--loss); }
+.update-progress { height: 4px; border-radius: 2px; background: var(--raised); overflow: hidden; margin-bottom: 12px; }
+.update-progress span { display: block; height: 100%; background: var(--accent); transition: width .15s linear; }
 </style>

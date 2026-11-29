@@ -124,6 +124,7 @@ async function main(){
     const name=methods[req.args?.methodID],args=req.args?.args??[];calls.push(name);
     let result=null;
     if (name === 'GuideStatus') result={revision:0,status:'idle',query:{},base:null,matchup:null};
+    else if (name === 'UpdateStatus') result={status:'idle',currentVersion:'0.2.0-dev',canSelfUpdate:false};
     else if (name === 'PostGameStatus') result={revision:0,returnEnabled:false,queueEnabled:false,delaySeconds:10,status:'off',dueAt:'0001-01-01T00:00:00Z'};
     else if(name==='AutoAcceptStatus')result={revision:0,enabled:false,delaySeconds:1,status:'off',dueAt:'0001-01-01T00:00:00Z'};
     else if(name==='Snapshot')result=snapshot;

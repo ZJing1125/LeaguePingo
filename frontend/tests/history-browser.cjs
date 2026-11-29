@@ -114,6 +114,7 @@ async function main() {
         calls.push({ method, args });
         let result;
         if (method === 'GuideStatus') result={revision:0,status:'idle',query:{},base:null,matchup:null};
+        else if (method === 'UpdateStatus') result={status:'idle',currentVersion:'0.2.0-dev',canSelfUpdate:false};
     else if (method === 'PostGameStatus') result={revision:0,returnEnabled:false,queueEnabled:false,delaySeconds:10,status:'off',dueAt:'0001-01-01T00:00:00Z'};
         else if (method === "AutoAcceptStatus") result = {revision:0,enabled:false,delaySeconds:1,status:"off",dueAt:"0001-01-01T00:00:00Z"};
         else if (method === "Snapshot") result = snapshot;

@@ -50,6 +50,7 @@ async function main(){
     const req=normalizeServiceRequest(route.request().postDataJSON());for(const runtime of runtimes)if(await runtime.handle(route,req))return;
     const method=methods[req.args?.methodID],args=req.args?.args??[];calls.push({method,args});let result=null;
     if (method === 'GuideStatus') result={revision:0,status:'idle',query:{},base:null,matchup:null};
+    else if (method === 'UpdateStatus') result={status:'idle',currentVersion:'0.2.0-dev',canSelfUpdate:false};
     else if (method === 'PostGameStatus') result={revision:0,returnEnabled:false,queueEnabled:false,delaySeconds:10,status:'off',dueAt:'0001-01-01T00:00:00Z'};
     else if(method==='AutoAcceptStatus')result={revision:0,enabled:false,delaySeconds:1,status:'off',dueAt:'0001-01-01T00:00:00Z'};
     else if(method==='Snapshot')result=snapshot;
