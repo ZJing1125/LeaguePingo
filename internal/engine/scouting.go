@@ -38,7 +38,7 @@ func scoutPageTimeout(collector *diagnostics.Collector) time.Duration {
 	timeout := scoutPageFloor
 	if collector != nil {
 		if p95, ok := collector.Percentile("sgp-history", 95); ok {
-			if doubled := time.Duration(p95) * 2 * time.Millisecond; doubled > timeout {
+			if doubled := time.Duration(p95) * scoutPageP95Factor * time.Millisecond; doubled > timeout {
 				timeout = doubled
 			}
 		}
@@ -180,7 +180,7 @@ type scoutProgress struct {
 }
 
 func (p *scoutProgress) fresh(now time.Time) bool {
-	return p != nil && now.Sub(p.at) < 5*time.Minute && p.offset > 0 && len(p.matches) <= 1000
+	return p != nil && now.Sub(p.at) < playerDataFreshness && p.offset > 0 && len(p.matches) <= 1000
 }
 
 func (e *Engine) resumeScoutCursor(p core.Participant) scoutCursor {
@@ -220,7 +220,7 @@ func (e *Engine) prepareScouting(ctx context.Context, version uint64, scope stri
 		return
 	}
 	var season *core.ScoutSeason
-	boundary := cutoff.Add(-30 * 24 * time.Hour)
+	boundary := cutoff.Add(-core.SampleWindow)
 	// First pages publish without waiting for optional season/mastery reads.
 	e.scoutPageRound(ctx, version, scope, token, src, cursors, nil, cutoff, boundary, &pages)
 	mode, _ := core.ScoutModeFor(e.Snapshot().QueueID)
@@ -281,7 +281,7 @@ func (e *Engine) prepareScouting(ctx context.Context, version uint64, scope stri
 
 // waitScoutPace keeps the historic 150 ms spacing between remote pages.
 func waitScoutPace(ctx context.Context) bool {
-	timer := time.NewTimer(150 * time.Millisecond)
+	timer := time.NewTimer(scoutPagePace)
 	defer timer.Stop()
 	select {
 	case <-ctx.Done():
@@ -416,8 +416,8 @@ func (c *scoutCursor) absorbPage(page core.HistoryPage, season *core.ScoutSeason
 	if !c.invalid {
 		// Service exhaustion can be a retention boundary. A full time
 		// range requires an actual record reaching its start.
-		c.twelve = !c.oldest.IsZero() && !c.oldest.After(cutoff.Add(-12*time.Hour))
-		c.month = !c.oldest.IsZero() && !c.oldest.After(cutoff.Add(-30*24*time.Hour))
+		c.twelve = !c.oldest.IsZero() && !c.oldest.After(cutoff.Add(-core.TwelveHourWindow))
+		c.month = !c.oldest.IsZero() && !c.oldest.After(cutoff.Add(-core.SampleWindow))
 		c.complete = season != nil && !c.oldest.IsZero() && !c.oldest.After(season.Start)
 	}
 	if !page.HasMore || !c.oldest.IsZero() && !c.oldest.After(boundary) || page.NextOffset >= 20000 {

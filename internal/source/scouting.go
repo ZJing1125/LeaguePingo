@@ -84,7 +84,7 @@ func (s *TencentLCU) championMasteries(ctx context.Context, puuid string) ([]cor
 	if err := ctx.Err(); err != nil {
 		return nil, time.Time{}, err
 	}
-	if cached, ok := s.masteries[puuid]; ok && time.Since(cached.at) < 5*time.Minute {
+	if cached, ok := s.masteries[puuid]; ok && time.Since(cached.at) < masteryCacheFreshness {
 		return append([]core.ChampionMastery{}, cached.items...), cached.at, nil
 	}
 	raw, err := s.client.Get(ctx, "/lol-champion-mastery/v1/"+url.PathEscape(puuid)+"/champion-mastery")

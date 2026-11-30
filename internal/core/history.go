@@ -199,7 +199,7 @@ func matchSummary(game historyGame, p historyParticipant, now time.Time) Match {
 		stamp /= 1000
 	}
 	var playedAt *time.Time
-	if stamp >= 946684800 && stamp <= now.Add(24*time.Hour).Unix() {
+	if stamp >= 946684800 && stamp <= now.Add(playedAtFutureTolerance).Unix() {
 		value := time.Unix(stamp, 0)
 		playedAt = &value
 	}

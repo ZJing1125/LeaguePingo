@@ -3,7 +3,6 @@ package source
 import (
 	"context"
 	"sync"
-	"time"
 
 	"leaguepingo/internal/core"
 )
@@ -31,7 +30,7 @@ func (s *sharedHistoryPages) read(ctx context.Context, key string, load func(con
 	}
 	flight := s.flights[key]
 	if flight == nil {
-		request, cancel := context.WithTimeout(context.WithoutCancel(ctx), 8*time.Second)
+		request, cancel := context.WithTimeout(context.WithoutCancel(ctx), sharedHistoryBudget)
 		flight = &sharedHistoryPage{done: make(chan struct{}), cancel: cancel}
 		s.flights[key] = flight
 		go s.load(request, key, flight, load)

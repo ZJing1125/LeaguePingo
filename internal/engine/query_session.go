@@ -3,7 +3,6 @@ package engine
 import (
 	"context"
 	"sync"
-	"time"
 
 	"leaguepingo/internal/apperrors"
 )
@@ -24,7 +23,7 @@ func newQuerySession() *querySession {
 func (q *querySession) begin(parent context.Context) (context.Context, func(), error) {
 	select {
 	case q.gate <- struct{}{}:
-		bounded, cancel := context.WithTimeout(parent, 12*time.Second)
+		bounded, cancel := context.WithTimeout(parent, querySessionBudget)
 		return bounded, func() { cancel(); <-q.gate }, nil
 	default:
 		return nil, nil, apperrors.New(apperrors.QueryBusy)
@@ -52,7 +51,7 @@ func (q *querySession) stopHome() {
 // Wait for the canceled foreground worker to return its slot. This performs no
 // source I/O and cannot release the slot while that worker is still running.
 func (q *querySession) waitForIdle(parent context.Context) error {
-	ctx, cancel := context.WithTimeout(parent, 12*time.Second)
+	ctx, cancel := context.WithTimeout(parent, querySessionBudget)
 	defer cancel()
 	select {
 	case q.gate <- struct{}{}:

@@ -14,6 +14,16 @@ export const origin = `https://${bucket}.cos.${region}.myqcloud.com`;
 const names = ['BUILD-INFO.json', 'SHA256SUMS.txt', 'README.txt', 'leaguepingo-setup.exe', 'leaguepingo.exe'];
 const releaseOrigin = `https://github.com/${repository}/releases/download`;
 
+// A release is published by CI before cos-sync (5-minute poll on the Shanghai
+// server) has uploaded it to COS, so the first verification almost always finds
+// the files missing. Wait for them instead of failing immediately: 7 syncs
+// observed 2026-11-30/12-01 took 1.5–19 minutes from publish to COS-ready
+// (worst case an evening GitHub download), so 20 minutes covers every case seen.
+// If the wait expires the run still fails and cos-sync reruns the website job.
+const COS_WAIT_TIMEOUT_MS = 20 * 60 * 1000;
+const COS_WAIT_POLL_MS = 30 * 1000;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
 async function checksum(stream, expected) {
   const sha = createHash('sha256'), md5 = createHash('md5');
   let bytes = 0;
@@ -50,6 +60,20 @@ async function publicMatch(url, spec, md5, request) {
   }
   await checksum(whole.body, spec);
   return true;
+}
+
+// Retry a 404-only miss until the shared deadline. A throw from publicMatch
+// (for example an unexpected HTTP status) still propagates immediately.
+async function waitForPublic(url, spec, md5, request, deadline, pollMs) {
+  const started = Date.now();
+  while (Date.now() < deadline) {
+    await sleep(pollMs);
+    if (await publicMatch(url, spec, md5, request)) {
+      console.log(`COS object appeared after ${Math.round((Date.now() - started) / 1000)}s: ${url}`);
+      return true;
+    }
+  }
+  return false;
 }
 
 function download(url, file, size) {
@@ -102,8 +126,9 @@ export function uploader(env, execute = execFileSync) {
   };
 }
 
-export async function publishDownloads(data, {request = fetch, getFile = download, upload = null} = {}) {
+export async function publishDownloads(data, {request = fetch, getFile = download, upload = null, waitTimeoutMs = COS_WAIT_TIMEOUT_MS, waitPollMs = COS_WAIT_POLL_MS} = {}) {
   const published = structuredClone(data);
+  const waitDeadline = Date.now() + waitTimeoutMs;
   const dir = await mkdtemp(path.join(os.tmpdir(), 'pingo-cos-'));
   try {
     for (const release of [published.stable, published.preview].filter(Boolean)) {
@@ -116,8 +141,13 @@ export async function publishDownloads(data, {request = fetch, getFile = downloa
         const key = `dev/${release.tag}/${name}`, url = `${origin}/${key}`;
         await getFile(spec.url, file, spec.size);
         const md5 = await checksum(createReadStream(file), spec);
-        if (!await publicMatch(url, spec, md5, request)) {
-          if (!upload) throw new Error(`Missing ${key}. Upload this release file to COS, then rerun the website workflow. Optional automatic upload requires COS_AUTO_UPLOAD=true and both COS upload secrets.`);
+        let matched = await publicMatch(url, spec, md5, request);
+        if (!matched && !upload) {
+          console.log(`COS object not yet available, waiting up to ${Math.max(0, Math.round((waitDeadline - Date.now()) / 1000))}s: ${key}`);
+          matched = await waitForPublic(url, spec, md5, request, waitDeadline, waitPollMs);
+        }
+        if (!matched) {
+          if (!upload) throw new Error(`Missing ${key} after waiting ${Math.round(waitTimeoutMs / 60000)} minutes. Upload this release file to COS, then rerun the website workflow. Optional automatic upload requires COS_AUTO_UPLOAD=true and both COS upload secrets.`);
           await upload(key, file, spec, md5);
           if (!await publicMatch(url, spec, md5, request)) throw new Error(`COS object still unavailable: ${key}`);
         }

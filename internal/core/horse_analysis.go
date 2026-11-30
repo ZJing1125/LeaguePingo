@@ -52,7 +52,7 @@ func horseMatches(matches []Match, mode ScoutMode, cutoff time.Time) []Match {
 		return ordered[j].PlayedAt == nil || ordered[i].PlayedAt.After(*ordered[j].PlayedAt)
 	})
 	for _, m := range ordered {
-		if m.GameID <= 0 || seen[m.GameID] || m.QueueID != mode.QueueID || m.PlayedAt == nil || m.PlayedAt.After(cutoff) || m.PlayedAt.Before(cutoff.Add(-30*24*time.Hour)) || !mode.Matches(valueOrZero(m.MapID), "") || IsRemake(m) {
+		if m.GameID <= 0 || seen[m.GameID] || m.QueueID != mode.QueueID || m.PlayedAt == nil || m.PlayedAt.After(cutoff) || m.PlayedAt.Before(cutoff.Add(-SampleWindow)) || !mode.Matches(valueOrZero(m.MapID), "") || IsRemake(m) {
 			continue
 		}
 		seen[m.GameID] = true

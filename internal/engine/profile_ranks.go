@@ -61,7 +61,7 @@ func mergeProfileRanks(next *core.Profile, old core.Profile, requested bool, now
 // A partial rank must not re-download an already fresh avatar and level.
 func readMissingProfile(ctx context.Context, client Client, profiles source.ProfileSource, player core.Participant, onlyMissing bool) (core.Profile, []string) {
 	p := player.Profile
-	if onlyMissing && basicProfileComplete(p) && p.UpdatedAt != nil && time.Since(*p.UpdatedAt) < 5*time.Minute && (p.PrivacyState == "public" || p.PrivacyState == "private") {
+	if onlyMissing && basicProfileComplete(p) && p.UpdatedAt != nil && time.Since(*p.UpdatedAt) < playerDataFreshness && (p.PrivacyState == "public" || p.PrivacyState == "private") {
 		if ranks, ok := client.(source.RankSource); ok {
 			return ranks.Ranks(ctx, player.PUUID), []string{"rank"}
 		}

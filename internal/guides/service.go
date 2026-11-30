@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"leaguepingo/internal/apperrors"
+	"leaguepingo/internal/atomicfile"
 	"leaguepingo/internal/core"
 	"leaguepingo/internal/diagnostics"
 )
@@ -44,7 +45,7 @@ func New(ctx context.Context, dir string, provider Provider) *Service {
 	if provider == nil {
 		provider = NewOPgg()
 	}
-	return &Service{parent: ctx, provider: provider, dir: dir, changes: make(chan State, 1), cache: map[string]*Guide{}, failures: map[string]time.Time{}, slots: make(chan struct{}, 2), enabled: true, fetchTimeout: 8 * time.Second, state: State{Status: "idle", Message: "选择英雄后准备攻略"}}
+	return &Service{parent: ctx, provider: provider, dir: dir, changes: make(chan State, 1), cache: map[string]*Guide{}, failures: map[string]time.Time{}, slots: make(chan struct{}, 2), enabled: true, fetchTimeout: defaultFetchTimeout, state: State{Status: "idle", Message: "选择英雄后准备攻略"}}
 }
 func (s *Service) Changes() <-chan State { return s.changes }
 func (s *Service) Snapshot() State       { s.mu.Lock(); defer s.mu.Unlock(); return s.state }
@@ -258,13 +259,13 @@ func (s *Service) updateFreshness() {
 		if g == nil {
 			continue
 		}
-		s.state.Stale = s.state.Stale || time.Since(g.FetchedAt) > 6*time.Hour
+		s.state.Stale = s.state.Stale || time.Since(g.FetchedAt) > guideCacheFreshness
 		s.state.VersionMismatch = s.state.VersionMismatch || (s.state.Query.Patch != "" && patch(g.Version) != "" && patch(g.Version) != s.state.Query.Patch)
 	}
 }
 func (s *Service) load(ctx context.Context, token uint64, base, q Query, force bool) {
 	// Debounce actual selection changes; repeated snapshots never restart this timer.
-	timer := time.NewTimer(800 * time.Millisecond)
+	timer := time.NewTimer(selectionDebounce)
 	defer timer.Stop()
 	select {
 	case <-ctx.Done():
@@ -286,10 +287,10 @@ func (s *Service) load(ctx context.Context, token uint64, base, q Query, force b
 		cached := s.cached(query)
 		failedAt := s.failures[key]
 		s.mu.Unlock()
-		if cached != nil && time.Since(cached.FetchedAt) < 6*time.Hour && cached.Notice == "" && !force {
+		if cached != nil && time.Since(cached.FetchedAt) < guideCacheFreshness && cached.Notice == "" && !force {
 			continue
 		}
-		if !failedAt.IsZero() && time.Since(failedAt) < 30*time.Second {
+		if !failedAt.IsZero() && time.Since(failedAt) < failureCooldown {
 			lastError = "攻略服务暂不可用，稍后重试"
 			continue
 		}
@@ -390,7 +391,7 @@ func cacheKey(q Query) string {
 func (s *Service) cached(q Query) *Guide {
 	key := cacheKey(q)
 	if g := s.cache[key]; g != nil {
-		if !g.FetchedAt.After(time.Now().Add(time.Minute)) && time.Since(g.FetchedAt) <= 7*24*time.Hour {
+		if !g.FetchedAt.After(time.Now().Add(time.Minute)) && time.Since(g.FetchedAt) <= guideCacheRetention {
 			return g
 		}
 		delete(s.cache, key)
@@ -408,7 +409,7 @@ func (s *Service) cached(q Query) *Guide {
 		return nil
 	}
 	var g Guide
-	if json.Unmarshal(raw, &g) != nil || g.Query != q || g.FetchedAt.After(time.Now().Add(time.Minute)) || time.Since(g.FetchedAt) > 7*24*time.Hour || !strings.HasPrefix(g.SourceURL, "https://op.gg/") {
+	if json.Unmarshal(raw, &g) != nil || g.Query != q || g.FetchedAt.After(time.Now().Add(time.Minute)) || time.Since(g.FetchedAt) > guideCacheRetention || !strings.HasPrefix(g.SourceURL, "https://op.gg/") {
 		return nil
 	}
 	g.ResponseID = 0
@@ -451,9 +452,11 @@ func (s *Service) save(key string, g *Guide) {
 		return
 	}
 	path := filepath.Join(s.dir, key+".json")
-	temporary := path + ".tmp"
-	defer os.Remove(temporary) // Only the temporary file created by this write.
-	if os.WriteFile(temporary, raw, 0600) != nil || os.Rename(temporary, path) != nil {
+	// Atomic write (random temp name, fsync, 3 rename attempts, 0600) is
+	// shared with the history cache and the settings store via atomicfile.
+	// Previously this used a fixed path+".tmp" name with no fsync, so a
+	// crash could lose the guide and leave the .tmp behind.
+	if atomicfile.WriteFile(path, "guide-*.tmp", raw, os.Rename) != nil {
 		return // The already-normalized in-memory guide remains usable.
 	}
 	failed = false

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 	"sync"
-	"time"
 
 	"leaguepingo/internal/core"
 )
@@ -114,7 +113,7 @@ func (g *groupingState) begin(parent context.Context, key string) (context.Conte
 		return nil, nil, false
 	}
 	g.attempted = true
-	ctx, cancel := context.WithTimeout(parent, 6*time.Second)
+	ctx, cancel := context.WithTimeout(parent, groupingSessionBudget)
 	g.cancel = cancel
 	return ctx, cancel, true
 }

@@ -119,7 +119,7 @@ func (r *historyRecovery) beginRetry(parent context.Context, key string, now tim
 	if v.attempts >= 2 || now.Sub(v.started) >= time.Minute {
 		return nil, recoveryAttempt{}, apperrors.New(apperrors.RecoveryExhausted)
 	}
-	deadline := now.Add(6 * time.Second)
+	deadline := now.Add(historyRecoveryAttemptBudget)
 	if end := v.started.Add(time.Minute); end.Before(deadline) {
 		deadline = end
 	}
@@ -159,7 +159,7 @@ func (r *historyRecovery) beginBackground(parent context.Context, key string) (c
 	if r.background[key] != nil || len(r.background) >= 64 {
 		return nil, nil, false
 	}
-	ctx, cancel := context.WithTimeout(parent, 12*time.Second)
+	ctx, cancel := context.WithTimeout(parent, historyRecoveryTaskBudget)
 	task := &historyRecoveryTask{cancel: cancel}
 	r.background[key] = task
 	return ctx, task, true

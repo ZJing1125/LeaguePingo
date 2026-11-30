@@ -36,7 +36,7 @@ func (e *Engine) MatchTimeline(ctx context.Context, key string, connectionID uin
 	e.mu.RLock()
 	cached, found, detail, hasDetail := e.players.analysis(cacheKey)
 	e.mu.RUnlock()
-	if found && !cached.Partial && cached.ConnectionID == connectionID && time.Since(cached.FetchedAt) < 5*time.Minute {
+	if found && !cached.Partial && cached.ConnectionID == connectionID && time.Since(cached.FetchedAt) < playerDataFreshness {
 		return cached, nil
 	}
 	release, err := e.scheduler.acquire(ctx, true)
@@ -50,7 +50,7 @@ func (e *Engine) MatchTimeline(ctx context.Context, key string, connectionID uin
 	if !current {
 		return core.MatchTimeline{}, apperrors.New(apperrors.StaleData)
 	}
-	if !hasDetail || detail.ConnectionID != connectionID || time.Since(detail.FetchedAt) >= 5*time.Minute {
+	if !hasDetail || detail.ConnectionID != connectionID || time.Since(detail.FetchedAt) >= playerDataFreshness {
 		loader, ok := client.(source.MatchDetailSource)
 		if !ok {
 			return core.MatchTimeline{}, apperrors.New(apperrors.DataUnavailable)

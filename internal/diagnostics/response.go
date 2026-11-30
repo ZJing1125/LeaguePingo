@@ -116,7 +116,7 @@ func (r *ResponseRegistry) Discard(id uint64) {
 func (r *ResponseRegistry) Acknowledge(id uint64, ui time.Duration) {
 	r.mu.Lock()
 	span := r.spans[id]
-	if span == nil || span.ready.IsZero() || span.published.IsZero() || time.Since(span.started) > 3*time.Minute {
+	if span == nil || span.ready.IsZero() || span.published.IsZero() || time.Since(span.started) > spanExpiry {
 		r.mu.Unlock()
 		return
 	}
@@ -139,7 +139,7 @@ func (r *ResponseRegistry) Acknowledge(id uint64, ui time.Duration) {
 }
 func (r *ResponseRegistry) expireLocked() {
 	for id, span := range r.spans {
-		if time.Since(span.started) > 3*time.Minute {
+		if time.Since(span.started) > spanExpiry {
 			delete(r.spans, id)
 			r.counts.Unobserved++
 		}

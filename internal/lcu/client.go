@@ -126,7 +126,7 @@ func ParseConnectionArgs(args []string) (Credentials, error) {
 
 func NewClient(cred Credentials) *Client {
 	return &Client{Cred: cred, HTTP: &http.Client{
-		Timeout: 5 * time.Second,
+		Timeout: httpTimeout,
 		Transport: &http.Transport{
 			Proxy:             nil,
 			TLSClientConfig:   &tls.Config{InsecureSkipVerify: true}, // LCU uses a local self-signed certificate.

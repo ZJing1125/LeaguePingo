@@ -145,17 +145,17 @@ func (e *Engine) Run(ctx context.Context) {
 			timer.Reset(e.pollInterval())
 		case <-e.lobbyWake:
 			if lobbyTick == nil {
-				lobbyTimer = time.NewTimer(250 * time.Millisecond)
+				lobbyTimer = time.NewTimer(wakeDebounce)
 				lobbyTick = lobbyTimer.C
 			}
 		case tick := <-lobbyTick:
 			lobbyTick = nil
 			e.poll(ctx)
-			diagnostics.Default.Record("/room/event-to-snapshot", time.Since(tick.Add(-250*time.Millisecond)), 0, false)
+			diagnostics.Default.Record("/room/event-to-snapshot", time.Since(tick.Add(-wakeDebounce)), 0, false)
 			timer.Reset(e.pollInterval())
 		case <-e.champEvents.wake:
 			if champTick == nil {
-				champTimer = time.NewTimer(250 * time.Millisecond)
+				champTimer = time.NewTimer(wakeDebounce)
 				champTick = champTimer.C
 			}
 		case <-champTick:
@@ -172,10 +172,10 @@ func (e *Engine) pollInterval() time.Duration {
 	stage := snapshotStage(e.snapshot.Stage)
 	if stage == StageInGame {
 		if e.client != nil && activeMatch(snapshotPhase(e.snapshot.Phase)) && !e.roster.view().complete && e.roster.view().attempts < inGameRosterAttemptLimit {
-			return 2 * time.Second
+			return inGameRosterPoll
 		}
 		if e.client != nil && snapshotPhase(e.snapshot.Phase) == PhaseGameStart && !e.roster.view().complete {
-			return 5 * time.Second // Phase only after the loading-screen roster budget ends.
+			return gameStartRosterPoll // Phase only after the loading-screen roster budget ends.
 		}
 	}
 	return behaviorForStage(stage).poll
@@ -192,6 +192,7 @@ func (e *Engine) poll(ctx context.Context) {
 			e.client = found
 			e.invalidateConnectionLocked()
 			client = found
+			recordClientCapabilities(found)
 		} else {
 			message := apperrors.Message(apperrors.ClientNotRunning)
 			if err != nil {
@@ -209,7 +210,7 @@ func (e *Engine) poll(ctx context.Context) {
 	if client == nil {
 		return
 	}
-	requestCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	requestCtx, cancel := context.WithTimeout(ctx, phaseReadBudget)
 	defer cancel()
 	phaseStarted := time.Now()
 	phaseValue, err := client.Phase(requestCtx)
@@ -780,7 +781,7 @@ func normalizeID(value string) string {
 	return strings.ToLower(normalized)
 }
 func cacheFresh(p core.Participant) bool {
-	return p.HistoryMeta.FetchedAt != nil && time.Since(*p.HistoryMeta.FetchedAt) < 5*time.Minute
+	return p.HistoryMeta.FetchedAt != nil && time.Since(*p.HistoryMeta.FetchedAt) < playerDataFreshness
 }
 func cachedPlayer(p core.Participant, offline bool) core.Participant {
 	p.Cached, p.Stale = true, offline || !cacheFresh(p)

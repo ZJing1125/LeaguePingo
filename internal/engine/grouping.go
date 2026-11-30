@@ -30,7 +30,7 @@ func (e *Engine) syncGroupingLocked() {
 func (e *Engine) readGrouping(ctx context.Context, cancel context.CancelFunc, src source.GroupingSource, key string, snapshot core.Snapshot) {
 	defer cancel()
 	for attempt := 0; attempt < 2; attempt++ {
-		req, stop := context.WithTimeout(ctx, 2*time.Second)
+		req, stop := context.WithTimeout(ctx, groupingReadBudget)
 		members, err := src.Grouping(req, snapshot.GameID)
 		stop()
 		proceed, complete := e.acceptGrouping(ctx, key, snapshot, members, err)

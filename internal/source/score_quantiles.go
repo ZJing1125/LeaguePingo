@@ -37,7 +37,7 @@ func SampleHorseScoreQuantiles(parent context.Context, maxTargets int) ([]byte, 
 		}
 		s.ResetIdentity()
 	}()
-	ctx, cancel := context.WithTimeout(parent, 90*time.Second)
+	ctx, cancel := context.WithTimeout(parent, quantileSampleBudget)
 	defer cancel()
 	self, err := s.currentPUUID(ctx)
 	if err != nil || !core.IsKnownPUUID(self) {
@@ -125,7 +125,7 @@ func discoverIdleSamplePUUIDs(ctx context.Context, s *TencentLCU, self string, m
 		if len(out) >= maxTargets || ctx.Err() != nil {
 			break
 		}
-		reqCtx, cancel := context.WithTimeout(ctx, 6*time.Second)
+		reqCtx, cancel := context.WithTimeout(ctx, quantilePageBudget)
 		path := "/match-history-query/v1/products/lol/player/" + url.PathEscape(self) + "/SUMMARY?startIndex=" + offset + "&count=20"
 		raw, err := s.getSGPAuthorized(reqCtx, session, path, "/sgp-history", gate)
 		cancel()
@@ -161,7 +161,7 @@ func collectBoundedSamplePages(ctx context.Context, s *TencentLCU, puuid string)
 	var all []core.Match
 	offset := 0
 	for pageIdx := 0; pageIdx < 2 && ctx.Err() == nil; pageIdx++ {
-		pageCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		pageCtx, cancel := context.WithTimeout(ctx, quantileHistoryPageBudget)
 		page, err := s.HistoryPage(pageCtx, puuid, offset)
 		cancel()
 		if err != nil || len(page.Matches) == 0 {

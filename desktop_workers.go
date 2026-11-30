@@ -72,7 +72,7 @@ func (r *desktopApplication) started() {
 			r.controller.window = r.controller.create()
 			r.controller.hide()
 		}
-		go func() { time.Sleep(35 * time.Second); r.app.Quit() }()
+		go func() { time.Sleep(offlineSmokeQuitDelay); r.app.Quit() }()
 		return
 	}
 	go r.checkUpdates()
@@ -137,7 +137,7 @@ func (r *desktopApplication) watchCompanion(monitor *clientWindowMonitor) {
 			select {
 			case <-r.ctx.Done():
 				return
-			case <-time.After(35 * time.Millisecond):
+			case <-time.After(windowEventDebounce):
 			}
 			select {
 			case <-monitor.Changes:
@@ -148,20 +148,20 @@ func (r *desktopApplication) watchCompanion(monitor *clientWindowMonitor) {
 			return
 		}
 		snapshot := r.backend.engine.Snapshot()
-		delay := 8 * time.Second
+		delay := companionReconcileDelay
 		application.InvokeSync(func() { delay = r.reconcileCompanion(snapshot, monitor, &clientHandle) })
 		timer.Reset(delay)
 	}
 }
 
 func (r *desktopApplication) reconcileCompanion(snapshot core.Snapshot, monitor *clientWindowMonitor, clientHandle *uintptr) time.Duration {
-	delay := 8 * time.Second
+	delay := companionReconcileDelay
 	if r.ctx.Err() != nil {
 		return delay
 	}
 	frame := clientFrame{}
 	if companion.Pregame(snapshot) && r.controller.state.SidebarEnabled {
-		delay = 2 * time.Second
+		delay = companionReconcileFastDelay
 		var own uintptr
 		if w, ok := r.controller.window.(*nativeOverlay); ok {
 			own = uintptr(w.NativeWindow())
@@ -177,7 +177,7 @@ func (r *desktopApplication) reconcileCompanion(snapshot core.Snapshot, monitor 
 	foreground := false
 	if companion.InGame(snapshot) && (r.controller.state.Mode == "preview" || r.controller.preview.Eligible(snapshot, now)) {
 		foreground = hold.GameForeground()
-		delay = 2 * time.Second
+		delay = companionReconcileFastDelay
 	}
 	r.controller.reconcileCompanion(snapshot, frame, foreground, now)
 	if !r.controller.previewUntil.IsZero() {

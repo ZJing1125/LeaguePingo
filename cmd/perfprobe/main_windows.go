@@ -27,6 +27,18 @@ type counters struct {
 	private, working uint64
 }
 
+// Central timeout policy (AR5). Both values were inline literals before;
+// they are unchanged, only moved here and named by role.
+const (
+	// probeSettleDelay is how long the isolated probe process gets to
+	// settle after starting, before its counters are read.
+	probeSettleDelay = 4 * time.Second
+
+	// probeExitTimeout is how long the isolated probe may take to exit
+	// by itself before the run fails.
+	probeExitTimeout = 20 * time.Second
+)
+
 func readCounters(pid uint32) (counters, error) {
 	c, err := processstats.Read(pid)
 	return counters{c.Created, c.CPUSeconds, c.PrivateBytes, c.WorkingSetBytes}, err
@@ -78,7 +90,7 @@ func run() error {
 		if *openOverlay {
 			*scenario = "offline-hidden-overlay-created-no-lcu"
 		}
-		time.Sleep(4 * time.Second)
+		time.Sleep(probeSettleDelay)
 	}
 	identity, err := readCounters(root)
 	if err != nil {
@@ -111,7 +123,7 @@ func run() error {
 			if err != nil {
 				return err
 			}
-		case <-time.After(20 * time.Second):
+		case <-time.After(probeExitTimeout):
 			return errors.New("isolated probe did not self-exit; no process was stopped")
 		}
 	}

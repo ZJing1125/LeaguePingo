@@ -12,11 +12,10 @@ import (
 	"leaguepingo/internal/core"
 	"net/http"
 	"net/url"
-	"time"
 )
 
 func (s *TencentLCU) Profile(ctx context.Context, puuid string) (out core.Profile) {
-	basicCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	basicCtx, cancel := context.WithTimeout(ctx, BasicProfileBudget)
 	out = s.BasicProfile(basicCtx, puuid)
 	cancel()
 	if ctx.Err() != nil {
@@ -25,7 +24,7 @@ func (s *TencentLCU) Profile(ctx context.Context, puuid string) (out core.Profil
 	}
 	s.loadRanks(ctx, puuid, &out)
 	if ctx.Err() == nil {
-		masteryCtx, stop := context.WithTimeout(ctx, 300*time.Millisecond)
+		masteryCtx, stop := context.WithTimeout(ctx, ProfileMasteryBudget)
 		items, at, err := s.championMasteries(masteryCtx, puuid)
 		stop()
 		if err == nil {

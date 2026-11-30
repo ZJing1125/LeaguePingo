@@ -14,7 +14,7 @@ func (e *Engine) resolvePlayerName(ctx context.Context, client Client, version u
 		return player
 	}
 	if core.IsPlaceholderName(player.DisplayName) {
-		nameCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		nameCtx, cancel := context.WithTimeout(ctx, nameReadBudget)
 		name, err := e.loadName(nameCtx, client, player.PUUID, version, manual)
 		cancel()
 		if err != nil || ctx.Err() != nil || core.IsPlaceholderName(name) {

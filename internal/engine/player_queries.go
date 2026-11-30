@@ -108,7 +108,7 @@ func (q *playerQueries) profile(ctx context.Context, client Client, version uint
 	if !supported || !enrich {
 		return player, false
 	}
-	profileCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	profileCtx, cancel := context.WithTimeout(ctx, queryProfileBudget)
 	defer cancel()
 	release, err := q.scheduler.acquire(profileCtx, true)
 	if err != nil {

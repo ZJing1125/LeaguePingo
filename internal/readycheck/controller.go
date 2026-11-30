@@ -9,6 +9,7 @@ import (
 
 	"leaguepingo/internal/actionlane"
 	"leaguepingo/internal/core"
+	"leaguepingo/internal/settings"
 	"leaguepingo/internal/source"
 )
 
@@ -35,9 +36,6 @@ type Controller struct {
 
 func New() *Controller {
 	return &Controller{state: State{Status: "off", DelaySeconds: 1}, wake: make(chan struct{}, 1), changes: make(chan State, 1)}
-}
-func ValidDelay(seconds int) bool {
-	return seconds == 0 || seconds == 1 || seconds == 3 || seconds == 5
 }
 func (c *Controller) Snapshot() State       { c.mu.Lock(); defer c.mu.Unlock(); return c.state }
 func (c *Controller) Changes() <-chan State { return c.changes }
@@ -78,7 +76,7 @@ func (c *Controller) idleLocked() {
 	c.publishLocked(status, time.Time{})
 }
 func (c *Controller) Configure(enabled bool, seconds int) error {
-	if !ValidDelay(seconds) {
+	if !settings.ValidAutoAcceptDelay(seconds) {
 		return errors.New("接受延迟仅支持 0、1、3、5 秒")
 	}
 	c.mu.Lock()
@@ -230,8 +228,8 @@ func (r *readyRun) step() bool {
 		r.schedule(remaining)
 		return true
 	}
-	r.nextProbe = time.Now().Add(250 * time.Millisecond)
-	if !r.finished && !r.started.IsZero() && time.Since(r.started) > 15*time.Second {
+	r.nextProbe = time.Now().Add(probeInterval)
+	if !r.finished && !r.started.IsZero() && time.Since(r.started) > actionWindow {
 		r.controller.status(r.session, "failed", time.Time{})
 		r.finished = true
 	}
@@ -261,7 +259,7 @@ func (c *Controller) sessionState(session actionlane.Session) (bool, bool, int) 
 }
 
 func (r *readyRun) readPhase() (string, bool, bool) {
-	reqCtx, cancel := context.WithTimeout(r.ctx, 800*time.Millisecond)
+	reqCtx, cancel := context.WithTimeout(r.ctx, requestBudget)
 	started := time.Now()
 	phase, err := r.client.Phase(reqCtx)
 	cancel()
@@ -295,14 +293,14 @@ func (c *Controller) syncPhase(session actionlane.Session, client source.ReadyCh
 }
 
 func (r *readyRun) readReady() (core.ReadyCheck, bool, bool) {
-	reqCtx, cancel := context.WithTimeout(r.ctx, 800*time.Millisecond)
+	reqCtx, cancel := context.WithTimeout(r.ctx, requestBudget)
 	ready, err := r.client.ReadyCheck(reqCtx)
 	cancel()
 	if r.ctx.Err() != nil {
 		return core.ReadyCheck{}, false, false
 	}
 	if err != nil {
-		r.schedule(500 * time.Millisecond)
+		r.schedule(retryDelay)
 		return core.ReadyCheck{}, false, true
 	}
 	return ready, r.controller.recordResponse(r.session, ready), true
@@ -344,7 +342,7 @@ func (r *readyRun) handleReady(ready core.ReadyCheck, skipped bool, delay int) b
 		return true
 	}
 	if !ready.Pending() {
-		r.schedule(500 * time.Millisecond)
+		r.schedule(retryDelay)
 		return true
 	}
 	if r.started.IsZero() {
@@ -353,7 +351,7 @@ func (r *readyRun) handleReady(ready core.ReadyCheck, skipped bool, delay int) b
 		r.controller.status(r.session, "countdown", r.due)
 	}
 	if time.Now().Before(r.due) {
-		r.schedule(min(250*time.Millisecond, time.Until(r.due)))
+		r.schedule(min(probeInterval, time.Until(r.due)))
 		return true
 	}
 	return r.dispatch()
@@ -364,13 +362,13 @@ func (r *readyRun) dispatch() bool {
 	if !ok {
 		return false
 	}
-	reqCtx, cancel := context.WithTimeout(r.ctx, 800*time.Millisecond)
+	reqCtx, cancel := context.WithTimeout(r.ctx, requestBudget)
 	_ = r.client.AcceptReadyCheck(reqCtx)
 	cancel()
 	if r.ctx.Err() != nil {
 		return false
 	}
-	reqCtx, cancel = context.WithTimeout(r.ctx, 800*time.Millisecond)
+	reqCtx, cancel = context.WithTimeout(r.ctx, requestBudget)
 	confirmed, err := r.client.ReadyCheck(reqCtx)
 	cancel()
 	if r.ctx.Err() != nil {
@@ -389,14 +387,14 @@ func (r *readyRun) dispatch() bool {
 		r.controller.status(r.session, "failed", time.Time{})
 		r.finished = true
 	}
-	r.schedule(500 * time.Millisecond)
+	r.schedule(retryDelay)
 	return true
 }
 
 func (c *Controller) beginAccept(session actionlane.Session, started time.Time) (int, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	attempt, permitted := c.lane.Permit(session, started, 15*time.Second, 3)
+	attempt, permitted := c.lane.Permit(session, started, actionWindow, 3)
 	if !c.current(session) || !permitted {
 		return attempt, false
 	}

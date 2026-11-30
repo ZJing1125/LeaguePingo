@@ -1,11 +1,15 @@
 {
   "name": "frontend",
   "private": true,
+  "license": "MIT",
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node ../scripts/download-game-images.mjs",
     "dev": "vite",
+    "prebuild:dev": "node ../scripts/download-game-images.mjs",
     "build:dev": "vue-tsc && vite build --minify false --mode development",
+    "prebuild": "node ../scripts/download-game-images.mjs",
     "build": "vue-tsc && vite build --mode production",
     "test:smoke": "node tests/errors.cjs && node tests/scout-stats.cjs && node tests/scout-coverage.cjs && node tests/overlay-smoke.cjs && node tests/history-browser.cjs && node tests/home-theme.cjs && node tests/companion-browser.cjs && node tests/player-analysis.cjs && node tests/auto-accept.cjs && node tests/post-game.cjs && node tests/guides.cjs && node tests/recovery.cjs",
     "test:components": "node tests/component-preview.cjs",
@@ -16,15 +20,15 @@
   },
   "dependencies": {
     "@wailsio/runtime": "3.0.0-beta.29",
-    "vue": "^3.2.45"
+    "vue": "^3.5.46"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^6.0.0",
+    "@vitejs/plugin-vue": "^6.0.11",
     "css-tree": "3.2.1",
-    "playwright": "1.62.1",
+    "playwright": "1.65.1",
     "typescript": "~5.9.3",
-    "vite": "^8.0.5",
-    "vitest": "5.1.0",
-    "vue-tsc": "^3.3.12"
+    "vite": "^8.4.0",
+    "vitest": "5.1.2",
+    "vue-tsc": "^3.3.14"
   }
 }

@@ -52,7 +52,7 @@ func (c *Client) watchTopics(ctx context.Context, topics []string, category stri
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	headers := http.Header{}
 	headers.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte("riot:"+c.Cred.Password)))
-	dialCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	dialCtx, cancel := context.WithTimeout(ctx, dialBudget)
 	started := time.Now()
 	conn, response, err := websocket.Dial(dialCtx, fmt.Sprintf("wss://127.0.0.1:%d/", c.Cred.Port), &websocket.DialOptions{
 		HTTPClient: &client, HTTPHeader: headers,
@@ -68,7 +68,7 @@ func (c *Client) watchTopics(ctx context.Context, topics []string, category stri
 	}
 	defer conn.CloseNow()
 	conn.SetReadLimit(limit)
-	writeCtx, stopWrite := context.WithTimeout(ctx, 3*time.Second)
+	writeCtx, stopWrite := context.WithTimeout(ctx, writeBudget)
 	for _, topic := range topics {
 		err = conn.Write(writeCtx, websocket.MessageText, []byte(`[5,"`+topic+`"]`))
 		if err != nil {

@@ -10,8 +10,7 @@ import (
 	"sync"
 
 	"leaguepingo/internal/apperrors"
-	"leaguepingo/internal/postgame"
-	"leaguepingo/internal/readycheck"
+	"leaguepingo/internal/atomicfile"
 )
 
 type Rect struct {
@@ -68,14 +67,14 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return s, apperrors.New(apperrors.SettingsReadFailed)
 	}
-	if !readycheck.ValidDelay(c.AutoAcceptDelay) {
+	if !ValidAutoAcceptDelay(c.AutoAcceptDelay) {
 		c.AutoAcceptDelay = 1
 		c.AutoAcceptEnabled = false
 	}
 	if c.AnalysisAudience != "team" && c.AnalysisAudience != "self" {
 		c.AutoAnalysisBrief, c.AnalysisAudience = false, "team"
 	}
-	if !postgame.ValidDelay(c.AutoQueueDelay) {
+	if !ValidAutoQueueDelay(c.AutoQueueDelay) {
 		c.AutoQueueDelay = 10
 		c.AutoReturnEnabled = false
 		c.AutoQueueEnabled = false
@@ -128,20 +127,9 @@ func (s *Store) Save() error {
 	if os.MkdirAll(filepath.Dir(s.path), 0700) != nil {
 		return apperrors.New(apperrors.SettingsWriteFailed)
 	}
-	f, err := os.CreateTemp(filepath.Dir(s.path), "settings-*.tmp")
-	if err != nil {
-		return apperrors.New(apperrors.SettingsWriteFailed)
-	}
-	name := f.Name()
-	defer os.Remove(name)
-	if _, err = f.Write(b); err == nil {
-		err = f.Sync()
-	}
-	closeErr := f.Close()
-	if err != nil || closeErr != nil {
-		return apperrors.New(apperrors.SettingsWriteFailed)
-	}
-	if os.Rename(name, s.path) != nil {
+	// Atomic write (random temp name, fsync, 3 rename attempts, 0600) is
+	// shared with the history cache and the guide cache via atomicfile.
+	if atomicfile.WriteFile(s.path, "settings-*.tmp", b, os.Rename) != nil {
 		return apperrors.New(apperrors.SettingsWriteFailed)
 	}
 	return nil

@@ -383,7 +383,7 @@ func (s *TencentLCU) MatchDetail(ctx context.Context, gameID int64, target strin
 	if gameID <= 0 || !core.IsKnownPUUID(target) {
 		return core.MatchDetail{}, apperrors.New(apperrors.InvalidMatch)
 	}
-	localCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	localCtx, cancel := context.WithTimeout(ctx, matchReadBudget)
 	raw, err := s.client.Get(localCtx, fmt.Sprintf("/lol-match-history/v1/games/%d", gameID))
 	cancel()
 	if err == nil {

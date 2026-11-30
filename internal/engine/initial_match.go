@@ -106,7 +106,7 @@ func (e *Engine) prepareInitialMatch(ctx context.Context, version uint64, gameID
 		if ctx.Err() != nil || !e.initialMatchValid(version, gameID) {
 			return
 		}
-		phaseCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		phaseCtx, cancel := context.WithTimeout(ctx, phaseCheckBudget)
 		phase, err := client.Phase(phaseCtx)
 		cancel()
 		if err != nil || !activeMatch(Phase(phase)) {
@@ -140,7 +140,7 @@ func (e *Engine) prepareInitialMatch(ctx context.Context, version uint64, gameID
 		if ctx.Err() != nil || !e.initialMatchValid(version, gameID) {
 			return
 		}
-		requestCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
+		requestCtx, cancel := context.WithTimeout(ctx, initialMatchHistoryBudget)
 		history, err := e.scheduler.history(requestCtx, fmt.Sprintf("%d:%s", version, target.PUUID), false, func(c context.Context) (core.HistoryResult, error) {
 			if !e.initialMatchValid(version, gameID) {
 				return core.HistoryResult{}, context.Canceled

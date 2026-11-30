@@ -47,7 +47,7 @@ type Controller struct {
 }
 
 func New() *Controller {
-	return &Controller{state: core.AnalysisBriefState{Audience: "team", IncludeSelf: true, Status: "off"}, changes: make(chan struct{}, 1), wake: make(chan struct{}, 1), rooms: map[string]uint64{}, wait: 8 * time.Second, chatPoll: 750 * time.Millisecond}
+	return &Controller{state: core.AnalysisBriefState{Audience: "team", IncludeSelf: true, Status: "off"}, changes: make(chan struct{}, 1), wake: make(chan struct{}, 1), rooms: map[string]uint64{}, wait: briefWait, chatPoll: chatPollInterval}
 }
 func (c *Controller) Snapshot() core.AnalysisBriefState {
 	c.mu.Lock()
@@ -167,7 +167,7 @@ func (c *Controller) run(ctx context.Context, token uint64, src source.AnalysisB
 	c.workers.Add(1)
 	go func() {
 		defer c.workers.Done()
-		discovery, cancel := context.WithTimeout(ctx, max(8*time.Second, wait+3*time.Second))
+		discovery, cancel := context.WithTimeout(ctx, max(chatDiscoveryFloor, wait+chatDiscoveryExtra))
 		defer cancel()
 		room, err := readConversation(discovery, src, c.chatPoll)
 		chat <- conversationResult{room, err}
@@ -259,7 +259,7 @@ func (c *Controller) sendFrozen(parent context.Context, token uint64, room strin
 	c.state.QueuedToPostMS = queuedToPost.Milliseconds()
 	c.statusLocked("sending")
 	c.mu.Unlock()
-	request, cancel := context.WithTimeout(parent, 4*time.Second)
+	request, cancel := context.WithTimeout(parent, briefSendBudget)
 	defer cancel()
 	started := time.Now()
 	dispatched, err := src.SendAnalysisBrief(request, room, body, audience)

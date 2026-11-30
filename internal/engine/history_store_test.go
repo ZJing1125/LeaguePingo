@@ -225,7 +225,6 @@ func TestHistoryStoreRetriesRenameAndReportsWriteFailure(t *testing.T) {
 	store.generation++
 	store.mu.Unlock()
 	attempts := 0
-	store.retryPause = 0
 	store.rename = func(source, target string) error {
 		attempts++
 		if attempts < 3 {
