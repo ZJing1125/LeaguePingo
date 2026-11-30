@@ -12,6 +12,11 @@ esac
 for task_tool in go node npm; do
   command -v "$task_tool" >/dev/null || { echo "Missing tool: $task_tool" >&2; exit 1; }
 done
+
+# Game artwork is not committed to the repo; fetch it from the manifests
+# (Data Dragon) before any frontend step needs it. Idempotent: files
+# already present with a matching SHA-256 are skipped.
+node scripts/download-game-images.mjs
 if [[ "$task_scope" == windows ]]; then
   node scripts/workflow.mjs environment
   command -v wails3 >/dev/null || { echo 'Missing tool: wails3' >&2; exit 1; }
