@@ -937,6 +937,7 @@ export const uiText = {
     restore: "恢复默认",
     save: "保存游戏辅助设置",
     build: (time: unknown, version: unknown) => `构建 ${toDisplayString(time)} · 游戏资源 ${toDisplayString(version)}`,
+    disclaimer: "独立开发的本地助手，与 Riot Games、腾讯或 OP.GG 无隶属关系。",
     checkUpdate: "检查更新",
     checkingUpdate: "正在检查…",
     installUpdate: (tag: string) => `更新至 ${tag}`,

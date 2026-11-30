@@ -136,6 +136,7 @@ onUnmounted(() => { alive = false; queueCheck?.cancel(); void nextTick(() => { i
         <template v-else>
           <h2>LeaguePingo {{ info?.version ?? uiText.common.loading }} · {{ info?.commit ?? '—' }}</h2>
           <p class="muted">{{ uiText.settingsPanel.build(info?.buildTime ?? '—', assetVersion) }}</p>
+          <p class="muted">{{ uiText.settingsPanel.disclaimer }}</p>
           <div class="update-row">
             <button v-if="updateState?.status === 'available' || updateState?.status === 'error'" type="button" class="primary" :disabled="updateBusy" @click="$emit('installUpdate')">{{ updateState?.status === 'error' ? uiText.settingsPanel.updateRetry : uiText.settingsPanel.installUpdate(updateTag) }}</button>
             <button v-if="updateState?.status === 'downloading'" type="button" class="secondary" @click="$emit('cancelUpdate')">{{ uiText.settingsPanel.cancelUpdate }}</button>
