@@ -54,9 +54,21 @@ test('multipart objects are verified from their public bytes and a collision is 
   await assert.rejects(publishDownloads(data, io), /checksum/);
   assert.deepEqual(objects.get(url), bad);
 });
+test('waits for COS objects that appear after publication instead of failing immediately', async () => {
+  const {data, objects, io} = setup();
+  for (const name of names) objects.set(`${origin}/dev/${tag}/${name}`, bytes(name));
+  let calls = 0;
+  const appearing = {...io, upload: null, waitTimeoutMs: 5000, waitPollMs: 10, request: async (url, init) => {
+    if (++calls <= 2) return new Response(null, {status: 404});
+    return io.request(url, init);
+  }};
+  const result = await publishDownloads(data, appearing);
+  assert.ok(calls > 2);
+  for (const name of names) assert.equal(result.preview.files[name].url, `${origin}/dev/${tag}/${name}`);
+});
 test('refuses inaccessible, missing and unsigned-source-mismatched files before publishing links', async () => {
   const {data, io} = setup();
-  await assert.rejects(publishDownloads(data, {...io, upload: null}), /Missing dev/);
+  await assert.rejects(publishDownloads(data, {...io, upload: null, waitTimeoutMs: 50, waitPollMs: 10}), /Missing dev/);
   await assert.rejects(publishDownloads(data, {...io, request: async () => new Response(null, {status: 403})}), /403/);
   await assert.rejects(publishDownloads(data, {...io, upload: async () => {}}), /still unavailable/);
   await assert.rejects(publishDownloads(data, {...io, getFile: (_, file) => writeFile(file, 'wrong')}), /checksum/);
