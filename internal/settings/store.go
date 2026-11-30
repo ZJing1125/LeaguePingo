@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"leaguepingo/internal/apperrors"
+	"leaguepingo/internal/atomicfile"
 )
 
 type Rect struct {
@@ -126,20 +127,9 @@ func (s *Store) Save() error {
 	if os.MkdirAll(filepath.Dir(s.path), 0700) != nil {
 		return apperrors.New(apperrors.SettingsWriteFailed)
 	}
-	f, err := os.CreateTemp(filepath.Dir(s.path), "settings-*.tmp")
-	if err != nil {
-		return apperrors.New(apperrors.SettingsWriteFailed)
-	}
-	name := f.Name()
-	defer os.Remove(name)
-	if _, err = f.Write(b); err == nil {
-		err = f.Sync()
-	}
-	closeErr := f.Close()
-	if err != nil || closeErr != nil {
-		return apperrors.New(apperrors.SettingsWriteFailed)
-	}
-	if os.Rename(name, s.path) != nil {
+	// Atomic write (random temp name, fsync, 3 rename attempts, 0600) is
+	// shared with the history cache and the guide cache via atomicfile.
+	if atomicfile.WriteFile(s.path, "settings-*.tmp", b, os.Rename) != nil {
 		return apperrors.New(apperrors.SettingsWriteFailed)
 	}
 	return nil

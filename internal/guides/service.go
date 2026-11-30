@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"leaguepingo/internal/apperrors"
+	"leaguepingo/internal/atomicfile"
 	"leaguepingo/internal/core"
 	"leaguepingo/internal/diagnostics"
 )
@@ -451,9 +452,11 @@ func (s *Service) save(key string, g *Guide) {
 		return
 	}
 	path := filepath.Join(s.dir, key+".json")
-	temporary := path + ".tmp"
-	defer os.Remove(temporary) // Only the temporary file created by this write.
-	if os.WriteFile(temporary, raw, 0600) != nil || os.Rename(temporary, path) != nil {
+	// Atomic write (random temp name, fsync, 3 rename attempts, 0600) is
+	// shared with the history cache and the settings store via atomicfile.
+	// Previously this used a fixed path+".tmp" name with no fsync, so a
+	// crash could lose the guide and leave the .tmp behind.
+	if atomicfile.WriteFile(path, "guide-*.tmp", raw, os.Rename) != nil {
 		return // The already-normalized in-memory guide remains usable.
 	}
 	failed = false

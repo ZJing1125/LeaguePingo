@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"leaguepingo/internal/atomicfile"
 	"leaguepingo/internal/core"
 	"leaguepingo/internal/diagnostics"
 )
@@ -36,12 +37,15 @@ type historyStore struct {
 	entries    map[string]historyStoreEntry
 	generation uint64
 	maxBytes   int
-	rename     func(string, string) error
-	retryPause time.Duration
-	wake       chan struct{}
-	stop       chan struct{}
-	done       chan struct{}
-	once       sync.Once
+	// rename is the test seam for the atomic write: tests inject failures
+	// here to prove the rename is retried. Production uses os.Rename.
+	// The retry policy itself (3 attempts, 25ms base pause) lives in
+	// atomicfile and is shared with the other two atomic writers.
+	rename func(string, string) error
+	wake   chan struct{}
+	stop   chan struct{}
+	done   chan struct{}
+	once   sync.Once
 }
 
 type historyStoreFile struct {
@@ -59,7 +63,7 @@ func openHistoryStore(path string) (*historyStore, error) {
 	if err != nil {
 		return nil, errors.New("无法准备本地战绩缓存密钥")
 	}
-	s := &historyStore{path: path, secret: secret, entries: map[string]historyStoreEntry{}, maxBytes: historyStoreMaxBytes, rename: os.Rename, retryPause: 25 * time.Millisecond, wake: make(chan struct{}, 1), stop: make(chan struct{}), done: make(chan struct{})}
+	s := &historyStore{path: path, secret: secret, entries: map[string]historyStoreEntry{}, maxBytes: historyStoreMaxBytes, rename: os.Rename, wake: make(chan struct{}, 1), stop: make(chan struct{}), done: make(chan struct{})}
 	migrate := false
 	reset := false
 	b, err := readHistoryStoreFile(path, s.maxBytes)
@@ -368,28 +372,10 @@ func (s *historyStore) write() {
 	if os.MkdirAll(filepath.Dir(s.path), 0700) != nil {
 		return
 	}
-	f, err := os.CreateTemp(filepath.Dir(s.path), "history-*.tmp")
-	if err != nil {
-		return
-	}
-	name := f.Name()
-	defer os.Remove(name)
-	if f.Chmod(0600) != nil {
-		_ = f.Close()
-		return
-	}
-	var n int
-	if n, err = f.Write(b); err == nil && n != len(b) {
-		err = io.ErrShortWrite
-	}
-	if err == nil {
-		err = f.Sync()
-	}
-	closeErr := f.Close()
-	if err == nil && closeErr == nil {
-		if s.renameWithRetry(name, s.path) == nil {
-			failed = false
-		}
+	// Atomic write (random temp name, fsync, 3 rename attempts, 0600) is
+	// shared with the settings store and the guide cache via atomicfile.
+	if atomicfile.WriteFile(s.path, "history-*.tmp", b, s.rename) == nil {
+		failed = false
 	}
 }
 
@@ -461,19 +447,6 @@ func marshalHistoryStore(entries map[string]historyStoreEntry, maxBytes int) ([]
 	}
 	out.WriteString(suffix)
 	return out.Bytes(), retained, nil
-}
-
-func (s *historyStore) renameWithRetry(source, target string) error {
-	var err error
-	for attempt := 0; attempt < 3; attempt++ {
-		if err = s.rename(source, target); err == nil {
-			return nil
-		}
-		if attempt < 2 && s.retryPause > 0 {
-			time.Sleep(time.Duration(attempt+1) * s.retryPause)
-		}
-	}
-	return err
 }
 
 func (s *historyStore) close() {
