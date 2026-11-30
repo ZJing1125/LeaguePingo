@@ -91,7 +91,7 @@ func (c *playerCache) markProfileAttempt(key string, now time.Time) {
 	if c.profileRetry == nil || len(c.profileRetry) >= 64 {
 		c.profileRetry = map[string]time.Time{}
 	}
-	c.profileRetry[key] = now.Add(30 * time.Second)
+	c.profileRetry[key] = now.Add(profileRetryCooldown)
 }
 
 func (c *playerCache) profileCooling(key string, now time.Time) bool {

@@ -31,7 +31,7 @@ type OPgg struct {
 const mcpSessionLifetime = 15 * time.Minute
 
 func NewOPgg() *OPgg {
-	return &OPgg{http: &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, endpoint: endpoint}
+	return &OPgg{http: &http.Client{Timeout: opggHTTPTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, endpoint: endpoint}
 }
 func (o *OPgg) rpc(ctx context.Context, headers http.Header, id int, method string, params any) (result json.RawMessage, resultErr error) {
 	defer func() { apperrors.Failures.Record(apperrors.GuideService, resultErr) }()

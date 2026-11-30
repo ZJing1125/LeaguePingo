@@ -17,7 +17,7 @@ func (e *Engine) readScoutSeason(ctx context.Context, src source.ScoutSource) *c
 		if err != nil {
 			return nil
 		}
-		request, cancel := context.WithTimeout(automatic, 3*time.Second)
+		request, cancel := context.WithTimeout(automatic, scoutSeasonBudget)
 		season, _ := src.ScoutSeason(request)
 		cancel()
 		interrupted := automatic.Err() != nil && ctx.Err() == nil
@@ -73,7 +73,7 @@ func (e *Engine) scoutMasteries(ctx context.Context, version uint64, scope strin
 			defer wg.Done()
 			for i := range work {
 				c := &cursors[i]
-				request, cancel := context.WithTimeout(ctx, 2*time.Second)
+				request, cancel := context.WithTimeout(ctx, scoutMasteryBudget)
 				c.masteries, _ = src.ChampionMasteries(request, c.player.PUUID)
 				cancel()
 				e.saveScout(version, scope, token, c.player.PUUID, c.report(season, cutoff))

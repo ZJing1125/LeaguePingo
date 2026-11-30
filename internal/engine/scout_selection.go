@@ -48,7 +48,7 @@ func (e *Engine) prepareSelectionScouting(ctx context.Context, version uint64, s
 				return
 			}
 			if len(c.masteries) == 0 {
-				request, cancel := context.WithTimeout(ctx, 2*time.Second)
+				request, cancel := context.WithTimeout(ctx, scoutMasteryBudget)
 				c.masteries, _ = src.ChampionMasteries(request, c.player.PUUID)
 				cancel()
 			}
@@ -61,7 +61,7 @@ func (e *Engine) prepareSelectionScouting(ctx context.Context, version uint64, s
 func (e *Engine) readSelectionCursor(ctx context.Context, version uint64, scope string, token uint64, src source.ScoutSource, c *scoutCursor, seasonNow func() *core.ScoutSeason, cutoff time.Time, pages *atomic.Int64) {
 	for ctx.Err() == nil && pages.Load() < scoutPageLimit {
 		season := seasonNow()
-		boundary := cutoff.Add(-30 * 24 * time.Hour)
+		boundary := cutoff.Add(-core.SampleWindow)
 		if mode, ok := core.ScoutModeFor(e.Snapshot().QueueID); ok && mode.Ranked && season != nil && season.Start.Before(boundary) {
 			boundary = season.Start
 			if c.done && c.month && c.reason == "" && c.pageFails == 0 && !c.invalid && c.hasMore && !c.oldest.IsZero() && c.oldest.After(boundary) {

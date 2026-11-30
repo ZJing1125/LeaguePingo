@@ -24,7 +24,7 @@ func newClientDiscovery(discover Discoverer) *clientDiscovery {
 func (d *clientDiscovery) claim(now time.Time) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if now.Sub(d.lastLookup) < 10*time.Second {
+	if now.Sub(d.lastLookup) < discoveryThrottle {
 		return false
 	}
 	d.lastLookup = now

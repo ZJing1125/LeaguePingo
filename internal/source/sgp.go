@@ -130,7 +130,7 @@ func (s *TencentLCU) sgpClientLocked() *sgpHistory {
 		r.http = &http.Client{
 			// The safety net sits above the adaptive page ceiling (8s); every
 			// caller still passes its own shorter budget.
-			Timeout:       9 * time.Second,
+			Timeout:       sgpHTTPSafetyNet,
 			Transport:     &http.Transport{Proxy: nil},
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		}

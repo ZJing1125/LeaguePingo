@@ -60,7 +60,7 @@ func (e *Engine) refreshChampSelect(ctx context.Context) {
 	if client == nil || !eligible {
 		return
 	}
-	requestCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	requestCtx, cancel := context.WithTimeout(ctx, phaseReadBudget)
 	defer cancel()
 	phaseValue, err := client.Phase(requestCtx)
 	if err != nil {

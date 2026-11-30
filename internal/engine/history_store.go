@@ -326,7 +326,7 @@ func (s *historyStore) writer() {
 	for {
 		select {
 		case <-s.wake:
-			timer := time.NewTimer(500 * time.Millisecond)
+			timer := time.NewTimer(historyWriteDebounce)
 			select {
 			case <-timer.C:
 			case <-s.stop:

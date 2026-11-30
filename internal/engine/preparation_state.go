@@ -68,7 +68,7 @@ func (p *preparationState) forgetCancel() {
 func (p *preparationState) extend(now time.Time) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.deadline = now.Add(45 * time.Second)
+	p.deadline = now.Add(preparationDeadline)
 	if p.attempts == nil {
 		p.attempts = map[string]int{}
 	}
@@ -96,7 +96,7 @@ func (p *preparationState) begin(players []core.Participant, version uint64, pro
 		return nil, nil, 0, false
 	}
 	if p.deadline.IsZero() {
-		p.deadline = now.Add(45 * time.Second)
+		p.deadline = now.Add(preparationDeadline)
 		p.attempts, p.profiles, p.names = map[string]int{}, map[string]bool{}, map[string]bool{}
 	}
 	if !now.Before(p.deadline) {
@@ -170,7 +170,7 @@ func (p *preparationState) retryAfterPhaseFailure(token uint64, now time.Time) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.token == token {
-		p.retryAt = now.Add(2 * time.Second)
+		p.retryAt = now.Add(preparationRetryDelay)
 	}
 }
 

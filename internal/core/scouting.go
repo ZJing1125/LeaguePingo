@@ -92,7 +92,7 @@ func BuildScoutReport(matches []Match, masteries []ChampionMastery, season *Scou
 			continue
 		}
 		valid = append(valid, m)
-		if !m.PlayedAt.Before(cutoff.Add(-30*24*time.Hour)) && m.ChampionID > 0 {
+		if !m.PlayedAt.Before(cutoff.Add(-SampleWindow)) && m.ChampionID > 0 {
 			ids[m.ChampionID] = true
 		}
 		if season != nil && !m.PlayedAt.Before(season.Start) && m.PlayedAt.Before(season.End) {
@@ -151,7 +151,7 @@ func buildScoutChampion(id int, seasonal, valid []Match, masteryByID map[int]Cha
 			source = valid
 		}
 		for _, m := range source {
-			if m.ChampionID == id && m.QueueID == q && (mode.Ranked || !m.PlayedAt.Before(cutoff.Add(-30*24*time.Hour))) {
+			if m.ChampionID == id && m.QueueID == q && (mode.Ranked || !m.PlayedAt.Before(cutoff.Add(-SampleWindow))) {
 				selected = append(selected, m)
 				if !IsRemake(m) && m.Kills != nil && m.Deaths != nil && m.Assists != nil {
 					k += float64(*m.Kills)
@@ -194,10 +194,10 @@ func buildScoutQueue(mode ScoutMode, seasonal, valid []Match, cutoff time.Time, 
 		if m.QueueID != q {
 			continue
 		}
-		if !m.PlayedAt.Before(cutoff.Add(-12 * time.Hour)) {
+		if !m.PlayedAt.Before(cutoff.Add(-TwelveHourWindow)) {
 			tw = append(tw, m)
 		}
-		if !m.PlayedAt.Before(cutoff.Add(-30 * 24 * time.Hour)) {
+		if !m.PlayedAt.Before(cutoff.Add(-SampleWindow)) {
 			month = append(month, m)
 			if !mode.Roles || IsRemake(m) {
 				continue

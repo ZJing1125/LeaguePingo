@@ -9,7 +9,7 @@ import (
 )
 
 func automaticProfileFresh(p *core.Profile) bool {
-	if !basicProfileComplete(p) || (p.PrivacyState != "public" && p.PrivacyState != "private") || p.RankState != "ready" || p.UpdatedAt == nil || time.Since(*p.UpdatedAt) >= 5*time.Minute {
+	if !basicProfileComplete(p) || (p.PrivacyState != "public" && p.PrivacyState != "private") || p.RankState != "ready" || p.UpdatedAt == nil || time.Since(*p.UpdatedAt) >= playerDataFreshness {
 		return false
 	}
 	for _, queue := range []string{"RANKED_SOLO_5x5", "RANKED_FLEX_SR"} {
@@ -44,7 +44,7 @@ func (e *Engine) prepareOptionalProfile(ctx context.Context, client Client, targ
 	if !ok || ctx.Err() != nil {
 		return
 	}
-	requestCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	requestCtx, cancel := context.WithTimeout(ctx, preparationProfileBudget)
 	defer cancel()
 	automaticCtx, release, err := e.scheduler.acquireAutomatic(requestCtx)
 	if err != nil {

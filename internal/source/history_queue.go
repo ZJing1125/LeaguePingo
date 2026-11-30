@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
-	"time"
 
 	"leaguepingo/internal/apperrors"
 	"leaguepingo/internal/core"
@@ -80,7 +79,7 @@ func (s *TencentLCU) VerifyHistoryQueue(parent context.Context, queue int) (core
 	if queue != 2400 {
 		return result, apperrors.New(apperrors.Unsupported)
 	}
-	ctx, cancel := context.WithTimeout(parent, 45*time.Second)
+	ctx, cancel := context.WithTimeout(parent, historyQueueVerifyBudget)
 	defer cancel()
 	self, err := s.AccountIdentity(ctx)
 	if err != nil {

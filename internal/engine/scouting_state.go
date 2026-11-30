@@ -121,7 +121,7 @@ func (s *scoutPreparation) targets(players []core.Participant, now time.Time, al
 			continue
 		}
 		s.attempted[p.PUUID] = true
-		if cached := s.cache[p.PUUID]; cached != nil && cached.ModelVersion >= core.ScoutStatsVersion && cached.State != "loading" && cached.Complete30 && now.Sub(cached.FetchedAt) < 5*time.Minute && (cached.Season == nil || now.Before(cached.Season.End)) {
+		if cached := s.cache[p.PUUID]; cached != nil && cached.ModelVersion >= core.ScoutStatsVersion && cached.State != "loading" && cached.Complete30 && now.Sub(cached.FetchedAt) < playerDataFreshness && (cached.Season == nil || now.Before(cached.Season.End)) {
 			changed = changed || p.Scout != cached
 			p.Scout = cached
 			continue

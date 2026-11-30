@@ -72,7 +72,7 @@ func (e *Engine) LoadRanks(ctx context.Context, key string, connectionID uint64)
 	if !ok {
 		return core.Participant{}, apperrors.New(apperrors.Unsupported)
 	}
-	rankCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	rankCtx, cancel := context.WithTimeout(ctx, rankReadBudget)
 	defer cancel()
 	release, err := e.scheduler.acquire(rankCtx, true)
 	if err != nil {
@@ -146,7 +146,7 @@ func (e *Engine) loadProfileData(ctx context.Context, key string, connectionID u
 	if !ok {
 		return core.Participant{}, apperrors.New(apperrors.Unsupported)
 	}
-	profileCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	profileCtx, cancel := context.WithTimeout(ctx, browseProfileBudget)
 	defer cancel()
 	request, release, err := e.acquireProfile(profileCtx, onlyMissing)
 	if err != nil {
@@ -338,7 +338,7 @@ func (e *Engine) MatchDetail(ctx context.Context, key string, connectionID uint6
 	e.mu.RLock()
 	cached, ok := e.players.detail(cacheKey)
 	e.mu.RUnlock()
-	if ok && cached.ConnectionID == connectionID && time.Since(cached.FetchedAt) < 5*time.Minute {
+	if ok && cached.ConnectionID == connectionID && time.Since(cached.FetchedAt) < playerDataFreshness {
 		return cached, nil
 	}
 	detailSource, ok := client.(source.MatchDetailSource)
@@ -372,7 +372,7 @@ func (e *Engine) HistoryPage(ctx context.Context, key string, connectionID uint6
 	if err != nil {
 		return core.HistoryPage{}, err
 	}
-	if page, ok := e.historyStore.get(player.PUUID, offset, 5*time.Minute); ok {
+	if page, ok := e.historyStore.get(player.PUUID, offset, playerDataFreshness); ok {
 		return page, nil
 	}
 	if page, ok := e.historyStore.get(player.PUUID, offset, 0); ok {
@@ -394,7 +394,7 @@ func (e *Engine) fetchHistoryPage(ctx context.Context, client Client, player cor
 		return core.HistoryPage{}, err
 	}
 	defer release()
-	if page, ok := e.historyStore.get(player.PUUID, offset, 5*time.Minute); ok {
+	if page, ok := e.historyStore.get(player.PUUID, offset, playerDataFreshness); ok {
 		return page, nil
 	}
 	page, err := pager.HistoryPage(requestCtx, player.PUUID, offset)
@@ -420,7 +420,7 @@ func (e *Engine) refreshHistoryPage(client Client, player core.Participant, conn
 		parent = context.Background()
 	}
 	go func() {
-		ctx, cancel := context.WithTimeout(parent, 8*time.Second)
+		ctx, cancel := context.WithTimeout(parent, browseHistoryBudget)
 		defer cancel()
 		_, _ = e.fetchHistoryPage(ctx, client, player, connectionID, offset)
 	}()

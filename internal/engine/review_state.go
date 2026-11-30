@@ -136,7 +136,7 @@ func (r *reviewState) unavailable() {
 func (r *reviewState) begin() (context.Context, context.CancelFunc, uint64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), reviewBudget)
 	r.cancel = cancel
 	return ctx, cancel, r.token
 }

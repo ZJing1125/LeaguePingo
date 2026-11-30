@@ -64,7 +64,7 @@ type Checker struct {
 
 func New(current, source string, client *http.Client) *Checker {
 	if client == nil {
-		client = &http.Client{Timeout: 5 * time.Second, CheckRedirect: safeRedirect}
+		client = &http.Client{Timeout: checkHTTPTimeout, CheckRedirect: safeRedirect}
 	}
 	return &Checker{current: current, source: source, client: client, now: time.Now,
 		state: State{Status: "idle", CurrentVersion: current, CanSelfUpdate: canSelfUpdate()}}
@@ -74,7 +74,7 @@ func New(current, source string, client *http.Client) *Checker {
 // (Shanghai COS mirror) and GitHub Releases (including dev prereleases).
 func NewUpdater(currentVersion, currentCommit string, client *http.Client, onChange func(State)) *Checker {
 	if client == nil {
-		client = &http.Client{Timeout: 8 * time.Second, CheckRedirect: safeUpdaterRedirect}
+		client = &http.Client{Timeout: updaterHTTPTimeout, CheckRedirect: safeUpdaterRedirect}
 	}
 	return &Checker{
 		current:       currentVersion,

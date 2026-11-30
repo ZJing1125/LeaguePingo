@@ -92,9 +92,9 @@ func (s *TencentLCU) sgpSession(ctx context.Context, league bool, gate *serviceG
 	}
 	s.applySGPOriginLocked(r, session.origin, session.platform)
 	if league {
-		r.leagueToken, r.leagueExpires = token, time.Now().Add(2*time.Minute)
+		r.leagueToken, r.leagueExpires = token, time.Now().Add(sgpTokenLifetime)
 	} else {
-		r.token, r.expires = token, time.Now().Add(2*time.Minute)
+		r.token, r.expires = token, time.Now().Add(sgpTokenLifetime)
 	}
 	session.token = token
 	return session, nil

@@ -114,14 +114,14 @@ func (e *Engine) prepareHistory(ctx context.Context, token uint64, client Client
 	}
 	e.updatePrepared(token, player.PUUID, func(p *core.Participant) { p.HistoryState = core.HistoryLoading; p.Error = "" })
 	if !strings.Contains(player.DisplayName, "#") && e.preparation.claimName(token, player.PUUID) {
-		nameCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		nameCtx, cancel := context.WithTimeout(ctx, preparationNameBudget)
 		name, err := e.loadName(nameCtx, client, player.PUUID, version, false)
 		cancel()
 		if err == nil && name != "" {
 			e.updatePrepared(token, player.PUUID, func(p *core.Participant) { p.DisplayName = name })
 		}
 	}
-	phaseCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	phaseCtx, cancel := context.WithTimeout(ctx, phaseCheckBudget)
 	phaseValue, err := client.Phase(phaseCtx)
 	cancel()
 	if err != nil || stageForPhase(Phase(phaseValue)) != stage || ctx.Err() != nil {
@@ -130,7 +130,7 @@ func (e *Engine) prepareHistory(ctx context.Context, token uint64, client Client
 		e.mu.Unlock()
 		return false
 	}
-	requestCtx, cancel := context.WithTimeout(ctx, 6*time.Second)
+	requestCtx, cancel := context.WithTimeout(ctx, preparationHistoryBudget)
 	history, err := e.scheduler.history(requestCtx, fmt.Sprintf("%d:%s", version, player.PUUID), false, func(c context.Context) (core.HistoryResult, error) { return client.History(c, player.PUUID) })
 	cancel()
 	if err != nil {

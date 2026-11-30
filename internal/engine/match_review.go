@@ -43,13 +43,13 @@ func (e *Engine) completeReview(ctx context.Context, cancel context.CancelFunc, 
 	defer cancel()
 	started := time.Now()
 attempts:
-	for attempt := 0; attempt < 3; attempt++ {
+	for attempt := 0; attempt < maxReviewAttempts; attempt++ {
 		if attempt > 0 {
 			// Keep the existing readiness windows within the 15-second budget.
 			select {
 			case <-ctx.Done():
 				break attempts
-			case <-time.After(max(0, time.Until(started.Add(time.Duration(attempt)*5*time.Second)))):
+			case <-time.After(max(0, time.Until(started.Add(time.Duration(attempt)*reviewReadinessStep)))):
 			}
 		}
 		if err := e.fetchReview(ctx, gameID, version, token, client, false); err == nil {
@@ -117,7 +117,7 @@ func (e *Engine) fetchReview(ctx context.Context, gameID int64, version, token u
 	if !valid || !ok || !core.IsKnownPUUID(target) {
 		return apperrors.New(apperrors.MatchNotReady)
 	}
-	req, cancel := context.WithTimeout(ctx, 3*time.Second)
+	req, cancel := context.WithTimeout(ctx, reviewReadBudget)
 	defer cancel()
 	requestCtx := req
 	var release func()

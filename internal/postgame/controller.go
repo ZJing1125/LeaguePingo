@@ -47,7 +47,19 @@ type task struct {
 type timings struct{ probe, request, total, settlement, honor, returnDelay, lobbyWait, verify time.Duration }
 
 func defaults() timings {
-	return timings{time.Second, time.Second, 90 * time.Second, 15 * time.Second, 15 * time.Second, 3 * time.Second, 30 * time.Second, 5 * time.Second}
+	// Named fields: the positional literal hid which value was which.
+	// The sub-windows run inside the total window (15+15+3+30+5=68s
+	// <= 90s); see timeouts_test.go.
+	return timings{
+		probe:       time.Second,
+		request:     time.Second,
+		total:       90 * time.Second,
+		settlement:  15 * time.Second,
+		honor:       15 * time.Second,
+		returnDelay: 3 * time.Second,
+		lobbyWait:   30 * time.Second,
+		verify:      5 * time.Second,
+	}
 }
 
 type Controller struct {

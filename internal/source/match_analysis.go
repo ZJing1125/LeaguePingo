@@ -27,7 +27,7 @@ func (s *TencentLCU) MatchTimeline(ctx context.Context, detail core.MatchDetail,
 	if detail.GameID <= 0 || !core.IsKnownPUUID(target) {
 		return core.MatchTimeline{}, apperrors.New(apperrors.InvalidMatch)
 	}
-	localCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	localCtx, cancel := context.WithTimeout(ctx, matchReadBudget)
 	raw, err := s.client.Get(localCtx, fmt.Sprintf("/lol-match-history/v1/game-timelines/%d", detail.GameID))
 	cancel()
 	var local core.MatchTimeline
