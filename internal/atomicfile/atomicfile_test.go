@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -17,8 +18,13 @@ func TestWriteFileRoundTrip(t *testing.T) {
 	if err != nil || string(b) != `{"a":1}` {
 		t.Fatalf("content = %q, %v", b, err)
 	}
-	if info, err := os.Stat(target); err != nil || info.Mode().Perm() != 0600 {
-		t.Fatalf("mode = %v, %v", info.Mode(), err)
+	// Windows has no Unix permission bits: Go reports 0666 for a normal
+	// file regardless of the 0600 passed to the writer, so the mode
+	// assertion only applies on Unix.
+	if runtime.GOOS != "windows" {
+		if info, err := os.Stat(target); err != nil || info.Mode().Perm() != 0600 {
+			t.Fatalf("mode = %v, %v", info.Mode(), err)
+		}
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil || len(entries) != 1 {
