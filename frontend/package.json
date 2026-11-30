@@ -5,8 +5,11 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node ../scripts/download-game-images.mjs",
     "dev": "vite",
+    "prebuild:dev": "node ../scripts/download-game-images.mjs",
     "build:dev": "vue-tsc && vite build --minify false --mode development",
+    "prebuild": "node ../scripts/download-game-images.mjs",
     "build": "vue-tsc && vite build --mode production",
     "test:smoke": "node tests/errors.cjs && node tests/scout-stats.cjs && node tests/scout-coverage.cjs && node tests/overlay-smoke.cjs && node tests/history-browser.cjs && node tests/home-theme.cjs && node tests/companion-browser.cjs && node tests/player-analysis.cjs && node tests/auto-accept.cjs && node tests/post-game.cjs && node tests/guides.cjs && node tests/recovery.cjs",
     "test:components": "node tests/component-preview.cjs",
