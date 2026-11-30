@@ -192,6 +192,7 @@ func (e *Engine) poll(ctx context.Context) {
 			e.client = found
 			e.invalidateConnectionLocked()
 			client = found
+			recordClientCapabilities(found)
 		} else {
 			message := apperrors.Message(apperrors.ClientNotRunning)
 			if err != nil {
