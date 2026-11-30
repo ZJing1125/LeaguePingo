@@ -150,7 +150,7 @@ func (s *AppService) ExportDiagnostics() (serviceValue string, serviceErr error)
 
 func (s *AppService) ConfigureAutoAccept(enabled bool, delay int) (serviceValue AppInfo, serviceErr error) {
 	defer apperrors.Present(&serviceErr)
-	if !readycheck.ValidDelay(delay) {
+	if !settings.ValidAutoAcceptDelay(delay) {
 		return AppInfo{}, apperrors.New(apperrors.InvalidAcceptDelay)
 	}
 	old := s.settings.Snapshot()
@@ -171,7 +171,7 @@ func (s *AppService) SkipAutoAccept() (serviceValue readycheck.State, serviceErr
 
 func (s *AppService) ConfigurePostGame(ret, queue bool, delay int, skipHonor bool) (serviceValue AppInfo, serviceErr error) {
 	defer apperrors.Present(&serviceErr)
-	if !postgame.ValidDelay(delay) {
+	if !settings.ValidAutoQueueDelay(delay) {
 		return AppInfo{}, apperrors.New(apperrors.InvalidQueueDelay)
 	}
 	old := s.settings.Snapshot()

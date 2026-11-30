@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"leaguepingo/internal/actionlane"
+	"leaguepingo/internal/settings"
 	"leaguepingo/internal/source"
 )
 
@@ -67,7 +68,6 @@ type Controller struct {
 func New() *Controller {
 	return &Controller{state: State{Status: "off", DelaySeconds: 10}, wake: make(chan struct{}, 1), changes: make(chan State, 1), timing: defaults()}
 }
-func ValidDelay(v int) bool                 { return v == 5 || v == 10 || v == 15 || v == 20 }
 func (c *Controller) Snapshot() State       { c.mu.Lock(); defer c.mu.Unlock(); return c.state }
 func (c *Controller) Changes() <-chan State { return c.changes }
 func (c *Controller) signal() {
@@ -102,7 +102,7 @@ func (c *Controller) stopLocked(status string) {
 	c.signal()
 }
 func (c *Controller) Configure(ret, queue bool, delay int, skipHonor ...bool) error {
-	if !ValidDelay(delay) {
+	if !settings.ValidAutoQueueDelay(delay) {
 		return errors.New("排队延迟仅支持 5、10、15、20 秒")
 	}
 	c.mu.Lock()

@@ -10,8 +10,6 @@ import (
 	"sync"
 
 	"leaguepingo/internal/apperrors"
-	"leaguepingo/internal/postgame"
-	"leaguepingo/internal/readycheck"
 )
 
 type Rect struct {
@@ -68,14 +66,14 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return s, apperrors.New(apperrors.SettingsReadFailed)
 	}
-	if !readycheck.ValidDelay(c.AutoAcceptDelay) {
+	if !ValidAutoAcceptDelay(c.AutoAcceptDelay) {
 		c.AutoAcceptDelay = 1
 		c.AutoAcceptEnabled = false
 	}
 	if c.AnalysisAudience != "team" && c.AnalysisAudience != "self" {
 		c.AutoAnalysisBrief, c.AnalysisAudience = false, "team"
 	}
-	if !postgame.ValidDelay(c.AutoQueueDelay) {
+	if !ValidAutoQueueDelay(c.AutoQueueDelay) {
 		c.AutoQueueDelay = 10
 		c.AutoReturnEnabled = false
 		c.AutoQueueEnabled = false

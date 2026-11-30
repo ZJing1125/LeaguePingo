@@ -9,6 +9,7 @@ import (
 
 	"leaguepingo/internal/actionlane"
 	"leaguepingo/internal/core"
+	"leaguepingo/internal/settings"
 	"leaguepingo/internal/source"
 )
 
@@ -35,9 +36,6 @@ type Controller struct {
 
 func New() *Controller {
 	return &Controller{state: State{Status: "off", DelaySeconds: 1}, wake: make(chan struct{}, 1), changes: make(chan State, 1)}
-}
-func ValidDelay(seconds int) bool {
-	return seconds == 0 || seconds == 1 || seconds == 3 || seconds == 5
 }
 func (c *Controller) Snapshot() State       { c.mu.Lock(); defer c.mu.Unlock(); return c.state }
 func (c *Controller) Changes() <-chan State { return c.changes }
@@ -78,7 +76,7 @@ func (c *Controller) idleLocked() {
 	c.publishLocked(status, time.Time{})
 }
 func (c *Controller) Configure(enabled bool, seconds int) error {
-	if !ValidDelay(seconds) {
+	if !settings.ValidAutoAcceptDelay(seconds) {
 		return errors.New("接受延迟仅支持 0、1、3、5 秒")
 	}
 	c.mu.Lock()
