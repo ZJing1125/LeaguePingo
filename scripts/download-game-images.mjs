@@ -114,7 +114,16 @@ if (needRanks.length > 0) {
     '    (root/(tier+".png")).write_bytes(data)',
     'print("extracted", len(wanted), "ranked emblems")',
   ].join('\n')
-  await execFileAsync('python3', ['-c', py, wanted, fileURLToPath(root) + 'ranks/'], { timeout: 60000 })
+  // python3 on Linux/macOS, python on Windows runners.
+  const runPython = async (args) => {
+    try {
+      return await execFileAsync('python3', args, { timeout: 60000 })
+    } catch (err) {
+      if (err?.code === 'ENOENT') return await execFileAsync('python', args, { timeout: 60000 })
+      throw err
+    }
+  }
+  await runPython(['-c', py, wanted, fileURLToPath(root) + 'ranks/'])
   const { rm } = await import('node:fs/promises')
   await rm(zipPath, { force: true })
   total += needRanks.length
