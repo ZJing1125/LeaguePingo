@@ -1,6 +1,8 @@
 # LeaguePingo
 
 > 独立开发的本地助手，与 Riot Games、腾讯或 OP.GG 无隶属关系。产品画面使用演示数据。
+>
+> LeaguePingo was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.
 
 面向《英雄联盟》腾讯国服的本地桌面战绩助手。当前产品目标为 **Windows amd64**，使用 Go、Wails 3 beta.29、Vue 3 和 TypeScript；仍处于开发与国服实机联调阶段。
 

@@ -65,7 +65,7 @@ const stages = [
       </div></section>
       <section class="closing wrap"><h2>下一局，带上 LeaguePingo。</h2><a class="button" href={current.files['leaguepingo-setup.exe'].url}>{label}<span aria-hidden="true">↓</span></a></section>
     </main>
-    <footer class="wrap"><a class="brand" href={base}><img src={`${base}icon.png`} width="28" height="28" alt="" />LeaguePingo</a><div><a href={repo}>GitHub</a><a href={repo+'/issues'}>反馈问题</a><a href={`${repo}/blob/dev/THIRD_PARTY_NOTICES.md`}>第三方声明</a></div><p>独立开发的本地助手，与 Riot Games、腾讯或 OP.GG 无隶属关系。产品画面使用演示数据。</p></footer>
+    <footer class="wrap"><a class="brand" href={base}><img src={`${base}icon.png`} width="28" height="28" alt="" />LeaguePingo</a><div><a href={repo}>GitHub</a><a href={repo+'/issues'}>反馈问题</a><a href={`${repo}/blob/dev/THIRD_PARTY_NOTICES.md`}>第三方声明</a></div><p>独立开发的本地助手，与 Riot Games、腾讯或 OP.GG 无隶属关系。产品画面使用演示数据。LeaguePingo was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p></footer>
     <script>
       document.querySelector<HTMLElement>('.stage-controls')!.hidden=false;
       const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-stage]'));
