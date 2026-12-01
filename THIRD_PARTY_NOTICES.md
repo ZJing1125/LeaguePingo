@@ -4,7 +4,7 @@
 
 游戏内图片（英雄原画、符文图标、段位徽章、召唤师峡谷小地图、雪碧图）来自 Riot Games Data Dragon 16.20.1，权利属于 Riot Games，不作为 LeaguePingo 原创内容授权。
 
-仓库里**不保存**这些图片文件，只保存 11 个清单 JSON（`frontend/src/assets/game/` 下的 5 个 `manifest.json`、`catalog.json`、`match-augments.json`、`match-augments-sources.json`、`rune-names.json`、`shards/config.json`），每个清单记录图片的来源 URL、字节数与 SHA-256。构建前由 `scripts/download-game-images.mjs` 按清单从 Data Dragon 下载并校验 SHA-256（不匹配即失败）；下载的图片随构建产物打包，程序运行与对局中不访问 CDN。共 449 张图，约 49 MB：
+仓库里**不保存**这些图片文件，只保存 11 个清单 JSON（`frontend/src/assets/game/` 下的 5 个 `manifest.json`、`catalog.json`、`match-augments.json`、`match-augments-sources.json`、`rune-names.json`、`shards/config.json`、`analysis/runes.json`），每个清单记录图片的来源 URL、字节数与 SHA-256。构建前由 `scripts/download-game-images.mjs` 按清单从 Data Dragon 下载并校验 SHA-256（不匹配即失败）；下载的图片随构建产物打包，程序运行与对局中不访问 CDN。共 449 张图，约 49 MB：
 
 | 类别 | 数量 | 来源 | 清单 |
 | --- | --- | --- | --- |
