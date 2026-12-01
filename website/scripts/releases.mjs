@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 
 export const repository = 'ZJing1125/LeaguePingo';
 const origin = `https://github.com/${repository}`;
-const names = ['BUILD-INFO.json', 'SHA256SUMS.txt', 'README.txt', 'leaguepingo.exe', 'leaguepingo-setup.exe'];
+const names = ['BUILD-INFO.json', 'SHA256SUMS.txt', 'README.txt', 'leaguepingo.exe', 'leaguepingo-setup.exe', 'sbom.json'];
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 export function selectChannels(releases) {
   const published = releases.filter(r => !r.draft && Number.isFinite(Date.parse(r.published_at)))

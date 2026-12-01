@@ -7,7 +7,7 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
 const base='https://github.com/ZJing1125/LeaguePingo';
 function fixture(){
  const commit='a'.repeat(40),version='0.2.0-dev',tag=`v${version}.g${commit.slice(0,8)}`;
- const content={'leaguepingo.exe':Buffer.from('MZ exe'),'leaguepingo-setup.exe':Buffer.from('MZ installer'),'README.txt':Buffer.from('demo')};
+ const content={'leaguepingo.exe':Buffer.from('MZ exe'),'leaguepingo-setup.exe':Buffer.from('MZ installer'),'README.txt':Buffer.from('demo'),'sbom.json':Buffer.from('{"bomFormat":"CycloneDX"}')};
  content['BUILD-INFO.json']=Buffer.from(JSON.stringify({schemaVersion:1,version,commit,platform:'windows-amd64',runURL:base+'/actions/runs/123',files:['leaguepingo.exe','leaguepingo-setup.exe'].map(name=>({name,bytes:content[name].length,sha256:hash(content[name])}))}));
  content['SHA256SUMS.txt']=Buffer.from(Object.entries(content).map(([n,b])=>`${hash(b)}  ${n}`).join('\n')+'\n');
  const release={tag_name:tag,target_commitish:commit,html_url:base+'/releases/tag/'+tag,prerelease:true,draft:false,published_at:'2026-11-17T00:00:00Z',assets:Object.entries(content).map(([name,b])=>({name,size:b.length,digest:'sha256:'+hash(b),state:'uploaded',browser_download_url:base+'/releases/download/'+tag+'/'+name}))};

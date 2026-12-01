@@ -6,7 +6,7 @@ import {origin, publishDownloads, uploader} from '../scripts/cos.mjs';
 
 const tag = 'v1.2.3-dev.gaaaaaaaa';
 const github = 'https://github.com/ZJing1125/LeaguePingo/releases/download';
-const names = ['leaguepingo.exe', 'leaguepingo-setup.exe', 'BUILD-INFO.json', 'SHA256SUMS.txt', 'README.txt'];
+const names = ['leaguepingo.exe', 'leaguepingo-setup.exe', 'BUILD-INFO.json', 'SHA256SUMS.txt', 'README.txt', 'sbom.json'];
 const hash = (algorithm, bytes) => createHash(algorithm).update(bytes).digest('hex');
 const bytes = name => Buffer.from('fixture asset ' + name);
 function setup({multipart = false} = {}) {
@@ -38,7 +38,7 @@ function setup({multipart = false} = {}) {
 test('first publication and credential-free rerun use immutable public URLs for all files', async () => {
   const {data, objects, io} = setup();
   const result = await publishDownloads(data, io);
-  assert.equal(objects.size, 5);
+  assert.equal(objects.size, 6);
   assert.deepEqual(await publishDownloads(data, {...io, upload: null}), result);
   for (const name of names) {
     assert.deepEqual(result.preview.files[name], {...data.preview.files[name], url: `${origin}/dev/${tag}/${name}`});

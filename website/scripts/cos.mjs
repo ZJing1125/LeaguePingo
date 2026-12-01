@@ -11,7 +11,7 @@ import {repository} from './releases.mjs';
 const bucket = 'pingo-1538719098';
 const region = 'ap-shanghai';
 export const origin = `https://${bucket}.cos.${region}.myqcloud.com`;
-const names = ['BUILD-INFO.json', 'SHA256SUMS.txt', 'README.txt', 'leaguepingo-setup.exe', 'leaguepingo.exe'];
+const names = ['BUILD-INFO.json', 'SHA256SUMS.txt', 'README.txt', 'leaguepingo-setup.exe', 'leaguepingo.exe', 'sbom.json'];
 const releaseOrigin = `https://github.com/${repository}/releases/download`;
 
 // A release is published by CI before cos-sync (5-minute poll on the Shanghai
