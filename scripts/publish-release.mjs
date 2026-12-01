@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseVersion } from './version.mjs';
 
-const names = ['BUILD-INFO.json', 'README.txt', 'SHA256SUMS.txt', 'leaguepingo-setup.exe', 'leaguepingo.exe'];
+const names = ['BUILD-INFO.json', 'README.txt', 'SHA256SUMS.txt', 'leaguepingo-setup.exe', 'leaguepingo.exe', 'sbom.json'];
 const hash = data => createHash('sha256').update(data).digest('hex');
 
 export function inspectBundle(folder, { repository, commit, runID, version }) {
@@ -80,7 +80,7 @@ export function publish(bundle, execute = gh) {
       `无需 Go、Node 或 Wails；Windows 需要 WebView2 Runtime，缺失时按程序提示安装。现有本机偏好沿用。\n\n` +
       `提交：\`${bundle.commit}\`；程序版本：\`${bundle.version}\`。\n\n` +
       `[本次构建及变更](${bundle.runURL})已通过 Linux 检查、质量检查、Windows 完整验证与构建、安装器隔离安装/卸载。\n\n` +
-      `BUILD-INFO.json 记录提交与文件信息，SHA256SUMS.txt 提供校验值，README.txt 提供离线说明。\n\n` +
+      `BUILD-INFO.json 记录提交与文件信息，SHA256SUMS.txt 提供校验值，sbom.json 提供 CycloneDX 依赖清单，README.txt 提供离线说明。\n\n` +
       `本版为预发布测试版，尚未配置发布签名；国服数据及实际游戏体验仍需本机验收。保留上一版可用程序，反馈时附提交号。`;
     release = json(['--method', 'POST', `${api}/releases`, '-f', `tag_name=${bundle.tag}`,
       '-f', `target_commitish=${bundle.commit}`, '-f', `name=LeaguePingo ${bundle.version} · ${bundle.commit.slice(0, 8)}`,

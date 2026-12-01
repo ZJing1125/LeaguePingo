@@ -13,6 +13,13 @@ function fixture(t, commit = 'aaaaaaa') {
   fs.mkdirSync(path.join(root, 'bin'));
   fs.mkdirSync(path.join(root, 'artifacts/installer-check'), { recursive: true });
   fs.writeFileSync(path.join(root, 'VERSION'), '0.2.0-dev');
+  fs.writeFileSync(path.join(root, 'go.mod'), 'module leaguepingo\n\ngo 1.26.11\n\nrequire (\n\tgithub.com/example/mod v1.2.3\n)\n');
+  fs.mkdirSync(path.join(root, 'frontend'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'frontend/package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages: {
+    '': { name: 'leaguepingo-frontend', version: '0.2.0-dev' },
+    'node_modules/vue': { version: '3.5.0', integrity: 'sha512-AAA=' },
+    'node_modules/vite': { version: '8.0.0', dev: true },
+  } }));
   fs.writeFileSync(path.join(root, 'bin/leaguepingo-ci.exe'), 'synthetic exe');
   fs.writeFileSync(path.join(root, 'artifacts/installer-check/leaguepingo-ci-installer.exe'), 'synthetic installer');
   const sha256 = createHash('sha256').update('synthetic exe').digest('hex');
@@ -23,7 +30,13 @@ function fixture(t, commit = 'aaaaaaa') {
 }
 test('download contains matching executables, checksums and portable receipt, never runner state', t => {
   const root = fixture(t), result = prepareDownload(root, identity);
-  assert.deepEqual(fs.readdirSync(result.folder).sort(), ['BUILD-INFO.json', 'README.txt', 'SHA256SUMS.txt', 'leaguepingo-setup.exe', 'leaguepingo.exe']);
+  assert.deepEqual(fs.readdirSync(result.folder).sort(), ['BUILD-INFO.json', 'README.txt', 'SHA256SUMS.txt', 'leaguepingo-setup.exe', 'leaguepingo.exe', 'sbom.json']);
+  const sbom = JSON.parse(fs.readFileSync(path.join(result.folder, 'sbom.json'), 'utf8'));
+  assert.deepEqual(sbom.components.map(c => c.purl), [
+    'pkg:golang/github.com/example/mod@v1.2.3',
+    'pkg:npm/vite@8.0.0',
+    'pkg:npm/vue@3.5.0',
+  ]);
   const raw = fs.readFileSync(path.join(result.folder, 'BUILD-INFO.json'), 'utf8');
   const receipt = JSON.parse(raw);
   assert.equal(receipt.commit, identity.commit);

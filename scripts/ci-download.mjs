@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { manager } from './artifacts.mjs';
 import { parseVersion } from './version.mjs';
+import { generateSBOM } from './sbom.mjs';
 
 const digest = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
@@ -43,11 +44,13 @@ export function prepareDownload(root, { commit, repository, runID, attempt }) {
 
 提交：${commit}
 构建记录：${runURL}
-反馈问题时附上本提交号。BUILD-INFO.json 与 SHA256SUMS.txt 用于核对文件。
+反馈问题时附上本提交号。BUILD-INFO.json 与 SHA256SUMS.txt 用于核对文件；sbom.json 提供 CycloneDX 依赖清单。
 可在 PowerShell 执行 Get-FileHash .\\leaguepingo.exe -Algorithm SHA256 比对 SHA256SUMS.txt。
 `);
+  const sbom = generateSBOM(root, { version, commit });
+  fs.writeFileSync(path.join(folder, 'sbom.json'), JSON.stringify(sbom, null, 2) + '\n');
   const hashes = [...files.map(f => `${f.sha256}  ${f.name}`),
-    ...['BUILD-INFO.json', 'README.txt'].map(name => `${digest(path.join(folder, name))}  ${name}`)];
+    ...['BUILD-INFO.json', 'README.txt', 'sbom.json'].map(name => `${digest(path.join(folder, name))}  ${name}`)];
   fs.writeFileSync(path.join(folder, 'SHA256SUMS.txt'), hashes.join('\n') + '\n');
   return { name: `leaguepingo-dev-windows-amd64-${commit.slice(0, 8)}-${runID}-${attempt}`, folder, runURL };
 }

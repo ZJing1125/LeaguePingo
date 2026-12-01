@@ -27,9 +27,10 @@ function fixture(t) {
     return { name, sha256: hash(data), bytes: data.length };
   });
   fs.writeFileSync(path.join(folder, 'README.txt'), 'synthetic instructions');
+  fs.writeFileSync(path.join(folder, 'sbom.json'), '{"bomFormat":"CycloneDX"}');
   fs.writeFileSync(path.join(folder, 'BUILD-INFO.json'), JSON.stringify({ schemaVersion: 1, ...identity,
     platform: 'windows-amd64', runURL: 'https://github.com/example/project/actions/runs/123', realClientAcceptance: 'pending', files }));
-  fs.writeFileSync(path.join(folder, 'SHA256SUMS.txt'), [...files.map(f => f.name), 'README.txt', 'BUILD-INFO.json']
+  fs.writeFileSync(path.join(folder, 'SHA256SUMS.txt'), [...files.map(f => f.name), 'README.txt', 'BUILD-INFO.json', 'sbom.json']
     .map(name => `${hash(fs.readFileSync(path.join(folder, name)))}  ${name}`).join('\n') + '\n');
   return { folder, bundle: inspectBundle(folder, identity) };
 }
@@ -97,5 +98,5 @@ test('failed uploads leave the draft unpublished for a safe rerun', t => {
   };
   assert.throws(() => publish(bundle, execute), /upload failure/);
   assert(!calls.some(args => args.includes('PATCH')));
-  assert.equal(calls.at(-1).filter(arg => bundle.files.some(f => f.file === arg)).length, 4, 'only missing draft assets are uploaded');
+  assert.equal(calls.at(-1).filter(arg => bundle.files.some(f => f.file === arg)).length, 5, 'only missing draft assets are uploaded');
 });
