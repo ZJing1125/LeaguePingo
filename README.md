@@ -1,5 +1,7 @@
 # LeaguePingo
 
+[English version](README_EN.md)
+
 > 独立开发的本地助手，与 Riot Games、腾讯或 OP.GG 无隶属关系。产品画面使用演示数据。
 >
 > LeaguePingo was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.
