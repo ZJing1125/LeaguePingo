@@ -70,7 +70,7 @@ LCU 轮询 + WebSocket（`internal/lcu`）→ 数据源适配（`internal/source
 | 平台 | 状态 |
 | --- | --- |
 | Windows amd64 | 目标平台；完整 CI、安装器、实机验收都在这里 |
-| macOS / Linux | 不支持。`build/darwin`（5.2M）只有构建资源，无验收支持 |
+| macOS / Linux | 不支持。macOS 模板资源已随 O13 清理，适配须先从 git 历史恢复，无验收支持 |
 
 平台代码只活在 `*_windows.go` / `*_other.go` 里：9 个 `_windows.go` 文件，7 个 `_other.go` 桩（`client_window_other.go`、`overlay_native_other.go`、`webview2_other.go`、`internal/hold/monitor_other.go`、`internal/lcu/discover_other.go`、`internal/diagnostics/resources_other.go`、`internal/updatecheck/apply_other.go`），全部是空操作或返回错误——非 Windows 下能编译，但 overlay、按键按住、更新器、资源统计会静默不做任何事。**例外**：`internal/processstats` 只有 `counters_windows.go`，没有桩文件，非 Windows 下该包无法构建。
 

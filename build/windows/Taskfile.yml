@@ -45,12 +45,6 @@ tasks:
   create:nsis:installer:
     cmds:
       - bash scripts/package-windows.sh
-  create:msix:package:
-    cmds:
-      - task: unsupported
-  install:msix:tools:
-    cmds:
-      - task: unsupported
   sign:
     cmds:
       - bash scripts/sign-windows.sh "{{.FILE}}"

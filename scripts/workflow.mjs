@@ -125,15 +125,13 @@ export function checkWorkflow(read) {
     'Taskfile.yml': {
       build: 'task: windows:build', run: 'task: windows:run', package: 'task: windows:package',
       dev: 'wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}',
-      'install:msix:tools': 'task: windows:install:msix:tools',
       'setup:docker': 'node scripts/workflow.mjs unsupported',
     },
     'build/windows/Taskfile.yml': {
       build: 'bash scripts/build.sh', run: 'bash scripts/run.sh',
       'dev:build': 'bash scripts/dev.sh build', 'dev:run': 'bash scripts/dev.sh run',
       unsupported: 'node scripts/workflow.mjs unsupported',
-      ...Object.fromEntries(['build:native', 'build:docker', 'create:msix:package',
-        'install:msix:tools'].map(k => [k, 'task: unsupported'])),
+      ...Object.fromEntries(['build:native', 'build:docker'].map(k => [k, 'task: unsupported'])),
       package: 'bash scripts/package-windows.sh',
       'create:nsis:installer': 'bash scripts/package-windows.sh',
       sign: 'bash scripts/sign-windows.sh "{{.FILE}}"',

@@ -234,8 +234,8 @@ test('real Wails dry task expansion uses reviewed scripts; disabled tasks have n
     ['package', 'bash scripts/package-windows.sh'], ['windows:package', 'bash scripts/package-windows.sh'],
     ['windows:create:nsis:installer', 'bash scripts/package-windows.sh'],
     ['windows:sign', 'bash scripts/sign-windows.sh'], ['windows:sign:installer', 'bash scripts/sign-windows.sh'],
-    ...['windows:build:native', 'windows:build:docker', 'windows:create:msix:package',
-      'install:msix:tools', 'setup:docker', 'common:setup:docker']
+    ...['windows:build:native', 'windows:build:docker',
+      'setup:docker', 'common:setup:docker']
       .map(n => [n, 'node scripts/workflow.mjs unsupported']),
   ]) {
     const result = spawnSync('wails3', ['task', '-dry', name], { cwd: root, encoding: 'utf8', timeout: 15000 });

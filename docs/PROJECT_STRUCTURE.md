@@ -27,8 +27,6 @@ league-pingo/
 │   └── tests/         合成数据浏览器回归
 ├── build/
 │   ├── windows/       Windows 资源与打包任务
-│   ├── darwin/        为后续 macOS 适配保留的构建资源
-│   ├── docker/        桌面交叉编译辅助模板
 │   └── Taskfile.yml / config.yml / 图标源文件
 ├── cmd/perfprobe/     Windows 离线资源采样工具
 ├── scripts/           统一验证、构建与游戏资源维护脚本
@@ -52,10 +50,6 @@ league-pingo/
 | `scripts/run.sh` / `scripts/dev.sh` | 审计后运行当前交付版 / 独立临时热重载；后者不轮换交付版本 |
 | 根目录 `Taskfile.yml` | 只引用 common、windows；Windows build 转统一脚本，不再动态执行 macOS 模板 |
 | `build/windows/` | 原生资源及安装器资源保留；旧直接编译任务、安装器/签名任务改为明确拒绝入口 |
-| `build/darwin/` | 保留未接入的 macOS 模板资源，不在根任务 includes 中；尚未适配验收 |
-| `build/docker/Dockerfile.cross` | 仅保留未来跨平台辅助资源，标准 Docker 入口当前禁用 |
-
-Docker 交叉编译模板内部沿用上游的通用编译器支持，不代表提供 Linux 产品目标；本轮没有安装 Docker、构建镜像或验证交叉编译。已移除服务端 Dockerfile 与服务端构建/运行入口。
 
 ## 源码、生成文件和本地文件
 
@@ -63,7 +57,7 @@ Docker 交叉编译模板内部沿用上游的通用编译器支持，不代表�
 - 生成且跟踪：`frontend/bindings/` 通过固定版本 Wails CLI 生成，代码审查中核对接口变化；`.gitattributes` 标记为 `linguist-generated`，不手工修改。
 - 本地且忽略：`.tools/`、`.task/`、`bin/`、`artifacts/`、`frontend/node_modules/`、`frontend/dist/`、Windows 临时 `.syso`、安装器输出及 WebView2 引导程序。
 - 预览工具：`frontend/preview/package-lock.json` 与样例源码跟踪；该目录的 `node_modules/`、`.histoire/` 及 `artifacts/component-preview` 生成输出忽略，不覆盖产品 `frontend/dist`。
-- 构建资源不是构建产物：`build/windows/` 的 manifest、安装脚本和 `build/darwin/` 的 plist/图标仍需纳入版本控制。
+- 构建资源不是构建产物：`build/windows/` 的 manifest、安装脚本仍需纳入版本控制。
 - 查询到的玩家身份、战绩、客户端凭据不属于工程文件，不落盘、不提交。
 
 ## 模板维护
