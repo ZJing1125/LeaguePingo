@@ -28,11 +28,6 @@ export function checkVersion(read = file => fs.readFileSync(path.join(root, file
   for (const [file, text] of required) {
     if (!read(file).includes(text)) throw new Error(`Version metadata mismatch: ${file}`);
   }
-  const manifest = JSON.parse(read('update.json'));
-  parseVersion(manifest.version);
-  if (manifest.schemaVersion !== 1 || manifest.url !== 'https://github.com/ZJing1125/LeaguePingo/releases/latest') {
-    throw new Error('Invalid static update manifest');
-  }
   return version;
 }
 

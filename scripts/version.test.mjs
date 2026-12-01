@@ -7,7 +7,7 @@ import { checkVersion, parseVersion } from './version.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const files = Object.fromEntries(['VERSION', 'preferences.go', 'build/config.yml', 'build/windows/info.json',
-  'build/windows/wails.exe.manifest', 'build/windows/nsis/wails_tools.nsh', 'update.json']
+  'build/windows/wails.exe.manifest', 'build/windows/nsis/wails_tools.nsh']
   .map(file => [file, fs.readFileSync(path.join(root, file), 'utf8')]));
 
 test('tracked application and installer versions share VERSION', () => {
@@ -20,7 +20,6 @@ test('semantic version source yields Windows numeric version', () => {
   for (const value of ['1.2', '01.2.3', '1.2.3-', 'v1.2.3']) assert.throws(() => parseVersion(value));
 });
 
-test('version drift and unsafe release URL are rejected', () => {
+test('version drift is rejected', () => {
   assert.throws(() => checkVersion(file => file === 'preferences.go' ? files[file].replace('0.2.0-dev', '9.9.9') : files[file]), /mismatch/);
-  assert.throws(() => checkVersion(file => file === 'update.json' ? files[file].replace('github.com/ZJing1125', 'evil.example') : files[file]), /manifest/);
 });

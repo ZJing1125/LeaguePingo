@@ -1,30 +1,17 @@
-// Package updatecheck reads the public, static release manifest without
-// downloading or installing software.
+// Package updatecheck tracks official releases through downloads.json and the
+// GitHub Releases API without downloading or installing software until the
+// user explicitly starts an update.
 package updatecheck
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
-
-const maxManifestBytes = 32 << 10
-const manifestSource = "https://raw.githubusercontent.com/ZJing1125/LeaguePingo/main/update.json"
-
-type Manifest struct {
-	SchemaVersion int    `json:"schemaVersion"`
-	Version       string `json:"version"`
-	URL           string `json:"url"`
-	PublishedAt   string `json:"publishedAt,omitempty"`
-}
 
 type State struct {
 	Status          string    `json:"status"`
@@ -50,8 +37,6 @@ type Checker struct {
 	mu            sync.RWMutex
 	current       string
 	currentCommit string
-	source        string
-	multiSource   bool
 	client        *http.Client
 	now           func() time.Time
 	onChange      func(State)
@@ -60,14 +45,6 @@ type Checker struct {
 	checking      bool
 	installing    bool
 	cancelInstall context.CancelFunc
-}
-
-func New(current, source string, client *http.Client) *Checker {
-	if client == nil {
-		client = &http.Client{Timeout: checkHTTPTimeout, CheckRedirect: safeRedirect}
-	}
-	return &Checker{current: current, source: source, client: client, now: time.Now,
-		state: State{Status: "idle", CurrentVersion: current, CanSelfUpdate: canSelfUpdate()}}
 }
 
 // NewUpdater creates a release checker/updater tracking official downloads.json
@@ -79,7 +56,6 @@ func NewUpdater(currentVersion, currentCommit string, client *http.Client, onCha
 	return &Checker{
 		current:       currentVersion,
 		currentCommit: strings.TrimSpace(currentCommit),
-		multiSource:   true,
 		client:        client,
 		now:           time.Now,
 		onChange:      onChange,
@@ -97,7 +73,7 @@ func safeUpdaterRedirect(req *http.Request, via []*http.Request) error {
 		return errors.New("update redirect refused")
 	}
 	switch strings.ToLower(req.URL.Hostname()) {
-	case "lolpingo.top", "zjing1125.github.io", "api.github.com", "raw.githubusercontent.com":
+	case "lolpingo.top", "zjing1125.github.io", "api.github.com":
 		return nil
 	default:
 		return errors.New("update redirect refused")
@@ -187,22 +163,7 @@ func (c *Checker) Check(ctx context.Context) State {
 	c.mu.Unlock()
 	c.emit(checkingState)
 
-	if c.multiSource {
-		return c.checkMultiSource(ctx)
-	}
-	state := State{Status: "unavailable", CurrentVersion: c.current, CanSelfUpdate: canSelfUpdate(), CheckedAt: c.now().UTC()}
-	if manifest, err := fetch(ctx, c.client, c.source); err == nil {
-		state.LatestVersion, state.URL = manifest.Version, manifest.URL
-		state.Status = "current"
-		if newer(manifest.Version, c.current) {
-			state.Status = "available"
-		}
-	}
-	c.mu.Lock()
-	c.state, c.checking = state, false
-	c.mu.Unlock()
-	c.emit(state)
-	return state
+	return c.checkMultiSource(ctx)
 }
 
 func (c *Checker) checkMultiSource(ctx context.Context) State {
@@ -245,64 +206,6 @@ func (c *Checker) checkMultiSource(ctx context.Context) State {
 	c.mu.Unlock()
 	c.emit(state)
 	return state
-}
-
-func fetch(ctx context.Context, client *http.Client, source string) (Manifest, error) {
-	if err := validateSource(source); err != nil {
-		return Manifest{}, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, source, nil)
-	if err != nil {
-		return Manifest{}, err
-	}
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "LeaguePingo-UpdateCheck/1")
-	resp, err := client.Do(req)
-	if err != nil {
-		return Manifest{}, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return Manifest{}, fmt.Errorf("manifest status %d", resp.StatusCode)
-	}
-	limited := io.LimitReader(resp.Body, maxManifestBytes+1)
-	body, err := io.ReadAll(limited)
-	if err != nil || len(body) > maxManifestBytes {
-		return Manifest{}, errors.New("invalid manifest size")
-	}
-	var manifest Manifest
-	decoder := json.NewDecoder(strings.NewReader(string(body)))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&manifest); err != nil {
-		return Manifest{}, err
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		return Manifest{}, errors.New("multiple manifest values")
-	}
-	if manifest.SchemaVersion != 1 || parseVersion(manifest.Version) == nil {
-		return Manifest{}, errors.New("invalid manifest")
-	}
-	download, err := url.Parse(manifest.URL)
-	if err != nil || download.Scheme != "https" || !strings.EqualFold(download.Host, "github.com") ||
-		download.User != nil || download.RawQuery != "" || download.Fragment != "" ||
-		!strings.HasPrefix(download.EscapedPath(), "/ZJing1125/LeaguePingo/releases/") {
-		return Manifest{}, errors.New("invalid release url")
-	}
-	return manifest, nil
-}
-
-func validateSource(raw string) error {
-	if raw != manifestSource {
-		return errors.New("invalid manifest source")
-	}
-	return nil
-}
-
-func safeRedirect(req *http.Request, via []*http.Request) error {
-	if len(via) >= 3 || req.URL.Scheme != "https" || !strings.EqualFold(req.URL.Hostname(), "raw.githubusercontent.com") {
-		return errors.New("update redirect refused")
-	}
-	return nil
 }
 
 type version struct {

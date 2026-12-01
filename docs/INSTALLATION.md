@@ -1,15 +1,15 @@
 # Windows 安装、依赖、版本与签名
 
-U3 已建立 Windows amd64 的受管 NSIS 安装链、启动前 WebView2 引导和只读版本检查。自动化验证不代表干净 Windows 10 或发布者信任已经验收；真实结果填写到 `acceptance/U3-results.csv`。
+U3 已建立 Windows amd64 的受管 NSIS 安装链、启动前 WebView2 引导和应用内更新检查（BUG-0166）。自动化验证不代表干净 Windows 10 或发布者信任已经验收；真实结果填写到 `acceptance/U3-results.csv`。
 
 ## 用户侧行为
 
 - 安装器按当前用户安装到 `%LOCALAPPDATA%\Programs\LeaguePingo`，不要求管理员权限，创建开始菜单和桌面快捷方式，并登记卸载信息。卸载只删除程序与快捷方式，保留 `%APPDATA%\LeaguePingo` 中的设置、缓存和用户主动导出的诊断。
 - 安装器与程序启动前都会检查 Microsoft Edge WebView2 Runtime。缺失时显示中文说明，并只在用户确认后打开微软固定下载地址；不静默下载、不修改系统策略。程序在创建 Wails/WebView 窗口前完成检查，因此不会因缺少运行库只留下闪退。
-- 启动后异步读取固定的 `https://raw.githubusercontent.com/ZJing1125/LeaguePingo/main/update.json`。响应最多 32 KiB，只接受 schema 1、SemVer 和本仓库 GitHub Releases 的 HTTPS 地址。失败保持安静，不影响使用、不重试循环、不保存网络错误。
-- 只有静态清单版本高于当前 `VERSION` 时，托盘才显示“发现新版本”；点击后打开 Releases 页面。助手不下载、替换或启动更新程序。
+- 更新检查只读官网 `downloads.json`（上海 COS 镜像，GitHub Pages 回退）与 GitHub Releases 公开 API，按版本与提交号判新；失败保持安静，不影响使用、不重试循环、不保存网络错误。
+- 发现新版本时，托盘与设置页出现提示（不弹窗、不中断对局）；用户在设置页一键下载，优先 COS、失败回退 GitHub Releases，全程校验 SHA-256，失败即删暂存文件。便携目录先备份 `.bak` 再覆盖原程序并自动重启（失败回滚）；只读安装目录拉起已校验的安装器。
 
-`update.json` 需要随正式发布提交到 `main`。发布时先修改根目录 `VERSION`，同步 Windows 资源并把 `update.json` 指向已存在的 Releases 版本；`node scripts/version.mjs check` 会拒绝仓库内版本漂移。开发版本可以带 SemVer 预发布后缀，Windows 文件版本使用对应的四段数字。
+发布时先修改根目录 `VERSION`，同步 Windows 资源；`node scripts/version.mjs check` 会拒绝仓库内版本漂移。开发版本可以带 SemVer 预发布后缀，Windows 文件版本使用对应的四段数字。
 
 ## 受管构建与 NSIS
 
@@ -55,8 +55,8 @@ bash scripts/package-windows.sh
 | --- | --- | --- |
 | I1 | 已有 WebView2，交互安装、快捷方式启动、托盘退出、卸载 | 无开发工具也可安装运行；卸载移除程序和快捷方式 |
 | I2 | 无 WebView2，分别从安装器和 EXE 启动 | 有中文说明；仅确认后打开微软页面；安装运行库并重启后可运行，无闪退 |
-| I3 | 静态清单等于/低于当前版本，及无法联网 | 无更新噪音；程序其他功能可用，不循环请求 |
-| I4 | 发布清单版本高于当前版本 | 托盘出现一次新版本入口，点击只打开本仓库 Releases 页面 |
+| I3 | 已是最新版本，及无法联网 | 无更新噪音；程序其他功能可用，不循环请求 |
+| I4 | 新版本高于当前版本 | 托盘与设置页出现新版本提示（不弹窗）；用户在设置页一键下载，校验通过后自动替换并重启，失败回滚 |
 | I5 | 使用实际发布证书构建 EXE 与安装器 | Windows 属性和 `signtool verify /pa /all` 显示预期发布者且时间戳有效 |
 | I6 | 已有设置后覆盖安装与卸载 | 更新安装可启动；卸载保留用户配置，重新安装可继续使用 |
 

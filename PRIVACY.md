@@ -24,7 +24,7 @@ LeaguePingo 是本地桌面助手，不设账号、不遥测、不向开发者�
 
 ### 更新检查
 
-更新检查只发无正文的 GET 请求，请求头只有 `Accept: application/json` 与 `User-Agent: LeaguePingo-UpdateCheck/1`，不带任何身份信息。来源固定为 `raw.githubusercontent.com` 的 `update.json`、`lolpingo.top` / `zjing1125.github.io` 的 `downloads.json` 与 GitHub Releases 公开 API。
+更新检查只发无正文的 GET 请求，请求头只有 `Accept: application/json` 与 `User-Agent: LeaguePingo-UpdateCheck/2`，不带任何身份信息。来源固定为 `lolpingo.top` / `zjing1125.github.io` 的 `downloads.json` 与 GitHub Releases 公开 API；用户主动下载更新时才请求安装包地址（上海 COS 镜像优先，GitHub Releases 回退），下载前校验 SHA-256。
 
 ## 客户端鉴权
 
