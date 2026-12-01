@@ -6,7 +6,7 @@ review_type: 静态审阅；未运行 go test / go build / 真机（审阅环境
 snapshot: >-
   dev 分支 ZIP，最新提交说明为 "fix: retain partial group metadata and compare
   anonymous party baselines"（截图可见哈希 cc229e7；ZIP 内无 .git，未核对哈希）
-suggested_repo_path: docs/OPTIMIZATION_BACKLOG.md
+suggested_repo_path: docs/internal/OPTIMIZATION_BACKLOG.md
 ---
 
 # 1. 使用规则（agent 先读）
@@ -23,7 +23,7 @@ suggested_repo_path: docs/OPTIMIZATION_BACKLOG.md
 
 2026-11-12新增需求（不计入原34项）：用户确认侧栏玩家统计尚未随非排位模式切换，要求规划扩展。已形成[多模式统计与侧栏方案](MODE_SCOUTING_PLAN.md)，分M1–M4实施，海克斯与普通大乱斗优先，包含首批公平调度。M1–M4代码已实施；M4竞技场公共契约与合成回归已核验，新增MS1–MS7国服实机仍待验收。既有18项PASS不代表新功能通过。
 
-2026-11-13新增需求（不计入原34项）：近期表现分析/评级及选人自动简报已接入。评级在选人、加载、局内双方卡片和冻结复盘共用；独立统计允许加载阶段沿原预算准备。自动简报默认关闭，仅选人当前会话一次，支持队友/自己可见及预览，不模拟键盘、不在局内发消息。PA1–PA5国服字段/会话实际发送/窄窗/性能待验收，v1参数尚未按真实国服样本校准，见[PLAYER_RATINGS](PLAYER_RATINGS.md)。
+2026-11-13新增需求（不计入原34项）：近期表现分析/评级及选人自动简报已接入。评级在选人、加载、局内双方卡片和冻结复盘共用；独立统计允许加载阶段沿原预算准备。自动简报默认关闭，仅选人当前会话一次，支持队友/自己可见及预览，不模拟键盘、不在局内发消息。PA1–PA5国服字段/会话实际发送/窄窗/性能待验收，v1参数尚未按真实国服样本校准，见[PLAYER_RATINGS](../PLAYER_RATINGS.md)。
 
 
 Q1首次运行：[40856437383](https://github.com/ZJing1125/LeaguePingo/actions/runs/40856437383)，Linux成功，Windows原生Go检查通过，侧栏720px五卡高度回归失败。已根据日志修复摘要内边距，保留原验收断言。修复提交dd33476的[40857941063](https://github.com/ZJing1125/LeaguePingo/actions/runs/40857941063)两个job全部成功：Windows全包test/vet、绑定生成/一致性、九项浏览器回归、EXE编译及产物审计均通过。EXE只存在runner，未上传、部署或登记为用户已验收；截图保留7天。PR事件配置已做语法检查，未专门新建PR测试。默认分支仍为main，手动触发入口需工作流进入默认分支后才能使用；本批未修改main或默认分支。
@@ -110,7 +110,7 @@ constraints:
     source: docs/PREMADE_GROUPS.md、internal/engine/history_store.go
   - id: C9
     rule: 不得虚构真机或国服验收结果；未验收的功能必须标注
-    source: docs/ACCEPTANCE.md、BUGFIX_LOG.md
+    source: docs/internal/ACCEPTANCE.md、BUGFIX_LOG.md
   - id: C10
     rule: 规则、任务入口、脚本、文档和测试必须同步维护；AGENTS.md 中的固定短语（如 "bash scripts/build.sh"、"node scripts/artifacts.mjs audit"）不得删除
     source: AGENTS.md、scripts/workflow.mjs
@@ -1056,10 +1056,10 @@ problem: >-
   2026-11-06用户明确确认P1–P7、A1–A4、D1–D6、X1共18项全部通过，已登记PASS；实际程序/客户端版本等元数据待补，其余项目仍待验收。
   实验性标注、分轮清单与空白CSV已准备；R1整体尚未验收完成。
 evidence:
-  - docs/ACCEPTANCE.md
+  - docs/internal/ACCEPTANCE.md
   - BUGFIX_LOG.md（BUG-0073、BUG-0074 自述国服准确性验收未完成）
 actions:
-  - 按 docs/ACCEPTANCE.md 逐项在 Windows 加国服客户端上验收：自动接受、赛后排队、组队分组、海克斯攻略、历史缓存
+  - 按 docs/internal/ACCEPTANCE.md 逐项在 Windows 加国服客户端上验收：自动接受、赛后排队、组队分组、海克斯攻略、历史缓存
   - 未验收的功能在界面和文档中标注为实验性
 acceptance:
   - 每个功能都有真机记录（日期、客户端版本、结果）
@@ -1108,9 +1108,9 @@ problem: >-
   已准备每次发版的固定六项基础回归和独立空白结果表，
   同候选R1前置与证据留存规则明确；六项均未实机执行，整体仍待人工。
 evidence:
-  - docs/RELEASE_REGRESSION.md
+  - docs/internal/RELEASE_REGRESSION.md
   - docs/acceptance/R3-results.csv
-  - docs/ACCEPTANCE.md、TESTING.md
+  - docs/internal/ACCEPTANCE.md、TESTING.md
   - BUGFIX_LOG.md BUG-0126
 actions:
   - 已完成：首次启动、断线重连、客户端重启、热键冲突、WebView2缺失、托盘退出的固定步骤/标准

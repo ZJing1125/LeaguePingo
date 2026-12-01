@@ -80,7 +80,7 @@ Engine的独立锁组件包括：`eventSubscription`管理事件取消/序号/�
 
 SGP 认证/限流/服务错误进入共享冷却：5/15/45/60 秒基线加 0–20% 非负抖动，本机上限 60 秒，服务端更长 Retry-After 优先。并行迟到成功不能清除较新的冷却，重叠拒绝不能缩短等待。无内部无限重试；有限恢复和旧资料策略见 [DATA_RECOVERY.md](DATA_RECOVERY.md)。错误只按固定目录展示，协议见 [ERRORS.md](ERRORS.md)。
 
-详情与时间线校验比赛和参与者，不从摘要反推过程。打开单场详情即授权读取双方记分板；时间线/出装过程仍需显式读取。只有完整标准 5v5 且字段齐全才计算团队占比；缺失显示未知，明确零保留，重开不计作失败。数据来源对照工具仅在显式测试中编译启用，见 [PLAYER_DATA_AUDIT.md](PLAYER_DATA_AUDIT.md)。
+详情与时间线校验比赛和参与者，不从摘要反推过程。打开单场详情即授权读取双方记分板；时间线/出装过程仍需显式读取。只有完整标准 5v5 且字段齐全才计算团队占比；缺失显示未知，明确零保留，重开不计作失败。数据来源对照工具仅在显式测试中编译启用，见 [PLAYER_DATA_AUDIT.md](internal/PLAYER_DATA_AUDIT.md)。
 
 ## 缓存与数据边界
 
@@ -106,6 +106,6 @@ SGP 认证/限流/服务错误进入共享冷却：5/15/45/60 秒基线加 0–2
 
 [TESTING.md](TESTING.md)列出自动与显式实机入口。[ENVIRONMENTS.md](ENVIRONMENTS.md)区分开发机、Windows runner 和游戏电脑；portable 不生成绑定或产品，Windows CI 经统一 `build.sh` 完整验证、构建和审计，成功dev构建自动提供[下载包](CLOUD_BUILDS.md)，保留14天；随后独立发布任务将同批验证产物发布为按提交命名的预发布 Release；附件不受14天保留期影响，不自动部署。工具链和更新配置见 [DEPENDENCIES.md](DEPENDENCIES.md)；Dependabot 需默认分支含配置才激活。
 
-原生/真实客户端验收、干净 Windows 安装、发布证书及整局 FPS/延迟仍单独记录于 [ACCEPTANCE.md](ACCEPTANCE.md)、[INSTALLATION.md](INSTALLATION.md)和 [PERFORMANCE.md](PERFORMANCE.md)。自动化结果不冒称真机通过；当前 S9/S10 的未完成部分以[优化清单](OPTIMIZATION_BACKLOG.md)为准。
+原生/真实客户端验收、干净 Windows 安装、发布证书及整局 FPS/延迟仍单独记录于 [ACCEPTANCE.md](internal/ACCEPTANCE.md)、[INSTALLATION.md](INSTALLATION.md)和 [PERFORMANCE.md](PERFORMANCE.md)。自动化结果不冒称真机通过；当前 S9/S10 的未完成部分以[优化清单](internal/OPTIMIZATION_BACKLOG.md)为准。
 
 数据响应改造的当前浏览、资料分段、强化先发布、匿名时长与集中验收见[DATA_RESPONSE.md](DATA_RESPONSE.md)。

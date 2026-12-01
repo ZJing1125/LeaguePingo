@@ -2,7 +2,7 @@
 
 BUG-0141补充：已读近30天样本派生近期表现评级，报告modelVersion=3。加载阶段的独立统计可在既有预算内准备双方资料，加载→局内复用报告；不改变近期战绩开局任务资格、不额外逐场补全。卡片显示评级及依据，默认关闭的选人聊天仅发送当前我方五人简报。规则及验收见[玩家评级](PLAYER_RATINGS.md)。
 
-BUG-0140现行口径：Go与前端共用internal/core/scout_modes.json。420/440保留本季英雄表现；450/2400、普通匹配各队列、900/1900、1300和竞技场1700/1710分别展示近30天英雄表现及12小时/30天窗口，不合并精确队列。无常规分路的模式隐藏峡谷分路，段位仅为排位参考。默认跟随当前有效队列，0恢复自动，参考选择跨正常阶段保留、新局重置；主窗/侧栏/快览同步，归档独立。竞技场使用独立名次有效样本的平均名次/夺冠率，前半区需完整名单和小队校验；字段缺失保持未知，win不算夺冠。下文固定420/440和按阶段重置选择的旧口径由本条替代。范围与MS1–MS7新验收见[多模式方案](MODE_SCOUTING_PLAN.md)。
+BUG-0140现行口径：Go与前端共用internal/core/scout_modes.json。420/440保留本季英雄表现；450/2400、普通匹配各队列、900/1900、1300和竞技场1700/1710分别展示近30天英雄表现及12小时/30天窗口，不合并精确队列。无常规分路的模式隐藏峡谷分路，段位仅为排位参考。默认跟随当前有效队列，0恢复自动，参考选择跨正常阶段保留、新局重置；主窗/侧栏/快览同步，归档独立。竞技场使用独立名次有效样本的平均名次/夺冠率，前半区需完整名单和小队校验；字段缺失保持未知，win不算夺冠。下文固定420/440和按阶段重置选择的旧口径由本条替代。范围与MS1–MS7新验收见[多模式方案](internal/MODE_SCOUTING_PLAN.md)。
 
 每轮每人最多尝试一页、两路并发，首批不等待赛季/熟练度；一次页重试进入下一轮。非排位默认到30天停止，不为次级全模式场次扫描整季。报告按队列保存覆盖/时间，部分刷新保留旧范围同时接受新模式样本；重开数单列且不计胜率/KDA。原180秒/500页、换号/迟到隔离保持，不要求筛够本模式20场。
 
@@ -68,7 +68,7 @@ SGP延续可信当前大区、内存授权、正常TLS、不跟随重定向与�
 
 BUG-0063根据新的十人赛前截图补充并替代本节“不处理非本人字面0”的旧结论：本人胜负正常，而多名其他玩家同时出现数百胜/0负，证明该值在产品上下文中是访问范围信号，不能作为全胜事实。最新LeagueAkari的[排位数据模块](https://github.com/LeagueAkari/LeagueAkari/blob/56cdfde00e56148f4641d1a8cf86acb66e903124/src/renderer/src-main-window/views/player-tabs/components/player-tab/data/ranked-stats.ts)也仅用LCU读取排位，并在[界面](https://github.com/LeagueAkari/LeagueAkari/blob/56cdfde00e56148f4641d1a8cf86acb66e903124/src/renderer/src-main-window/views/player-tabs/components/player-tab/widgets/RankedPane.vue#L289-L292)以`losses !== 0`为胜率展示条件。产品现在保留非本人的段位、LP与胜场，但将`wins>0 && losses==0`的负场视为未知，再使用同队列独立ScoutReport的当前赛季胜负；完整、部分和缺失分别显示“本季”“本季已读”“胜负待确认”。已核验本人显式0及逐场实际全胜仍可显示100%。原始解析/审计保留字面值，不跨来源拼字段，也不新增请求。
 
-BUG-0060补充统一显式核验入口：`bash scripts/audit-player-data.sh rank` 同时报告LCU两容器、合并结果、SGP及差异；history/match核对真实页与字段/时间线，见 [PLAYER_DATA_AUDIT.md](PLAYER_DATA_AUDIT.md)。最高/上季字段不会再被同响应仅补计数的第二容器清空。下文保留BUG-0057当时的调查记录，当前产品结论以BUG-0063为准。
+BUG-0060补充统一显式核验入口：`bash scripts/audit-player-data.sh rank` 同时报告LCU两容器、合并结果、SGP及差异；history/match核对真实页与字段/时间线，见 [PLAYER_DATA_AUDIT.md](internal/PLAYER_DATA_AUDIT.md)。最高/上季字段不会再被同响应仅补计数的第二容器清空。下文保留BUG-0057当时的调查记录，当前产品结论以BUG-0063为准。
 
 用户确认e9a9a1f战绩查询页单双排、灵活排位卡均0负场。该版本段位只读LCU `/lol-ranked/v1/ranked-stats/{puuid}`，缺失/null保持为空、前端显示—，不能归因为UI补零。也不能仅凭截图判断服务对他人数据脱敏。BUG-0056的本人/他人零负场猜测已移除。
 

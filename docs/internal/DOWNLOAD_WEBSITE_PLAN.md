@@ -1,6 +1,6 @@
 # LeaguePingo 下载官网方案
 
-状态：2026-11-17，W1–W3已实施并于2026-11-18上线；Pages上线证据见[官网说明](WEBSITE.md)及具体Actions部署结果。以下保留原方案，独立域名/国服线路/CDN尚未完成。
+状态：2026-11-17，W1–W3已实施并于2026-11-18上线；Pages上线证据见[官网说明](../WEBSITE.md)及具体Actions部署结果。以下保留原方案，独立域名/国服线路/CDN尚未完成。
 
 ## 目标与现有基础
 
@@ -8,7 +8,7 @@
 
 现有基础：Windows amd64 桌面产品、C款品牌图标、炭灰/紫色深色界面、客户端外侧栏、加载/局内快览、战绩与双方详情、海克斯攻略，以及独立可选自动化。当前已有按提交生成的 GitHub 预发布版本，附件包含 EXE、安装器、构建说明、校验值和使用说明；没有正式稳定版。
 
-设计遵循 [AGENTS.md](../AGENTS.md) 中的原文：
+设计遵循 [AGENTS.md](../../AGENTS.md) 中的原文：
 
 > Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.
 
