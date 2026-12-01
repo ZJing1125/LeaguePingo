@@ -1,0 +1,78 @@
+# 已踩过的坑与架构硬红线
+
+本清单面向所有本地/云端开发者与 Agent，汇总已核验的技术坑点与不可逾越的红线，接手改造前必读。新发现的实机或框架坑点请直接追加到对应章节。
+
+---
+
+## 1. 窗口穿透、焦点与渲染
+
+1. **Wails v3.1.0 透明穿透白屏（已核验源码，放弃硬扛）**
+   - **坑点**：Windows WebView2 上逐像素透明与点击穿透冲突，调整边界或触发 DPI 缩放后变为纯白矩形（`wailsapp/wails#6088`）。
+   - **证据**：Wails v3.1.0 `v3/pkg/application/webview_window_windows.go` L895（边界调整）与 L2113（DPI 缩放）仍存在 `SetLayeredWindowAttributes(..., 255, LWA_ALPHA)`；`ghost-chat#1223` 仅验证窗口移出屏幕恢复，不足以背书团战 HUD。
+   - **约束**：不再在 Wails v3 上投入透明 HUD 穿透适配，统一迁移至 Electron 壳。
+
+2. **Electron 全屏透明窗 + `forward: true` 拖慢整机**
+   - **坑点**：铺满整屏透明窗并常开 `setIgnoreMouseEvents(true, { forward: true })` 会在 Windows 下挂载全局 `WH_MOUSE_LL` 钩子，拖慢整机鼠标响应与团战帧表现。
+   - **约束**：HUD 窗口用 `setBounds` 紧贴内容真实尺寸；常驻态只调用 `setIgnoreMouseEvents(true)`（**禁止传 `{ forward: true }`**）且 `focusable: false`。
+
+3. **退出 HUD 交互态不归还焦点，导致吞掉第一下右键走位**
+   - **坑点**：仅 `blur()` 或恢复穿透时，Windows 常把玩家的下一次右键用来重新激活游戏窗口，导致团战吃指令。
+   - **约束**：退出交互态严格按顺序执行：`setIgnoreMouseEvents(true)` → `setFocusable(false)` → `blur()` → 调用 Go `POST /api/v1/window/focus-game`，由 Go 对 `League of Legends.exe` 句柄调用 `SetForegroundWindow`。
+
+4. **按住快览误切焦点 / Chromium 失焦节流**
+   - **坑点**：按住快览（`~` / `F8`）如果抢占焦点会打断游戏操作；浮窗失焦后 Chromium 默认节流定时器会导致 1s 野怪倒计时卡顿。
+   - **约束**：按住快览全程保持 `focusable: false`（纯只读）；独立热键（如 `Ctrl+Shift+P`）才进入可交互态；HUD `webPreferences` 必须设 `backgroundThrottling: false`。
+
+5. **Win11 24H2 透明浮窗与 DWM 合成争抢**
+   - **坑点**：局内浮窗使用 `backdrop-filter: blur()` 等实时模糊会与游戏争抢核显合成资源或破坏 Independent Flip，拉高 P99 帧时间。
+   - **约束**：局内 HUD 禁止使用 `backdrop-filter: blur()`；切屏（`Alt+Tab`）或改分辨率/DPI 时监听 `display-metrics-changed` 与前台变化，重设 `setAlwaysOnTop(true, 'screen-saver')` 并按相对比例重算锚点。
+
+---
+
+## 2. Windows 权限、模式与进程生命周期
+
+6. **WeGame 提权导致的 UIPI 拦截**
+   - **坑点**：国服经 WeGame 启动时游戏常为管理员权限，普通权限助手的全局热键、窗口置顶或前台焦点切换会被 Windows UIPI 静默拦截。
+   - **约束**：Go Sidecar 检测 `isElevated` 与 `gameElevated`；仅在冲突时提示用户，经用户**主动点击**通过 `POST /api/v1/system/relaunch-admin` 触发 UAC 重启，**绝不静默提权**；提权重启前 Electron 先释放 `app.requestSingleInstanceLock()`。
+
+7. **独占全屏绕过 DWM**
+   - **坑点**：独占全屏模式下游戏绕过 DWM 合成，所有非注入桌面浮窗均无法叠画。
+   - **约束**：首版明确只支持无边框/窗口模式，不碰 DirectX Hook 或进程注入；健康检查返回 `gameDisplayMode` 做引导提示。
+
+8. **仅靠 Windows Job Object 强杀导致钩子未卸载、数据未刷盘**
+   - **坑点**：`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 是内核强杀，Go 侧 `defer` 不会执行，可能残留异常状态或丢缓存。
+   - **约束**：采用三层清理联动：① 正常退出走 `POST /api/v1/lifecycle/shutdown`；② 父进程异常退出由 Go `OpenProcess(SYNCHRONIZE)` + `WaitForSingleObject` 与 `stdin` EOF 毫秒级触发优雅清理；③ Electron 侧可选免编译 FFI（`koffi`）挂匿名 Job Object 作死锁兜底。
+
+9. **黑框闪现与杀软误报**
+   - **坑点**：子进程未隐藏控制台会闪黑框；向 `%TEMP%` 释放临时 EXE 极易被国产安全软件拦截。
+   - **约束**：Go 编译带 `-ldflags "-s -w -H=windowsgui"`，Electron `spawn` 设 `windowsHide: true`；`leaguepingo-core.exe` 通过 `extraResources` 放安装目录直接执行（不进 `app.asar`，不向 `%TEMP%` 解压）。
+
+10. **Token 放命令行参数导致本机泄露**
+    - **坑点**：命令行参数可被本机任意进程通过进程列表读取。
+    - **约束**：32 字节随机 `LP_AUTH_TOKEN` 与 `LP_PARENT_PID` 仅通过环境变量注入；Go 仅监听 `127.0.0.1:0`（禁用 `0.0.0.0`），校验 `Authorization` / `X-LP-Token`、严格 `Host == 127.0.0.1:<port>` 与本地 `Origin`，防 DNS 重绑定。
+
+---
+
+## 3. `2999` 局内数据与 Riot 合规红线
+
+11. **`creepScore` 按 10 取整且无地图坐标（Riot #416）**
+    - **坑点**：Live Client Data API 的 `creepScore` 故意按 10 取整且不提供地图坐标，无法准确断言单组野怪击杀或实时追踪敌方打野位置。
+    - **约束**：局内仅提供基于选人阵容与模板库的常见开野参考及防抓窗口，**绝不拿 `creepScore` 推断单组野怪刷新**；完整刷野复盘放赛后。
+
+12. **娱乐模式强化符文 / 竞技场装备胜率禁令**
+    - **坑点**：Riot 开发者规则禁止展示海克斯大乱斗等娱乐模式的强化符文或竞技场装备胜率。
+    - **约束**：娱乐模式自动隐藏峡谷野怪计时，只提供协同方向、玩法流派与趣味标签，**严禁展示强化符文或竞技场装备胜率**。
+
+13. **赛季野怪 `EventName` 与刷新时间会随版本变动**
+    - **坑点**：写死野怪刷新秒数或事件名会导致新赛季计时失效。
+    - **约束**：`internal/livegame/timers.go` 必须由 `rules.go` 可更新规则表与 `KillEventNames` 别名映射驱动，并按实机自定义对局抓包核对。
+
+---
+
+## 4. 认知纠偏与仓库协作红线
+
+14. **不要凭“包体小”推导“运行内存低”**
+    - **证据**：Elanis 基准（2026-11-02，Win x64 空白无边框）显示 Wails v2.17.1 产物体积 ~11 MB / 内存 ~319 MB，Electron ^45.1.0 产物体积 ~373 MB / 内存 ~275 MB（反而低 44 MB）。但基准不等同于团战 P99 帧时间，最终以实机实测为准。
+
+15. **严禁把 `collab/` 混入任何交付物**
+    - **约束**：`collab/` 只用于本地与云端共享进度；任何打包脚本（现有 Wails/NSIS/COS/Website 及未来 `electron-builder`）均不得包含 `collab/**`。

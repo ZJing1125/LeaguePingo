@@ -22,3 +22,6 @@
 
 # Wails-generated bridge code; regenerate from Go, never edit by hand.
 frontend/bindings/** linguist-generated=true
+
+# Multi-agent / contributor live collaboration worktree; never export in archives or count as source code.
+collab/** export-ignore linguist-documentation=true

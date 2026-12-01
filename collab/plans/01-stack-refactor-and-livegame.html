@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LeaguePingo 技术栈重构与局内引擎落地详案</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /*
+     * Utilitarian + Engineering Architecture Spec · answer-first compact hero ·
+     * decision -> architecture/lifecycle SVGs -> repo mapping -> IPC/watchdog -> 2999 livegame engine -> acceptance & sources ·
+     * Space Grotesk + IBM Plex Sans / Noto Sans SC + JetBrains Mono ·
+     * Crisp white (#FFFFFF) + cobalt accent (#1D4ED8 / #1E3A8A) + emerald secondary (#047857) ·
+     * 0px image radius (no photos) · upfront 3-metric open strip ·
+     * dual vector SVG architecture & lifecycle diagrams + Elanis benchmark bar SVG
+     */
+    :root {
+      --paper: #FFFFFF;
+      --ink: #0D1117;
+      --ink2: #24292F;
+      --mute: #4B5563;
+      --hair: #D4DBE3;
+      --accent: #1D4ED8;
+      --accent-text: #1E3A8A;
+      --accent-bg: #EFF6FF;
+      --accent-2: #047857;
+      --accent-2-text: #065F46;
+      --accent-2-bg: #ECFDF5;
+      --surface-subtle: #F3F6FA;
+      --font-display: 'Space Grotesk', 'Noto Sans SC', sans-serif;
+      --font-body: 'IBM Plex Sans', 'Noto Sans SC', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      background: var(--paper);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      padding: 64px clamp(24px, 9.5vw, 112px) 92px;
+      font-family: var(--font-body);
+      font-size: 16px;
+      line-height: 1.72;
+      color: var(--ink2);
+      background: var(--paper);
+    }
+
+    a {
+      color: var(--accent-text);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    a:hover {
+      color: var(--accent);
+    }
+
+    h1 {
+      margin: 0 0 18px;
+      font-family: var(--font-display);
+      font-size: clamp(36px, 4.4vw, 52px);
+      font-weight: 700;
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      text-wrap: balance;
+      max-width: 24ch;
+    }
+
+    .deck {
+      margin: 0 0 36px;
+      font-size: 18px;
+      line-height: 1.65;
+      color: var(--ink2);
+      max-width: 66ch;
+    }
+
+    .verdict-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px;
+      padding: 24px 0 28px;
+      border-top: 2px solid var(--ink);
+      border-bottom: 1px solid var(--hair);
+      margin-bottom: 56px;
+    }
+
+    .metric-val {
+      font-family: var(--font-display);
+      font-size: clamp(22px, 2.3vw, 28px);
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+
+    .metric-val.accent {
+      color: var(--accent-text);
+    }
+
+    .metric-desc {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--mute);
+    }
+
+    section {
+      margin-top: 64px;
+    }
+
+    h2 {
+      margin: 0 0 18px;
+      padding-top: 20px;
+      border-top: 1px solid var(--hair);
+      font-family: var(--font-display);
+      font-size: clamp(24px, 2.5vw, 31px);
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-wrap: balance;
+    }
+
+    h3 {
+      margin: 30px 0 10px;
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+
+    p {
+      margin: 0 0 16px;
+      max-width: 68ch;
+    }
+
+    ul, ol {
+      margin: 0 0 20px;
+      padding-left: 22px;
+      max-width: 68ch;
+    }
+
+    li {
+      margin-bottom: 10px;
+    }
+
+    li strong {
+      color: var(--ink);
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      color: var(--ink);
+      background: var(--surface-subtle);
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+
+    pre {
+      margin: 18px 0 26px;
+      padding: 14px 0 14px 20px;
+      border-left: 2.5px solid var(--accent);
+      background: transparent;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--ink);
+      max-width: 100%;
+    }
+
+    pre code {
+      background: transparent;
+      padding: 0;
+      font-size: 13px;
+      color: inherit;
+    }
+
+    .split-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+      gap: 36px;
+      align-items: start;
+      margin-top: 18px;
+    }
+
+    .col-strip-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px;
+      margin: 24px 0 28px;
+      padding-top: 18px;
+      border-top: 1px solid var(--hair);
+    }
+
+    .col-strip-3 h3 {
+      margin-top: 0;
+      font-size: 17px;
+    }
+
+    .col-strip-3 p {
+      font-size: 15px;
+      margin-bottom: 0;
+    }
+
+    figure {
+      margin: 30px 0 36px;
+      padding: 0;
+    }
+
+    .fig-title {
+      margin: 0 0 14px;
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--ink);
+      max-width: 68ch;
+    }
+
+    figcaption {
+      margin-top: 10px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--mute);
+      max-width: 72ch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0 28px;
+      font-size: 14.5px;
+      line-height: 1.55;
+    }
+
+    th {
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--mute);
+      padding: 10px 14px 10px 0;
+      border-bottom: 1.5px solid var(--ink);
+      vertical-align: bottom;
+    }
+
+    td {
+      padding: 12px 14px 12px 0;
+      border-bottom: 1px solid var(--hair);
+      vertical-align: top;
+      color: var(--ink2);
+    }
+
+    td:first-child {
+      color: var(--ink);
+    }
+
+    .nowrap {
+      white-space: nowrap;
+    }
+
+    .pull-callout {
+      margin: 28px 0 32px;
+      padding: 4px 0 4px 20px;
+      border-left: 3px solid var(--ink);
+      font-family: var(--font-display);
+      font-size: 21px;
+      font-weight: 500;
+      line-height: 1.48;
+      color: var(--ink);
+      max-width: 56ch;
+    }
+
+    .band {
+      margin: 56px calc(clamp(24px, 9.5vw, 112px) * -1) 0;
+      padding: 44px clamp(24px, 9.5vw, 112px);
+      background: var(--surface-subtle);
+      border-top: 1px solid var(--hair);
+      border-bottom: 1px solid var(--hair);
+    }
+
+    .band h2 {
+      border-top: none;
+      padding-top: 0;
+    }
+
+    .sources-list {
+      padding-left: 20px;
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--mute);
+      max-width: 78ch;
+    }
+
+    .sources-list li {
+      margin-bottom: 8px;
+    }
+
+    @media (max-width: 820px) {
+      .verdict-strip,
+      .split-2,
+      .col-strip-3 {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+      table {
+        display: block;
+        overflow-x: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>LeaguePingo 技术栈重构与局内引擎落地详案</h1>
+    <p class="deck">
+      围绕“对局中常驻 HUD 与高颜值轻量化体验”的产品方向，结合 2026 年 11–12 月实测基准与框架源码核验，正式锁定 <strong>Electron + Vue 3 + TypeScript + Tailwind CSS + 现有 Go 本地 Sidecar</strong> 渐进式重构路线：零推倒重写现有 Go 业务，直接解耦接入 <code>2999</code> 局内实时推算引擎。
+    </p>
+
+    <div class="verdict-strip">
+      <div>
+        <div class="metric-val accent">Electron + Go Sidecar</div>
+        <p class="metric-desc">放弃 Tauri 2 三线重写与 Wails 3.1.0 透明穿透硬扛；复用 <code>LeaguePingo</code> 现有 Go 核心与 Vue 3 前端。</p>
+      </div>
+      <div>
+        <div class="metric-val">127.0.0.1:0 · WS + HTTP</div>
+        <p class="metric-desc">环境变量一次性 32 字节 Token 握手，单条 WebSocket 推送多 Topic，Electron 主进程保持空载调度。</p>
+      </div>
+      <div>
+        <div class="metric-val">1s 差分 · 小于 2 KB</div>
+        <p class="metric-desc"><code>internal/livegame/</code> 按局启停，后端算完短结论再推给 HUD，避免团战无效重绘影响帧时间。</p>
+      </div>
+    </div>
+  </header>
+
+  <section>
+    <h2>为什么最终锁定 Electron + Vue 3 + Go Sidecar</h2>
+    <p>
+      本轮选型并非凭印象排除备选方案，而是基于现有仓库 <a href="https://github.com/ZJing1125/LeaguePingo" target="_blank" rel="noopener noreferrer">ZJing1125/LeaguePingo</a>（<code>main</code> 分支 <code>774a43c</code>，Go 1.26.11 + Wails 3 + Vue 3）的代码结构，以及对 Wails v3.1.0 源码、Elanis 基准与 LoL 同类生态的交叉验证直接收敛出的结论。
+    </p>
+    <p>
+      首先，Tauri 2 在 Windows 上与 Wails v3 同为系统 WebView2 底座，同样缺少原生鼠标穿透转发能力，也同样受限于 Windows UIPI 权限与独占全屏绕过 DWM；在已有成熟 Go 底层（含专用线程热键与 DPI 客户端追踪）的前提下，三线重写为 Rust + Tauri 2 + React 19 几乎换不到新的底层上限。其次，虽然 <a href="https://github.com/SYJun404/frank/tree/frankrust" target="_blank" rel="noopener noreferrer">Frank 上游（frankrust）</a> 转向了 Tauri，但深度多窗口与国服生态沉淀最稳的 LoL 桌面标杆仍是 Electron 路线的 <a href="https://github.com/LeagueAkari/LeagueAkari" target="_blank" rel="noopener noreferrer">League Akari</a>。
+    </p>
+    <p>
+      真正拉开 Wails 3.1.0 与 Electron 差距的是两项硬证据：第一，<a href="https://github.com/wailsapp/wails/issues/6088" target="_blank" rel="noopener noreferrer">Wails #6088</a> 报告了 Windows WebView2 上“逐像素透明与点击穿透冲突、调整边界后变纯白矩形”的故障，核对 Wails v3.1.0 源码确认，导致白屏的 <code>SetLayeredWindowAttributes(..., 255, LWA_ALPHA)</code> 在 <a href="https://github.com/wailsapp/wails/blob/v3.1.0/v3/pkg/application/webview_window_windows.go#L895" target="_blank" rel="noopener noreferrer">边界调整路径（L895）</a> 和 <a href="https://github.com/wailsapp/wails/blob/v3.1.0/v3/pkg/application/webview_window_windows.go#L2113" target="_blank" rel="noopener noreferrer">DPI 缩放路径（L2113）</a> 中依然存在，且参考项目 <a href="https://github.com/Enubia/ghost-chat/issues/1223" target="_blank" rel="noopener noreferrer">Ghost Chat #1223</a> 仅验证了窗口跑出屏幕后的恢复，不足以背书团战常驻 HUD。第二，Elanis 基准打破了“WebView2 运行内存必然更低”的直觉。
+    </p>
+
+    <figure>
+      <div class="fig-title">Wails 仅在分发体积领先，Electron 同口径运行内存反而低 44 MB</div>
+      <svg viewBox="0 0 680 390" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Windows x64 空白无边框应用构建体积与运行内存对比">
+        <rect x="0" y="0" width="680" height="390" fill="#FFFFFF"/>
+
+        <text x="16" y="28" font-family="Space Grotesk, Noto Sans SC, sans-serif" font-size="14" font-weight="600" fill="#0D1117">构建产物体积（MB，越小越轻）</text>
+        <line x1="16" y1="38" x2="664" y2="38" stroke="#D4DBE3" stroke-width="1"/>
+
+        <text x="16" y="76" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="14" fill="#0D1117">Wails v2.17.1</text>
+        <rect x="176" y="56" width="14" height="28" rx="4" fill="#047857"/>
+        <text x="200" y="75" font-family="JetBrains Mono, monospace" font-size="14" fill="#065F46">~11 MB（含资源的 LeaguePingo 3.1 实测 67.1 MiB）</text>
+
+        <text x="16" y="132" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="14" fill="#0D1117">Electron ^45.1.0</text>
+        <rect x="176" y="112" width="400" height="28" rx="4" fill="#1D4ED8"/>
+        <text x="586" y="131" font-family="JetBrains Mono, monospace" font-size="14" fill="#1E3A8A">~373 MB</text>
+
+        <text x="16" y="210" font-family="Space Grotesk, Noto Sans SC, sans-serif" font-size="14" font-weight="600" fill="#0D1117">Release 主进程及子进程运行内存（MB，越小越轻）</text>
+        <line x1="16" y1="220" x2="664" y2="220" stroke="#D4DBE3" stroke-width="1"/>
+
+        <text x="16" y="260" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="14" fill="#0D1117">Wails v2.17.1</text>
+        <rect x="176" y="240" width="342" height="28" rx="4" fill="#047857"/>
+        <text x="528" y="259" font-family="JetBrains Mono, monospace" font-size="14" fill="#065F46">~319 MB</text>
+
+        <text x="16" y="316" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="14" fill="#0D1117">Electron ^45.1.0</text>
+        <rect x="176" y="296" width="295" height="28" rx="4" fill="#1D4ED8"/>
+        <text x="481" y="315" font-family="JetBrains Mono, monospace" font-size="14" fill="#1E3A8A">~275 MB（低 44 MB）</text>
+
+        <line x1="176" y1="354" x2="576" y2="354" stroke="#D4DBE3" stroke-width="1"/>
+        <text x="176" y="374" font-family="JetBrains Mono, monospace" font-size="12.5" fill="#4B5563">0</text>
+        <text x="283" y="374" font-family="JetBrains Mono, monospace" font-size="12.5" fill="#4B5563">100 MB</text>
+        <text x="390" y="374" font-family="JetBrains Mono, monospace" font-size="12.5" fill="#4B5563">200 MB</text>
+        <text x="497" y="374" font-family="JetBrains Mono, monospace" font-size="12.5" fill="#4B5563">300 MB</text>
+        <text x="562" y="374" font-family="JetBrains Mono, monospace" font-size="12.5" fill="#4B5563">373</text>
+      </svg>
+      <figcaption>
+        数据来源：<a href="https://github.com/Elanis/web-to-desktop-framework-comparison/blob/c0529d252bfb3247955319eb8285feed4306afa3/README.md#02-empty-app-frameless" target="_blank" rel="noopener noreferrer">Elanis web-to-desktop-framework-comparison（2026-11-02 快照）</a>，测试标的为 Windows x64 空白无边框应用。该基准不直接等同于 LoL 团战 P99 帧时间，但证实不能由小包体推导出更低运行内存。
+      </figcaption>
+    </figure>
+
+    <div class="col-strip-3">
+      <div>
+        <h3>底线 1：Electron 主进程空载</h3>
+        <p>所有 LCU WebSocket、<code>2999</code> 端口采集、数据清洗与缓存留在 Go Sidecar；对局中隐藏并休眠主窗口，HUD 独立轻量入口渲染。</p>
+      </div>
+      <div>
+        <h3>底线 2：禁用全屏鼠标转发</h3>
+        <p>依据 <a href="https://www.casualdeveloper.net/post/2026-11-10-electron-mouse-hook-slowed-my-whole-pc/" target="_blank" rel="noopener noreferrer">WH_MOUSE_LL 性能排查</a>，不铺整屏透明窗常开 <code>forward: true</code>；浮窗紧贴计时条尺寸，穿透态纯穿透、热键切入交互。</p>
+      </div>
+      <div>
+        <h3>底线 3：首版面向无边框模式</h3>
+        <p>对齐 <a href="https://help.op.gg/hc/en-us/articles/59045039107097-The-enhanced-overlay-isn-t-working" target="_blank" rel="noopener noreferrer">OP.GG 浮窗排障口径</a>，明确支持无边框/窗口模式并补齐 WeGame 权限一致性检测；安装包体积通过现有上海 COS 与增量更新消化。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>双进程通信架构与全生命周期流转</h2>
+    <p>
+      重构后的进程边界坚持<strong>“Electron 管画、Go 管算、边界极薄”</strong>。Electron 主进程不写任何游戏业务规则，只做三件事：托管 Go Sidecar 生命周期、管理主窗口/HUD 窗口状态与穿透属性、维护系统托盘与单实例锁。Vue 3 前端拆出主窗口与 HUD 浮窗两个独立的 Vite 入口，通过薄封装的 <code>apiClient</code> 与 Go Sidecar 通信。
+    </p>
+
+    <figure>
+      <div class="fig-title">Electron 主进程保持空载调度，所有游戏采集与推算下沉至 Go Sidecar</div>
+      <svg viewBox="0 0 680 284" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Electron 与 Go Sidecar 双窗口通信架构图">
+        <defs>
+          <marker id="caret-arch" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="#0D1117" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <rect x="20" y="20" width="176" height="80" rx="40" fill="#F3F6FA" stroke="none"/>
+        <text x="108" y="49" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="15" fill="#0D1117">主窗口 · Vue 3</text>
+        <text x="108" y="71" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="13" fill="#4B5563">战绩攻略 · 对局休眠</text>
+
+        <line x1="244" y1="60" x2="204" y2="60" fill="none" stroke="#0D1117" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4" marker-end="url(#caret-arch)"/>
+
+        <rect x="252" y="20" width="176" height="80" rx="40" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.25"/>
+        <text x="340" y="49" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="15" fill="#0D1117">Electron 主进程</text>
+        <text x="340" y="71" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="13" fill="#1E3A8A">窗口穿透 · 托盘调度</text>
+
+        <line x1="436" y1="60" x2="476" y2="60" fill="none" stroke="#0D1117" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4" marker-end="url(#caret-arch)"/>
+
+        <rect x="484" y="20" width="176" height="80" rx="40" fill="#F3F6FA" stroke="none"/>
+        <text x="572" y="49" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="15" fill="#0D1117">HUD 浮窗 · Vue 3</text>
+        <text x="572" y="71" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="13" fill="#4B5563">计时快览 · 独立入口</text>
+
+        <line x1="340" y1="176" x2="340" y2="160" fill="none" stroke="#0D1117" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4"/>
+        <rect x="272" y="132" width="136" height="20" rx="10" fill="#F3F6FA" stroke="none"/>
+        <text x="340" y="142" text-anchor="middle" dominant-baseline="central" font-family="JetBrains Mono, monospace" font-size="13" font-style="italic" fill="#0D1117">Local WS / RPC</text>
+        <line x1="340" y1="124" x2="340" y2="108" fill="none" stroke="#0D1117" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4" marker-end="url(#caret-arch)"/>
+
+        <rect x="20" y="184" width="176" height="80" rx="40" fill="#FFFFFF" stroke="#727676" stroke-width="1"/>
+        <text x="108" y="213" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="15" fill="#0D1117">本机游戏源</text>
+        <text x="108" y="235" text-anchor="middle" dominant-baseline="central" font-family="JetBrains Mono, monospace" font-size="13" font-style="italic" fill="#0D1117">LCU · 2999 · Win32</text>
+
+        <line x1="204" y1="224" x2="244" y2="224" fill="none" stroke="#0D1117" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4" marker-end="url(#caret-arch)"/>
+
+        <rect x="252" y="184" width="176" height="80" rx="40" fill="#ECFDF5" stroke="#047857" stroke-width="1.25"/>
+        <text x="340" y="213" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="15" fill="#0D1117">Go Sidecar</text>
+        <text x="340" y="235" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="13" fill="#065F46">引擎推算 · 热键权限</text>
+
+        <line x1="436" y1="224" x2="476" y2="224" fill="none" stroke="#0D1117" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4" marker-end="url(#caret-arch)"/>
+
+        <rect x="484" y="184" width="176" height="80" rx="40" fill="#FFFFFF" stroke="#727676" stroke-width="1"/>
+        <text x="572" y="213" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="15" fill="#0D1117">存储与外部源</text>
+        <text x="572" y="235" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="13" fill="#4B5563">本地缓存 · SGP/OP.GG</text>
+      </svg>
+      <figcaption>
+        保留矢量的双进程架构图：Go Sidecar 打包为独立无黑框可执行文件 <code>leaguepingo-core.exe</code>，所有外部网络请求与本地端口监听集中在 Go 侧。
+      </figcaption>
+    </figure>
+
+    <figure>
+      <div class="fig-title">从单实例握手到团战穿透归还焦点，进程退出由三层机制兜底</div>
+      <svg viewBox="0 0 680 284" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="进程启动、对局状态切换与退出生命周期图">
+        <defs>
+          <marker id="caret-life" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="#0D1117" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <rect x="40" y="20" width="200" height="80" rx="40" fill="#F3F6FA" stroke="none"/>
+        <text x="140" y="49" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="15" fill="#0D1117">1. 启动与握手</text>
+        <text x="140" y="71" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="13" fill="#4B5563">单实例 · 随机端口 · Token</text>
+
+        <line x1="248" y1="60" x2="292" y2="60" fill="none" stroke="#0D1117" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4"/>
+        <rect x="300" y="50" width="80" height="20" rx="10" fill="#F3F6FA" stroke="none"/>
+        <text x="340" y="60" text-anchor="middle" dominant-baseline="central" font-family="JetBrains Mono, monospace" font-size="13" font-style="italic" fill="#0D1117">WS Ready</text>
+        <line x1="388" y1="60" x2="432" y2="60" fill="none" stroke="#0D1117" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4" marker-end="url(#caret-life)"/>
+
+        <rect x="440" y="20" width="200" height="80" rx="40" fill="#F3F6FA" stroke="none"/>
+        <text x="540" y="49" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="15" fill="#0D1117">2. 局前侧栏态</text>
+        <text x="540" y="71" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="13" fill="#4B5563">LCU 驱动 · 贴靠客户端</text>
+
+        <line x1="540" y1="108" x2="540" y2="124" fill="none" stroke="#0D1117" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4"/>
+        <rect x="492" y="132" width="96" height="20" rx="10" fill="#F3F6FA" stroke="none"/>
+        <text x="540" y="142" text-anchor="middle" dominant-baseline="central" font-family="JetBrains Mono, monospace" font-size="13" font-style="italic" fill="#0D1117">InProgress</text>
+        <line x1="540" y1="160" x2="540" y2="176" fill="none" stroke="#0D1117" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4" marker-end="url(#caret-life)"/>
+
+        <rect x="440" y="184" width="200" height="80" rx="40" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.25"/>
+        <text x="540" y="213" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="15" fill="#0D1117">3. 局内常驻 HUD</text>
+        <text x="540" y="235" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="13" fill="#1E3A8A">主窗休眠 · 2999 · 穿透切换</text>
+
+        <line x1="432" y1="224" x2="392" y2="224" fill="none" stroke="#0D1117" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4"/>
+        <rect x="296" y="214" width="88" height="20" rx="10" fill="#F3F6FA" stroke="none"/>
+        <text x="340" y="224" text-anchor="middle" dominant-baseline="central" font-family="JetBrains Mono, monospace" font-size="13" font-style="italic" fill="#0D1117">EndOfGame</text>
+        <line x1="288" y1="224" x2="248" y2="224" fill="none" stroke="#0D1117" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4" marker-end="url(#caret-life)"/>
+
+        <rect x="40" y="184" width="200" height="80" rx="40" fill="#FFFFFF" stroke="#727676" stroke-width="1"/>
+        <text x="140" y="213" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="15" fill="#0D1117">4. 结算与安全退出</text>
+        <text x="140" y="235" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans, Noto Sans SC, sans-serif" font-size="13" fill="#4B5563">停 2999 · JobObject 清理</text>
+      </svg>
+      <figcaption>
+        保留矢量的生命周期状态图：第 3 阶段内部支持热键切入交互态，退出交互态时切回穿透并由 Go 显式调用 <code>SetForegroundWindow</code> 把焦点还给 <code>League of Legends.exe</code>。
+      </figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>现有 LeaguePingo 仓库文件去留清单</h2>
+    <p>
+      对照 <a href="https://github.com/ZJing1125/LeaguePingo" target="_blank" rel="noopener noreferrer">ZJing1125/LeaguePingo</a> 现有目录，绝大部分 Go 核心与 Vue 业务代码直接保留，真正替换的只有最外层的 Wails 窗口胶水层与前端绑定生成层。
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>现有路径 / 文件</th>
+          <th class="nowrap">处理方式</th>
+          <th>具体改造动作</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>internal/lcu/</code>、<code>source/</code>、<code>guides/</code>、<code>teambrief/</code>、<code>postgame/</code>、<code>core/</code>、<code>settings/</code>、<code>readycheck/</code>、<code>actionlane/</code>、<code>updatecheck/</code>、<code>atomicfile/</code>、<code>apperrors/</code>、<code>diagnostics/</code>、<code>processstats/</code>、<code>functioncheck/</code></td>
+          <td class="nowrap"><strong>原样保留</strong></td>
+          <td>纯业务与底层采集模块，零 Wails 依赖，直接编译进 Go Sidecar。</td>
+        </tr>
+        <tr>
+          <td><code>internal/hold/</code>、<code>client_window_windows.go</code></td>
+          <td class="nowrap"><strong>保留并增强</strong></td>
+          <td>保留专用 OS 线程热键和客户端边界/DPI 追踪；新增游戏提权状态检测（应对 WeGame UIPI 拦截）、无边框检测与退出交互后焦点归还接口。</td>
+        </tr>
+        <tr>
+          <td><code>internal/engine/</code>、<code>internal/companion/policy.go</code></td>
+          <td class="nowrap"><strong>保留并扩展</strong></td>
+          <td><code>engine</code> 在 <code>InProgress</code> 时接入新包 <code>internal/livegame/</code>；<code>companion/policy.go</code> 增加常驻计时条与交互态策略输出。</td>
+        </tr>
+        <tr>
+          <td><code>appservice.go</code>、<code>cmd/</code></td>
+          <td class="nowrap"><strong>改为 Sidecar 入口</strong></td>
+          <td>将原 Wails 绑定的 53 个服务方法薄包为本地 HTTP Router + WebSocket Hub，编译为无黑框 <code>leaguepingo-core.exe</code>。</td>
+        </tr>
+        <tr>
+          <td><code>desktop_app.go</code>、<code>desktop_window.go</code>、<code>overlay.go</code>、<code>overlay_native_windows.go</code></td>
+          <td class="nowrap"><strong>替换为 Electron</strong></td>
+          <td>新建 <code>electron/</code> 目录（TypeScript），承接主窗口、HUD 浮窗、托盘、单实例锁、无边框穿透切换与 Sidecar 托管。</td>
+        </tr>
+        <tr>
+          <td><code>frontend/src/</code>（Vue 3 + TS）</td>
+          <td class="nowrap"><strong>保留并原地升级</strong></td>
+          <td>拆出主窗口与 HUD 两个 Vite 入口；引入 Tailwind CSS 升级暗黑电竞视觉；移除 <code>@wailsio/runtime</code> 与 <code>frontend/bindings/</code>，替换为薄封装 <code>apiClient.ts</code>。</td>
+        </tr>
+        <tr>
+          <td><code>go.mod</code>、<code>Taskfile.yml</code>、<code>.github/</code></td>
+          <td class="nowrap"><strong>精简与适配</strong></td>
+          <td><code>go.mod</code> 移除 <code>wails/v3</code>，保留 <code>coder/websocket</code>、<code>go-ole</code>、<code>golang.org/x/sys</code>；CI 先编 Go Sidecar 再由 <code>electron-builder</code> 出 NSIS 包并走上海 COS 分发。</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>安全 Token 握手、HTTP/WS 协议与 Windows 退出清理</h2>
+    <p>
+      安全握手的铁律是<strong>Token 绝不进命令行参数</strong>（避免被本机其他进程通过进程列表读取）。Electron 主进程通过 <code>crypto.randomBytes(32).toString('hex')</code> 生成会话级 <code>LP_AUTH_TOKEN</code>，连同 <code>LP_PARENT_PID</code> 通过环境变量注入子进程，<code>stdio</code> 设为 <code>['pipe', 'pipe', 'pipe']</code>。Go Sidecar 仅监听 <code>127.0.0.1:0</code>（拒绝 <code>0.0.0.0</code>），拿到空闲端口后立即向 <code>stdout</code> 刷新单行握手 JSON：
+    </p>
+
+<pre><code>{"type":"ready","port":54321,"pid":12840,"protocol":1}</code></pre>
+
+    <p>
+      Go 侧中间件强制校验 <code>Authorization: Bearer &lt;token&gt;</code>（WebSocket 握手校验 <code>X-LP-Token</code> 或子协议）、<code>Host</code> 必须严格等于 <code>127.0.0.1:&lt;port&gt;</code>，以及 <code>Origin</code> 为空或来自 Electron 本地源，彻底阻断 DNS 重绑定与跨站探测。Electron 等待 <code>ready</code> 超时（5 秒）即中止启动。
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>通道与路径</th>
+          <th class="nowrap">方向</th>
+          <th>承载能力与关键字段</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>GET /api/v1/health</code></td>
+          <td class="nowrap">Electron / Vue → Go</td>
+          <td>健康检查、版本号、权限与环境诊断（<code>isElevated</code>、<code>gameElevated</code>、<code>gameDisplayMode</code>）。</td>
+        </tr>
+        <tr>
+          <td><code>GET /api/v1/bootstrap</code></td>
+          <td class="nowrap">Vue → Go</td>
+          <td>首屏全量初始化：本地配置、当前引擎快照、账号概览、更新状态一次返回。</td>
+        </tr>
+        <tr>
+          <td><code>POST /api/v1/rpc/{domain}/{action}</code></td>
+          <td class="nowrap">Vue → Go</td>
+          <td>承接原有 53 个服务方法，按域分组：<code>match</code>（战绩分页/详情）、<code>guides</code>（攻略/大乱斗）、<code>settings</code>、<code>lcu</code>（可选自动化）、<code>diagnostics</code>。</td>
+        </tr>
+        <tr>
+          <td><code>POST /api/v1/window/focus-game</code></td>
+          <td class="nowrap">Electron → Go</td>
+          <td>退出 HUD 交互态后调用，由 Go 执行 <code>SetForegroundWindow</code> 把前台焦点归还给 <code>League of Legends.exe</code>。</td>
+        </tr>
+        <tr>
+          <td><code>POST /api/v1/system/relaunch-admin</code></td>
+          <td class="nowrap">Electron → Go</td>
+          <td>检测到 WeGame 提权冲突时，经用户主动点击触发 UAC 以管理员重启（绝不静默提权）。</td>
+        </tr>
+        <tr>
+          <td><code>POST /api/v1/lifecycle/shutdown</code></td>
+          <td class="nowrap">Electron → Go</td>
+          <td>正常退出通知：Go 先卸载 <code>WH_KEYBOARD_LL</code>、停 <code>2999</code> 轮询并刷盘，再自行退出。</td>
+        </tr>
+        <tr>
+          <td><code>WS /ws/events</code></td>
+          <td class="nowrap">Go → Electron / Vue</td>
+          <td>单连接多 Topic 实时推送，统一信封 <code>{"seq", "topic", "ts", "payload"}</code>。主进程消费 <code>window.policy</code>、<code>window.client_frame</code>、<code>hold.event</code>、<code>env.warning</code>；Vue 消费 <code>engine.snapshot</code> 与 <code>live.snapshot</code>。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>三层退出清理与 Windows 防孤儿实现</h3>
+    <p>
+      仅靠 Windows Job Object 的 <code>JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE</code> 属于内核强杀，不会给 Go 执行 <code>defer</code> 卸载键盘钩子和刷盘的机会。因此采用<strong>三层联动</strong>：正常退出走 HTTP 通知；Electron 异常崩溃时由 Go 侧父进程句柄监听与 <code>stdin</code> EOF 在毫秒级触发优雅清理；同时可在 Electron 侧用免编译 FFI（如 <a href="https://github.com/DrezByte/RoseLite" target="_blank" rel="noopener noreferrer">RoseLite</a> 验证过的 <code>koffi</code>）绑定匿名 Job Object，作为 Go 死锁时的内核强杀硬兜底。
+    </p>
+
+<pre><code>// internal/lifecycle/watchdog_windows.go（直接复用现有 golang.org/x/sys/windows）
+package lifecycle
+
+import (
+	"context"
+	"io"
+	"os"
+	"golang.org/x/sys/windows"
+)
+
+func WatchParent(ctx context.Context, parentPID uint32, onParentDead func()) {
+	go func() {
+		if parentPID == 0 {
+			return
+		}
+		h, err := windows.OpenProcess(windows.SYNCHRONIZE, false, parentPID)
+		if err != nil {
+			onParentDead()
+			return
+		}
+		defer windows.CloseHandle(h)
+
+		if event, _ := windows.WaitForSingleObject(h, windows.INFINITE); event == windows.WAIT_OBJECT_0 {
+			onParentDead()
+		}
+	}()
+
+	go func() {
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		select {
+		case &lt;-ctx.Done():
+		default:
+			onParentDead()
+		}
+	}()
+}</code></pre>
+
+<pre><code>// electron/sidecar.ts 关键退出编排
+let shuttingDown = false;
+
+export async function stopSidecar() {
+  if (shuttingDown || !child || child.killed) return;
+  shuttingDown = true;
+
+  await fetch(`http://127.0.0.1:${port}/api/v1/lifecycle/shutdown`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(1200),
+  }).catch(() =&gt; {});
+
+  if (!child.killed) child.kill('SIGKILL');
+}</code></pre>
+
+    <ul>
+      <li><strong>单实例锁归属</strong>：由 Electron 主进程统一持有 <code>app.requestSingleInstanceLock()</code>；提权重启前先释放锁再拉起新实例，防止新旧实例互顶。</li>
+      <li><strong>杜绝黑框闪现</strong>：Electron <code>spawn</code> 设置 <code>windowsHide: true</code>，Go 编译附加 <code>-ldflags "-H=windowsgui"</code>。</li>
+      <li><strong>降低杀软误报</strong>：<code>leaguepingo-core.exe</code> 直接位于安装目录执行，不向 <code>%TEMP%</code> 释放临时二进制；发布版本统一代码签名。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>internal/livegame/ 2999 局内引擎与推算逻辑</h2>
+    <p>
+      <code>internal/livegame/</code> 严格建在官方只读的 <a href="https://developer.riotgames.com/docs/lol" target="_blank" rel="noopener noreferrer">Riot Live Client Data API</a>（<code>https://127.0.0.1:2999/liveclientdata/allgamedata</code>）之上，不读游戏内存、不注入进程。目录按职责拆为 8 个聚焦文件：
+    </p>
+
+<pre><code>internal/livegame/
+├── client.go      // 本机 127.0.0.1:2999 HTTP 采集器（复用 Transport，800ms 超时）
+├── raw_types.go   // 2999 allgamedata 最小解码结构（仅解码必要字段，控制 GC）
+├── snapshot.go    // 对外 LiveSnapshot 协议定义 + 字段级差分抑制
+├── rules.go       // 可按赛季更新的野怪刷新表、装备威胁标签与常见开野模板
+├── timers.go      // 史诗野怪倒计时与关键时间轴四态状态机
+├── builds.go      // 赛前基线 + 敌方威胁向量 + 自身金币的动态出装推算
+├── modes.go       // 模式识别（峡谷 / 海克斯大乱斗等）与趣味协同视图
+└── runner.go      // 1s 轮询主循环（加载期 2s 退避，结算立即退出并交接复盘）</code></pre>
+
+    <table>
+      <thead>
+        <tr>
+          <th>局内模块</th>
+          <th class="nowrap">数据依据</th>
+          <th>推算边界与合规约束</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>史诗野怪计时</strong>（<code>timers.go</code>）</td>
+          <td class="nowrap"><code>gameTime</code> + <code>eventdata</code></td>
+          <td>监听大小龙、先锋、巢虫等官方击杀事件，结合规则表输出精准倒计时与 45 秒内高优提醒；非峡谷地图自动隐藏。</td>
+        </tr>
+        <tr>
+          <td><strong>动态出装对比</strong>（<code>builds.go</code>）</td>
+          <td class="nowrap"><code>allPlayers.Items</code> + <code>CurrentGold</code></td>
+          <td>结合 <code>internal/guides/</code> 赛前基线与敌方实时成装威胁分，过滤己方已购散件/成品，在金币够补差价时推送最多 2 条短结论。</td>
+        </tr>
+        <tr>
+          <td><strong>常见开野参考</strong>（<code>jungle.go</code>）</td>
+          <td class="nowrap">选人阵容 + 模板库</td>
+          <td>因 <a href="https://github.com/RiotGames/developer-relations/issues/416" target="_blank" rel="noopener noreferrer">Riot #416</a> 证实 <code>creepScore</code> 故意按 10 取整且接口无地图坐标，局内仅提供常见开野路线与防抓窗口，完整刷野复盘放赛后。</td>
+        </tr>
+        <tr>
+          <td><strong>海克斯大乱斗等娱乐模式</strong>（<code>modes.go</code>）</td>
+          <td class="nowrap"><code>MapNumber</code> / <code>GameMode</code></td>
+          <td>自动隐藏峡谷打野计时，切为强化协同方向、玩法流派与趣味标签；严格遵循 <a href="https://lolnow.gg/lol-live-stats/" target="_blank" rel="noopener noreferrer">Riot 开发者规则</a>，不展示强化符文或竞技场装备胜率。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>2999 最小解码结构与对外 LiveSnapshot 协议</h3>
+    <p>
+      解码层丢弃与局内决策无关的冗长字段；输出层把所有计算收敛为前端直接可画的短结论对象，确保 Vue HUD 组件无需编写业务判断逻辑。
+    </p>
+
+<pre><code>// internal/livegame/raw_types.go
+package livegame
+
+type RawAllGameData struct {
+	ActivePlayer RawActivePlayer `json:"activePlayer"`
+	AllPlayers   []RawPlayer     `json:"allPlayers"`
+	Events       RawEventWrapper `json:"events"`
+	GameData     RawGameData     `json:"gameData"`
+}
+
+type RawActivePlayer struct {
+	RiotID      string  `json:"riotId"`
+	Level       int     `json:"level"`
+	CurrentGold float64 `json:"currentGold"`
+}
+
+type RawPlayer struct {
+	RiotID       string    `json:"riotId"`
+	ChampionName string    `json:"championName"`
+	Team         string    `json:"team"`     // "ORDER" | "CHAOS"
+	Position     string    `json:"position"` // "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY"
+	Level        int       `json:"level"`
+	IsDead       bool      `json:"isDead"`
+	Items        []RawItem `json:"items"`
+	Scores       RawScores `json:"scores"`
+}
+
+type RawItem struct {
+	ItemID      int    `json:"itemID"`
+	DisplayName string `json:"displayName"`
+	Count       int    `json:"count"`
+	Price       int    `json:"price"`
+}
+
+type RawScores struct {
+	Kills      int `json:"kills"`
+	Deaths     int `json:"deaths"`
+	Assists    int `json:"assists"`
+	CreepScore int `json:"creepScore"` // 仅作粗略参考，不用于断言单组野怪击杀
+}
+
+type RawEventWrapper struct {
+	Events []RawEvent `json:"Events"`
+}
+
+type RawEvent struct {
+	EventID    int     `json:"EventID"`
+	EventName  string  `json:"EventName"`
+	EventTime  float64 `json:"EventTime"`
+	KillerName string  `json:"KillerName,omitempty"`
+	DragonType string  `json:"DragonType,omitempty"`
+	Stolen     string  `json:"Stolen,omitempty"`
+}
+
+type RawGameData struct {
+	GameMode  string  `json:"gameMode"`
+	GameTime  float64 `json:"gameTime"`
+	MapName   string  `json:"mapName"`
+	MapNumber int     `json:"mapNumber"` // 11=召唤师峡谷, 12=嚎哭深渊
+}</code></pre>
+
+<pre><code>// internal/livegame/snapshot.go
+package livegame
+
+type LiveSnapshot struct {
+	Seq          uint64          `json:"seq"`
+	Phase        string          `json:"phase"`      // "loading" | "active" | "ended"
+	ModeKind     string          `json:"modeKind"`   // "rift" | "hextech_aram" | "aram" | "other"
+	GameTimeSec  int             `json:"gameTimeSec"`
+	PlayerGold   int             `json:"playerGold"`
+	Timers       []ObjectiveCard `json:"timers,omitempty"`
+	BuildAdvice  *BuildAdvice    `json:"buildAdvice,omitempty"`
+	JungleRef    *JungleRef      `json:"jungleRef,omitempty"`
+	FunModeHints *FunModeHints   `json:"funModeHints,omitempty"`
+}
+
+type ObjectiveCard struct {
+	Key          string `json:"key"`          // "dragon" | "baron" | "herald" | "grubs"
+	Label        string `json:"label"`
+	State        string `json:"state"`        // "upcoming" | "alive" | "respawning" | "retired"
+	RemainingSec int    `json:"remainingSec"`
+	Urgent       bool   `json:"urgent"`       // 剩余 1–45s 时高亮
+	Detail       string `json:"detail,omitempty"`
+}
+
+type BuildAdvice struct {
+	ReadyToBuy  bool      `json:"readyToBuy"`
+	ThreatTags  []string  `json:"threatTags"`
+	PrimaryItem *ItemHint `json:"primaryItem,omitempty"`
+	CounterItem *ItemHint `json:"counterItem,omitempty"`
+}
+
+type ItemHint struct {
+	ItemID int    `json:"itemId"`
+	Name   string `json:"name"`
+	Price  int    `json:"price"`
+	Reason string `json:"reason"` // 控制在 18 字内的短结论
+}
+
+type JungleRef struct {
+	EnemyJungler string   `json:"enemyJungler"`
+	CommonRoutes []string `json:"commonRoutes"`
+	WindowTip    string   `json:"windowTip"`
+}
+
+type FunModeHints struct {
+	ModeTitle   string   `json:"modeTitle"`
+	SynergyTags []string `json:"synergyTags"`
+	ShortTips   []string `json:"shortTips"`
+}</code></pre>
+
+    <div class="split-2">
+      <div>
+        <h3>史诗野怪四态状态机（<code>timers.go</code>）</h3>
+        <p>
+          因赛季更迭常调整巢虫、先锋、大龙的刷新时间，计时逻辑采用可热更新的 <code>ObjectiveRule</code> 规则表驱动（含 <code>KillEventNames</code> 别名映射，便于按当前版本抓包校准）：
+        </p>
+        <ol>
+          <li><strong>地图过滤</strong>：仅 <code>MapNumber == 11</code> 运行；娱乐模式直接返回空列表。</li>
+          <li><strong>幂等重放</strong>：按 <code>EventID</code> 去重遍历事件流，记录各野怪最后击杀时间与双方小龙累计击杀数。</li>
+          <li><strong>四态判定</strong>：超过 <code>RetireAtSec</code> 置 <code>retired</code>；未击杀时按 <code>FirstSpawnSec</code> 区分 <code>upcoming</code> / <code>alive</code>；击杀后按 <code>lastKillSec + respawnSec</code> 区分 <code>respawning</code> / <code>alive</code>（一方集齐 4 龙后小龙切远古龙刷新间隔）。</li>
+          <li><strong>差分推送</strong>：剩余 1–45 秒标记 <code>Urgent</code>；<code>runner.go</code> 仅在倒计时跨秒或结论变化时发 WebSocket 帧。</li>
+        </ol>
+      </div>
+      <div>
+        <h3>动态出装推算流水线（<code>builds.go</code>）</h3>
+        <p>
+          不引入重模型，以确定性、可解释的三步规则实时产出最多 2 条短结论（1 件下一核心装 + 1 件最高优先级针对装）：
+        </p>
+        <ol>
+          <li><strong>合并基线</strong>：进局时由 <code>internal/guides/</code> 传入己方核心出装顺序与针对装池（重伤、魔抗、护甲、穿甲、保命）。</li>
+          <li><strong>敌方威胁向量</strong>：结合敌方 5 人英雄属性与 <code>2999</code> 公开成装，累加魔法、物理、回复、坦度、控制 5 维威胁分；击杀或等级明显领先的敌方核心乘以发育权重（如 <code>1.3x</code>）。</li>
+          <li><strong>已购去重与补差价触发</strong>：跳过己方已合成或已出同效小件（如死刑宣告、湮灭宝珠、棘刺背心）的建议；扣除已购散件价值计算补差价，<code>CurrentGold</code> 达标时置 <code>ReadyToBuy = true</code>，在回城/阵亡窗口轻量提示。</li>
+        </ol>
+      </div>
+    </div>
+
+    <p>
+      <strong>生命周期交接（<code>runner.go</code>）</strong>：LCU 报告 <code>InProgress</code> 时启动，加载界面 <code>2999</code> 未就绪或 <code>gameTime == 0</code> 时按 <code>2s</code> 退避并上报 <code>phase: "loading"</code>；进图后切 <code>1s</code> 稳定节拍；收到 <code>EndOfGame</code> / <code>PreEndOfGame</code> 或连续连接失败超阈值时立即停表，将关键时间线摘要转交 <code>internal/postgame/</code> 做赛后复盘。
+    </p>
+  </section>
+
+  <section class="band">
+    <h2>团战一票否决验收标准与落地顺序</h2>
+    <p class="pull-callout">
+      真正决定架构是否过关的，不是纸面参数，而是玩家在团战里敢不敢一直把 HUD 开着。
+    </p>
+    <p>
+      建议按<strong>“先 Go 核心、再 Electron 壳、最后实机一票否决”</strong>的顺序推进：第一步在现有仓库内落地宿主无关的 <code>internal/livegame/</code> 与 Sidecar HTTP/WS 入口（含父进程 Watchdog）；第二步新建 <code>electron/</code> 主进程与 Vue 3 双入口（Tailwind CSS 升级主界面 + 紧凑 HUD 计时/出装卡片）；第三步在 Windows 实机上按以下四项硬门槛验收放行：
+    </p>
+    <ol>
+      <li><strong>团战穿透与第一下走位</strong>：无边框对局中，常驻计时条区域点击可穿透到达游戏；热键切入交互态后可操作卡片；退出交互态后的<strong>第一下右键移动指令必须立即到达游戏</strong>，不被窗口激活吞掉。</li>
+      <li><strong>切屏与缩放稳定性</strong>：重复 <code>Alt + Tab</code>、切换游戏分辨率与系统 DPI 缩放，确认浮窗无白屏、无位置漂移、无 Z-order 掉到游戏底层。</li>
+      <li><strong>权限矩阵与帧时间</strong>：先测普通权限、再测 WeGame 提权组合，分别记录热键漏触发、松键滞留、点击被截获，以及关闭助手与 HUD 常驻时的游戏 <strong>P99 帧时间 / 1% Low FPS</strong>。</li>
+      <li><strong>2999 自定义对局连续采样</strong>：按游戏时间连续记录匿名席位、装备变化与赛季野怪 <code>EventName</code>，核对 <code>rules.go</code> 别名映射与出装触发时机。</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>参考与核验来源</h2>
+    <ol class="sources-list">
+      <li><a href="https://github.com/ZJing1125/LeaguePingo" target="_blank" rel="noopener noreferrer">ZJing1125/LeaguePingo</a> — 现有 Go + Wails 3 + Vue 3 仓库结构、<code>internal/hold/</code>、<code>client_window_windows.go</code> 与 <code>overlay_native_windows.go</code> 源码核查。</li>
+      <li><a href="https://github.com/Elanis/web-to-desktop-framework-comparison/blob/c0529d252bfb3247955319eb8285feed4306afa3/README.md#02-empty-app-frameless" target="_blank" rel="noopener noreferrer">Elanis/web-to-desktop-framework-comparison（2026-11-02 快照）</a> — Windows x64 空白无边框应用构建体积与运行内存基准数据。</li>
+      <li><a href="https://github.com/wailsapp/wails/issues/6088" target="_blank" rel="noopener noreferrer">wailsapp/wails#6088</a> 及 v3.1.0 源码 <a href="https://github.com/wailsapp/wails/blob/v3.1.0/v3/pkg/application/webview_window_windows.go#L895" target="_blank" rel="noopener noreferrer">L895</a>、<a href="https://github.com/wailsapp/wails/blob/v3.1.0/v3/pkg/application/webview_window_windows.go#L2113" target="_blank" rel="noopener noreferrer">L2113</a> — Windows WebView2 逐像素透明与点击穿透冲突及 <code>SetLayeredWindowAttributes</code> 核验。</li>
+      <li><a href="https://github.com/Enubia/ghost-chat/issues/1223" target="_blank" rel="noopener noreferrer">Enubia/ghost-chat#1223</a> — Wails v3 游戏浮窗用户回报与维护记录对照。</li>
+      <li><a href="https://github.com/LeagueAkari/LeagueAkari" target="_blank" rel="noopener noreferrer">LeagueAkari/LeagueAkari</a> 与 <a href="https://github.com/SYJun404/frank/tree/frankrust" target="_blank" rel="noopener noreferrer">SYJun404/frank（frankrust 分支）</a> — LoL 桌面助手 Electron 与 Tauri 案例核对。</li>
+      <li><a href="https://www.casualdeveloper.net/post/2026-11-10-electron-mouse-hook-slowed-my-whole-pc/" target="_blank" rel="noopener noreferrer">Electron setIgnoreMouseEvents WH_MOUSE_LL 性能排查（2026-11-10）</a> 与 <a href="https://github.com/DrezByte/RoseLite" target="_blank" rel="noopener noreferrer">DrezByte/RoseLite</a> — Electron 穿透浮窗与免编译 FFI 实践。</li>
+      <li><a href="https://help.op.gg/hc/en-us/articles/59045039107097-The-enhanced-overlay-isn-t-working" target="_blank" rel="noopener noreferrer">OP.GG 增强浮窗官方排障说明</a> — 无边框模式、权限一致性与硬件加速前置条件。</li>
+      <li><a href="https://developer.riotgames.com/docs/lol" target="_blank" rel="noopener noreferrer">Riot Developer Portal — Live Client Data API 与开发者规则</a>、<a href="https://github.com/RiotGames/developer-relations/issues/416" target="_blank" rel="noopener noreferrer">RiotGames/developer-relations#416</a> 及 <a href="https://lolnow.gg/lol-live-stats/" target="_blank" rel="noopener noreferrer">LoL Live Stats 规则汇总</a> — <code>2999</code> 端口能力边界、<code>creepScore</code> 按 10 取整说明与强化符文胜率禁令。</li>
+    </ol>
+  </section>
+
+</body>
+</html>

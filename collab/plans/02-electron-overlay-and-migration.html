@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LeaguePingo Electron 双窗口穿透与平滑迁移实施详案</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /*
+     * Utilitarian + Desktop Migration Implementation Spec · split hero (headline left, phase numeral right) ·
+     * electron shell & focus handoff -> deferred HUD UI note -> 5-phase migration & CI -> sources ·
+     * Plus Jakarta Sans + Noto Sans SC + IBM Plex Mono ·
+     * Cool slate (#F4F6F8) + deep teal (#0F766E / #115E59) + amber alert (#B45309 / #92400E) ·
+     * 0px image radius (no photos) · split numeral emphasis moment ·
+     * focus-handoff vector SVG + 5-phase migration flow SVG
+     */
+    :root {
+      --paper: #F4F6F8;
+      --ink: #0F172A;
+      --ink2: #1E293B;
+      --mute: #334155;
+      --hair: #CBD5E1;
+      --accent: #0F766E;
+      --accent-text: #115E59;
+      --accent-bg: #CCFBF1;
+      --accent-2: #B45309;
+      --accent-2-text: #92400E;
+      --accent-2-bg: #FEF3C7;
+      --band-bg: #E9EFF4;
+      --font-display: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+      --font-body: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      background: var(--paper);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      padding: 64px clamp(24px, 9.5vw, 112px) 92px;
+      font-family: var(--font-body);
+      font-size: 16px;
+      line-height: 1.72;
+      color: var(--ink2);
+      background: var(--paper);
+    }
+
+    a {
+      color: var(--accent-text);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    a:hover {
+      color: var(--accent);
+    }
+
+    .hero-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+      gap: 40px;
+      align-items: end;
+      padding-bottom: 36px;
+      border-bottom: 2px solid var(--ink);
+    }
+
+    h1 {
+      margin: 0 0 18px;
+      font-family: var(--font-display);
+      font-size: clamp(34px, 4.1vw, 48px);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      text-wrap: balance;
+    }
+
+    .deck {
+      margin: 0;
+      font-size: 17.5px;
+      line-height: 1.65;
+      color: var(--ink2);
+      max-width: 60ch;
+    }
+
+    .hero-stat {
+      padding-left: 24px;
+      border-left: 1.5px solid var(--hair);
+    }
+
+    .hero-numeral {
+      font-family: var(--font-display);
+      font-size: clamp(44px, 5vw, 64px);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      color: var(--accent-text);
+      margin-bottom: 8px;
+    }
+
+    .hero-stat-desc {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--mute);
+    }
+
+    section {
+      margin-top: 64px;
+    }
+
+    h2 {
+      margin: 0 0 18px;
+      padding-top: 20px;
+      border-top: 1px solid var(--hair);
+      font-family: var(--font-display);
+      font-size: clamp(24px, 2.4vw, 30px);
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-wrap: balance;
+    }
+
+    h3 {
+      margin: 28px 0 10px;
+      font-family: var(--font-display);
+      font-size: 18.5px;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+
+    p {
+      margin: 0 0 16px;
+      max-width: 68ch;
+    }
+
+    ul, ol {
+      margin: 0 0 20px;
+      padding-left: 22px;
+      max-width: 68ch;
+    }
+
+    li {
+      margin-bottom: 10px;
+    }
+
+    li strong {
+      color: var(--ink);
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      color: var(--ink);
+      background: #E2E8F0;
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+
+    pre {
+      margin: 18px 0 26px;
+      padding: 14px 0 14px 20px;
+      border-left: 2.5px solid var(--accent);
+      background: transparent;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--ink);
+      max-width: 100%;
+    }
+
+    pre code {
+      background: transparent;
+      padding: 0;
+      font-size: 13px;
+      color: inherit;
+    }
+
+    .deferred-note {
+      margin: 12px 0 8px;
+      padding: 4px 0 4px 20px;
+      border-left: 3px solid var(--accent-2);
+      color: var(--ink2);
+      max-width: 68ch;
+    }
+
+    figure {
+      margin: 30px 0 38px;
+      padding: 0;
+    }
+
+    .fig-title {
+      margin: 0 0 14px;
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--ink);
+      max-width: 68ch;
+    }
+
+    figcaption {
+      margin-top: 10px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--mute);
+      max-width: 72ch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0 28px;
+      font-size: 14.5px;
+      line-height: 1.55;
+    }
+
+    th {
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--mute);
+      padding: 10px 14px 10px 0;
+      border-bottom: 1.5px solid var(--ink);
+      vertical-align: bottom;
+    }
+
+    td {
+      padding: 12px 14px 12px 0;
+      border-bottom: 1px solid var(--hair);
+      vertical-align: top;
+      color: var(--ink2);
+    }
+
+    td:first-child {
+      color: var(--ink);
+    }
+
+    .nowrap {
+      white-space: nowrap;
+    }
+
+    .col-strip-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px;
+      margin: 24px 0 28px;
+      padding-top: 18px;
+      border-top: 1px solid var(--hair);
+    }
+
+    .col-strip-3 h3 {
+      margin-top: 0;
+      font-size: 16.5px;
+    }
+
+    .col-strip-3 p {
+      font-size: 14.5px;
+      margin-bottom: 0;
+    }
+
+    .band {
+      margin: 56px calc(clamp(24px, 9.5vw, 112px) * -1) 0;
+      padding: 44px clamp(24px, 9.5vw, 112px);
+      background: var(--band-bg);
+      border-top: 1px solid var(--hair);
+      border-bottom: 1px solid var(--hair);
+    }
+
+    .band h2 {
+      border-top: none;
+      padding-top: 0;
+    }
+
+    .sources-list {
+      padding-left: 20px;
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--mute);
+      max-width: 78ch;
+    }
+
+    .sources-list li {
+      margin-bottom: 8px;
+    }
+
+    @media (max-width: 820px) {
+      .hero-split,
+      .col-strip-3 {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+      .hero-stat {
+        padding-left: 0;
+        padding-top: 16px;
+        border-left: none;
+        border-top: 1.5px solid var(--hair);
+      }
+      table {
+        display: block;
+        overflow-x: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="hero-split">
+    <div>
+      <h1>Electron 双窗口穿透、焦点归还与平滑迁移详案</h1>
+      <p class="deck">
+        承接 <strong>Electron + Vue 3 + Go Sidecar</strong> 重构定型，聚焦两块直接决定团战手感与上线节奏的工程落地：无 <code>WH_MOUSE_LL</code> 拖慢的双窗穿透与焦点归还实现，以及基于 <a href="https://github.com/ZJing1125/LeaguePingo" target="_blank" rel="noopener noreferrer">ZJing1125/LeaguePingo</a> 现有仓库的五阶段零中断迁移路径（Vue 3 局内 HUD 具体界面布局留待后续专项方案定稿）。
+      </p>
+    </div>
+    <div class="hero-stat">
+      <div class="hero-numeral">5 阶段</div>
+      <p class="hero-stat-desc">
+        先抽离 Go Sidecar 与 <code>2999</code> 局内引擎，再切 Electron 双窗与前端双入口，每一阶段均可独立编译回归并随时回滚。
+      </p>
+    </div>
+  </header>
+
+  <section>
+    <h2>Electron 主进程规划与双窗口穿透、焦点归还实现</h2>
+    <p>
+      Electron 主进程严格恪守<strong>“只做窗口、托盘、穿透和子进程托管”</strong>边界，不放任何业务轮询或同步文件 I/O。新建 <code>electron/</code> 目录与现有 <code>frontend/</code>、<code>internal/</code> 并列，替代原有的 <code>desktop_app.go</code>、<code>desktop_window.go</code>、<code>overlay.go</code> 与 <code>overlay_native_windows.go</code>。
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th><code>electron/</code> 路径</th>
+          <th class="nowrap">核心职责</th>
+          <th>关键实现约束</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>electron/main.ts</code></td>
+          <td class="nowrap">应用入口与单实例</td>
+          <td>持有 <code>app.requestSingleInstanceLock()</code>；先拉起 Sidecar 完成握手，再建托盘与双窗；提权重启前先释放单实例锁。</td>
+        </tr>
+        <tr>
+          <td><code>electron/sidecar.ts</code></td>
+          <td class="nowrap">Go 进程托管与通信</td>
+          <td>通过环境变量注入 32 字节 <code>LP_AUTH_TOKEN</code> 与父 PID，监听 <code>stdout</code> 首行 <code>ready</code> JSON，建立单条 <code>WS /ws/events</code> 订阅并执行退出清理。</td>
+        </tr>
+        <tr>
+          <td><code>electron/windows/main.ts</code></td>
+          <td class="nowrap">主窗口与对局休眠</td>
+          <td>加载 <code>index.html</code>（战绩/攻略/设置）；关闭按钮改为隐藏至托盘；收到 <code>InProgress</code> 后执行隐藏并通知渲染层暂停动画与定时器。</td>
+        </tr>
+        <tr>
+          <td><code>electron/windows/hud.ts</code></td>
+          <td class="nowrap">HUD 浮窗与穿透切换</td>
+          <td>加载独立轻量入口 <code>hud.html</code>；紧贴内容尺寸渲染，常驻态 <code>setIgnoreMouseEvents(true)</code>（禁用 <code>forward: true</code>），热键切交互与退出归还焦点。</td>
+        </tr>
+        <tr>
+          <td><code>electron/windows/sidebar.ts</code></td>
+          <td class="nowrap">局前选人侧栏</td>
+          <td>消费 Go 推送的 <code>window.client_frame</code>（含真实 DWM 边框与显示器 DPI），自动贴靠 <code>LeagueClientUx.exe</code> 且不抢客户端焦点。</td>
+        </tr>
+        <tr>
+          <td><code>electron/preload.ts</code></td>
+          <td class="nowrap">最小安全桥接</td>
+          <td>开启 <code>contextIsolation: true</code>、<code>nodeIntegration: false</code>，仅暴露 <code>getApiConfig()</code>（端口与 Token）及窗口控制 IPC。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <figure>
+      <div class="fig-title">常驻态纯穿透不挂全局鼠标钩子，退出交互态后由 Go 显式归还游戏焦点</div>
+      <svg viewBox="0 0 680 308" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="团战穿透、热键交互与焦点归还四步闭环图">
+        <defs>
+          <marker id="caret-focus" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="#0F172A" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <rect x="20" y="20" width="280" height="86" rx="40" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.35"/>
+        <text x="160" y="51" text-anchor="middle" dominant-baseline="central" font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif" font-size="15" fill="#0F172A">1. 常驻穿透态（团战默认）</text>
+        <text x="160" y="75" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Mono, monospace" font-size="12.5" font-style="italic" fill="#115E59">IgnoreMouse(true) · focusable:false</text>
+
+        <line x1="308" y1="63" x2="320" y2="63" fill="none" stroke="#0F172A" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4"/>
+        <rect x="324" y="53" width="60" height="20" rx="10" fill="#E2E8F0" stroke="none"/>
+        <text x="354" y="63" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Mono, monospace" font-size="12.5" font-style="italic" fill="#0F172A">F8 / ~</text>
+        <line x1="388" y1="63" x2="396" y2="63" fill="none" stroke="#0F172A" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4" marker-end="url(#caret-focus)"/>
+
+        <rect x="404" y="20" width="256" height="86" rx="40" fill="#FEF3C7" stroke="#B45309" stroke-width="1.35"/>
+        <text x="532" y="51" text-anchor="middle" dominant-baseline="central" font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif" font-size="15" fill="#0F172A">2. 热键切入交互态</text>
+        <text x="532" y="75" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Mono, monospace" font-size="12.5" font-style="italic" fill="#92400E">IgnoreMouse(false) · 展开浮窗</text>
+
+        <line x1="532" y1="114" x2="532" y2="132" fill="none" stroke="#0F172A" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4"/>
+        <rect x="470" y="140" width="124" height="20" rx="10" fill="#E2E8F0" stroke="none"/>
+        <text x="532" y="150" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Mono, monospace" font-size="12.5" font-style="italic" fill="#0F172A">松键 / Esc / 再次触发</text>
+        <line x1="532" y1="168" x2="532" y2="194" fill="none" stroke="#0F172A" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4" marker-end="url(#caret-focus)"/>
+
+        <rect x="404" y="202" width="256" height="86" rx="40" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.35"/>
+        <text x="532" y="233" text-anchor="middle" dominant-baseline="central" font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif" font-size="15" fill="#0F172A">3. 恢复穿透并归还焦点</text>
+        <text x="532" y="257" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Mono, monospace" font-size="12.5" font-style="italic" fill="#115E59">POST /window/focus-game</text>
+
+        <line x1="396" y1="245" x2="312" y2="245" fill="none" stroke="#0F172A" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4" marker-end="url(#caret-focus)"/>
+
+        <rect x="20" y="202" width="280" height="86" rx="40" fill="#FFFFFF" stroke="#64748B" stroke-width="1"/>
+        <text x="160" y="233" text-anchor="middle" dominant-baseline="central" font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif" font-size="15" fill="#0F172A">4. 游戏前台即时接管输入</text>
+        <text x="160" y="257" text-anchor="middle" dominant-baseline="central" font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif" font-size="13" fill="#334155">第一下右键走位直接生效，不吃指令</text>
+
+        <line x1="160" y1="194" x2="160" y2="114" fill="none" stroke="#0F172A" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4" marker-end="url(#caret-focus)"/>
+      </svg>
+      <figcaption>
+        焦点归还闭环：退出交互态时 Electron 先设 <code>setIgnoreMouseEvents(true)</code> 与 <code>setFocusable(false)</code> 并调用 <code>blur()</code>，随即通知 Go Sidecar 对 <code>League of Legends.exe</code> 句柄执行 <code>SetForegroundWindow</code>，避免 Windows 把玩家下一次右键用来重新激活游戏窗口。
+      </figcaption>
+    </figure>
+
+    <h3>HUD 窗口创建、休眠与切屏恢复核心代码</h3>
+    <p>
+      按 <a href="https://www.casualdeveloper.net/post/2026-11-10-electron-mouse-hook-slowed-my-whole-pc/" target="_blank" rel="noopener noreferrer">WH_MOUSE_LL 性能排查</a> 的教训，HUD 窗口绝不铺满全屏开启 <code>{ forward: true }</code>，而是用 <code>setBounds</code> 紧贴浮窗内容真实尺寸；同时监听 <code>display-metrics-changed</code> 与前台切换事件，在 <code>Alt + Tab</code> 或改分辨率后重算锚点与置顶层级。
+    </p>
+
+<pre><code>// electron/windows/hud.ts
+import { BrowserWindow } from 'electron';
+
+export function createHudWindow(preloadPath: string, hudUrl: string) {
+  const hud = new BrowserWindow({
+    width: 360,
+    height: 48,                  // 具体宽高按后续 HUD 界面方案动态同步
+    frame: false,
+    transparent: true,
+    resizable: false,
+    skipTaskbar: true,
+    hasShadow: false,
+    focusable: false,            // 常驻态不抢游戏焦点
+    show: false,
+    backgroundColor: '#00000000',
+    webPreferences: {
+      preload: preloadPath,
+      contextIsolation: true,
+      nodeIntegration: false,
+      backgroundThrottling: false, // 保证 1s 计时不因失焦被 Chromium 节流
+    },
+  });
+
+  hud.setAlwaysOnTop(true, 'screen-saver');
+  hud.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  hud.setIgnoreMouseEvents(true); // 纯穿透，不传 { forward: true }，零 WH_MOUSE_LL 钩子
+  hud.loadURL(hudUrl);
+  return hud;
+}
+
+export async function setHudInteractive(
+  hud: BrowserWindow,
+  interactive: boolean,
+  focusGameApi: () =&gt; Promise&lt;void&gt;
+) {
+  if (interactive) {
+    hud.setFocusable(true);
+    hud.setIgnoreMouseEvents(false);
+    hud.show();
+    hud.focus();
+  } else {
+    hud.setIgnoreMouseEvents(true);
+    hud.setFocusable(false);
+    hud.blur();
+    await focusGameApi(); // Go 侧调用 SetForegroundWindow(lolHwnd)
+  }
+}</code></pre>
+
+<pre><code>// electron/windows/main.ts —— 对局中主窗口休眠策略
+export function syncMainWindowForPhase(mainWin: BrowserWindow, inGame: boolean) {
+  if (inGame) {
+    mainWin.webContents.send('app:sleep', true); // Vue 侧暂停图表/动画与非必要轮询
+    if (mainWin.isVisible()) mainWin.hide();
+  } else {
+    mainWin.webContents.send('app:sleep', false);
+  }
+}</code></pre>
+
+    <div class="col-strip-3">
+      <div>
+        <h3>切屏与分辨率恢复</h3>
+        <p>监听 Electron <code>screen.on('display-metrics-changed')</code> 及 Go 推送的前台进程切换；游戏切回前台时重设 <code>setAlwaysOnTop(true, 'screen-saver')</code> 并按相对比例重算锚点，防止浮窗跑出屏幕。</p>
+      </div>
+      <div>
+        <h3>按住快览 vs 切换交互</h3>
+        <p><code>~</code> / <code>F8</code> 按住快览仅在按住期间展开只读浮窗（始终保持 <code>focusable: false</code>、零焦点切换）；需要点击交互时，再通过独立热键（如 <code>Ctrl+Shift+P</code>）进入可交互态。</p>
+      </div>
+      <div>
+        <h3>DWM 与硬件加速注意</h3>
+        <p>局内浮窗渲染层应避免 <code>backdrop-filter: blur()</code> 等高成本实时模糊，减少在 Win11 24H2 上与游戏争抢核显合成资源或破坏 Independent Flip 的风险。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Vue 3 局内 HUD 界面布局（待后续专项方案）</h2>
+    <div class="deferred-note">
+      <p>
+        <strong>当前状态：暂缓定稿，留待后续独立视觉与交互方案。</strong>
+      </p>
+      <p>
+        Vue 3 局内 HUD 的计时条形态、动态出装卡片排版以及海克斯大乱斗等娱乐模式的展示布局已从本版实施详案中移除。本阶段前端工程仅先预留与后端解耦的两项接口约定，确保后续 UI 方案确定后可直接接入、无需改动 Electron 壳与 Go 后端：
+      </p>
+    </div>
+    <ul>
+      <li><strong>多入口拆分约定</strong>：<code>frontend/vite.config.ts</code> 拆出 <code>index.html</code>（主窗口）与 <code>hud.html</code>（局内浮窗）两个独立入口，避免局内渲染进程加载主窗战绩与设置代码。</li>
+      <li><strong>数据契约约定</strong>：<code>hud.html</code> 通过薄封装 <code>apiClient.ts</code> 订阅 <code>WS /ws/events</code> 的 <code>live.snapshot</code> Topic，具体组件结构、尺寸与样式在后续 HUD 专项视觉方案中最终确认。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>从现有 LeaguePingo 仓库平滑迁移的五阶段清单</h2>
+    <p>
+      迁移遵循<strong>“先后端解耦、再换外壳、最后切发布流”</strong>原则。整个过程在独立分支推进，<code>main</code> 分支随时保持可发布状态，每一阶段都有可自动验证或可复现的验收门禁。
+    </p>
+
+    <figure>
+      <div class="fig-title">五阶段渐进式迁移保证现有 Go 核心零停摆，第四阶段以团战实机验收作为唯一放行门禁</div>
+      <svg viewBox="0 0 680 284" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="LeaguePingo 五阶段平滑迁移与 CI 切换路线图">
+        <defs>
+          <marker id="caret-mig" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="#0F172A" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <rect x="20" y="20" width="184" height="80" rx="36" fill="#FFFFFF" stroke="#64748B" stroke-width="1"/>
+        <text x="112" y="49" text-anchor="middle" dominant-baseline="central" font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif" font-size="14.5" fill="#0F172A">P0 · Sidecar 抽离</text>
+        <text x="112" y="71" text-anchor="middle" dominant-baseline="central" font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif" font-size="12.5" fill="#334155">HTTP/WS · Watchdog</text>
+
+        <line x1="212" y1="60" x2="240" y2="60" fill="none" stroke="#0F172A" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4" marker-end="url(#caret-mig)"/>
+
+        <rect x="248" y="20" width="184" height="80" rx="36" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.25"/>
+        <text x="340" y="49" text-anchor="middle" dominant-baseline="central" font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif" font-size="14.5" fill="#0F172A">P1 · 2999 局内引擎</text>
+        <text x="340" y="71" text-anchor="middle" dominant-baseline="central" font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif" font-size="12.5" fill="#115E59">计时 · 出装 · 大乱斗</text>
+
+        <line x1="440" y1="60" x2="468" y2="60" fill="none" stroke="#0F172A" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4" marker-end="url(#caret-mig)"/>
+
+        <rect x="476" y="20" width="184" height="80" rx="36" fill="#FFFFFF" stroke="#64748B" stroke-width="1"/>
+        <text x="568" y="49" text-anchor="middle" dominant-baseline="central" font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif" font-size="14.5" fill="#0F172A">P2 · Electron 双窗壳</text>
+        <text x="568" y="71" text-anchor="middle" dominant-baseline="central" font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif" font-size="12.5" fill="#334155">穿透 · 休眠 · 焦点归还</text>
+
+        <line x1="568" y1="108" x2="568" y2="176" fill="none" stroke="#0F172A" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4" marker-end="url(#caret-mig)"/>
+
+        <rect x="376" y="184" width="284" height="80" rx="36" fill="#FFFFFF" stroke="#64748B" stroke-width="1"/>
+        <text x="518" y="213" text-anchor="middle" dominant-baseline="central" font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif" font-size="14.5" fill="#0F172A">P3 · 前端接入与双入口拆分</text>
+        <text x="518" y="235" text-anchor="middle" dominant-baseline="central" font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif" font-size="12.5" fill="#334155">apiClient · 预留 hud.html（UI 待后续）</text>
+
+        <line x1="368" y1="224" x2="312" y2="224" fill="none" stroke="#0F172A" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="0 4" marker-end="url(#caret-mig)"/>
+
+        <rect x="20" y="184" width="284" height="80" rx="36" fill="#FEF3C7" stroke="#B45309" stroke-width="1.35"/>
+        <text x="162" y="213" text-anchor="middle" dominant-baseline="central" font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif" font-size="14.5" fill="#0F172A">P4 · 团战实机验收与 COS 发布</text>
+        <text x="162" y="235" text-anchor="middle" dominant-baseline="central" font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif" font-size="12.5" fill="#92400E">权限/P99 门禁 · NSIS · 增量更新</text>
+      </svg>
+      <figcaption>
+        迁移节奏：P0 与 P1 全程在纯 Go 环境完成，不依赖 Windows 实机即可跑满单元测试与契约回放；P2–P4 逐步接入 Electron 壳、前端双入口适配与实机验收。
+      </figcaption>
+    </figure>
+
+    <table>
+      <thead>
+        <tr>
+          <th class="nowrap">阶段</th>
+          <th>核心改造任务</th>
+          <th>完成门禁与回滚保障</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="nowrap"><strong>P0 · Sidecar 抽离</strong></td>
+          <td>新建 <code>cmd/sidecar/main.go</code> 与 <code>internal/rpc/</code>、<code>internal/lifecycle/</code>，把原 <code>appservice.go</code> 的 53 个方法包装为 HTTP/WS，接入环境变量 Token 握手与父进程 Watchdog。</td>
+          <td><code>go test ./...</code> 全绿；手起 <code>leaguepingo-core.exe</code> 验证随机端口握手、鉴权拦截与杀父进程后 1 秒内自退出。</td>
+        </tr>
+        <tr>
+          <td class="nowrap"><strong>P1 · 2999 引擎</strong></td>
+          <td>落地 <code>internal/livegame/</code>（8 文件），在 <code>internal/engine/</code> 挂接 <code>InProgress</code> / <code>EndOfGame</code> 生命周期，并补充 <code>focus-game</code> 与游戏提权/无边框诊断接口。</td>
+          <td>用离线 <code>allgamedata</code> JSON 样本回放单测，覆盖四态野怪计时、龙魂切远古龙、已购去重与大乱斗隐藏计时。</td>
+        </tr>
+        <tr>
+          <td class="nowrap"><strong>P2 · Electron 双窗</strong></td>
+          <td>新建 <code>electron/</code>，实现 Sidecar 托管、主窗休眠、HUD 紧贴尺寸穿透与焦点归还、侧栏贴靠 <code>LeagueClientUx.exe</code> 及系统托盘。</td>
+          <td>开发态 Electron 能稳定拉起 Sidecar、切换 <code>window.policy</code> 并干净退出，任务管理器零残留进程。</td>
+        </tr>
+        <tr>
+          <td class="nowrap"><strong>P3 · 前端接入拆分</strong></td>
+          <td>拆分 <code>index.html</code> + <code>hud.html</code> 双入口，移除 <code>@wailsio/runtime</code> 与 <code>frontend/bindings/</code> 替换为 <code>apiClient.ts</code>，接通 <code>live.snapshot</code> 通道（具体 HUD 计时条与出装卡片 UI 布局待后续专项方案落入）。</td>
+          <td>保留并迁移原有 67 个前端单测至 <code>apiClient</code> Mock；验证双入口独立打包与通信无报错。</td>
+        </tr>
+        <tr>
+          <td class="nowrap"><strong>P4 · 验收与 CI 切换</strong></td>
+          <td>移除 <code>go.mod</code> 中 <code>wails/v3</code> 与旧 <code>desktop_*.go</code> / <code>overlay*.go</code>；改造 <code>Taskfile.yml</code> 与 <code>.github/workflows/</code> 为“Go 编译 Sidecar → Vite 双入口构建 → <code>electron-builder</code> 打 NSIS + 差异更新包 → 上传上海 COS”。</td>
+          <td>Windows 实机通过无边框团战穿透、第一下右键走位、<code>Alt+Tab</code>/DPI 恢复、普通与 WeGame 提权热键矩阵及 P99 帧时间对照后，合并 <code>main</code>。</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="band">
+    <h2>CI 构建与发布流切换要点</h2>
+    <p>
+      现有仓库的 <a href="https://github.com/ZJing1125/LeaguePingo/actions" target="_blank" rel="noopener noreferrer">GitHub Actions 流水线</a> 已经跑通了 Linux 可移植检查、Windows 构建、官网更新与上海 COS 分发，切到 Electron + Go Sidecar 时无需推翻整套发布体系，只需替换中间的打包步骤：
+    </p>
+    <ol>
+      <li><strong>保留纯 Go 可移植质量门禁</strong>：Linux Runner 继续跑 <code>go test ./...</code>、<code>staticcheck</code> 与 <code>frontend</code> Vitest 单测，把逻辑错误拦截在 Windows 打包之前。</li>
+      <li><strong><code>extraResources</code> 打包 Sidecar</strong>：Windows Runner 先以 <code>GOOS=windows GOARCH=amd64 go build -ldflags "-s -w -H=windowsgui"</code> 输出 <code>leaguepingo-core.exe</code>，再由 <code>electron-builder</code> 通过 <code>extraResources</code> 打包进安装目录（不打进 <code>app.asar</code>，保证可直接执行且不向临时目录解压）。</li>
+      <li><strong>消化 Electron 安装包体积</strong>：启用 <code>electron-builder</code> 的 NSIS 差异更新（<code>blockmap</code>），配合你已有的上海 COS 镜像与签名校验，玩家后续迭代版本只需下载几 MB 增量补丁。</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>参考与核验来源</h2>
+    <ol class="sources-list">
+      <li><a href="https://github.com/ZJing1125/LeaguePingo" target="_blank" rel="noopener noreferrer">ZJing1125/LeaguePingo</a> 与 <a href="https://github.com/ZJing1125/LeaguePingo/actions" target="_blank" rel="noopener noreferrer">Workflow Runs</a> — 现有目录结构、<code>internal/hold/</code>、<code>client_window_windows.go</code> 及上海 COS 发布流核查。</li>
+      <li><a href="https://www.casualdeveloper.net/post/2026-11-10-electron-mouse-hook-slowed-my-whole-pc/" target="_blank" rel="noopener noreferrer">Electron setIgnoreMouseEvents WH_MOUSE_LL 性能排查（2026-11-10）</a> — 避免全屏 <code>forward: true</code> 鼠标钩子拖慢系统与紧贴组件尺寸浮窗设计依据。</li>
+      <li><a href="https://github.com/DrezByte/RoseLite" target="_blank" rel="noopener noreferrer">DrezByte/RoseLite</a> — Electron 透明无边框游戏浮窗与免编译 Win32 FFI（<code>koffi</code>）实践。</li>
+      <li><a href="https://help.op.gg/hc/en-us/articles/59045039107097-The-enhanced-overlay-isn-t-working" target="_blank" rel="noopener noreferrer">OP.GG 增强浮窗官方排障说明</a> — 无边框/窗口模式、权限一致性与硬件加速前置条件。</li>
+      <li><a href="https://developer.riotgames.com/docs/lol" target="_blank" rel="noopener noreferrer">Riot Developer Portal — Live Client Data API</a> 与 <a href="https://lolnow.gg/lol-live-stats/" target="_blank" rel="noopener noreferrer">LoL Live Stats 规则汇总</a> — <code>2999</code> 局内数据能力边界与娱乐模式强化符文胜率禁令。</li>
+    </ol>
+  </section>
+
+</body>
+</html>
