@@ -24,6 +24,7 @@ for (const [id, item] of Object.entries(raw.data)) {
     name: item.name, total: item.gold.total,
     purchasable: !!item.name && item.gold.purchasable === true && item.inStore !== false,
     from: (item.from ?? []).map(Number),
+    into: (item.into ?? []).map(Number),
     maps: Object.entries(item.maps ?? {}).filter(([, enabled]) => enabled).map(([map]) => Number(map)),
     ...(item.requiredChampion ? { requiredChampion: item.requiredChampion } : {}),
     ...(item.requiredAlly ? { requiredAlly: item.requiredAlly } : {}),

@@ -69,6 +69,28 @@ func TestRecipesDoNotDoubleSpendNestedComponents(t *testing.T) {
 	}
 }
 
+func TestSpecialTransformsAndAlternateRecipes(t *testing.T) {
+	for _, pair := range [][2]int{{3042, 3004}, {3040, 3003}, {3121, 3119}, {3869, 3865}} {
+		if !bundledItems.includes(pair[0], pair[1], 0) {
+			t.Fatalf("missed transformed item %v", pair)
+		}
+	}
+	_, s := guideFixture()
+	s.Base.Builds[0].Options[0].IDs = []int{3004, 3031}
+	b := baselineFrom(s, 420, "16.23", "Ahri")
+	raw := Raw{inventory: &inventory{champion: "Ahri", items: []int{3042, 1038}}}
+	advice := bundledItems.advise(raw, Snapshot{Mode: "rift"}, "16.23", b)
+	if advice.Status != "ready" || advice.Suggestions[0].ID != 3031 {
+		t.Fatal("suggested already transformed Manamune", advice)
+	}
+	if _, ok := bundledItems.quote(3006, []int{2422, 1042}); ok {
+		t.Fatal("unverified alternate boots recipe quoted as ordinary boots")
+	}
+	if got, ok := bundledItems.quote(3031, []int{2422, 1038}); !ok || got != 2200 {
+		t.Fatal("unrelated alternate item blocked core quote")
+	}
+}
+
 func guideFixture() (core.Snapshot, guides.State) {
 	s := core.Snapshot{Connected: true, ConnectionID: 1, SelfKey: "synthetic-self", GameID: 10, QueueID: 420, Phase: "InProgress", GameVersion: "16.23.999.1", Participants: []core.Participant{{Key: "synthetic-self", ChampionID: 103, ChampionState: "selected"}}}
 	q := guides.Query{Mode: "ranked", Champion: 103, Position: "mid", Patch: "16.23"}

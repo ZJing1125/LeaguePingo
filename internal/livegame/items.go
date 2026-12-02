@@ -17,6 +17,7 @@ type item struct {
 	Total            int    `json:"total"`
 	Purchasable      bool   `json:"purchasable"`
 	From             []int  `json:"from"`
+	Into             []int  `json:"into"`
 	Maps             []int  `json:"maps"`
 	RequiredChampion string `json:"requiredChampion,omitempty"`
 	RequiredAlly     string `json:"requiredAlly,omitempty"`
