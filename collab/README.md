@@ -23,7 +23,7 @@
 
 - **当前阶段**：P0/P1 基础已接通，P2/P3 已有 Vue 双入口与窗口宿主候选。当前交接见 [ELECTRON_PROGRESS.md](ELECTRON_PROGRESS.md)，前批证据仍保留。
 - **核心任务**：
-  1. 核对新 Windows CI 原生 Electron 离线检查，修复自动化可复现的问题；不能据此填写 G1–G4。
+  1. P1 继续攻略基线、已购去重/补差价、威胁向量和模式独立推算。当前源码 5ba39ee 的 Linux/quality/Windows 与原生离线检查已通过；不能据此填写 G1–G4。
   2. P2/P4 补权限诊断、Win11 Snap、资源计量和 Electron 安装/更新；49 个入口已有对应行为，4 个更新入口暂降级。旧交付继续维护。
   3. P1 下一批接攻略基线与可解释出装候选；赛季规则和实际 2999 字段覆盖取得证据前，保持计时规则未核验状态。
 - **P0 放行门禁**：
@@ -40,9 +40,9 @@
 
 | 阶段 | 模块与交付范围 | 代码实现 | 自动化验证 | Windows 实机验收 | 证据 / 提交 / 备注 |
 | --- | --- | --- | --- | --- | --- |
-| **P0 · Sidecar 抽离** | appcore、44 个 HTTP 方法、HTTP/WS 鉴权、父进程/EOF 退出与私有窗口持久化/焦点接口 | 进行中 | 6829d4e 的 Linux/quality/Windows 完整任务通过；追加修正待新 CI | 游戏电脑待验收 | 53 前端签名另有 5 个窗口和 4 个未迁更新入口；见 ELECTRON_PROGRESS |
+| **P0 · Sidecar 抽离** | appcore、44 个 HTTP 方法、HTTP/WS 鉴权、父进程/EOF 退出与私有窗口持久化/焦点接口 | 进行中 | 5ba39ee 的 Linux/quality/Windows 完整任务通过 | 游戏电脑待验收 | 53 前端签名另有 5 个窗口和 4 个未迁更新入口；见 ELECTRON_PROGRESS |
 | **P1 · 2999 局内引擎** | 固定回环采集、最小解码、模式隔离、会话代次、live.snapshot、可配置计时算法 | 进行中 | Linux 合成与竞态通过 | G4 待测 | 默认规则未核验；出装推算、开野模板、强化协同与 Win32 诊断仍待实现 |
-| **P2 · Electron 双窗壳** | 双窗、侧栏、托盘、纯穿透/显式交互、休眠合并、位置保存与有界断线恢复候选 | 进行中 | Linux 最新 20 项 Node/Go；6829d4e Windows 原生离线烟测通过，追加待 CI | G1–G3 未测 | 权限/UAC、Snap、资源计量和可选 Job Object 仍有缺口 |
+| **P2 · Electron 双窗壳** | 双窗、侧栏、托盘、纯穿透/显式交互、休眠合并、位置保存与有界断线恢复候选 | 进行中 | 5ba39ee Linux/Windows 20 项 Node/Go及真实 Electron 原生离线通过 | G1–G3 未测 | 权限/UAC、Snap、资源计量和可选 Job Object 仍有缺口 |
 | **P3 · 前端接入与双入口** | apiClient/desktop、取消/固定错误码、独立 index/hud 输出、接入已有 Vue 页面 | 进行中 | 74 前端单测、原浏览器回归及双入口合成桥接通过 | 待实机 | 旧 Wails 入口集中兼容、DTO 仍保留生成绑定；彻底移除待 P4 |
 | **P4 · 验收与 CI 切换** | 移除 `wails/v3` 与旧 `desktop_*.go`/`overlay*.go`；切 `Taskfile.yml` 与 CI 至 Sidecar + `electron-builder` NSIS/blockmap + COS | 待开始 | 未运行 | 待实机（团战一票否决） | 通过四项硬门槛后方可合并 `main` |
 | **专项 · HUD 视觉布局** | Vue 3 局内计时条、动态出装卡片、海克斯大乱斗等娱乐模式具体排版与样式 | 暂缓定稿 | — | — | 留待后续专项方案，不阻塞 P0–P3 通道落地 |
