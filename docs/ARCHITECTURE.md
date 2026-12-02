@@ -25,7 +25,7 @@ Vue 产品组件只依赖 apiClient/desktop 适配器。Electron 通过隔离 pr
 
 Electron 管托盘、双窗、快捷键、隐藏页状态合并与几何工作区恢复，Go 管持久设置、物理按住键、可信客户端边界和焦点归还。按住/预览纯穿透且不可聚焦；显式切换才进入交互，不使用 forward:true。私有 focus-game 仅在前台仍为当前 HUD 时归还游戏，不能在 Alt+Tab 后抢回焦点。断线先隐藏辅助窗，bootstrap 后恢复；连续三次失败或子进程/渲染器崩溃退出候选，不自动重放写动作。
 
-Sidecar 中的 `internal/livegame` 在已连接且有比赛 ID 的加载/对局阶段读取固定回环 2999 接口，按连接和比赛代次拒绝迟到结果。输出不含玩家身份。当前规则表尚未取得当前赛季实机证据，默认返回 `rulesStatus=unverified` 和空计时列表；动态出装、权限/UAC 诊断和原生游戏验收仍待完成。
+Sidecar 中的 `internal/livegame` 在已连接且有比赛 ID 的加载/对局阶段读取固定回环 2999 接口，按连接、本人和比赛代次拒绝迟到结果。输出不含玩家身份。已接当前攻略核心序列、本人已购/升级去重及配方组件补差价，按版本/模式隔离，通过 `live.snapshot.buildAdvice` 输出；没有新增攻略网络请求或 HUD 布局。娱乐模式、威胁克制建议及提示时机仍待实现。生产计时规则继续 `rulesStatus=unverified`，权限/UAC 和 G1–G4 待验收。字段、公共目录维护与边界见 [LIVEGAME.md](LIVEGAME.md)。
 
 | 模块 | 当前职责 |
 | --- | --- |

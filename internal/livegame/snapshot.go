@@ -10,6 +10,7 @@ type Snapshot struct {
 	Gold        *int            `json:"playerGold,omitempty"`
 	Timers      []ObjectiveCard `json:"timers"`
 	RulesStatus string          `json:"rulesStatus"`
+	Builds      BuildAdvice     `json:"buildAdvice"`
 }
 
 func normalize(raw Raw, queue int, rules []ObjectiveRule) Snapshot {

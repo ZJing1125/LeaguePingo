@@ -14,20 +14,25 @@ type Reader interface {
 }
 
 type Runner struct {
-	mu         sync.Mutex
-	reader     Reader
-	emit       func(string, any)
-	parent     context.Context
-	cancel     context.CancelFunc
-	connection uint64
-	game       int64
-	queue      int
-	generation uint64
-	seq        uint64
-	last       string
-	latest     Snapshot
-	workers    sync.WaitGroup
-	closed     bool
+	mu            sync.Mutex
+	reader        Reader
+	emit          func(string, any)
+	parent        context.Context
+	cancel        context.CancelFunc
+	connection    uint64
+	game          int64
+	queue         int
+	owner         string
+	gamePatch     string
+	champion      string
+	baseline      baseline
+	guideRevision uint64
+	generation    uint64
+	seq           uint64
+	last          string
+	latest        Snapshot
+	workers       sync.WaitGroup
+	closed        bool
 }
 
 func NewRunner(ctx context.Context, reader Reader, emit func(string, any)) *Runner {
@@ -44,7 +49,8 @@ func (r *Runner) Observe(s core.Snapshot) {
 	if !active && r.cancel == nil && r.game == 0 && r.last != "" {
 		return
 	}
-	if active && r.cancel != nil && r.connection == s.ConnectionID && r.game == s.GameID && r.queue == s.QueueID {
+	champion, gamePatch := selfChampion(s), patch(s.GameVersion)
+	if active && r.cancel != nil && r.connection == s.ConnectionID && r.game == s.GameID && r.queue == s.QueueID && r.owner == owner(s) && r.gamePatch == gamePatch && r.champion == champion {
 		return
 	}
 	if r.cancel != nil {
@@ -53,12 +59,16 @@ func (r *Runner) Observe(s core.Snapshot) {
 	}
 	r.generation++
 	r.last = ""
+	r.baseline = baseline{}
+	r.guideRevision = 0
+	r.owner, r.gamePatch, r.champion = owner(s), gamePatch, champion
 	if !active {
 		r.game = 0
 		r.publishLocked(Snapshot{Status: "idle", Mode: "other", Timers: []ObjectiveCard{}, RulesStatus: "unverified"})
 		return
 	}
 	r.connection, r.game, r.queue = s.ConnectionID, s.GameID, s.QueueID
+	r.publishLocked(Snapshot{Status: "loading", Mode: "other", Timers: []ObjectiveCard{}, RulesStatus: "unverified"})
 	ctx, cancel := context.WithCancel(r.parent)
 	r.cancel = cancel
 	r.workers.Add(1)
@@ -78,6 +88,9 @@ func (r *Runner) run(ctx context.Context, generation uint64, queue int) {
 			r.mu.Unlock()
 			return
 		}
+		if err == nil {
+			s.Builds = bundledItems.advise(raw, s, r.gamePatch, r.baseline)
+		}
 		r.publishLocked(s)
 		r.mu.Unlock()
 		delay := time.Second
@@ -95,6 +108,9 @@ func (r *Runner) run(ctx context.Context, generation uint64, queue int) {
 }
 
 func (r *Runner) publishLocked(s Snapshot) {
+	if s.Builds.Status == "" {
+		s.Builds = BuildAdvice{Status: s.Status, Suggestions: []BuildItem{}}
+	}
 	data, _ := json.Marshal(s)
 	if string(data) == r.last {
 		return
@@ -114,8 +130,16 @@ func (r *Runner) Snapshot() Snapshot {
 		s.Status = "idle"
 		s.Mode = "other"
 		s.RulesStatus = "unverified"
+		s.Builds.Status = "idle"
 	}
 	s.Timers = append([]ObjectiveCard{}, s.Timers...)
+	s.Builds.Suggestions = append([]BuildItem{}, s.Builds.Suggestions...)
+	for i := range s.Builds.Suggestions {
+		if s.Builds.Suggestions[i].Affordable != nil {
+			value := *s.Builds.Suggestions[i].Affordable
+			s.Builds.Suggestions[i].Affordable = &value
+		}
+	}
 	if s.Gold != nil {
 		gold := *s.Gold
 		s.Gold = &gold

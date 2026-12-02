@@ -48,6 +48,7 @@ func Open(ctx context.Context, dir string, discover engine.Discoverer, emit func
 	e, err := engine.NewWithHistoryCache(discover, func(s core.Snapshot) {
 		g.Observe(s)
 		r.live.Observe(s)
+		r.live.SetGuide(g.Snapshot())
 		r.native.held.Allow(companion.InGame(s))
 		emit("engine.snapshot", s)
 	}, filepath.Join(dir, "history-cache.json"))
@@ -80,6 +81,7 @@ func (r *Runtime) forward(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case state := <-r.Service.guides.Changes():
+			r.live.SetGuide(state)
 			if state.Base != nil {
 				diagnostics.Responses.Published(state.Base.ResponseID)
 			}

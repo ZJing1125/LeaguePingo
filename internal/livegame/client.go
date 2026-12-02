@@ -44,7 +44,7 @@ func decode(reader io.Reader) (Raw, error) {
 		return Raw{}, errors.New("invalid live data")
 	}
 	var raw Raw
-	if json.Unmarshal(data, &raw) != nil || raw.Game.Time == nil || *raw.Game.Time < 0 || raw.Game.MapNumber <= 0 || raw.Game.Mode == "" {
+	if json.Unmarshal(data, &raw) != nil || raw.Game.Time == nil || *raw.Game.Time < 0 || *raw.Game.Time > 7*24*60*60 || raw.Game.MapNumber <= 0 || raw.Game.Mode == "" {
 		return Raw{}, errors.New("invalid live data")
 	}
 	return raw, nil

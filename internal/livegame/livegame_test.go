@@ -83,7 +83,7 @@ func TestLeavingGameRejectsLateLiveData(t *testing.T) {
 	r.Observe(core.Snapshot{Connected: true, ConnectionID: 1, Phase: "Lobby"})
 	close(d.release)
 	r.Close()
-	if len(updates) != 1 || (<-updates).Status != "idle" {
+	if len(updates) != 2 || (<-updates).Status != "loading" || (<-updates).Status != "idle" {
 		t.Fatal("late data replaced idle state or idle events repeated")
 	}
 	if r.Snapshot().Status != "idle" {

@@ -65,6 +65,8 @@ S9严格证书候选使用[LCU_TLS.md](LCU_TLS.md)的显式测试，仅阶段HTT
 
 ## 人工验收集中后置
 
+局内引擎针对性回归：`go test -race ./internal/livegame ./internal/appcore`；覆盖同槽组件不重复抵扣、同类组件不同槽位、升级成装跳过、未知金币/背包、旧版本/错模式攻略、Riot 与 OP.GG 英雄键差异、换号即时清空及迟到结果、bootstrap 深复制。`go test ./internal/livegame -run '^$' -bench BenchmarkBuildAdvice -benchmem` 只测合成配方路径，不是客户端 FPS 或推荐准确率；当前边界见 [LIVEGAME.md](LIVEGAME.md)。
+
 每次发版的基础步骤和空白结果表见[R3固定回归](internal/RELEASE_REGRESSION.md)。六项模板均为NOT_RUN；只有同候选的R1及实际步骤完成后才能记录R3通过。
 
 按用户安排，当前优先完成非人工任务；[ACCEPTANCE.md](internal/ACCEPTANCE.md)、[HOLD_INPUT.md](HOLD_INPUT.md)、[INSTALLATION.md](INSTALLATION.md)与[性能记录](PERFORMANCE.md)中的整局、焦点/DPI/反作弊、干净 Win10、发布证书及 FPS/延迟检查保留待验收。CI、单账号只读成功或离线资源采样均不能替代这些结论。

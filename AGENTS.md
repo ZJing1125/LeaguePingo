@@ -34,6 +34,8 @@
 
 ## 产品与架构边界
 
+- BUG-0168：Sidecar 局内出装基线只复用现有当前 Base 核心攻略，核对 scope/revision/本人英雄/模式/位置/补丁及新鲜期，不新增玩家或攻略请求。公共价格/配方与 Riot 英雄映射独立于图集和 OP.GG slug；同补丁才算价，未知字段/娱乐模式/特殊配方降级。组件按物理槽位只抵扣一次，已购升级成装跳过，未知金币不补零。换号换局立即清空旧建议。威胁克制、娱乐模型与 HUD 仍待接；见 docs/LIVEGAME.md。
+
 - BUG-0167：Electron/Vue/Go 为渐进迁移候选，默认交付仍为 Wails。组件只经 apiClient/desktop；旧运行时与生成调用集中 legacyDesktop 懒加载，主/辅助页保留独立 loader，防循环 chunk 和 CSS 预载丢失。44 个 Go HTTP 方法、5 个窗口行为与4个暂不可用更新入口分别核对，禁止用旧单 EXE 更新器覆盖 Electron。按住/预览不可聚焦且纯穿透，不使用 forward:true；焦点归还只允许本 HUD 仍在前台，迟到请求不能隐藏重开的窗。隐藏页有界合并，设置事务开始后完成写入；原生离线自动化不等于 G1–G4。见 electron/README.md 和 collab/ELECTRON_PROGRESS.md。
 
 - BUG-0166：新增应用内检查与一键更新（方案1）：`internal/updatecheck` 通过白名单 HTTPS 源（官网 `downloads.json` 上海 COS 镜像 + GitHub Releases 公开 API）追踪 `dev` 预发布与正式版，按版本与提交号精确判新；仅用户主动触发下载，优先 COS 失败回退 GitHub Releases，流式强校验精确字节数与 SHA-256，校验失败立即删除暂存文件。Windows 便携可写目录采用退出后隐藏脚本备份 `.bak`、覆盖原 `leaguepingo.exe` 并自动重启（失败回滚 `.bak`），只读安装目录自动拉起已校验的 `leaguepingo-setup.exe` 安装器；设置页「诊断与关于」提供按钮与进度条，有新版时仅在设置按钮与托盘轻量提示，不弹窗不中断对局。

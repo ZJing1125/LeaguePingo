@@ -1,0 +1,43 @@
+# 局内引擎：当前实现与验证边界
+
+此模块目前只接入 Electron/Go Sidecar 候选。默认下载仍是 Wails，HUD 计时/出装专项布局尚未定稿；新增快照字段不代表已向玩家展示动态出装。
+
+## 数据流
+
+`appcore.Runtime` 把已发布的攻略状态交给 `livegame.Runner.SetGuide`，不新增攻略请求或玩家查询。Runner 在有效加载/对局阶段按原频率读取固定 `https://127.0.0.1:2999/liveclientdata/allgamedata`，保持 800ms 超时、2 MiB 响应限制、成功 1 秒/失败 2 秒间隔。网络和计算均在 Go；Electron 继续只收 `live.snapshot`。
+
+本人背包通过响应内的完整 `riotId` 精确连接；旧格式仅在 activePlayer 未提供 riotId 时使用唯一 summonerName。重名、缺数组/槽位/数量、英雄字段冲突均降级。姓名只用于单次解码，不保存在 Raw、快照、日志或磁盘。英雄使用同版本 Riot ID 映射；不能把 OP.GG 的 WUKONG/NUNU 等 slug 当作 MonkeyKing/Nunu。
+
+换连接、比赛、本人、队列、版本或英雄时取消旧代次，立即发布空 loading 状态，拒绝旧采集与攻略回填。离局清空建议；bootstrap 深复制可变字段。
+
+## 已实现的出装基线
+
+- 仅召唤师峡谷。复用当前本人、当前队列和位置的 Base 攻略第一组核心装备顺序，不擅自选择另一套流派。普通匹配使用排位参考时保留 `reference=true`。
+- 攻略与游戏、装备目录必须具有同一 major.minor 补丁。攻略还需在 6 小时新鲜期内、非 stale/mismatch、装备部分可用。未知版本、缺攻略、缺本人背包均不给购买结论。
+- 跳过已持有的成装及其配方后继（包括已升级鞋、变身装备），返回下一件核心装备。只在元数据明确可购、适用地图/英雄时算价；特殊配方、缺组件或不一致配方停止推算。
+- 每个物理背包槽只抵扣一次。配方树按槽位掩码合并，避免同一把长剑抵扣两条分支，也避免成件及其子件重复计价。支持相同组件占多个不同槽位。
+- 输出总价、已购组件抵扣、剩余金币和原因码 `guide-next-core`；金币缺失时省略 `affordable`，不补零。affordable 只表示金币足够，不代表当前位于商店、背包空间足够或可以自动购买。
+- 每次最多一条核心基线。威胁向量及第二条克制建议还未接入，不能称完整动态出装。
+
+`buildAdvice.status` 为 `loading`/`idle`/`unavailable`、`unsupported`、`version-mismatch`、`baseline-unavailable`、`inventory-unavailable`、`item-unavailable`、`recipe-unavailable`、`ready` 或 `complete`。只有 ready 含建议；complete 仅表示攻略核心序列已持有。
+
+## 公共元数据维护
+
+装备价格/配方与英雄映射独立于前端旧版图集。当前 `internal/livegame/items.json` 来源为 Riot Data Dragon **16.23.1** 的 zh_CN/item.json 和 en_US/champion.json，文件记录来源 URL 与原响应 SHA-256。863 个装备条目均为公共资料，非玩家数据；不嵌入原始接口响应。
+
+显式刷新命令：
+
+```bash
+node scripts/live-item-catalog.mjs 16.23.1
+go test ./internal/livegame
+```
+
+命令固定 HTTPS 来源、拒绝重定向、检查版本和尺寸，两个目录全部成功才写入。先从[官方版本列表](https://ddragon.leagueoflegends.com/api/versions.json)确认版本，更新对应回归断言并审阅 diff；常规构建和对局中都不下载这份数据。新版发布前未刷新时，版本校验会停止旧算价。Data Dragon 与游戏补丁可能不同步；同补丁校验不代表已经完成国服装备价格实测。
+
+[官方 Game Client 文档](https://developer.riotgames.com/docs/lol#game-client-api)及[公开响应示例](https://static.developer.riotgames.com/docs/lol/liveclientdata_sample.json)是字段参考；实际国服字段完整性仍属 G4。
+
+## 尚未实现 / 尚未验证
+
+威胁五维规则、同效果组件去重、第二条克制建议、回城/死亡提示窗口、娱乐模式独立价格与协同、常见开野参考、龙魂/远古龙分支和完整赛后回放均待实现。娱乐模式明确返回 unsupported，不套用峡谷出装。野怪生产规则仍为 unverified；没有靠旧赛季数字填通过。
+
+Go 单元/竞态/微基准检验确定性计算与会话边界，不能证明推荐正确率、国服字段覆盖或对局 FPS；Windows 整局、焦点/DPI/权限和 P99/1% Low 仍需 G1–G4。

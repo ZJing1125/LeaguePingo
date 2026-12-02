@@ -1,9 +1,10 @@
 package livegame
 
-// Decode only the current clock/gold/event inputs. Player identity and unused
-// statistics in the raw response are ignored and never enter a HUD snapshot.
+// Identity is used only inside UnmarshalJSON to join the active inventory, then
+// discarded. It is never retained in Raw or in a HUD snapshot.
 type Raw struct {
-	Active struct {
+	inventory *inventory
+	Active    struct {
 		Gold *float64 `json:"currentGold"`
 	} `json:"activePlayer"`
 	Events struct {
