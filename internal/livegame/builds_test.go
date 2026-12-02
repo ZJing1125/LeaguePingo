@@ -224,6 +224,24 @@ func TestRunnerUsesNewestGuideAndClearsAcrossAccounts(t *testing.T) {
 	if got := r.Snapshot().Builds.Suggestions[0]; got.ID != 3006 || *got.Affordable {
 		t.Fatal("bootstrap mutates retained snapshot")
 	}
+	// Current engine state can advance before the queued Observe callback runs.
+	for _, advance := range []func(*core.Snapshot){
+		func(s *core.Snapshot) { s.SelfKey = "synthetic-new" },
+		func(s *core.Snapshot) { s.GameID++ },
+		func(s *core.Snapshot) { s.ConnectionID++ },
+		func(s *core.Snapshot) { s.GameVersion = "16.24.1" },
+		func(s *core.Snapshot) { s.QueueID = 450 },
+		func(s *core.Snapshot) { s.Phase = "EndOfGame" },
+	} {
+		current := s
+		advance(&current)
+		if got := r.SnapshotFor(current); len(got.Builds.Suggestions) != 0 || got.Gold != nil {
+			t.Fatal("bootstrap paired newer engine state with old live data")
+		}
+	}
+	if got := r.SnapshotFor(s); got.Builds.Status != "ready" {
+		t.Fatal("matching bootstrap lost valid advice")
+	}
 	s.SelfKey = "synthetic-other"
 	r.Observe(s)
 	if got := r.Snapshot(); got.Status != "loading" || len(got.Builds.Suggestions) > 0 {

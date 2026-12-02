@@ -110,6 +110,7 @@ func (r *Runtime) Close() error {
 
 // Bootstrap retains the current engine identity and revision in its snapshot.
 func (r *Runtime) Bootstrap() any {
+	snapshot := r.Service.Snapshot()
 	return struct {
 		Snapshot        core.Snapshot     `json:"snapshot"`
 		Settings        settings.Config   `json:"settings"`
@@ -117,5 +118,5 @@ func (r *Runtime) Bootstrap() any {
 		Live            livegame.Snapshot `json:"live"`
 		Guides          guides.State      `json:"guides"`
 		Host            any               `json:"host"`
-	}{r.Service.Snapshot(), r.Settings.Snapshot(), r.SettingsWarning, r.live.Snapshot(), r.Service.GuideStatus(), r.HostStatus()}
+	}{snapshot, r.Settings.Snapshot(), r.SettingsWarning, r.live.SnapshotFor(snapshot), r.Service.GuideStatus(), r.HostStatus()}
 }

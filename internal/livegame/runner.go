@@ -125,6 +125,26 @@ func (r *Runner) publishLocked(s Snapshot) {
 func (r *Runner) Snapshot() Snapshot {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	return r.snapshotLocked()
+}
+
+// Engine publication callbacks can lag its current snapshot. A bootstrap must
+// not pair a new account/game with retained advice from the previous callback.
+func (r *Runner) SnapshotFor(current core.Snapshot) Snapshot {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	active := current.Connected && current.GameID > 0 && (current.Phase == "GameStart" || current.Phase == "InProgress")
+	if !active || r.owner != owner(current) || r.queue != current.QueueID || r.gamePatch != patch(current.GameVersion) || r.champion != selfChampion(current) {
+		status := "idle"
+		if active {
+			status = "loading"
+		}
+		return Snapshot{Seq: r.seq, Status: status, Mode: "other", Timers: []ObjectiveCard{}, RulesStatus: "unverified", Builds: BuildAdvice{Status: status, Suggestions: []BuildItem{}}}
+	}
+	return r.snapshotLocked()
+}
+
+func (r *Runner) snapshotLocked() Snapshot {
 	s := r.latest
 	if s.Status == "" {
 		s.Status = "idle"
