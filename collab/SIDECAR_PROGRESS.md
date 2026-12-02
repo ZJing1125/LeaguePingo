@@ -53,3 +53,14 @@ WS 为 `/ws/events`，与 HTTP 使用相同 Authorization。Topic 包括 engine.
 TypeScript 编译、3 项 Node 测试、1 项真实 Go Sidecar HTTP/WS/退出集成通过。测试脚本自动构建本机 Go 候选并隔离 APPDATA/XDG_CONFIG_HOME，portable 和 Windows verify 已接入此入口。CI 安装锁定依赖时跳过 Electron 原生二进制下载，quality 增加独立 Electron npm audit。本地完整 npm audit 为 0 个漏洞。
 
 Electron 尚缺托盘、常驻 HUD、侧栏贴靠、应用休眠、会话恢复、13 个宿主方法、安装器和更新。此次测试运行 Node 主进程模块，不证明 Chromium 窗口与游戏叠加表现。下一批应先迁移前端 apiClient 并实现托盘和辅助窗生命周期，再准备 G1–G4 候选。
+
+## 本批最终证据
+
+- `c8966fe` 提交共享核心、40 方法传输和只读实时数据基础；`5c98522` 提交 Electron 连接原型并修复错误边界门禁。默认产品入口仍是 Wails。
+- [5c98522 的 CI 46805080265](https://github.com/ZJing1125/LeaguePingo/actions/runs/46805080265) 全部成功，包含 Linux portable、质量检查、两套 npm 审计、Windows 原生全包测试/竞态/浏览器回归、绑定一致性、NSIS 安装卸载、发布及官网部署。
+- Electron 协议测试在 Node 中执行，真实 Go 子进程参与 HTTP/WS 和退出验证。Electron Chromium 原生窗口、游戏叠加、焦点和帧时间仍未测。
+- [测试版 v0.2.0-dev.g5c985227](https://github.com/ZJing1125/LeaguePingo/releases/tag/v0.2.0-dev.g5c985227) 已自动发布，六个附件含 sbom.json。此安装包交付当前 Wails 产品，尚未打包 Electron 原型。
+- 本批匿名 HEAD 核对六个 COS 对象均为 200。随后官网工作流成功核验大小/校验信息并部署；线上 `https://lolpingo.top/downloads.json` 的 preview.tag 已为 v0.2.0-dev.g5c985227，程序和安装器均指向该目录的上海 COS 默认 HTTPS 地址。本轮无需人工上传。
+- 源码中的 cos-sync 注释记录上海服务器五分钟同步及 20 分钟等待窗口；已有部署 README 的五文件/手动上传描述存在漂移。当前可确认的是本轮六文件同步和官网验证成功，服务器内部状态未通过 SSH 核验。
+
+需要游戏电脑的 G1–G4、当前赛季事件与刷新规则、权限矩阵和发布签名继续待验收。P2/P3/P4 的代码缺口仍按上文清单推进，不能将本轮 CI 通过解释为整个 Electron 迁移完成。
