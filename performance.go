@@ -2,9 +2,8 @@ package main
 
 import (
 	"context"
-	"math"
-	"time"
 
+	"leaguepingo/internal/appcore"
 	"leaguepingo/internal/core"
 	"leaguepingo/internal/diagnostics"
 	"leaguepingo/internal/engine"
@@ -37,59 +36,18 @@ func (s *AppService) performanceDiagnostics() performanceDiagnostics {
 
 // RecordUIResponse accepts only fixed, anonymous measurements from local views.
 func (s *AppService) RecordUIResponse(category string, elapsedMS float64) {
-	switch category {
-	case "room-render", "sidebar-render", "player-history-ready", "history-feedback", "history-cache-ready", "history-first-ready", "rating-render", "guide-render":
-	default:
-		return
-	}
-	if math.IsNaN(elapsedMS) || math.IsInf(elapsedMS, 0) || elapsedMS < 0 || elapsedMS > 180000 {
-		return
-	}
-	diagnostics.Default.Record("/ui/"+category, time.Duration(elapsedMS*float64(time.Millisecond)), 200, false)
+	s.business().RecordUIResponse(category, elapsedMS)
 }
 
 func (s *AppService) AcknowledgeResponse(id uint64, uiMS float64) {
-	if math.IsNaN(uiMS) || math.IsInf(uiMS, 0) || uiMS < 0 || uiMS > 180000 {
-		return
-	}
-	diagnostics.Responses.Acknowledge(id, time.Duration(uiMS*float64(time.Millisecond)))
+	s.business().AcknowledgeResponse(id, uiMS)
 }
 
 // Trace IDs are attached after cache writes; they never enter persisted pages.
 func traceHistory(ctx context.Context, read func(context.Context) (core.HistoryPage, error)) (core.HistoryPage, error) {
-	id := diagnostics.Responses.Begin("history")
-	ctx = diagnostics.WithResponse(ctx, id)
-	started := time.Now()
-	page, err := read(ctx)
-	if err != nil || ctx.Err() != nil {
-		diagnostics.Responses.Discard(id)
-		if err == nil {
-			err = ctx.Err()
-		}
-		return core.HistoryPage{}, err
-	}
-	diagnostics.Responses.Stage(id, "source", time.Since(started))
-	page.ResponseID = id
-	diagnostics.Responses.Ready(id)
-	diagnostics.Responses.Published(id)
-	return page, nil
+	return appcore.TraceHistory(ctx, read)
 }
 
 func tracePlayer(ctx context.Context, read func(context.Context) (core.Participant, error)) (core.Participant, error) {
-	id := diagnostics.Responses.Begin("history")
-	ctx = diagnostics.WithResponse(ctx, id)
-	started := time.Now()
-	player, err := read(ctx)
-	if err != nil || ctx.Err() != nil {
-		diagnostics.Responses.Discard(id)
-		if err == nil {
-			err = ctx.Err()
-		}
-		return core.Participant{}, err
-	}
-	diagnostics.Responses.Stage(id, "source", time.Since(started))
-	player.ResponseID = id
-	diagnostics.Responses.Ready(id)
-	diagnostics.Responses.Published(id)
-	return player, nil
+	return appcore.TracePlayer(ctx, read)
 }

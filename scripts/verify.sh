@@ -31,8 +31,8 @@ node --test scripts/artifacts.test.mjs scripts/workflow.test.mjs scripts/environ
 npm --prefix frontend run test:unit
 if [[ "$task_scope" == portable ]]; then
   npm --prefix frontend run build
-  go test ./internal/...
-  go vet ./internal/...
+  go test ./internal/... ./cmd/sidecar
+  go vet ./internal/... ./cmd/sidecar
   git diff --check
   echo 'PASS: portable subset only. NOT RUN: binding generation, Wails task execution, desktop packages, Windows build/process integration, browser interaction, real client/game acceptance.'
   exit 0

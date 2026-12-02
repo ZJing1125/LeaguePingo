@@ -19,6 +19,10 @@ desktopApplication ── 主窗 / 托盘 / companion 辅助窗口
 
 ## 职责与依赖
 
+Electron 迁移入口已增加 `cmd/sidecar`。`internal/appcore` 为原 Wails 适配器和 Sidecar 复用的服务，`internal/rpc` 提供鉴权 HTTP 与单订阅者事件流，`internal/lifecycle` 处理父进程和 stdin 退出。现有 53 个服务方法中，40 个已接入 Sidecar，13 个窗口、快捷键和更新方法由后续 Electron 适配负责。默认桌面交付仍使用 Wails。
+
+Sidecar 中的 `internal/livegame` 在已连接且有比赛 ID 的加载/对局阶段读取固定回环 2999 接口，按连接和比赛代次拒绝迟到结果。输出不含玩家身份。当前规则表尚未取得当前赛季实机证据，默认返回 `rulesStatus=unverified` 和空计时列表；动态出装和原生窗口适配仍在规划中。
+
 | 模块 | 当前职责 |
 | --- | --- |
 | `internal/core` | 可空业务模型、身份/战绩/时间线解析与纯统计；不依赖 UI |

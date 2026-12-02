@@ -1,12 +1,9 @@
 package main
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
-	"runtime"
 	"time"
 
+	"leaguepingo/internal/appcore"
 	"leaguepingo/internal/apperrors"
 	"leaguepingo/internal/core"
 	"leaguepingo/internal/diagnostics"
@@ -46,25 +43,10 @@ type AppInfo struct {
 	PerformanceScope    string                        `json:"performanceScope"`
 }
 
-func (s *AppService) Info() AppInfo {
-	var mem runtime.MemStats
-	runtime.ReadMemStats(&mem)
-	cfg := s.settings.Snapshot()
-	return AppInfo{AutoAnalysisBrief: cfg.AutoAnalysisBrief, AnalysisAudience: cfg.AnalysisAudience, AnalysisIncludeSelf: cfg.AnalysisIncludeSelf, AutoSkipHonor: cfg.AutoSkipHonor, AutoReturnEnabled: cfg.AutoReturnEnabled, AutoQueueEnabled: cfg.AutoQueueEnabled, AutoQueueDelay: cfg.AutoQueueDelay, AutoAcceptEnabled: cfg.AutoAcceptEnabled, AutoAcceptDelay: cfg.AutoAcceptDelay, Version: Version, Commit: Commit, BuildTime: BuildTime, Shortcut: cfg.Shortcut, HoldEnabled: cfg.HoldEnabled, HoldKey: cfg.HoldKey, SidebarEnabled: cfg.SidebarEnabled, PreviewEnabled: cfg.PreviewEnabled, SidebarWidth: cfg.SidebarWidth, GuidesEnabled: cfg.GuidesEnabled, SettingsWarning: s.settingsWarning,
-		GoHeapBytes: mem.HeapAlloc, Goroutines: runtime.NumGoroutine(), Requests: diagnostics.Default.Snapshot(), PerformanceScope: "仅 Go 堆；不包含 WebView2，不代表总内存、游戏 FPS 或网络延迟"}
-}
+func (s *AppService) Info() AppInfo { return AppInfo(s.business().Info()) }
 func (s *AppService) ConfigureGuides(enabled bool) (serviceValue AppInfo, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	old := s.settings.Snapshot()
-	s.settings.SetGuides(enabled)
-	if err := s.settings.Save(); err != nil {
-		s.settings.SetGuides(old.GuidesEnabled)
-		return AppInfo{}, err
-	}
-	if s.guides != nil {
-		s.guides.SetEnabled(enabled)
-	}
-	return s.Info(), nil
+	value, err := s.business().ConfigureGuides(enabled)
+	return AppInfo(value), err
 }
 func (s *AppService) ConfigureCompanion(sidebar, preview bool, width int) (serviceValue AppInfo, serviceErr error) {
 	defer apperrors.Present(&serviceErr)
@@ -125,91 +107,38 @@ func (s *AppService) ExportDiagnostics() (serviceValue string, serviceErr error)
 		runtime := s.overlay.diagnostics()
 		report.Companion = &runtime
 	}
-	b, err := json.MarshalIndent(report, "", "  ")
-	if err != nil {
-		return "", apperrors.New(apperrors.DiagnosticWriteFailed)
-	}
-	dir := filepath.Join(s.configDir, "diagnostics")
-	if os.MkdirAll(dir, 0700) != nil {
-		return "", apperrors.New(apperrors.DiagnosticWriteFailed)
-	}
-	f, err := os.CreateTemp(dir, "leaguepingo-*.json")
-	if err != nil {
-		return "", apperrors.New(apperrors.DiagnosticWriteFailed)
-	}
-	name := f.Name()
-	_, err = f.Write(b)
-	closeErr := f.Close()
-	if err != nil || closeErr != nil {
-		_ = os.Remove(name)
-		return "", apperrors.New(apperrors.DiagnosticWriteFailed)
-	}
-	return name, nil
+	return appcore.WriteDiagnostics(s.configDir, report)
 }
 
 func (s *AppService) ConfigureAutoAccept(enabled bool, delay int) (serviceValue AppInfo, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	if !settings.ValidAutoAcceptDelay(delay) {
-		return AppInfo{}, apperrors.New(apperrors.InvalidAcceptDelay)
-	}
-	old := s.settings.Snapshot()
-	s.settings.SetAutoAccept(enabled, delay)
-	if err := s.settings.Save(); err != nil {
-		s.settings.SetAutoAccept(old.AutoAcceptEnabled, old.AutoAcceptDelay)
-		return AppInfo{}, err
-	}
-	// The controller can only reject a delay, already validated above.
-	_ = s.engine.ConfigureAutoAccept(enabled, delay)
-	return s.Info(), nil
+	value, err := s.business().ConfigureAutoAccept(enabled, delay)
+	return AppInfo(value), err
 }
-func (s *AppService) AutoAcceptStatus() readycheck.State { return s.engine.AutoAcceptStatus() }
+func (s *AppService) AutoAcceptStatus() readycheck.State { return s.business().AutoAcceptStatus() }
 func (s *AppService) SkipAutoAccept() (serviceValue readycheck.State, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return s.engine.SkipAutoAccept()
+	return s.business().SkipAutoAccept()
 }
 
 func (s *AppService) ConfigurePostGame(ret, queue bool, delay int, skipHonor bool) (serviceValue AppInfo, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	if !settings.ValidAutoQueueDelay(delay) {
-		return AppInfo{}, apperrors.New(apperrors.InvalidQueueDelay)
-	}
-	old := s.settings.Snapshot()
-	s.settings.SetPostGame(ret, queue, delay)
-	s.settings.SetSkipHonor(skipHonor)
-	if err := s.settings.Save(); err != nil {
-		s.settings.SetPostGame(old.AutoReturnEnabled, old.AutoQueueEnabled, old.AutoQueueDelay)
-		s.settings.SetSkipHonor(old.AutoSkipHonor)
-		return AppInfo{}, err
-	}
-	// The controller can only reject a delay, already validated above.
-	_ = s.engine.ConfigurePostGame(ret, queue, delay, skipHonor)
-	return s.Info(), nil
+	value, err := s.business().ConfigurePostGame(ret, queue, delay, skipHonor)
+	return AppInfo(value), err
 }
-func (s *AppService) PostGameStatus() postgame.State { return s.engine.PostGameStatus() }
+func (s *AppService) PostGameStatus() postgame.State { return s.business().PostGameStatus() }
 func (s *AppService) CancelPostGame() (serviceValue postgame.State, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return s.engine.CancelPostGame()
+	return s.business().CancelPostGame()
 }
 
 func (s *AppService) ConfigureAnalysisBrief(enabled bool, audience string, includeSelf bool) (serviceValue AppInfo, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	if audience != "team" && audience != "self" {
-		return AppInfo{}, apperrors.New(apperrors.InvalidResponse)
-	}
-	old := s.settings.Snapshot()
-	s.settings.SetAnalysisBrief(enabled, audience, includeSelf)
-	if err := s.settings.Save(); err != nil {
-		s.settings.SetAnalysisBrief(old.AutoAnalysisBrief, old.AnalysisAudience, old.AnalysisIncludeSelf)
-		return AppInfo{}, err
-	}
-	_ = s.engine.ConfigureAnalysisBrief(enabled, audience, includeSelf)
-	return s.Info(), nil
+	value, err := s.business().ConfigureAnalysisBrief(enabled, audience, includeSelf)
+	return AppInfo(value), err
 }
-func (s *AppService) PreviewAnalysisBrief() string { return s.engine.PreviewAnalysisBrief() }
+func (s *AppService) PreviewAnalysisBrief() string { return s.business().PreviewAnalysisBrief() }
 
 func (s *AppService) PreviewAnalysisBriefWithOptions(includeSelf bool) string {
-	return s.engine.PreviewAnalysisBriefWithOptions(includeSelf)
+	return s.business().PreviewAnalysisBriefWithOptions(includeSelf)
 }
 
 // Mute only the current selection, without changing the persisted opt-in.
-func (s *AppService) MuteAnalysisBrief() core.AnalysisBriefState { return s.engine.MuteAnalysisBrief() }
+func (s *AppService) MuteAnalysisBrief() core.AnalysisBriefState {
+	return s.business().MuteAnalysisBrief()
+}

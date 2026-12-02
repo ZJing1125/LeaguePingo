@@ -1,0 +1,26 @@
+package livegame
+
+import "math"
+
+type Snapshot struct {
+	Seq         uint64          `json:"seq"`
+	Status      string          `json:"status"`
+	Mode        string          `json:"modeKind"`
+	GameTime    int             `json:"gameTimeSec"`
+	Gold        *int            `json:"playerGold,omitempty"`
+	Timers      []ObjectiveCard `json:"timers"`
+	RulesStatus string          `json:"rulesStatus"`
+}
+
+func normalize(raw Raw, queue int, rules []ObjectiveRule) Snapshot {
+	s := Snapshot{Status: "active", Mode: mode(raw.Game.MapNumber, raw.Game.Mode, queue), GameTime: int(*raw.Game.Time), Timers: []ObjectiveCard{}, RulesStatus: "unverified"}
+	if raw.Active.Gold != nil && !math.IsNaN(*raw.Active.Gold) && *raw.Active.Gold >= 0 && *raw.Active.Gold < 1e7 {
+		gold := int(*raw.Active.Gold)
+		s.Gold = &gold
+	}
+	if s.Mode == "rift" && len(rules) > 0 {
+		s.Timers = timers(s.GameTime, raw.Events.Events, rules)
+		s.RulesStatus = "configured"
+	}
+	return s
+}

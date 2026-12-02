@@ -1,0 +1,109 @@
+package appcore
+
+import (
+	"context"
+	"log"
+	"path/filepath"
+	"sync"
+
+	"leaguepingo/internal/core"
+	"leaguepingo/internal/diagnostics"
+	"leaguepingo/internal/engine"
+	"leaguepingo/internal/guides"
+	"leaguepingo/internal/livegame"
+	"leaguepingo/internal/settings"
+	"leaguepingo/internal/source"
+)
+
+// Runtime owns the headless services. Run must finish before Close saves settings.
+type Runtime struct {
+	Service         *Service
+	Settings        *settings.Store
+	SettingsWarning bool
+	emit            func(string, any)
+	workers         sync.WaitGroup
+	live            *livegame.Runner
+	liveClient      *livegame.Client
+	configDir       string
+}
+
+func Open(ctx context.Context, dir string, discover engine.Discoverer, emit func(string, any)) *Runtime {
+	store, settingsErr := settings.Open(filepath.Join(dir, "settings.json"))
+	if emit == nil {
+		emit = func(string, any) {}
+	}
+	r := &Runtime{Settings: store, SettingsWarning: settingsErr != nil, emit: emit, configDir: dir}
+	r.liveClient = livegame.NewClient()
+	r.live = livegame.NewRunner(ctx, r.liveClient, emit)
+	g := guides.New(ctx, filepath.Join(dir, "guide-cache"), nil)
+	cfg := store.Snapshot()
+	g.SetEnabled(cfg.GuidesEnabled)
+	if discover == nil {
+		discover = source.DiscoverTencent
+	}
+	e, err := engine.NewWithHistoryCache(discover, func(s core.Snapshot) {
+		g.Observe(s)
+		r.live.Observe(s)
+		emit("engine.snapshot", s)
+	}, filepath.Join(dir, "history-cache.json"))
+	if err != nil {
+		log.Print("本地战绩缓存不可用或已重建")
+	}
+	_ = e.ConfigurePostGame(cfg.AutoReturnEnabled, cfg.AutoQueueEnabled, cfg.AutoQueueDelay, cfg.AutoSkipHonor)
+	_ = e.ConfigureAutoAccept(cfg.AutoAcceptEnabled, cfg.AutoAcceptDelay)
+	_ = e.ConfigureAnalysisBrief(cfg.AutoAnalysisBrief, cfg.AnalysisAudience, cfg.AnalysisIncludeSelf)
+	warning := ""
+	if settingsErr != nil {
+		warning = "本地设置读取失败，已使用默认设置"
+	}
+	r.Service = NewService(e, g).WithEnvironment(store, warning, "0.2.0-dev", "sidecar", "unrecorded")
+	return r
+}
+
+func (r *Runtime) Run(ctx context.Context) {
+	r.workers.Add(1)
+	go func() { defer r.workers.Done(); r.forward(ctx) }()
+	r.Service.engine.Run(ctx)
+	r.workers.Wait()
+}
+
+func (r *Runtime) forward(ctx context.Context) {
+	e := r.Service.engine
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case state := <-r.Service.guides.Changes():
+			if state.Base != nil {
+				diagnostics.Responses.Published(state.Base.ResponseID)
+			}
+			if state.Matchup != nil {
+				diagnostics.Responses.Published(state.Matchup.ResponseID)
+			}
+			r.emit("guide.state", state)
+		case state := <-e.PostGameChanges():
+			r.emit("automation.postgame", state)
+		case state := <-e.AutoAcceptChanges():
+			r.emit("automation.accept", state)
+		case player := <-e.PlayerUpdates():
+			r.emit("player.updated", player)
+		}
+	}
+}
+
+func (r *Runtime) Close() error {
+	r.live.Close()
+	r.liveClient.Close()
+	return r.Settings.Save()
+}
+
+// Bootstrap retains the current engine identity and revision in its snapshot.
+func (r *Runtime) Bootstrap() any {
+	return struct {
+		Snapshot        core.Snapshot     `json:"snapshot"`
+		Settings        settings.Config   `json:"settings"`
+		SettingsWarning bool              `json:"settingsWarning"`
+		Live            livegame.Snapshot `json:"live"`
+		Guides          guides.State      `json:"guides"`
+	}{r.Service.Snapshot(), r.Settings.Snapshot(), r.SettingsWarning, r.live.Snapshot(), r.Service.GuideStatus()}
+}

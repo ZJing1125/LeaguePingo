@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 
+	"leaguepingo/internal/appcore"
 	"leaguepingo/internal/apperrors"
 	"leaguepingo/internal/core"
 	"leaguepingo/internal/diagnostics"
@@ -27,28 +28,22 @@ type AppService struct {
 	configureHold     func(bool, string) error
 }
 
-func (s *AppService) Snapshot() core.Snapshot { return s.engine.Snapshot() }
+func (s *AppService) Snapshot() core.Snapshot { return s.business().Snapshot() }
 
 func (s *AppService) RefreshReview(ctx context.Context, gameID int64) (serviceValue core.Snapshot, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return s.engine.RefreshReview(ctx, gameID)
+	return s.business().RefreshReview(ctx, gameID)
 }
 
 func (s *AppService) SetScoutQueue(queue int) (serviceValue core.Snapshot, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return s.engine.SetScoutQueue(queue)
+	return s.business().SetScoutQueue(queue)
 }
 
 func (s *AppService) CurrentPlayer(ctx context.Context, connectionID uint64) (serviceValue core.Participant, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return tracePlayer(ctx, func(request context.Context) (core.Participant, error) {
-		return s.engine.CurrentPlayer(request, connectionID)
-	})
+	return s.business().CurrentPlayer(ctx, connectionID)
 }
 
 func (s *AppService) Lookup(ctx context.Context, riotID string) (serviceValue core.Participant, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return tracePlayer(ctx, func(request context.Context) (core.Participant, error) { return s.engine.Lookup(request, riotID) })
+	return s.business().Lookup(ctx, riotID)
 }
 
 func (s *AppService) ToggleOverlay() bool {
@@ -73,113 +68,72 @@ func (s *AppService) SetOverlayPinned(pinned bool) (serviceValue OverlayState, s
 	return state, nil
 }
 func (s *AppService) LookupPlayer(ctx context.Context, key string) (serviceValue core.Participant, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return tracePlayer(ctx, func(request context.Context) (core.Participant, error) { return s.engine.LookupPlayer(request, key) })
+	return s.business().LookupPlayer(ctx, key)
 }
 func (s *AppService) RefreshRoster(ctx context.Context) (serviceValue core.Snapshot, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return s.engine.RefreshRoster(ctx)
+	return s.business().RefreshRoster(ctx)
 }
 func (s *AppService) RefreshLookup(ctx context.Context, riotID string) (serviceValue core.Participant, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return tracePlayer(ctx, func(request context.Context) (core.Participant, error) {
-		return s.engine.RefreshLookup(request, riotID)
-	})
+	return s.business().RefreshLookup(ctx, riotID)
 }
 func (s *AppService) RefreshPlayer(ctx context.Context, key string) (serviceValue core.Participant, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return tracePlayer(ctx, func(request context.Context) (core.Participant, error) { return s.engine.RefreshPlayer(request, key) })
+	return s.business().RefreshPlayer(ctx, key)
 }
 func (s *AppService) RefreshHistory(ctx context.Context, key string, connectionID uint64) (serviceValue core.Participant, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return tracePlayer(ctx, func(request context.Context) (core.Participant, error) {
-		return s.engine.RefreshHistory(request, key, connectionID)
-	})
+	return s.business().RefreshHistory(ctx, key, connectionID)
 }
 
 func (s *AppService) RetryHistory(ctx context.Context, key string, connectionID uint64) (serviceValue core.Participant, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return tracePlayer(ctx, func(request context.Context) (core.Participant, error) {
-		return s.engine.RetryHistory(request, key, connectionID)
-	})
+	return s.business().RetryHistory(ctx, key, connectionID)
 }
 
 func (s *AppService) RefreshData(ctx context.Context, key string, connectionID uint64) (serviceValue core.Participant, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return tracePlayer(ctx, func(request context.Context) (core.Participant, error) {
-		return s.engine.RefreshData(request, key, connectionID)
-	})
+	return s.business().RefreshData(ctx, key, connectionID)
 }
-func (s *AppService) PrioritizePlayer(key string) { s.engine.PrioritizePlayer(key) }
+func (s *AppService) PrioritizePlayer(key string) { s.business().PrioritizePlayer(key) }
 
 func (s *AppService) HistoryPage(ctx context.Context, key string, connectionID uint64, offset int) (serviceValue core.HistoryPage, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return traceHistory(ctx, func(request context.Context) (core.HistoryPage, error) {
-		return s.engine.HistoryPage(request, key, connectionID, offset)
-	})
+	return s.business().HistoryPage(ctx, key, connectionID, offset)
 }
 
 func (s *AppService) MatchDetail(ctx context.Context, key string, connectionID uint64, gameID int64) (serviceValue core.MatchDetail, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return s.engine.MatchDetail(ctx, key, connectionID, gameID)
+	return s.business().MatchDetail(ctx, key, connectionID, gameID)
 }
 
 func (s *AppService) MatchTimeline(ctx context.Context, key string, connectionID uint64, gameID int64) (serviceValue core.MatchTimeline, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return s.engine.MatchTimeline(ctx, key, connectionID, gameID)
+	return s.business().MatchTimeline(ctx, key, connectionID, gameID)
 }
 
 func (s *AppService) LoadProfile(ctx context.Context, key string, connectionID uint64) (serviceValue core.Participant, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return s.engine.LoadProfile(ctx, key, connectionID)
+	return s.business().LoadProfile(ctx, key, connectionID)
 }
 
 func (s *AppService) EnsureProfile(ctx context.Context, key string, connectionID uint64) (serviceValue core.Participant, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return s.engine.EnsureProfile(ctx, key, connectionID)
+	return s.business().EnsureProfile(ctx, key, connectionID)
 }
 
 func (s *AppService) LoadRanks(ctx context.Context, key string, connectionID uint64) (serviceValue core.Participant, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return s.engine.LoadRanks(ctx, key, connectionID)
+	return s.business().LoadRanks(ctx, key, connectionID)
 }
 
-func (s *AppService) GuideStatus() guides.State {
-	if s.guides == nil {
-		return guides.State{Status: "idle"}
-	}
-	return s.guides.Snapshot()
-}
+func (s *AppService) GuideStatus() guides.State { return s.business().GuideStatus() }
 
 func (s *AppService) GuideCandidates(scope string, champion int, ids []int) (serviceValue guides.State, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	if s.guides == nil {
-		return guides.State{Status: "idle"}, nil
-	}
-	return s.guides.Candidates(scope, champion, ids)
+	return s.business().GuideCandidates(scope, champion, ids)
 }
 func (s *AppService) SelectGuide(position string, opponent int, retry bool) (serviceValue guides.State, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	if s.guides == nil {
-		return guides.State{Status: "idle"}, nil
-	}
-	return s.guides.Select(position, opponent, retry)
+	return s.business().SelectGuide(position, opponent, retry)
 }
 
 func (s *AppService) WaitForQueryIdle(ctx context.Context) (serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return s.engine.WaitForQueryIdle(ctx)
+	return s.business().WaitForQueryIdle(ctx)
 }
 
 func (s *AppService) HistoryPageForQueue(ctx context.Context, key string, connection uint64, request core.HistoryPageRequest) (serviceValue core.HistoryPage, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return traceHistory(ctx, func(ctx context.Context) (core.HistoryPage, error) {
-		return s.engine.HistoryPageForQueue(ctx, key, connection, request)
-	})
+	return s.business().HistoryPageForQueue(ctx, key, connection, request)
 }
 func (s *AppService) VerifyHistoryQueue(ctx context.Context) (serviceValue core.HistoryQueueVerification, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
-	return s.engine.VerifyHistoryQueue(ctx)
+	return s.business().VerifyHistoryQueue(ctx)
 }
 
 func (s *AppService) UpdateStatus() updatecheck.State {
@@ -209,4 +163,8 @@ func (s *AppService) CancelUpdate() updatecheck.State {
 		return updatecheck.State{Status: "idle", CurrentVersion: Version, CurrentCommit: Commit}
 	}
 	return s.updates.Cancel()
+}
+
+func (s *AppService) business() *appcore.Service {
+	return appcore.NewService(s.engine, s.guides).WithEnvironment(s.settings, s.settingsWarning, Version, Commit, BuildTime)
 }
