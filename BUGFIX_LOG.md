@@ -17,6 +17,8 @@
 
 本机定向 Go 单测、竞态、函数长度门禁及完整 portable 子集通过。AMD EPYC Linux 合成 BenchmarkBuildAdvice 约 2973 ns/op、1480 B/op、18 allocs/op，仅代表这一计算路径；不是游戏 FPS/整机资源证据。本提交 CI 另核对，不沿用前批自动化成功。
 
+首轮 c599530 的 CI 46842401323 全部通过。特殊配方修正 db9d58e 的 CI 46856329007 通过 Linux、quality 与 Windows 完整构建，但原生 Electron 烟测在 `.desktop-app` 超时，未发布新包。旧烟测使用 firstWindow 假定最先观察到的 target 是主窗，而两入口并发加载，没有记录失败窗口 URL，无法据此确认生产页面崩溃或当时选错窗口。改为按本地 index.html/hud.html 选择，新增 HUD 先出现/迟到页面/缺入口的回归，保留 15 秒 DOM 断言和全部安全/托盘断言；仅在离线失败时记录入口 URL 与页面错误。本修正须以新 CI 结果为准。
+
 ## BUG-0167 / Electron 接入的首屏循环依赖、辅助页样式和窗口生命周期
 
 2026-12-02。在 dev 的 db52af9 上推进 Electron + Vue + Go 候选，保留当前 Wails 交付。
