@@ -32,6 +32,7 @@ export class DesktopController {
   private registered = '';
   private previewTimer?: ReturnType<typeof setTimeout>;
   private gameEntered = 0;
+  private entrySuppressed = false;
   private previewed = new Set<string>();
   private ready = false;
   private disposed = false;
@@ -82,10 +83,19 @@ export class DesktopController {
         snapshot.generation === this.snapshot.generation && Date.parse(snapshot.updatedAt ?? '') < Date.parse(this.snapshot.updatedAt ?? '')) return;
     const wasInGame = inGame.has(this.snapshot.phase);
     const previousGame = this.snapshot.gameId;
+    const previousPhase = this.snapshot.phase;
     this.snapshot = snapshot;
     const currentGame = snapshot.connected && inGame.has(snapshot.phase);
+    if (!snapshot.connected || !currentGame && snapshot.phase !== 'Reconnect') {
+      this.gameEntered = 0;this.entrySuppressed = false;
+    } else {
+      if (!this.gameEntered) this.gameEntered = Date.now();
+      if (snapshot.phase === 'Reconnect') this.entrySuppressed = true;
+      if (currentGame && previousGame > 0 && snapshot.gameId > 0 && previousGame !== snapshot.gameId && (inGame.has(previousPhase) || previousPhase === 'Reconnect')) {
+        this.gameEntered = Date.now();this.entrySuppressed = false;
+      }
+    }
     if (currentGame && (!wasInGame || previousGame && previousGame !== snapshot.gameId)) {
-      this.gameEntered = Date.now();
       this.ports.emit('leaguepingo:sleep', true);
       this.ports.main.hide();
       this.hide(false);
@@ -124,7 +134,7 @@ export class DesktopController {
       if (changed && oldMode === this.state.mode) this.publish();
     } else if (['sidebar','rail'].includes(this.state.mode) && !this.ports.hud.isFocused()) this.hide(false);
     const key = `${this.snapshot.region}:${this.snapshot.gameId}`;
-    if (this.snapshot.connected && inGame.has(this.snapshot.phase) && this.snapshot.gameId > 0 && this.frame?.gameActive && this.state.previewEnabled && !this.previewed.has(key) && Date.now()-this.gameEntered <= 45000 && this.snapshot.participants?.length && this.state.mode === 'hidden') {
+    if (this.snapshot.connected && inGame.has(this.snapshot.phase) && this.snapshot.gameId > 0 && this.frame?.gameActive && this.state.previewEnabled && !this.entrySuppressed && !this.previewed.has(key) && Date.now() >= this.gameEntered && Date.now()-this.gameEntered <= 45000 && this.snapshot.participants?.length && this.state.mode === 'hidden') {
       this.consumePreview(); this.show('preview');
       this.previewTimer = setTimeout(() => { if (this.state.mode === 'preview') this.hide(false); }, 6000);
     }
@@ -168,7 +178,8 @@ export class DesktopController {
   private consumePreview() {
     if (this.previewTimer) clearTimeout(this.previewTimer);
     this.previewTimer = undefined;
-    if (this.snapshot.gameId > 0) this.previewed.add(`${this.snapshot.region}:${this.snapshot.gameId}`);
+    if (this.gameEntered) this.entrySuppressed = true;
+    if (this.gameEntered && this.snapshot.gameId > 0) this.previewed.add(`${this.snapshot.region}:${this.snapshot.gameId}`);
     if (this.previewed.size > 64) this.previewed.delete(this.previewed.values().next().value!);
   }
 

@@ -39,7 +39,7 @@ async function run() {
     console.log('PASS: native Electron sandbox, Vue main/HUD, Go bridge, whitelist and close-to-tray (offline).');
   } finally {
     if(desktop) await desktop.close();
-    rmSync(directory,{recursive:true,force:true});
+    rmSync(directory,{recursive:true,force:true,maxRetries:5,retryDelay:100});
   }
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

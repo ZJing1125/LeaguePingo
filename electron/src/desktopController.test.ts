@@ -6,7 +6,7 @@ import { RpcFailure } from './sidecar';
 
 const cfg={shortcut:'Ctrl+Shift+P',pinned:true,holdEnabled:true,holdKey:'Backquote',sidebarEnabled:true,previewEnabled:false,sidebarWidth:320};
 const snapshot={connected:true,phase:'ChampSelect',region:'test',gameId:7,generation:1,updatedAt:'2026-12-02T00:00:00Z',participants:[{}]};
-function fixture() {
+function fixture(settings=cfg) {
   const operations: string[]=[];
   let focused=false;
   let bounds={x:0,y:0,width:320,height:640};
@@ -29,7 +29,7 @@ function fixture() {
     panel:()=>({x:100,y:100,width:1100,height:640}),focusGame:async()=>{operations.push('focusGame');},
   };
   const controller=new DesktopController(ports);
-  controller.initialise({settings:cfg,snapshot,host:{holdAvailable:true}});
+  controller.initialise({settings,snapshot,host:{holdAvailable:true}});
   return {controller,ports,operations,shortcuts,emitted,loseFocus:()=>{focused=false;}};
 }
 
@@ -103,7 +103,7 @@ test('transport loss hides HUD and blocks reopening until a fresh bootstrap',asy
 
 test('preview expires once per region/game and is canceled on Alt+Tab',async t=>{
   t.mock.timers.enable({apis:['Date','setTimeout'],now:Date.parse('2026-12-02T00:00:00Z')});
-  const f=fixture();f.controller.initialise({settings:{...cfg,previewEnabled:true},snapshot,host:{holdAvailable:true}});
+  const f=fixture({...cfg,previewEnabled:true});
   await f.controller.call('AuxiliaryReady',[]);
   f.controller.observe({...snapshot,phase:'InProgress',generation:2});
   const frame={supported:true,clientActive:false,gameActive:true,client:{x:0,y:0,width:0,height:0}};
@@ -113,4 +113,25 @@ test('preview expires once per region/game and is canceled on Alt+Tab',async t=>
   f.controller.observe({...snapshot,gameId:8,phase:'InProgress',generation:3});assert.equal(f.controller.getStatus().mode,'preview');
   f.controller.frameChanged({...frame,gameActive:false});assert.equal(f.controller.getStatus().visible,false);
   f.controller.frameChanged(frame);assert.equal(f.controller.getStatus().visible,false);f.controller.close();
+});
+
+test('pregame sidebar actions do not consume the upcoming game preview',async()=>{
+  const f=fixture({...cfg,previewEnabled:true});await f.controller.call('AuxiliaryReady',[]);
+  f.controller.frameChanged({supported:true,clientActive:true,gameActive:false,client:{x:0,y:0,width:1200,height:800}});
+  await f.controller.call('HideOverlay',[]);
+  f.controller.observe({...snapshot,phase:'InProgress',generation:2});
+  f.controller.frameChanged({supported:true,clientActive:false,gameActive:true,client:{x:0,y:0,width:0,height:0}});
+  assert.equal(f.controller.getStatus().mode,'preview');f.controller.close();
+});
+
+test('late game ID and Reconnect cannot renew a dismissed entry preview',async()=>{
+  for (const dismiss of ['manual','reconnect']) {
+    const f=fixture({...cfg,previewEnabled:true});await f.controller.call('AuxiliaryReady',[]);
+    f.controller.observe({...snapshot,gameId:0,phase:'GameStart',generation:2});
+    if (dismiss==='manual') {await f.controller.call('ToggleOverlay',[]);await f.controller.call('HideOverlay',[]);}
+    else f.controller.observe({...snapshot,gameId:0,phase:'Reconnect',generation:3});
+    f.controller.observe({...snapshot,phase:'InProgress',generation:4});
+    f.controller.frameChanged({supported:true,clientActive:false,gameActive:true,client:{x:0,y:0,width:0,height:0}});
+    assert.equal(f.controller.getStatus().visible,false,dismiss);f.controller.close();
+  }
 });

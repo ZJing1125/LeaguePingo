@@ -23,9 +23,13 @@
 
 ## 自动化与实际边界
 
-本机 Linux：74 项前端单测（含隐藏页取消）、17 项 Electron Node/真实 Go 协议测试、portable、Go 新模块竞态、Windows amd64 交叉编译、已有完整浏览器回归和 Electron 双入口合成桥接均已验证。提交前新增的少量工程门禁仍按实际命令复核。
+本机 Linux：74 项前端单测（含隐藏页取消）、20 项 Electron Node/真实 Go 协议测试、portable、Go 新模块竞态、Windows amd64 交叉编译、已有完整浏览器回归和 Electron 双入口合成桥接均已验证。原 6829d4e 的 Electron 测试为 17 项，追加预览边界及外链用例后为 20 项。
 
-原生 Electron 45.5.0 已下载，本机缺 X11/桌面显示服务；尝试 headless Ozone 仍在 GTK 创建阶段失败，没有原生窗口通过结论。Windows CI 新增锁定运行时安装及 test:native：真实 Electron 两页、真实隔离 Go、sandbox/白名单/关闭到托盘，不发现游戏、不装输入钩子。当前批次 CI 结果待推送后补回。
+原生 Electron 45.5.0 已下载，本机缺 X11/桌面显示服务；尝试 headless Ozone 在 GTK 创建阶段失败。随后 6829d4e 的 [CI 46816469557](https://github.com/ZJing1125/LeaguePingo/actions/runs/46816469557) 已通过 Linux、quality 和 Windows 完整任务，包含新 test:native：真实 Electron 两页、真实隔离 Go、sandbox/白名单/关闭到托盘，不发现游戏、不装输入钩子。这是 hosted Windows 原生离线结果，不能填 G1–G4；追加修正还须以其自身 CI 为准。
+
+本机最初缓存为 Vite 8.3.4/Vue 3.5.44 等较旧补丁，后执行 npm ci 对齐锁文件 Vite 8.4.0/Vitest 5.1.2/Vue 3.5.46/vue-tsc 3.3.14，并重跑 portable、双入口及完整浏览器回归通过；前端依赖和锁文件没有为此升级。
+
+追加复核修正：赛前关闭侧栏不消耗将来游戏预览；游戏 ID 延迟到达或 Reconnect 不续开已关闭的预览。来源链接只允许无凭据/无额外端口的 OP.GG HTTPS 攻略路径，在窗口聚焦且有频率限制时交系统浏览器打开，应用自身仍拒绝导航/新窗口。
 
 发现并修复两项打包问题：Wails 运行时和生成调用分别懒加载会形成循环 chunk，初始化时 objectNames 未就绪；条件式动态导入被 Rolldown 合并后只预载主界面 CSS，快览缺样式。分别以单旧宿主入口和独立冻结 loader 修复，原浏览器断言保留。异步操作测试改为等待实际响应/忙状态结束，不用延时掩盖。
 

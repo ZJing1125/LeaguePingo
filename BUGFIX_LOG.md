@@ -13,7 +13,7 @@
 - 浏览器发现分别懒加载 Wails 运行时和生成调用会形成循环 chunk，出现 objectNames.Call 未初始化；合并 legacyDesktop 入口后通过。另发现条件动态导入被合并后只预载 App CSS，辅助页有 DOM 无样式；改独立冻结 loader，保留 computedStyle 断言。
 - 异步测试等待具体 HTTP 响应或 aria-busy 结束，再断言发送次数，保留原功能与布局约束。默认旧入口和生成绑定未移除/手改。
 
-Linux 已通过 portable、74 前端单测、17 Electron Node/真实 Go 协议测试、完整合成浏览器回归、双入口桥接及新增 Go 竞态；Windows amd64 目标已交叉编译。本机缺显示服务，原生 Electron 启动在 GTK 阶段失败；Windows CI 新增真实 Electron + 隔离离线 Go 烟测，当前提交结果待推送后回写。安装/差异更新、权限/UAC、Snap、资源计量、P1 动态推算及 G1–G4 仍有代码/实机缺口，详见 collab/ELECTRON_PROGRESS.md，不把候选称为已交付迁移。
+Linux 已通过 portable、74 前端单测、完整合成浏览器回归、双入口桥接及新增 Go 竞态；Windows amd64 目标已交叉编译。6829d4e 的 CI 46816469557 已通过 Linux、quality、Windows 全量及真实 Electron + 隔离 Go 原生离线烟测；当时 Node 用例为17项。追加预览抑制和 OP.GG 外链白名单后为20项，本机通过，追加提交还须核对其自身 CI。本机依赖曾落后于锁文件，已 npm ci 对齐后重跑全套；不以旧缓存替代锁定依赖结果。安装/差异更新、权限/UAC、Snap、资源计量、P1 动态推算及 G1–G4 仍有代码/实机缺口，详见 collab/ELECTRON_PROGRESS.md，不把候选称为已交付迁移。
 
 ## BUG-0166 / 应用内检查与一键更新（方案1原地替换重启）
 

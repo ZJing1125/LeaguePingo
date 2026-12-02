@@ -36,6 +36,8 @@ LP_CORE_PATH 仅用于开发，必须是绝对路径。未来打包版从 extraR
 
 Token 只存在主进程和 Go 环境，preload 不返回端口或 Token。业务调用映射到固定 RPC 路径；主进程校验来源 webContents 和顶层 frame，窗口禁止导航与新窗口。HTTP 使用 node:http 固定回环地址，规避环境代理；WS 同样使用固定回环地址。两端均有消息大小限制。
 
+OP.GG 攻略来源链接是唯一外链例外：仅 HTTPS 固定主机的攻略路径，无凭据/额外端口，在已聚焦窗口内限频交系统浏览器；不在应用中加载远程页面。
+
 原型退出先通知 shutdown 并关闭 stdin，等待优雅退出，超时才终止自己启动的子进程。Sidecar 崩溃退出宿主，不自动重启或重放不明结果的写动作。WS 断线/序号缺口先隐藏 HUD 再 bootstrap，连续失败最多三次后退出候选；Job Object 后备仍待 P4。
 
 53 个前端签名统一经过 apiClient：44 个 Go HTTP 方法、5 个窗口方法、4 个更新入口。更新暂返回不可用/Unsupported，防止旧 Wails 安装器覆盖双进程候选。读取取消传到 Go context；设置只在队列中可取消，已经开始的写入按事务完成，取消不等于撤销。

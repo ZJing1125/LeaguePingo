@@ -40,9 +40,9 @@
 
 | 阶段 | 模块与交付范围 | 代码实现 | 自动化验证 | Windows 实机验收 | 证据 / 提交 / 备注 |
 | --- | --- | --- | --- | --- | --- |
-| **P0 · Sidecar 抽离** | appcore、44 个 HTTP 方法、HTTP/WS 鉴权、父进程/EOF 退出与私有窗口持久化/焦点接口 | 进行中 | 前批 Windows CI 已通过；本批 Linux/竞态/协议通过，Windows 待推送 | 游戏电脑待验收 | 53 前端签名另有 5 个窗口和 4 个未迁更新入口；见 ELECTRON_PROGRESS |
+| **P0 · Sidecar 抽离** | appcore、44 个 HTTP 方法、HTTP/WS 鉴权、父进程/EOF 退出与私有窗口持久化/焦点接口 | 进行中 | 6829d4e 的 Linux/quality/Windows 完整任务通过；追加修正待新 CI | 游戏电脑待验收 | 53 前端签名另有 5 个窗口和 4 个未迁更新入口；见 ELECTRON_PROGRESS |
 | **P1 · 2999 局内引擎** | 固定回环采集、最小解码、模式隔离、会话代次、live.snapshot、可配置计时算法 | 进行中 | Linux 合成与竞态通过 | G4 待测 | 默认规则未核验；出装推算、开野模板、强化协同与 Win32 诊断仍待实现 |
-| **P2 · Electron 双窗壳** | 双窗、侧栏、托盘、纯穿透/显式交互、休眠合并、位置保存与有界断线恢复候选 | 进行中 | Linux 17 项 Node/Go 测试通过；Windows 新增原生烟测待运行 | G1–G3 未测 | 权限/UAC、Snap、资源计量和可选 Job Object 仍有缺口 |
+| **P2 · Electron 双窗壳** | 双窗、侧栏、托盘、纯穿透/显式交互、休眠合并、位置保存与有界断线恢复候选 | 进行中 | Linux 最新 20 项 Node/Go；6829d4e Windows 原生离线烟测通过，追加待 CI | G1–G3 未测 | 权限/UAC、Snap、资源计量和可选 Job Object 仍有缺口 |
 | **P3 · 前端接入与双入口** | apiClient/desktop、取消/固定错误码、独立 index/hud 输出、接入已有 Vue 页面 | 进行中 | 74 前端单测、原浏览器回归及双入口合成桥接通过 | 待实机 | 旧 Wails 入口集中兼容、DTO 仍保留生成绑定；彻底移除待 P4 |
 | **P4 · 验收与 CI 切换** | 移除 `wails/v3` 与旧 `desktop_*.go`/`overlay*.go`；切 `Taskfile.yml` 与 CI 至 Sidecar + `electron-builder` NSIS/blockmap + COS | 待开始 | 未运行 | 待实机（团战一票否决） | 通过四项硬门槛后方可合并 `main` |
 | **专项 · HUD 视觉布局** | Vue 3 局内计时条、动态出装卡片、海克斯大乱斗等娱乐模式具体排版与样式 | 暂缓定稿 | — | — | 留待后续专项方案，不阻塞 P0–P3 通道落地 |

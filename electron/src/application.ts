@@ -1,4 +1,4 @@
-import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen, Tray } from 'electron';
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen, shell, Tray } from 'electron';
 import path from 'node:path';
 import { mkdirSync } from 'node:fs';
 import { Sidecar } from './sidecar';
@@ -6,6 +6,7 @@ import { Requests } from './requests';
 import { DesktopController } from './desktopController';
 import { dock, panel, fit } from './placement';
 import { RendererMessages } from './rendererMessages';
+import { externalGuideURL } from './externalURL';
 
 const core = new Sidecar();
 // Native smoke runs must never restore saved automation or write user settings.
@@ -29,6 +30,7 @@ let replay: any[] = [];
 let syncVersion = 0;
 let panelBounds: Electron.Rectangle | undefined;
 const geometryTimers = new Map<BrowserWindow,ReturnType<typeof setTimeout>>();
+let lastExternal = 0;
 
 const topics: Record<string, string> = {
   'engine.snapshot':'leaguepingo:snapshot', 'player.updated':'leaguepingo:player-updated',
@@ -138,7 +140,13 @@ function createWindows() {
   });
   for (const window of [mainWindow,hud]) {
     const id = window.webContents.id;
-    window.webContents.setWindowOpenHandler(() => ({action:'deny'}));
+    window.webContents.setWindowOpenHandler(({url}) => {
+      const target=externalGuideURL(url);
+      if (target && window.isFocused() && Date.now()-lastExternal >= 1000) {
+        lastExternal=Date.now();void shell.openExternal(target).catch(() => {});
+      }
+      return {action:'deny'};
+    });
     window.webContents.on('will-navigate',event => event.preventDefault());
     window.webContents.on('will-attach-webview',event => event.preventDefault());
     window.webContents.on('render-process-gone',() => { requests.close(id);if (!quitting) app.quit(); });
