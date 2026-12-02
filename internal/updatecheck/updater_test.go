@@ -58,6 +58,8 @@ func TestUpdaterDiscoversDevPrereleaseAndMergesCOSMirror(t *testing.T) {
 			return response(http.StatusOK, downloadsJSON), nil
 		case githubReleasesAPIURL:
 			return response(http.StatusOK, ghJSON), nil
+		case "https://api.github.com/repos/ZJing1125/LeaguePingo/compare/4aa42d7000000000000000000000000000000000...1111222233334444555566667777888899990000?per_page=1":
+			return response(http.StatusOK, `{"status":"ahead","ahead_by":1,"behind_by":0,"base_commit":{"sha":"4aa42d7000000000000000000000000000000000"},"merge_base_commit":{"sha":"4aa42d7000000000000000000000000000000000"}}`), nil
 		default:
 			return response(http.StatusNotFound, ""), nil
 		}

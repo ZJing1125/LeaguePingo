@@ -36,13 +36,14 @@ type assetSpec struct {
 }
 
 type releaseEntry struct {
-	Version     string               `json:"version"`
-	Tag         string               `json:"tag"`
-	Commit      string               `json:"commit"`
-	PublishedAt string               `json:"publishedAt"`
-	Channel     string               `json:"channel"`
-	URL         string               `json:"url"`
-	Files       map[string]assetSpec `json:"files"`
+	Version       string               `json:"version"`
+	Tag           string               `json:"tag"`
+	Commit        string               `json:"commit"`
+	SourceCommits []string             `json:"sourceCommits,omitempty"`
+	PublishedAt   string               `json:"publishedAt"`
+	Channel       string               `json:"channel"`
+	URL           string               `json:"url"`
+	Files         map[string]assetSpec `json:"files"`
 }
 
 type downloadsDocument struct {
@@ -95,6 +96,10 @@ func validateReleaseEntry(entry *releaseEntry) *releaseEntry {
 	}
 	out := *entry
 	out.Commit = strings.ToLower(strings.TrimSpace(entry.Commit))
+	if !validSourceCommits(out.Commit, entry.SourceCommits) {
+		return nil
+	}
+	out.SourceCommits = append([]string(nil), entry.SourceCommits...)
 	out.Files = make(map[string]assetSpec, 2)
 	for _, name := range []string{"leaguepingo.exe", "leaguepingo-setup.exe"} {
 		spec, ok := entry.Files[name]
@@ -262,11 +267,11 @@ func publishedAfter(a, b string) bool {
 	return ta.After(tb)
 }
 
-func pickBestRelease(docs ...downloadsDocument) *releaseEntry {
+func pickBestRelease(compare func(string, string) string, docs ...downloadsDocument) *releaseEntry {
 	var bestStable, bestPreview *releaseEntry
 	for _, doc := range docs {
-		bestStable = preferNewerEntry(bestStable, doc.Stable)
-		bestPreview = preferNewerEntry(bestPreview, doc.Preview)
+		bestStable = preferNewerEntry(bestStable, doc.Stable, compare)
+		bestPreview = preferNewerEntry(bestPreview, doc.Preview, compare)
 	}
 	if bestStable != nil && (bestPreview == nil || newer(bestStable.Version, bestPreview.Version)) {
 		return bestStable
@@ -277,7 +282,7 @@ func pickBestRelease(docs ...downloadsDocument) *releaseEntry {
 	return bestStable
 }
 
-func preferNewerEntry(a, b *releaseEntry) *releaseEntry {
+func preferNewerEntry(a, b *releaseEntry, compare func(string, string) string) *releaseEntry {
 	if a == nil {
 		return b
 	}
@@ -293,7 +298,7 @@ func preferNewerEntry(a, b *releaseEntry) *releaseEntry {
 	if newer(a.Version, b.Version) {
 		return a
 	}
-	if publishedAfter(b.PublishedAt, a.PublishedAt) {
+	if compare(a.Commit, b.Commit) == "ahead" {
 		return b
 	}
 	return a
@@ -301,6 +306,9 @@ func preferNewerEntry(a, b *releaseEntry) *releaseEntry {
 
 func mergeMirrors(a, b *releaseEntry) *releaseEntry {
 	out := *a
+	if len(out.SourceCommits) == 0 && a.Commit == b.Commit {
+		out.SourceCommits = append([]string(nil), b.SourceCommits...)
+	}
 	out.Files = make(map[string]assetSpec, len(a.Files))
 	for k, spec := range a.Files {
 		out.Files[k] = spec
@@ -322,24 +330,6 @@ func mergeMirrors(a, b *releaseEntry) *releaseEntry {
 		}
 	}
 	return &out
-}
-
-func isReleaseNewer(candidate *releaseEntry, currentVersion, currentCommit string) bool {
-	if candidate == nil {
-		return false
-	}
-	if newer(candidate.Version, currentVersion) {
-		return true
-	}
-	if newer(currentVersion, candidate.Version) {
-		return false
-	}
-	cur := strings.ToLower(strings.TrimSpace(currentCommit))
-	cand := strings.ToLower(strings.TrimSpace(candidate.Commit))
-	if !commitPattern.MatchString(cur) || !commitPattern.MatchString(cand) {
-		return false
-	}
-	return !commitsMatch(cur, cand)
 }
 
 func commitsMatch(a, b string) bool {

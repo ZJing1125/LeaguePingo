@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
-import { gh, inspectBundle, publish, verifyAssets } from './publish-release.mjs';
+import { gh, inspectBundle, publish, verifyAssets, SupersededBuild } from './publish-release.mjs';
 
 const identity = { repository: 'example/project', commit: 'a'.repeat(40), runID: '123', version: '0.2.0-dev' };
 test('CLI HTTP status uses structured responses and logs only method and endpoint', () => {
@@ -54,6 +54,7 @@ test('publication uploads to a draft, verifies all hashes, then publishes only a
   let release = null, tagged = false;
   const execute = args => {
     calls.push(args);
+    if (args.some(arg => arg.endsWith('/git/ref/heads/dev'))) return JSON.stringify({object:{type:'commit',sha:bundle.commit}});
     if (args[0] === 'release') {
       assert.equal(release.draft, true);
       assert.equal(args.filter(arg => arg.endsWith('.exe')).length, 2);
@@ -82,11 +83,28 @@ test('publication uploads to a draft, verifies all hashes, then publishes only a
 });
 test('mismatched tag, partial published assets and changed remote assets cannot be replaced', t => {
   const { bundle } = fixture(t);
-  assert.throws(() => publish(bundle, () => JSON.stringify({ object: { type: 'commit', sha: 'b'.repeat(40) } })), /different commit/);
+  assert.throws(() => publish(bundle, args => JSON.stringify({ object: { type: 'commit', sha: args.some(arg=>arg.endsWith('/heads/dev')) ? bundle.commit : 'b'.repeat(40) } })), /different commit/);
   assert.throws(() => verifyAssets(remote(bundle, assets(bundle).slice(1), false), bundle), /incomplete/);
   const wrong = assets(bundle); wrong[0].digest = 'sha256:' + '0'.repeat(64);
   assert.throws(() => verifyAssets(remote(bundle, wrong), bundle), /refusing to overwrite/);
   verifyAssets(remote(bundle, assets(bundle).slice(1)), bundle, false);
+});
+test('old reruns cannot create tags and a head change during upload cannot publish', t => {
+  const {bundle}=fixture(t),calls=[];
+  assert.throws(()=>publish(bundle,args=>{calls.push(args);return JSON.stringify({object:{type:'commit',sha:'b'.repeat(40)}});}),SupersededBuild);
+  assert.equal(calls.length,1);assert(!calls[0].includes('POST'));
+  assert.throws(()=>publish(bundle,()=>JSON.stringify({object:{type:'tag',sha:bundle.commit}})),/identity unavailable/);
+  let uploaded=false;
+  const writes=[];
+  const execute=args=>{
+    if(args.some(arg=>arg.endsWith('/heads/dev')))return JSON.stringify({object:{type:'commit',sha:uploaded?'b'.repeat(40):bundle.commit}});
+    if(args.some(arg=>arg.includes('/git/ref/tags/')))return JSON.stringify({object:{type:'commit',sha:bundle.commit}});
+    if(args[0]==='release'){uploaded=true;return '';}
+    if(args.includes('POST')||args.includes('PATCH'))writes.push(args);
+    return JSON.stringify(remote(bundle,uploaded?assets(bundle):[]));
+  };
+  assert.throws(()=>publish(bundle,execute),SupersededBuild);
+  assert(!writes.some(args=>args.includes('PATCH')));
 });
 test('failed uploads leave the draft unpublished for a safe rerun', t => {
   const { bundle } = fixture(t), calls = [];

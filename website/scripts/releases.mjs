@@ -9,12 +9,30 @@ export const repository = 'ZJing1125/LeaguePingo';
 const origin = `https://github.com/${repository}`;
 const names = ['BUILD-INFO.json', 'SHA256SUMS.txt', 'README.txt', 'leaguepingo.exe', 'leaguepingo-setup.exe', 'sbom.json'];
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-export function selectChannels(releases) {
+export function selectChannels(releases, history) {
+  if (!Array.isArray(history) || !history.length || history.some(sha => !/^[a-f0-9]{40}$/.test(sha)))
+    throw new Error('Verified source history is required for preview selection');
   const published = releases.filter(r => !r.draft && Number.isFinite(Date.parse(r.published_at)))
     .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
-  return { stable: published.find(r => !r.prerelease) ?? null, preview: published.find(r => r.prerelease) ?? null };
+  const order = new Map(history.map((sha, index) => [sha, index]));
+  const preview = published.filter(r => r.prerelease && order.has(r.target_commitish))
+    .sort((a, b) => order.get(a.target_commitish) - order.get(b.target_commitish))[0] ?? null;
+  return { stable: published.find(r => !r.prerelease) ?? null, preview };
 }
-export function manifest(release, content) {
+
+export function sourceHistory(root) {
+  const git = args => {
+    const result = spawnSync('git', ['-C', root, ...args], {encoding:'utf8', maxBuffer:8 * 1024 * 1024});
+    if (result.status !== 0) throw new Error('Website source history unavailable');
+    return result.stdout.trim();
+  };
+  if (git(['rev-parse', '--is-shallow-repository']) !== 'false')
+    throw new Error('Preview selection requires full source history');
+  const history = git(['rev-list', '--first-parent', 'HEAD']).split('\n');
+  if (history.some(sha => !/^[a-f0-9]{40}$/.test(sha))) throw new Error('Invalid source history');
+  return history;
+}
+export function manifest(release, content, history = []) {
   if (!release || release.draft || !/^[\w.+-]+$/.test(release.tag_name)) throw new Error('Invalid published release');
   const url = `${origin}/releases/tag/${release.tag_name}`;
   if (release.html_url !== url) throw new Error('Unexpected release origin');
@@ -39,7 +57,10 @@ export function manifest(release, content) {
   if (JSON.stringify(sums.sort()) !== JSON.stringify(expected.sort())) throw new Error('Release checksums differ');
   if (info.files?.length !== 2 || ['leaguepingo.exe', 'leaguepingo-setup.exe'].some(name =>
     !info.files.some(f => f.name === name && f.bytes === files[name].size && f.sha256 === files[name].sha256))) throw new Error('Binary identity mismatch');
+  const sourceIndex = history.indexOf(info.commit);
+  const sourceCommits = sourceIndex >= 0 ? history.slice(sourceIndex, sourceIndex + 512) : [];
   return { version: info.version, tag: release.tag_name, commit: info.commit, publishedAt: release.published_at,
+    ...(sourceCommits.length ? { sourceCommits } : {}),
     channel: release.prerelease ? 'preview' : 'stable', url, buildURL: info.runURL, files };
 }
 function gh(args) {
@@ -48,13 +69,15 @@ function gh(args) {
   return result.stdout;
 }
 export function syncRelease(root) {
+  const history = sourceHistory(path.dirname(root));
   const releases = [];
   for (let page = 1; page <= 10; page++) {
     const batch = JSON.parse(gh(['api', `repos/${repository}/releases?per_page=100&page=${page}`]));
     releases.push(...batch);
-    if (batch.length < 100 || (releases.some(r => !r.draft && !r.prerelease) && releases.some(r => !r.draft && r.prerelease))) break;
+    if (batch.length < 100) break;
+    if (page === 10) throw new Error('Release history exceeds selection limit; existing manifest preserved');
   }
-  const selected = selectChannels(releases), channels = {};
+  const selected = selectChannels(releases, history), channels = {};
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'leaguepingo-website-'));
   try {
     for (const [key, release] of Object.entries(selected)) {
@@ -62,7 +85,7 @@ export function syncRelease(root) {
       const folder = path.join(temp, key);
       gh(['release', 'download', release.tag_name, '--repo', repository, '--dir', folder,
         '--pattern', 'BUILD-INFO.json', '--pattern', 'SHA256SUMS.txt', '--pattern', 'README.txt']);
-      channels[key] = manifest(release, Object.fromEntries(['BUILD-INFO.json', 'SHA256SUMS.txt', 'README.txt'].map(name => [name, fs.readFileSync(path.join(folder, name))])));
+      channels[key] = manifest(release, Object.fromEntries(['BUILD-INFO.json', 'SHA256SUMS.txt', 'README.txt'].map(name => [name, fs.readFileSync(path.join(folder, name))])), history);
     }
     if (!channels.stable && !channels.preview) throw new Error('No verified release available');
     const data = JSON.stringify({ schemaVersion: 1, ...channels }, null, 2) + '\n';

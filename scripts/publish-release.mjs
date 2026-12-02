@@ -64,7 +64,17 @@ export function gh(args, optional = false, run = spawnSync) {
   return result.stdout;
 }
 
+export class SupersededBuild extends Error {}
+
+export function assertCurrentDev(bundle, execute = gh) {
+  const ref = JSON.parse(execute(['api', `repos/${bundle.repository}/git/ref/heads/dev`]));
+  if (ref.object?.type !== 'commit' || !/^[a-f0-9]{40}$/.test(ref.object.sha ?? ''))
+    throw new Error('Current dev identity unavailable; publication refused');
+  if (ref.object.sha !== bundle.commit) throw new SupersededBuild('Build is no longer current dev; publication skipped');
+}
+
 export function publish(bundle, execute = gh) {
+  assertCurrentDev(bundle, execute);
   const api = `repos/${bundle.repository}`;
   const json = (args, optional = false) => {
     const value = execute(['api', ...args], optional);
@@ -92,6 +102,8 @@ export function publish(bundle, execute = gh) {
   if (missing.length) execute(['release', 'upload', bundle.tag, ...missing.map(file => file.file), '--repo', bundle.repository]);
   release = json([`${api}/releases/${release.id}`]);
   verifyAssets(release, bundle);
+  // A new commit may arrive during upload, including on an isolated rerun.
+  assertCurrentDev(bundle, execute);
   const published = json(['--method', 'PATCH', `${api}/releases/${release.id}`, '-F', 'draft=false', '-F', 'prerelease=true', '-f', 'make_latest=false']);
   if (published.draft || !published.prerelease) throw new Error('Release publication was not confirmed');
   verifyAssets(published, bundle);
@@ -107,5 +119,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const url = publish(bundle);
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Releases 下载\n\n[${bundle.tag}](${url})\n\n程序和安装器已上传并核对 SHA-256。\n`);
     console.log(`Published ${url}`);
-  } catch (error) { console.error(error.message); process.exitCode = 1; }
+  } catch (error) {
+    if (error instanceof SupersededBuild) {
+      fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### 过期构建\n\n${error.message}。验证结果保留，旧版未发布；已有草稿不会被强行删除。\n`);
+      console.log(error.message);
+    } else { console.error(error.message); process.exitCode = 1; }
+  }
 }

@@ -176,7 +176,13 @@ func (c *Checker) checkMultiSource(ctx context.Context) State {
 	if ghDoc, err := fetchGitHubReleases(ctx, c.client, githubReleasesAPIURL); err == nil {
 		docs = append(docs, ghDoc)
 	}
-	best := pickBestRelease(docs...)
+	order := newCommitOrder(ctx, c.client)
+	defer order.cancel()
+	for _, doc := range docs {
+		order.observe(doc.Stable)
+		order.observe(doc.Preview)
+	}
+	best := pickBestRelease(order.compare, docs...)
 	state := State{
 		Status:         "unavailable",
 		CurrentVersion: c.current,
@@ -195,10 +201,7 @@ func (c *Checker) checkMultiSource(ctx context.Context) State {
 			state.AssetName = name
 			state.AssetSize = spec.Size
 		}
-		state.Status = "current"
-		if isReleaseNewer(best, c.current, c.currentCommit) {
-			state.Status = "available"
-		}
+		state.Status = releaseStatus(best, c.current, c.currentCommit, order.compare)
 	}
 	c.mu.Lock()
 	c.latest = best

@@ -6,7 +6,7 @@ U3 已建立 Windows amd64 的受管 NSIS 安装链、启动前 WebView2 引导�
 
 - 安装器按当前用户安装到 `%LOCALAPPDATA%\Programs\LeaguePingo`，不要求管理员权限，创建开始菜单和桌面快捷方式，并登记卸载信息。卸载只删除程序与快捷方式，保留 `%APPDATA%\LeaguePingo` 中的设置、缓存和用户主动导出的诊断。
 - 安装器与程序启动前都会检查 Microsoft Edge WebView2 Runtime。缺失时显示中文说明，并只在用户确认后打开微软固定下载地址；不静默下载、不修改系统策略。程序在创建 Wails/WebView 窗口前完成检查，因此不会因缺少运行库只留下闪退。
-- 更新检查只读官网 `downloads.json`（上海 COS 镜像，GitHub Pages 回退）与 GitHub Releases 公开 API，按版本与提交号判新；失败保持安静，不影响使用、不重试循环、不保存网络错误。
+- 更新检查只读官网 `downloads.json`（上海 COS 镜像，GitHub Pages 回退）与 GitHub Releases 公开 API。版本相同时必须确认候选是当前提交的后继，不能凭发布时间或提交不同判新。优先使用官网构建核验的有界 `sourceCommits`；旧清单/序列不足时才查固定仓库 compare，最多三次且共享八秒期限，缺项/分叉/失败不提示更新也不允许安装。常规国内清单更新不新增 GitHub 比较依赖；原始网络错误不保存、不重试循环。
 - 发现新版本时，托盘与设置页出现提示（不弹窗、不中断对局）；用户在设置页一键下载，优先 COS、失败回退 GitHub Releases，全程校验 SHA-256，失败即删暂存文件。便携目录先备份 `.bak` 再覆盖原程序并自动重启（失败回滚）；只读安装目录拉起已校验的安装器。
 
 发布时先修改根目录 `VERSION`，同步 Windows 资源；`node scripts/version.mjs check` 会拒绝仓库内版本漂移。开发版本可以带 SemVer 预发布后缀，Windows 文件版本使用对应的四段数字。

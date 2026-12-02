@@ -20,7 +20,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # Reruns retain historical evidence without canceling the current dev build.
+  # The suffix also isolates workflows created before this rule existed.
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.run_attempt == 1 && 'latest' || github.run_id }}
   cancel-in-progress: true
 
 env:

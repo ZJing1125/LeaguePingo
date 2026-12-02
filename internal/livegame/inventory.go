@@ -24,19 +24,20 @@ type wirePlayer struct {
 }
 
 func (r *Raw) UnmarshalJSON(data []byte) error {
-	type fields Raw
-	var parsed fields
-	if err := json.Unmarshal(data, &parsed); err != nil {
-		return err
-	}
 	var wire struct {
-		Active  wirePlayer   `json:"activePlayer"`
+		Active struct {
+			Gold   *float64 `json:"currentGold"`
+			RiotID string   `json:"riotId"`
+			Name   string   `json:"summonerName"`
+		} `json:"activePlayer"`
 		Players []wirePlayer `json:"allPlayers"`
+		Events  rawEvents    `json:"events"`
+		Game    rawGame      `json:"gameData"`
 	}
 	if err := json.Unmarshal(data, &wire); err != nil {
 		return err
 	}
-	*r = Raw(parsed)
+	*r = Raw{Active: rawActive{Gold: wire.Active.Gold}, Events: wire.Events, Game: wire.Game}
 	var self *wirePlayer
 	for i := range wire.Players {
 		p := &wire.Players[i]

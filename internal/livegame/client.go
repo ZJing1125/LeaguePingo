@@ -4,7 +4,6 @@ package livegame
 import (
 	"context"
 	"crypto/tls"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -44,7 +43,9 @@ func decode(reader io.Reader) (Raw, error) {
 		return Raw{}, errors.New("invalid live data")
 	}
 	var raw Raw
-	if json.Unmarshal(data, &raw) != nil || raw.Game.Time == nil || *raw.Game.Time < 0 || *raw.Game.Time > 7*24*60*60 || raw.Game.MapNumber <= 0 || raw.Game.Mode == "" {
+	// The custom decoder already calls json.Unmarshal on its wire projection;
+	// calling json.Unmarshal on Raw first would scan the full payload twice.
+	if raw.UnmarshalJSON(data) != nil || raw.Game.Time == nil || *raw.Game.Time < 0 || *raw.Game.Time > 7*24*60*60 || raw.Game.MapNumber <= 0 || raw.Game.Mode == "" {
 		return Raw{}, errors.New("invalid live data")
 	}
 	return raw, nil
