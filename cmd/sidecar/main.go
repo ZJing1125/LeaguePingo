@@ -14,8 +14,10 @@ import (
 	"time"
 
 	"leaguepingo/internal/appcore"
+	"leaguepingo/internal/engine"
 	"leaguepingo/internal/lifecycle"
 	"leaguepingo/internal/rpc"
+	"leaguepingo/internal/source"
 )
 
 var version = "0.2.0-dev"
@@ -53,7 +55,14 @@ func run() error {
 		dir = override
 	}
 	hub := &rpc.Hub{}
-	runtime := appcore.Open(ctx, dir, nil, hub.Publish)
+	var discover engine.Discoverer
+	if os.Getenv("LEAGUEPINGO_OFFLINE_SMOKE") == "1" {
+		discover = func() (source.Source, error) { return nil, source.ErrNotConnected }
+	}
+	runtime := appcore.Open(ctx, dir, discover, hub.Publish)
+	if os.Getenv("LEAGUEPINGO_OFFLINE_SMOKE") != "1" {
+		runtime.EnableNative()
+	}
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return errors.New("cannot open local transport")

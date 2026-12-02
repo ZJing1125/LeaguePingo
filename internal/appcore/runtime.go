@@ -6,10 +6,12 @@ import (
 	"path/filepath"
 	"sync"
 
+	"leaguepingo/internal/companion"
 	"leaguepingo/internal/core"
 	"leaguepingo/internal/diagnostics"
 	"leaguepingo/internal/engine"
 	"leaguepingo/internal/guides"
+	"leaguepingo/internal/hold"
 	"leaguepingo/internal/livegame"
 	"leaguepingo/internal/settings"
 	"leaguepingo/internal/source"
@@ -25,6 +27,7 @@ type Runtime struct {
 	live            *livegame.Runner
 	liveClient      *livegame.Client
 	configDir       string
+	native          nativeState
 }
 
 func Open(ctx context.Context, dir string, discover engine.Discoverer, emit func(string, any)) *Runtime {
@@ -33,6 +36,7 @@ func Open(ctx context.Context, dir string, discover engine.Discoverer, emit func
 		emit = func(string, any) {}
 	}
 	r := &Runtime{Settings: store, SettingsWarning: settingsErr != nil, emit: emit, configDir: dir}
+	r.native.held = hold.New(r.publishHold)
 	r.liveClient = livegame.NewClient()
 	r.live = livegame.NewRunner(ctx, r.liveClient, emit)
 	g := guides.New(ctx, filepath.Join(dir, "guide-cache"), nil)
@@ -44,6 +48,7 @@ func Open(ctx context.Context, dir string, discover engine.Discoverer, emit func
 	e, err := engine.NewWithHistoryCache(discover, func(s core.Snapshot) {
 		g.Observe(s)
 		r.live.Observe(s)
+		r.native.held.Allow(companion.InGame(s))
 		emit("engine.snapshot", s)
 	}, filepath.Join(dir, "history-cache.json"))
 	if err != nil {
@@ -61,8 +66,9 @@ func Open(ctx context.Context, dir string, discover engine.Discoverer, emit func
 }
 
 func (r *Runtime) Run(ctx context.Context) {
-	r.workers.Add(1)
+	r.workers.Add(2)
 	go func() { defer r.workers.Done(); r.forward(ctx) }()
+	go func() { defer r.workers.Done(); r.forwardFrames(ctx) }()
 	r.Service.engine.Run(ctx)
 	r.workers.Wait()
 }
@@ -92,6 +98,9 @@ func (r *Runtime) forward(ctx context.Context) {
 }
 
 func (r *Runtime) Close() error {
+	if r.native.monitor != nil {
+		r.native.monitor.Stop()
+	}
 	r.live.Close()
 	r.liveClient.Close()
 	return r.Settings.Save()
@@ -105,5 +114,6 @@ func (r *Runtime) Bootstrap() any {
 		SettingsWarning bool              `json:"settingsWarning"`
 		Live            livegame.Snapshot `json:"live"`
 		Guides          guides.State      `json:"guides"`
-	}{r.Service.Snapshot(), r.Settings.Snapshot(), r.SettingsWarning, r.live.Snapshot(), r.Service.GuideStatus()}
+		Host            any               `json:"host"`
+	}{r.Service.Snapshot(), r.Settings.Snapshot(), r.SettingsWarning, r.live.Snapshot(), r.Service.GuideStatus(), r.HostStatus()}
 }

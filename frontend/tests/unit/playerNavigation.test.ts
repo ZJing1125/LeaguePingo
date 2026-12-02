@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRenderer, defineComponent, nextTick, ref } from "vue";
-import * as Service from "../../bindings/leaguepingo/appservice";
+import * as Service from "../../src/apiClient";
 import type { Participant, Snapshot } from "../../bindings/leaguepingo/internal/core/models";
 import { usePlayerActions } from "../../src/composables/usePlayerActions";
 import { usePlayerWorkspace } from "../../src/composables/usePlayerWorkspace";
 import { player } from "./fixtures";
 
-vi.mock("../../bindings/leaguepingo/appservice", () => ({
+vi.mock("../../src/apiClient", () => ({
   Lookup: vi.fn(), LookupPlayer: vi.fn(), EnsureProfile: vi.fn(), PrioritizePlayer: vi.fn(), WaitForQueryIdle: vi.fn().mockResolvedValue(undefined),
 }));
 const renderer = createRenderer<object, object>({

@@ -2,19 +2,25 @@
 import { uiText } from "../uiText";
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { Participant } from '../../bindings/leaguepingo/internal/core/models';
-import * as Service from '../../bindings/leaguepingo/appservice';
+import * as Service from "../apiClient";
 import { errorMessage } from '../errors';
 import ExperimentalBadge from './ExperimentalBadge.vue';
+import { hostSleeping } from '../hostActivity';
 
 const props=defineProps<{player:Participant;connected?:boolean;busy?:boolean;automatic?:boolean;readonly?:boolean;inline?:boolean}>();
 const emit=defineEmits<{recovered:[player:Participant];retry:[]}>();
 const now=ref(Date.now()),running=ref(false),notice=ref(''),exhausted=ref(false);
-const visible=ref(!document.hidden);
-function visibility(){visible.value=!document.hidden;}
+const documentVisible=ref(!document.hidden);
+const visible=computed(()=>documentVisible.value && !hostSleeping.value);
+function visibility(){documentVisible.value=!document.hidden;}
 document.addEventListener('visibilitychange',visibility);
 let timer:ReturnType<typeof setTimeout>|undefined,attempts=0,deadline=0,revision=0,alive=true;
 let request:ReturnType<typeof Service.RetryHistory>|undefined;
-const clock=setInterval(()=>{now.value=Date.now();},1000);
+let clock:ReturnType<typeof setInterval>|undefined;
+watch(visible,value=>{
+ clearInterval(clock);clock=undefined;
+ if(value){now.value=Date.now();clock=setInterval(()=>{now.value=Date.now();},1000);}
+},{immediate:true});
 const scope=computed(()=>`${props.player.connectionId}:${props.player.key}`);
 const state=computed(()=>props.player.historyMeta?.service);
 const due=computed(()=>Date.parse(state.value?.retryAt ?? '')||0);

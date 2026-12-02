@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Sidecar, rpcPath } from './sidecar';
+import { Sidecar, rpcPath, RpcFailure } from './sidecar';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -13,6 +13,8 @@ const server = http.createServer((req, res) => {
   res.setHeader('Content-Type','application/json');
   if (req.url === '/api/v1/health') res.end(JSON.stringify({protocol:1}));
   else if (req.url === '/api/v1/bootstrap') res.end(JSON.stringify({snapshot:{connected:false}}));
+  else if (req.url === '/api/v1/rpc/business/LoadProfile') { res.writeHead(422); res.end(JSON.stringify({code:'RateLimited',retryAt:'2026-12-03T00:00:00Z',message:'private raw detail'})); }
+  else if (req.url === '/api/v1/rpc/business/WaitForQueryIdle') { const timer=setTimeout(()=>res.end('{}'),10000);res.on('close',()=>clearTimeout(timer)); }
   else if (req.url === '/api/v1/lifecycle/shutdown') {res.end('{}');server.close(()=>process.exit(0));}
   else res.end(JSON.stringify({path:req.url}));
 });
@@ -41,11 +43,37 @@ test('malformed and mismatched startup messages are rejected', async () => {
 });
 
 test('unsupported methods cannot select arbitrary HTTP paths', () => {
-  for (const method of ['Run','shutdown','constructor','__proto__','Snapshot?token=x','ConfigureShortcut']) {
+  for (const method of ['Run','shutdown','constructor','__proto__','Snapshot?token=x']) {
     assert.throws(() => rpcPath(method));
   }
   assert.equal(rpcPath('ConfigureAutoAccept'),'/api/v1/rpc/settings/ConfigureAutoAccept');
   assert.equal(rpcPath('ExportDiagnostics'),'/api/v1/rpc/diagnostics/ExportDiagnostics');
+  assert.equal(rpcPath('ConfigureShortcut'),'/api/v1/rpc/settings/ConfigureShortcut');
+});
+
+test('HTTP errors retain code/retry metadata and canceled calls release their transport',async()=>{
+  const core=new Sidecar();
+  try {
+    await core.start(process.execPath,['-e',fake]);
+    await assert.rejects(core.call('LoadProfile',['synthetic',1]),error=>error instanceof RpcFailure && error.code==='RateLimited' && error.retryAt==='2026-12-03T00:00:00Z' && !error.message.includes('private'));
+    const cancel=new AbortController();
+    const request=core.call('WaitForQueryIdle',[],cancel.signal);
+    const rejected=assert.rejects(request,error=>error instanceof RpcFailure && error.code==='RequestCanceled');
+    cancel.abort();await rejected;
+    assert.deepEqual(await core.bootstrap(),{snapshot:{connected:false}});
+  } finally {await core.stop();}
+});
+
+test('a websocket sequence gap requires resynchronization and never reaches the renderer',async()=>{
+  const core=new Sidecar();
+  const websocket=`new (require(${JSON.stringify(require.resolve('ws'))}).WebSocketServer)({server}).on('connection',socket=>{socket.send(JSON.stringify({seq:0,topic:'transport.ready'}));socket.send(JSON.stringify({seq:2,topic:'engine.snapshot',payload:{}}));});`;
+  try {
+    await core.start(process.execPath,['-e',fake.replace('server.listen(',websocket+'server.listen(')]);
+    const snapshots:string[]=[];core.on('snapshot',event=>snapshots.push(event.topic));
+    const disconnected=once(core,'disconnected',{signal:AbortSignal.timeout(3000)});
+    core.connect();await disconnected;
+    assert.deepEqual(snapshots,['transport.ready']);
+  } finally {await core.stop();}
 });
 
 test('real Go sidecar handshake, snapshot stream and shutdown', { skip: !process.env.LP_TEST_CORE }, async () => {

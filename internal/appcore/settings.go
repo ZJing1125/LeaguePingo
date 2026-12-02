@@ -56,7 +56,7 @@ func (s *Service) Info() AppInfo {
 	runtime.ReadMemStats(&mem)
 	cfg := s.settings.Snapshot()
 	return AppInfo{AutoAnalysisBrief: cfg.AutoAnalysisBrief, AnalysisAudience: cfg.AnalysisAudience, AnalysisIncludeSelf: cfg.AnalysisIncludeSelf, AutoSkipHonor: cfg.AutoSkipHonor, AutoReturnEnabled: cfg.AutoReturnEnabled, AutoQueueEnabled: cfg.AutoQueueEnabled, AutoQueueDelay: cfg.AutoQueueDelay, AutoAcceptEnabled: cfg.AutoAcceptEnabled, AutoAcceptDelay: cfg.AutoAcceptDelay, Version: s.version, Commit: s.commit, BuildTime: s.buildTime, Shortcut: cfg.Shortcut, HoldEnabled: cfg.HoldEnabled, HoldKey: cfg.HoldKey, SidebarEnabled: cfg.SidebarEnabled, PreviewEnabled: cfg.PreviewEnabled, SidebarWidth: cfg.SidebarWidth, GuidesEnabled: cfg.GuidesEnabled, SettingsWarning: s.settingsWarning,
-		GoHeapBytes: mem.HeapAlloc, Goroutines: runtime.NumGoroutine(), Requests: diagnostics.Default.Snapshot(), PerformanceScope: "仅 Go 堆；不包含 WebView2，不代表总内存、游戏 FPS 或网络延迟"}
+		GoHeapBytes: mem.HeapAlloc, Goroutines: runtime.NumGoroutine(), Requests: diagnostics.Default.Snapshot(), PerformanceScope: "仅 Go 堆；不包含桌面渲染进程，不代表总内存、游戏 FPS 或网络延迟"}
 }
 
 func (s *Service) ConfigureGuides(enabled bool) (serviceValue AppInfo, serviceErr error) {

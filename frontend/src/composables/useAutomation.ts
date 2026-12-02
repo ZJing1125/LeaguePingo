@@ -1,9 +1,10 @@
 // One subscription for the two automation channels. Both the title-bar chip and
 // the two notice components read the same state; nothing renders a static
 // "已开启" banner any more, only in-flight or actionable steps.
-import { computed, onMounted, onUnmounted, ref } from "vue";
-import { Events } from "@wailsio/runtime";
-import * as Service from "../../bindings/leaguepingo/appservice";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { hostSleeping } from '../hostActivity';
+import { Events } from "../desktop";
+import * as Service from "../apiClient";
 import type { State as ReadyState } from "../../bindings/leaguepingo/internal/readycheck/models";
 import type { State as PostState } from "../../bindings/leaguepingo/internal/postgame/models";
 import { uiText } from "../uiText";
@@ -39,11 +40,12 @@ export function useAutomation() {
   function syncClock() {
     if (clock) { clearInterval(clock); clock = undefined; }
     const counting = accept.value?.status === "countdown" || countingStatuses.includes(post.value?.status ?? "");
-    if (counting) {
+    if (counting && !hostSleeping.value) {
       now.value = Date.now();
       clock = setInterval(() => { now.value = Date.now(); }, 100);
     }
   }
+  watch(hostSleeping,syncClock);
   function applyAccept(next?: ReadyState | null) {
     if (!alive || !next || (accept.value && next.revision < accept.value.revision)) return;
     accept.value = next;

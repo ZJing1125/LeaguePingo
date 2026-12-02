@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { uiText } from "../uiText";
 import { onMounted, onUnmounted, ref } from "vue";
-import { Events, Window } from "@wailsio/runtime";
+import { Events, Window } from "../desktop";
 import AppIcon from "./AppIcon.vue";
 
 defineProps<{ modalOpen: boolean }>();
@@ -29,7 +29,7 @@ async function control(action: "Minimise" | "ToggleMaximise" | "Close") {
   busy.value = true;
   error.value = "";
   try {
-    // Close follows the Go WindowClosing hook, including close-to-tray.
+    // Close follows the current host's closing hook, including close-to-tray.
     await Window[action]();
     if (action === "ToggleMaximise") await syncMaximised();
   } catch {
@@ -154,6 +154,7 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--border);
   user-select: none;
   --wails-draggable: drag;
+  -webkit-app-region: drag;
 }
 :where(.app-toolbar):is(.app-toolbar) {
   height: 50px;
@@ -215,6 +216,7 @@ onUnmounted(() => {
 }
 :where(.toolbar-content):is(.toolbar-content) :deep(:is(nav,form,select,button,input,a)) {
   --wails-draggable: no-drag;
+  -webkit-app-region: no-drag;
 }
 :where(.toolbar-content):is(.toolbar-content) :deep(input) {
   user-select: text;
@@ -271,6 +273,7 @@ onUnmounted(() => {
   align-self: stretch;
   margin-left: auto;
   --wails-draggable: no-drag;
+  -webkit-app-region: no-drag;
 }
 .window-controls button {
   width: 46px;
@@ -333,5 +336,6 @@ onUnmounted(() => {
   background: var(--warning-bg);
   color: var(--warning-text);
   --wails-draggable: no-drag;
+  -webkit-app-region: no-drag;
 }
 </style>

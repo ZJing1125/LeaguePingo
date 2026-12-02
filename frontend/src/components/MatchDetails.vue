@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { matchMode } from "../matchMode";
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref, watch } from "vue";
-import * as Service from "../../bindings/leaguepingo/appservice";
+import * as Service from "../apiClient";
 import type { Match, MatchDetail, MatchTimeline as Timeline, Participant } from "../../bindings/leaguepingo/internal/core/models";
 import { errorMessage, kda, percent } from "../presentation";
 import { targetPlayer } from "../analysisData";

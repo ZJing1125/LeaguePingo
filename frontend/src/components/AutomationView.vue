@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import * as Service from "../../bindings/leaguepingo/appservice";
+import * as Service from "../apiClient";
 import type { AppInfo } from "../../bindings/leaguepingo/models";
 import { errorMessage } from "../presentation";
 import { applyBriefConfiguration, useAutomation } from "../composables/useAutomation";

@@ -69,6 +69,7 @@ const {mockWindowRuntime,normalizeServiceRequest}=require('./window-runtime.cjs'
  state={...state,revision:state.revision+1,status:'countdown',dueAt:new Date(Date.now()+5000).toISOString()};await emit();
  await page.locator('.auto-accept-notice').getByText(/秒后自动接受/).waitFor();
  await side.locator('.auto-accept-notice').getByRole('button',{name:'跳过本次',exact:true}).click();
+ await side.locator('.auto-accept-notice').waitFor({state:'hidden'});
  assert.equal(calls.filter(c=>c==='SkipAutoAccept').length,1);
  await emit();await page.waitForTimeout(50);
  assert.equal(await page.locator('.auto-accept-notice').count(),0,'finished skip must not leave a banner');

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { uiText } from "../uiText";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
-import * as Service from "../../bindings/leaguepingo/appservice";
+import * as Service from "../apiClient";
 import type { OverlayState, AppInfo } from "../../bindings/leaguepingo/models";
 import type { State as UpdateState } from "../../bindings/leaguepingo/internal/updatecheck/models";
 import { errorMessage } from "../presentation";

@@ -34,6 +34,8 @@
 
 ## 产品与架构边界
 
+- BUG-0167：Electron/Vue/Go 为渐进迁移候选，默认交付仍为 Wails。组件只经 apiClient/desktop；旧运行时与生成调用集中 legacyDesktop 懒加载，主/辅助页保留独立 loader，防循环 chunk 和 CSS 预载丢失。44 个 Go HTTP 方法、5 个窗口行为与4个暂不可用更新入口分别核对，禁止用旧单 EXE 更新器覆盖 Electron。按住/预览不可聚焦且纯穿透，不使用 forward:true；焦点归还只允许本 HUD 仍在前台，迟到请求不能隐藏重开的窗。隐藏页有界合并，设置事务开始后完成写入；原生离线自动化不等于 G1–G4。见 electron/README.md 和 collab/ELECTRON_PROGRESS.md。
+
 - BUG-0166：新增应用内检查与一键更新（方案1）：`internal/updatecheck` 通过白名单 HTTPS 源（官网 `downloads.json` 上海 COS 镜像 + GitHub Releases 公开 API）追踪 `dev` 预发布与正式版，按版本与提交号精确判新；仅用户主动触发下载，优先 COS 失败回退 GitHub Releases，流式强校验精确字节数与 SHA-256，校验失败立即删除暂存文件。Windows 便携可写目录采用退出后隐藏脚本备份 `.bak`、覆盖原 `leaguepingo.exe` 并自动重启（失败回滚 `.bak`），只读安装目录自动拉起已校验的 `leaguepingo-setup.exe` 安装器；设置页「诊断与关于」提供按钮与进度条，有新版时仅在设置按钮与托盘轻量提示，不弹窗不中断对局。
 
 - BUG-0165：基于2026-11-28国服60人两轮脱敏分位数实测（首轮`v0.2.0-dev.g6080fbf3`海克斯2400均值70.4/中位数72.2；二轮`db655cc`汇总均值53.8/中位数54.1），比例指标改用对称对数比值且单场分项（含对位金币差）围绕60基准对称截断至`[20,100]`（`ratio≤0`记20，`horse_tactics`同步），`scoreScale`由`2.8`调至`3.2`，非分路模式同英雄类别不足2人时退回同局其余9人（`basis="match"`）比较而非退化至基础KDA；方案B隐身区间`HIDDEN_SCORE_BOUNDS`由`[30,90]`校准为`[38,84]`。本条细化BUG-0164的评分公式、重缩放系数与隐身区间，其余边界不变。

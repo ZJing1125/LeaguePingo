@@ -2,7 +2,7 @@
 import { recordVisibleResponse } from "../responseMetrics";
 import { uiText } from "../uiText";
 import { computed, ref, watch } from 'vue';
-import * as Service from '../../bindings/leaguepingo/appservice';
+import * as Service from "../apiClient";
 import type { Snapshot } from '../../bindings/leaguepingo/internal/core/models';
 import { useGuide, acceptGuide } from '../useGuide';
 import { championName, gameAsset } from '../gameAssets';

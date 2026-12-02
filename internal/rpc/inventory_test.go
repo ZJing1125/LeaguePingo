@@ -18,6 +18,9 @@ func TestDesktopServiceInventoryHasAnExplicitMigrationOwner(t *testing.T) {
 	_, server := fixture(t)
 	available := map[string]bool{}
 	for path := range server.methods {
+		if !strings.HasPrefix(path, "/api/v1/rpc/") {
+			continue
+		}
 		available[path[strings.LastIndex(path, "/")+1:]] = true
 	}
 	count := 0
@@ -45,7 +48,7 @@ func TestDesktopServiceInventoryHasAnExplicitMigrationOwner(t *testing.T) {
 			}
 		}
 	}
-	if count != 53 || len(available) != 40 {
+	if count != 53 || len(available) != 44 {
 		t.Fatalf("update migration inventory: desktop=%d, sidecar=%d", count, len(available))
 	}
 }

@@ -4,7 +4,7 @@ import { recordVisibleResponse } from "../responseMetrics";
 import { uiText } from "../uiText";
 import { computed, ref } from 'vue';
 import type { Augment, State } from '../../bindings/leaguepingo/internal/guides/models';
-import * as Service from '../../bindings/leaguepingo/appservice';
+import * as Service from "../apiClient";
 import { acceptGuide } from '../useGuide';
 import { errorMessage } from '../presentation';
 const props = defineProps<{ state: State; compact?: boolean; summary?: boolean }>();

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { uiText } from "../uiText";
 import { computed, reactive, ref, watch } from 'vue';
-import * as Service from '../../bindings/leaguepingo/appservice';
+import * as Service from "../apiClient";
 import type { Participant, Snapshot } from '../../bindings/leaguepingo/internal/core/models';
 import { errorMessage, type PlayerViewState } from '../presentation';
 import { hasCurrentMatch } from '../matchRoom';

@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {nextTick} from "vue";
-import * as Service from "../../bindings/leaguepingo/appservice";
+import * as Service from "../../src/apiClient";
 import {recordVisibleResponse} from "../../src/responseMetrics";
-vi.mock("../../bindings/leaguepingo/appservice",()=>({RecordUIResponse:vi.fn().mockResolvedValue(undefined),AcknowledgeResponse:vi.fn().mockResolvedValue(undefined)}));
+vi.mock("../../src/apiClient",()=>({RecordUIResponse:vi.fn().mockResolvedValue(undefined),AcknowledgeResponse:vi.fn().mockResolvedValue(undefined)}));
 afterEach(()=>{vi.unstubAllGlobals();vi.clearAllMocks();});
 it("acknowledges only a still-current visible response after both animation frames",async()=>{
  const frames:FrameRequestCallback[]=[];

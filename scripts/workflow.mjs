@@ -180,6 +180,10 @@ export function checkWorkflow(read) {
   requireText('scripts/verify.sh', 'scripts/app-icons.test.mjs');
   requireText('scripts/verify.sh', 'scripts/version.test.mjs');
   requireText('scripts/verify.sh', 'npm --prefix frontend run test:unit');
+  requireText('scripts/verify.sh', 'npm --prefix electron test');
+  requireText('scripts/verify.sh', 'npm --prefix frontend run build:electron');
+  requireText('scripts/verify.sh', 'npm --prefix frontend run test:electron');
+  requireText('.github/workflows/ci.yml', 'run: npm --prefix electron run test:native');
   requireText('scripts/verify.sh', 'go run ./cmd/functioncheck');
   requireText('scripts/verify.sh', 'node scripts/check-styles.mjs');
   requireText('scripts/verify.sh', 'scripts/check-styles.test.mjs');

@@ -1,0 +1,240 @@
+import type { BrowserWindow, Rectangle } from 'electron';
+import { RpcFailure } from './sidecar';
+
+export interface OverlayState {
+  revision: number; visible: boolean; pinned: boolean; mode: string;
+  shortcutAvailable: boolean; shortcut: string; warning: string;
+  holdEnabled: boolean; holdKey: string; holdAvailable: boolean; holdWarning: string;
+  sidebarEnabled: boolean; previewEnabled: boolean; sidebarWidth: number;
+  sidebarSide: string; collapsed: boolean;
+}
+interface Snapshot { connected: boolean; phase: string; region: string; gameId: number; generation?: number; updatedAt?: string; participants?: unknown[] }
+interface Frame { supported: boolean; clientActive: boolean; gameActive: boolean; client: Rectangle }
+export interface Ports {
+  main: BrowserWindow; hud: BrowserWindow;
+  call(method: string, args: unknown[], signal?: AbortSignal): Promise<unknown>;
+  register(key: string, callback: () => void): boolean;
+  unregister(key: string): void;
+  emit(name: string, data: unknown): void;
+  place(client: Rectangle, width: number, collapsed: boolean): { bounds: Rectangle; side: string; collapsed: boolean };
+  focusGame(own: string): Promise<unknown>;
+  panel(): Rectangle;
+  fit?(bounds: Rectangle, main: boolean): Rectangle;
+}
+
+const pregame = new Set(['Lobby','Matchmaking','ReadyCheck','ChampSelect']);
+const inGame = new Set(['GameStart','InProgress']);
+
+export class DesktopController {
+  readonly state: OverlayState = { revision: 0, visible: false, pinned: true, mode: 'hidden', shortcutAvailable: false, shortcut: 'Ctrl+Shift+P', warning: '', holdEnabled: true, holdKey: 'Backquote', holdAvailable: false, holdWarning: '', sidebarEnabled: true, previewEnabled: true, sidebarWidth: 320, sidebarSide: '', collapsed: false };
+  private snapshot: Snapshot = { connected: false, phase: '', region: '', gameId: 0 };
+  private frame?: Frame;
+  private registered = '';
+  private previewTimer?: ReturnType<typeof setTimeout>;
+  private gameEntered = 0;
+  private previewed = new Set<string>();
+  private ready = false;
+  private disposed = false;
+  private focusRevision = 0;
+  private lane: Promise<unknown> = Promise.resolve();
+  private userCollapsed = false;
+  private transportPaused = false;
+  private held = false;
+
+  constructor(private ports: Ports) {}
+
+  initialise(data: any) {
+    const cfg = data.settings;
+    this.applyConfig(cfg);
+    this.state.pinned = cfg.pinned;
+    if (cfg.main && this.ports.fit) this.ports.main.setBounds(this.ports.fit(cfg.main,true));
+    this.state.holdAvailable = data.host?.holdAvailable === true;
+    this.state.holdWarning = data.host?.holdWarning ?? '';
+    this.state.shortcutAvailable = this.ports.register(cfg.shortcut, () => { void this.call('ToggleOverlay', []).catch(() => {}); });
+    if (this.state.shortcutAvailable) this.registered = cfg.shortcut;
+    else this.state.warning = '快捷键不可用';
+    this.observe(data.snapshot);
+    if (data.host?.frame) this.frameChanged(data.host.frame);
+    if (data.host?.holdVisible) this.holdChanged({visible:true,available:this.state.holdAvailable,warning:this.state.holdWarning});
+  }
+
+  getStatus() { return { ...this.state }; }
+
+  suspend() { this.transportPaused = true; this.hide(false); }
+  resume() {
+    this.transportPaused = false;
+    if (this.held) this.holdChanged({visible:true,available:this.state.holdAvailable,warning:this.state.holdWarning});
+    else this.reconcile();
+  }
+
+  refreshDisplays() {
+    if (this.disposed) return;
+    if (this.ports.fit) {
+      this.ports.main.setBounds(this.ports.fit(this.ports.main.getBounds(),true));
+      if (this.state.visible && !['sidebar','rail'].includes(this.state.mode)) this.ports.hud.setBounds(this.ports.fit(this.ports.hud.getBounds(),false));
+    }
+    if (this.state.visible) this.ports.hud.setAlwaysOnTop(this.state.pinned || ['hold','preview'].includes(this.state.mode),'screen-saver');
+    this.reconcile();
+  }
+
+  observe(snapshot: Snapshot) {
+    if ((snapshot.generation ?? 0) < (this.snapshot.generation ?? 0) ||
+        snapshot.generation === this.snapshot.generation && Date.parse(snapshot.updatedAt ?? '') < Date.parse(this.snapshot.updatedAt ?? '')) return;
+    const wasInGame = inGame.has(this.snapshot.phase);
+    const previousGame = this.snapshot.gameId;
+    this.snapshot = snapshot;
+    const currentGame = snapshot.connected && inGame.has(snapshot.phase);
+    if (currentGame && (!wasInGame || previousGame && previousGame !== snapshot.gameId)) {
+      this.gameEntered = Date.now();
+      this.ports.emit('leaguepingo:sleep', true);
+      this.ports.main.hide();
+      this.hide(false);
+    }
+    if (!currentGame && wasInGame) this.hide(false);
+    if (!snapshot.connected) this.hide(false);
+    this.reconcile();
+  }
+
+  frameChanged(frame: Frame) {
+    this.frame = frame;
+    if (inGame.has(this.snapshot.phase) && !frame.gameActive && !this.ports.hud.isFocused()) this.hide(false);
+    this.reconcile();
+  }
+
+  holdChanged(value: { visible: boolean; available: boolean; warning?: string }) {
+    this.held = value.visible;
+    this.state.holdAvailable = value.available;
+    this.state.holdWarning = value.warning ?? '';
+    if (value.visible && this.snapshot.connected && inGame.has(this.snapshot.phase) && this.state.mode !== 'persistent') {
+      this.consumePreview(); this.show('hold');
+    } else if (!value.visible && this.state.mode === 'hold') this.hide(false);
+    else this.publish();
+  }
+
+  private reconcile() {
+    if (this.disposed || this.transportPaused || !this.ready) return;
+    if (this.snapshot.connected && pregame.has(this.snapshot.phase) && this.state.sidebarEnabled && this.frame?.clientActive) {
+      const placement = this.ports.place(this.frame.client, this.state.sidebarWidth, this.userCollapsed);
+      const oldMode = this.state.mode;
+      const changed = this.state.collapsed !== placement.collapsed || this.state.sidebarSide !== placement.side;
+      this.state.collapsed = placement.collapsed;
+      this.state.sidebarSide = placement.side;
+      if (JSON.stringify(this.ports.hud.getBounds()) !== JSON.stringify(placement.bounds)) this.ports.hud.setBounds(placement.bounds);
+      this.show(placement.collapsed ? 'rail' : 'sidebar');
+      if (changed && oldMode === this.state.mode) this.publish();
+    } else if (['sidebar','rail'].includes(this.state.mode) && !this.ports.hud.isFocused()) this.hide(false);
+    const key = `${this.snapshot.region}:${this.snapshot.gameId}`;
+    if (this.snapshot.connected && inGame.has(this.snapshot.phase) && this.snapshot.gameId > 0 && this.frame?.gameActive && this.state.previewEnabled && !this.previewed.has(key) && Date.now()-this.gameEntered <= 45000 && this.snapshot.participants?.length && this.state.mode === 'hidden') {
+      this.consumePreview(); this.show('preview');
+      this.previewTimer = setTimeout(() => { if (this.state.mode === 'preview') this.hide(false); }, 6000);
+    }
+  }
+
+  private show(mode: string) {
+    if (this.disposed || this.transportPaused || this.ports.hud.isDestroyed()) return;
+    if (this.state.mode === mode && this.state.visible) return;
+    this.focusRevision++;
+    const readonly = mode === 'hold' || mode === 'preview';
+    this.state.mode = mode; this.state.visible = true;
+    const hud = this.ports.hud;
+    if (!['sidebar','rail'].includes(mode)) hud.setBounds(this.ports.panel());
+    hud.setAlwaysOnTop(this.state.pinned || readonly, 'screen-saver');
+    hud.setIgnoreMouseEvents(readonly);
+    hud.setFocusable(!readonly);
+    hud.showInactive();
+    if (mode === 'persistent') hud.focus();
+    this.publish();
+  }
+
+  private hide(restore: boolean) {
+    const focusRevision = ++this.focusRevision;
+    if (this.previewTimer) clearTimeout(this.previewTimer);
+    this.previewTimer = undefined;
+    const hud = this.ports.hud;
+    const ownedFocus = !hud.isDestroyed() && hud.isFocused();
+    this.state.visible = false; this.state.mode = 'hidden';
+    if (!hud.isDestroyed()) {
+      hud.setIgnoreMouseEvents(true); hud.setFocusable(false);
+      // Request focus only while the game or our window is still foreground.
+      if (restore && ownedFocus && inGame.has(this.snapshot.phase)) {
+        const handle = hud.getNativeWindowHandle();
+        const own = handle.length >= 8 ? handle.readBigUInt64LE().toString() : String(handle.readUInt32LE());
+        void this.ports.focusGame(own).catch(() => {}).finally(() => { if (focusRevision === this.focusRevision && !hud.isDestroyed()) hud.hide(); });
+      } else hud.hide();
+    }
+    this.publish();
+  }
+
+  private consumePreview() {
+    if (this.previewTimer) clearTimeout(this.previewTimer);
+    this.previewTimer = undefined;
+    if (this.snapshot.gameId > 0) this.previewed.add(`${this.snapshot.region}:${this.snapshot.gameId}`);
+    if (this.previewed.size > 64) this.previewed.delete(this.previewed.values().next().value!);
+  }
+
+  private publish() { this.state.revision++; this.ports.emit('leaguepingo:overlay', this.getStatus()); }
+
+  private applyConfig(info: any) {
+    this.state.shortcut = info.shortcut;
+    this.state.holdEnabled = info.holdEnabled;
+    this.state.holdKey = info.holdKey;
+    this.state.sidebarEnabled = info.sidebarEnabled;
+    this.state.previewEnabled = info.previewEnabled;
+    this.state.sidebarWidth = info.sidebarWidth;
+  }
+
+  call(name: string, args: unknown[], signal?: AbortSignal): Promise<unknown> {
+    if (this.disposed || signal?.aborted) return Promise.reject(new RpcFailure('RequestCanceled'));
+    if (this.transportPaused && ['ToggleOverlay','SetSidebarCollapsed'].includes(name)) return Promise.reject(new RpcFailure('NetworkUnavailable'));
+    if (name.startsWith('Configure') || name === 'SetOverlayPinned') {
+      const action = () => this.configure(name, args, signal);
+      this.lane = this.lane.then(action, action);
+      return this.lane;
+    }
+    switch (name) {
+      case 'OverlayStatus': return Promise.resolve(this.getStatus());
+      case 'AuxiliaryReady': this.ready = true; this.reconcile(); return Promise.resolve();
+      case 'HideOverlay': this.consumePreview(); this.userCollapsed = pregame.has(this.snapshot.phase); this.hide(true); this.reconcile(); return Promise.resolve(this.getStatus());
+      case 'SetSidebarCollapsed':
+        if (typeof args[0] !== 'boolean') return Promise.reject(new RpcFailure('InvalidResponse'));
+        this.userCollapsed = args[0]; this.reconcile(); return Promise.resolve(this.getStatus());
+      case 'ToggleOverlay':
+        this.consumePreview();
+        if (['sidebar','rail'].includes(this.state.mode)) { this.userCollapsed = !this.userCollapsed; this.reconcile(); }
+        else if (this.state.visible) this.hide(true); else this.show('persistent');
+        return Promise.resolve(this.state.visible);
+      case 'UpdateStatus': case 'CheckForUpdates': case 'CancelUpdate': return this.ports.call('Info', [], signal).then((info: any) => ({ status: 'unavailable', currentVersion: info.version, currentCommit: info.commit }));
+      case 'InstallUpdate': return Promise.reject(new RpcFailure('Unsupported'));
+      default: return this.ports.call(name, args, signal);
+    }
+  }
+
+  private async configure(name: string, args: unknown[], signal?: AbortSignal): Promise<unknown> {
+    if (this.disposed || signal?.aborted) throw new RpcFailure('RequestCanceled');
+    if (name === 'ConfigureShortcut') {
+      const raw = args[0];
+      if (typeof raw !== 'string' || !/^CTRL\+SHIFT\+[A-Z]$/.test(raw.trim().toUpperCase())) throw new RpcFailure('InvalidShortcut');
+      const key = 'Ctrl+Shift+'+raw.trim().slice(-1).toUpperCase();
+      const old = this.registered;
+      if (key !== old && !this.ports.register(key, () => { void this.call('ToggleOverlay', []).catch(() => {}); })) throw new RpcFailure('ShortcutUnavailable');
+      try {
+        // Once dispatched, a settings mutation completes as a transaction even
+        // if its UI requester leaves. Cancel only while it is still queued.
+        const info = await this.ports.call(name, [key]);
+        if (old && old !== key) this.ports.unregister(old);
+        this.registered = key; this.state.shortcutAvailable = true; this.state.warning = ''; this.applyConfig(info); this.publish();
+        return info;
+      } catch (error) { if (key !== old) this.ports.unregister(key); throw error; }
+    }
+    const value = await this.ports.call(name, args);
+    if (name === 'SetOverlayPinned') { this.state.pinned = value === true; this.ports.hud.setAlwaysOnTop(this.state.pinned || ['hold','preview'].includes(this.state.mode),'screen-saver');this.publish();return this.getStatus(); }
+    if (['ConfigureCompanion','ConfigureHold'].includes(name)) { this.applyConfig(value); this.publish(); this.reconcile(); }
+    return value;
+  }
+
+  close() {
+    this.disposed = true;
+    if (this.previewTimer) clearTimeout(this.previewTimer);
+    if (this.registered) this.ports.unregister(this.registered);
+  }
+}

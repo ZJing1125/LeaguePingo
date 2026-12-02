@@ -19,9 +19,13 @@ desktopApplication ── 主窗 / 托盘 / companion 辅助窗口
 
 ## 职责与依赖
 
-Electron 迁移入口已增加 `cmd/sidecar`。`internal/appcore` 为原 Wails 适配器和 Sidecar 复用的服务，`internal/rpc` 提供鉴权 HTTP 与单订阅者事件流，`internal/lifecycle` 处理父进程和 stdin 退出。现有 53 个服务方法中，40 个已接入 Sidecar，13 个窗口、快捷键和更新方法由后续 Electron 适配负责。默认桌面交付仍使用 Wails。
+Electron 迁移候选使用 `cmd/sidecar` 与 `electron/`。`internal/appcore` 为 Wails 和 Sidecar 复用服务，`internal/rpc` 提供鉴权 HTTP 与单订阅事件流，`internal/lifecycle` 处理父进程和 stdin 退出。53 个前端签名经 apiClient 分派：44 个 Go HTTP 方法、5 个 Electron 窗口方法、4 个暂未迁移的更新入口（返回 unavailable/Unsupported，禁止运行旧 Wails 替换器）。默认桌面交付仍使用 Wails。
 
-Sidecar 中的 `internal/livegame` 在已连接且有比赛 ID 的加载/对局阶段读取固定回环 2999 接口，按连接和比赛代次拒绝迟到结果。输出不含玩家身份。当前规则表尚未取得当前赛季实机证据，默认返回 `rulesStatus=unverified` 和空计时列表；动态出装和原生窗口适配仍在规划中。
+Vue 产品组件只依赖 apiClient/desktop 适配器。Electron 通过隔离 preload 调用，读取取消按窗口 ID 传到 Go context；旧 Wails 通过单一懒加载 legacyDesktop 兼容，生成绑定未手改。Electron 主窗和 hud.html 分别装载现有 App/AuxiliaryApp，独立输出 dist-electron 并使用禁止直接联网的 CSP；HUD 专项视觉仍未定稿。
+
+Electron 管托盘、双窗、快捷键、隐藏页状态合并与几何工作区恢复，Go 管持久设置、物理按住键、可信客户端边界和焦点归还。按住/预览纯穿透且不可聚焦；显式切换才进入交互，不使用 forward:true。私有 focus-game 仅在前台仍为当前 HUD 时归还游戏，不能在 Alt+Tab 后抢回焦点。断线先隐藏辅助窗，bootstrap 后恢复；连续三次失败或子进程/渲染器崩溃退出候选，不自动重放写动作。
+
+Sidecar 中的 `internal/livegame` 在已连接且有比赛 ID 的加载/对局阶段读取固定回环 2999 接口，按连接和比赛代次拒绝迟到结果。输出不含玩家身份。当前规则表尚未取得当前赛季实机证据，默认返回 `rulesStatus=unverified` 和空计时列表；动态出装、权限/UAC 诊断和原生游戏验收仍待完成。
 
 | 模块 | 当前职责 |
 | --- | --- |

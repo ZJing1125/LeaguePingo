@@ -1,28 +1,47 @@
 # Electron 迁移入口
 
-当前为 P2 连接原型。Electron 45.5.0 主进程托管 Go Sidecar，preload 提供 bootstrap、白名单 call、事件订阅。页面只显示连接状态；Vue 产品页面、HUD、侧栏、托盘、休眠和更新仍待迁移。现有产品交付继续使用 Wails。
+当前候选已接入 Vue 主界面、独立辅助页、托盘、侧栏、按住快览和交互快捷键。默认产品交付仍为 Wails；此目录尚无 Electron 安装器、差异更新或签名交付。
 
 原型通过 LP_DATA_DIR 使用 Electron 自己的 core 配置目录，避免测试时恢复旧助手保存的自动化开关或改写旧设置。旧配置迁移留待 P4 单独实现。
 
 Node 22+ 和仓库锁定 Go 工具链就绪后执行：
 
 ```bash
+npm --prefix frontend ci
 npm --prefix electron ci --ignore-scripts
 npm --prefix electron test
+npm --prefix electron run build
 ```
 
-测试自动编译本机 Go Sidecar，使用隔离配置目录启动，验证实际 HTTP/WS 和退出。此入口不会启动 Electron 原生窗口。普通 `npm ci` 会安装 Electron 桌面运行时；`--ignore-scripts` 适用于当前纯 Node/Go 验证。
+`test` 在 Node 中运行窗口策略、取消及真实 Go HTTP/WS/退出集成，不启动 Chromium。`build` 编译宿主并生成 frontend/dist-electron/index.html 与 hud.html，不覆盖 Wails 的 frontend/dist。HUD 复用已有快览/侧栏，计时条与动态出装视觉布局仍待专项设计。
 
-在 Windows 开发机安装 Electron 运行时后，可以显式启动原型：
+有原生桌面的 Windows 开发机可安装锁定运行时，执行离线原生测试：
 
 ```bash
-go build -o bin/leaguepingo-core.exe ./cmd/sidecar
-npm --prefix electron run build
-LP_CORE_PATH="$PWD/bin/leaguepingo-core.exe" npm --prefix electron start
+node electron/node_modules/electron/install.js
+npm --prefix electron run test:native
 ```
 
-LP_CORE_PATH 仅用于开发，必须是绝对路径。未来打包版从 extraResources 直接执行 leaguepingo-core.exe。安装包与 blockmap 尚未实现。规划目录 collab 不进入 dist 或产品资源。
+该测试启动实际 Electron、两个 Vue 入口和临时编译的 Go Sidecar，使用独立目录、禁用客户端发现及输入钩子，检查 sandbox、桥接及关闭到托盘。Windows CI 已接入；Linux 无显示服务时不能运行，不能用 Node/浏览器结果代替原生结论。
+
+需要主动连接客户端的 Windows 开发候选可这样运行；这不是受管产品交付入口：
+
+```bash
+mkdir -p artifacts/electron-dev
+go build -o artifacts/electron-dev/leaguepingo-core.exe ./cmd/sidecar
+LP_CORE_PATH="$(node -p "require('path').resolve('artifacts/electron-dev/leaguepingo-core.exe')")" npm --prefix electron start
+```
+
+LP_CORE_PATH 仅用于开发，必须是绝对路径。未来打包版从 extraResources 直接执行 leaguepingo-core.exe。安装包与 blockmap 尚未实现。collab 不进入 dist 或产品资源。
 
 Token 只存在主进程和 Go 环境，preload 不返回端口或 Token。业务调用映射到固定 RPC 路径；主进程校验来源 webContents 和顶层 frame，窗口禁止导航与新窗口。HTTP 使用 node:http 固定回环地址，规避环境代理；WS 同样使用固定回环地址。两端均有消息大小限制。
 
-原型退出先通知 shutdown 并关闭 stdin，等待优雅退出，超时才终止自己启动的子进程。Sidecar 崩溃会退出原型；自动恢复和 Job Object 后续实现。当前未运行 Windows 桌面窗口、焦点、DPI、权限矩阵或游戏性能验收。
+原型退出先通知 shutdown 并关闭 stdin，等待优雅退出，超时才终止自己启动的子进程。Sidecar 崩溃退出宿主，不自动重启或重放不明结果的写动作。WS 断线/序号缺口先隐藏 HUD 再 bootstrap，连续失败最多三次后退出候选；Job Object 后备仍待 P4。
+
+53 个前端签名统一经过 apiClient：44 个 Go HTTP 方法、5 个窗口方法、4 个更新入口。更新暂返回不可用/Unsupported，防止旧 Wails 安装器覆盖双进程候选。读取取消传到 Go context；设置只在队列中可取消，已经开始的写入按事务完成，取消不等于撤销。
+
+加载/对局隐藏主窗，隐藏窗口合并状态并暂停动效，最多保留 64 份不同玩家的最新补资料事件，显示时补发。HUD 可见时关闭 Chromium 后台节流。未宣称已卸载全部 DOM 或取得 FPS/内存收益。
+
+按住/预览只读、不可聚焦、纯穿透，绝不使用 forward:true；显式快捷键开启交互。Go 归还游戏焦点前核验当前前台仍为本 HUD，Alt+Tab 后不抢回焦点。位置由 Go 保存，跨屏/DPI 变化重新夹取工作区。权限/UAC、Win11 Snap 与 G1–G4 仍待完成，不能宣称支持独占全屏。
+
+进度与独立决定见 [交接文档](../collab/ELECTRON_PROGRESS.md)。

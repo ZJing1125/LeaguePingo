@@ -1,6 +1,6 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
-import { Events } from "@wailsio/runtime";
-import * as Service from "../../bindings/leaguepingo/appservice";
+import { Events } from "../desktop";
+import * as Service from "../apiClient";
 import type { State as UpdateState } from "../../bindings/leaguepingo/internal/updatecheck/models";
 import { errorMessage } from "../presentation";
 

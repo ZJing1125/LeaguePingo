@@ -4,6 +4,10 @@ import { EventEmitter } from 'node:events';
 import { request as httpRequest } from 'node:http';
 import { WebSocket } from 'ws';
 
+export class RpcFailure extends Error {
+  constructor(public code: string, public retryAt?: string) { super(code); }
+}
+
 export const methods = new Set([
   'Snapshot', 'RefreshReview', 'SetScoutQueue', 'CurrentPlayer', 'Lookup',
   'LookupPlayer', 'RefreshRoster', 'RefreshLookup', 'RefreshPlayer', 'RefreshHistory',
@@ -15,6 +19,7 @@ const settingsMethods = new Set([
   'Info', 'ConfigureGuides', 'ConfigureAutoAccept', 'AutoAcceptStatus', 'SkipAutoAccept',
   'ConfigurePostGame', 'PostGameStatus', 'CancelPostGame', 'ConfigureAnalysisBrief',
   'PreviewAnalysisBrief', 'PreviewAnalysisBriefWithOptions', 'MuteAnalysisBrief',
+  'ConfigureCompanion', 'ConfigureHold', 'ConfigureShortcut', 'SetOverlayPinned',
 ]);
 const diagnosticsMethods = new Set(['RecordUIResponse', 'AcknowledgeResponse', 'ExportDiagnostics']);
 
@@ -22,7 +27,7 @@ export function rpcPath(method: string): string {
   if (methods.has(method)) return `/api/v1/rpc/business/${method}`;
   if (settingsMethods.has(method)) return `/api/v1/rpc/settings/${method}`;
   if (diagnosticsMethods.has(method)) return `/api/v1/rpc/diagnostics/${method}`;
-  throw new Error('Unsupported operation');
+  throw new RpcFailure('Unsupported');
 }
 
 export class Sidecar extends EventEmitter {
@@ -75,16 +80,18 @@ export class Sidecar extends EventEmitter {
     await this.request('/api/v1/health');
   }
 
-  async request(path: string, args?: unknown[]): Promise<unknown> {
-    if (!this.port || this.stopping) throw new Error('Sidecar unavailable');
+  async request(path: string, args?: unknown[], signal?: AbortSignal): Promise<unknown> {
+    if (!this.port || this.stopping) throw new RpcFailure('NetworkUnavailable');
     // node:http does not consult proxy environment variables. The session
     // token must stay on loopback even when a desktop has a global proxy.
     return new Promise((resolve, reject) => {
+      const timeout = AbortSignal.timeout(args ? 190000 : 5000);
+      const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
       const request = httpRequest({
         hostname: '127.0.0.1', port: this.port, path,
         method: args ? 'POST' : 'GET', agent: false,
         headers: { Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(args ? 190000 : 5000),
+        signal: combined,
       }, response => {
         const chunks: Buffer[] = [];
         let length = 0;
@@ -93,37 +100,52 @@ export class Sidecar extends EventEmitter {
           if (length > (8 << 20)) { request.destroy(new Error('Sidecar response too large')); return; }
           chunks.push(chunk);
         });
-        response.on('error', () => reject(new Error('Sidecar response failed')));
+        response.on('error', () => reject(new RpcFailure(signal?.aborted ? 'RequestCanceled' : 'NetworkUnavailable')));
         response.on('end', () => {
-          if (response.statusCode !== 200) { reject(new Error('Sidecar operation failed')); return; }
-          try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
-          catch { reject(new Error('Invalid sidecar response')); }
+          try {
+            const value = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+            if (response.statusCode !== 200) {
+              reject(new RpcFailure(typeof value.code === 'string' ? value.code : 'Unexpected', value.retryAt));
+              return;
+            }
+            resolve(value);
+          }
+          catch { reject(new RpcFailure('InvalidResponse')); }
         });
       });
-      request.on('error', () => reject(new Error('Sidecar unavailable')));
+      request.on('error', () => reject(new RpcFailure(signal?.aborted ? 'RequestCanceled' : timeout.aborted ? 'RequestTimeout' : 'NetworkUnavailable')));
       request.end(args ? JSON.stringify(args) : undefined);
     });
   }
 
-  call(method: string, args: unknown[]): Promise<unknown> { return this.request(rpcPath(method), args); }
+  call(method: string, args: unknown[], signal?: AbortSignal): Promise<unknown> { return this.request(rpcPath(method), args, signal); }
   bootstrap(): Promise<unknown> { return this.request('/api/v1/bootstrap'); }
 
   connect(): void {
-    this.socket?.terminate();
+    this.disconnect();
     const socket = new WebSocket(`ws://127.0.0.1:${this.port}/ws/events`, {
       headers: { Authorization: `Bearer ${this.token}` }, maxPayload: 4 << 20,
     });
     this.socket = socket;
+    let sequence: number | undefined;
     socket.on('message', data => {
       if (socket !== this.socket || this.stopping) return;
       try {
         const event = JSON.parse(data.toString());
-        if (!Number.isSafeInteger(event.seq) || typeof event.topic !== 'string') throw new Error();
+        if (!Number.isSafeInteger(event.seq) || event.seq < 0 || typeof event.topic !== 'string') throw new Error();
+        if (sequence === undefined ? event.topic !== 'transport.ready' : event.seq !== sequence+1 || event.topic === 'transport.ready') throw new Error();
+        sequence = event.seq;
         this.emit('snapshot', event);
       } catch { socket.terminate(); }
     });
     socket.on('error', () => { if (!this.stopping && socket === this.socket) this.emit('disconnected'); });
     socket.on('close', () => { if (!this.stopping && socket === this.socket) this.emit('disconnected'); });
+  }
+
+  disconnect(): void {
+    const socket=this.socket;
+    this.socket=undefined;
+    socket?.terminate();
   }
 
   stop(): Promise<void> {

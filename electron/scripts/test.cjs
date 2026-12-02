@@ -1,5 +1,5 @@
 const { execFileSync } = require('node:child_process');
-const { mkdtempSync, rmSync } = require('node:fs');
+const { mkdtempSync, rmSync, readdirSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 
@@ -9,8 +9,9 @@ try {
   execFileSync('go', ['build', '-o', binary, './cmd/sidecar'], {
     cwd: resolve(__dirname, '..', '..'), stdio: 'inherit',
   });
-  execFileSync(process.execPath, ['--test', resolve(__dirname, '..', 'dist', 'sidecar.test.js')], {
-    stdio: 'inherit', env: { ...process.env, LP_TEST_CORE: binary },
+  const tests = readdirSync(resolve(__dirname, '..', 'dist')).filter(name => name.endsWith('.test.js')).map(name => resolve(__dirname, '..', 'dist', name));
+  execFileSync(process.execPath, ['--test', ...tests], {
+    stdio: 'inherit', env: { ...process.env, LP_TEST_CORE: binary, LEAGUEPINGO_OFFLINE_SMOKE: '1' },
   });
 } finally {
   rmSync(directory, { recursive: true, force: true });

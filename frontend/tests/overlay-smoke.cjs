@@ -418,7 +418,7 @@ async function main() {
     await page.locator(".desktop-titlebar").waitFor();
     await page.waitForFunction(() =>
       document.querySelector(".toolbar-status")?.textContent.includes("对局中"),
-    );
+    ).catch(error=>{console.error({errors,calls});throw error;});
     const chromeServiceCalls = calls.length;
     assert.equal(await page.locator(".desktop-titlebar").count(), 1);
     assert.equal(await page.locator("img.brand-mark").count(), 1, "a unified header must not repeat the application logo");
@@ -472,6 +472,7 @@ async function main() {
     await page
       .getByRole("button", { name: "关闭窗口并收起到托盘", exact: true })
       .click();
+    await page.locator('.window-controls[aria-busy="false"]').waitFor();
     assert(desktopWindow.calls.includes("Minimise"));
     assert(
       desktopWindow.calls.includes("Close"),

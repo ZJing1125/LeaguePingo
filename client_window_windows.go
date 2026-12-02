@@ -5,9 +5,8 @@ package main
 import (
 	"golang.org/x/sys/windows"
 	"leaguepingo/internal/settings"
-	"path/filepath"
+	"leaguepingo/internal/windowstate"
 	"runtime"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -24,20 +23,7 @@ func (r winRect) rect() settings.Rect {
 }
 
 func clientExecutable(h uintptr) bool {
-	var pid uint32
-	clientUser.NewProc("GetWindowThreadProcessId").Call(h, uintptr(unsafe.Pointer(&pid)))
-	p, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
-	if err != nil {
-		return false
-	}
-	defer windows.CloseHandle(p)
-	buf := make([]uint16, 1024)
-	n := uint32(len(buf))
-	if windows.QueryFullProcessImageName(p, 0, &buf[0], &n) != nil {
-		return false
-	}
-	base := filepath.Base(windows.UTF16ToString(buf[:n]))
-	return strings.EqualFold(base, "LeagueClientUx.exe")
+	return windowstate.Matches(h, "LeagueClientUx.exe")
 }
 
 // One callback per process, not per geometry event. EnumWindows runs on the

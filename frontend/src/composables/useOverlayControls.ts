@@ -1,5 +1,5 @@
 import { ref } from "vue";
-import * as Service from "../../bindings/leaguepingo/appservice";
+import * as Service from "../apiClient";
 import type { OverlayState } from "../../bindings/leaguepingo/models";
 import { errorMessage } from "../presentation";
 

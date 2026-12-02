@@ -1,5 +1,5 @@
 import { computed, onUnmounted, ref, watch, type Ref } from "vue";
-import * as Service from "../../bindings/leaguepingo/appservice";
+import * as Service from "../apiClient";
 import { HistoryState } from "../../bindings/leaguepingo/internal/core/models";
 import type {
   Participant,

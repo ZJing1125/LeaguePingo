@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRenderer, defineComponent, nextTick, reactive, ref } from "vue";
-import * as Service from "../../bindings/leaguepingo/appservice";
+import * as Service from "../../src/apiClient";
 import type { HistoryPage, Participant } from "../../bindings/leaguepingo/internal/core/models";
 import type { PlayerViewState } from "../../src/presentation";
 import { codedError } from "../../src/errors";
 import { MAX_HISTORY_PAGES, SAMPLE_SCAN_BUDGET, useHistoryBrowser } from "../../src/historyBrowser";
 import { matches, page, player } from "./fixtures";
 
-vi.mock("../../bindings/leaguepingo/appservice", () => ({ HistoryPage: vi.fn(), HistoryPageForQueue: vi.fn() }));
+vi.mock("../../src/apiClient", () => ({ HistoryPage: vi.fn(), HistoryPageForQueue: vi.fn() }));
 
 // Mount the actual composable in Vue's lifecycle without a DOM/browser and
 // without loading the Wails runtime. Only the bridge boundary is mocked.

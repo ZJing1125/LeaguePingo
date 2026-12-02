@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted } from 'vue';
-import { Events } from '@wailsio/runtime';
-import * as Service from '../bindings/leaguepingo/appservice';
+import { Events } from "./desktop";
+import * as Service from "./apiClient";
 import type { Snapshot } from '../bindings/leaguepingo/internal/core/models';
 import type { OverlayState } from '../bindings/leaguepingo/models';
 import { useLeagueSnapshot } from './composables/useLeagueSnapshot';

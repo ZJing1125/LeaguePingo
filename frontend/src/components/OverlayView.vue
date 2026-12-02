@@ -152,6 +152,7 @@ defineEmits<{ hide: []; pin: [] }>();
 }
 :where(.overlay-head):is(.overlay-head) {
   --wails-draggable: drag;
+  -webkit-app-region: drag;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -186,9 +187,11 @@ defineEmits<{ hide: []; pin: [] }>();
 }
 :where(.overlay-controls):is(.overlay-controls) {
   --wails-draggable: no-drag;
+  -webkit-app-region: no-drag;
 }
 :where(.overlay-controls):is(.overlay-controls) :deep(button) {
   --wails-draggable: no-drag;
+  -webkit-app-region: no-drag;
 }
 :where(.overlay-controls):is(.overlay-controls) :deep(button) {
   display: grid;
@@ -206,12 +209,14 @@ defineEmits<{ hide: []; pin: [] }>();
 }
 :where(.overlay-content):is(.overlay-content) {
   --wails-draggable: no-drag;
+  -webkit-app-region: no-drag;
   flex: 1;
   min-height: 0;
   overflow: auto;
 }
 :where(.overlay-content):is(.overlay-content) :deep(*) {
   --wails-draggable: no-drag;
+  -webkit-app-region: no-drag;
 }
 :where(.overlay-status):is(.overlay-status) {
   display: flex;
@@ -501,6 +506,7 @@ defineEmits<{ hide: []; pin: [] }>();
 }
 :where(.overlay-head):is(.overlay-shell.hold-mode .overlay-head) {
   --wails-draggable: no-drag;
+  -webkit-app-region: no-drag;
 }
 :where(.overlay-footer):is(.overlay-shell.hold-mode .overlay-footer) {
   color: #e0b49b;

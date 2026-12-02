@@ -16,12 +16,17 @@
 | `npm --prefix frontend run test:smoke` | 合成桥接的浏览器交互、错误/缓存/身份隔离和布局；先构建 frontend 并设置 `BROWSER_EXECUTABLE` |
 | `node --test scripts/publish-release.test.mjs` | 发布包身份/哈希校验、草稿上传失败、远端冲突拒绝及重跑不覆盖；不连接GitHub |
 | `node scripts/workflow.mjs check` | 构建/CI/依赖配置等工程策略 |
-| `npm --prefix electron test` | TypeScript 编译、白名单/握手测试及真实 Go Sidecar 的 HTTP/WS/退出集成；Node 进程运行，不创建原生窗口 |
+| `npm --prefix electron test` | TypeScript、窗口策略/休眠合并/请求取消/白名单，以及真实 Go HTTP/WS/退出集成；不创建原生窗口 |
+| `npm --prefix frontend run build:electron` | 独立构建 dist-electron/index.html 与 hud.html、注入 CSP，不覆盖 Wails 的 dist |
+| `npm --prefix frontend run test:electron` | 已构建双入口在浏览器中使用合成 preload，验证主窗/快览/侧栏、样式、休眠与无 Wails 请求；需 BROWSER_EXECUTABLE |
+| `npm --prefix electron run test:native` | 实际 Electron sandbox + 两个 Vue 页面 + 隔离离线 Go；需先 build 及安装锁定 Electron 运行时；Windows CI 强制执行 |
 | `node --test scripts/ci-download.test.mjs` | 临时夹具核验下载包内容、提交/哈希、脏或篡改产物拒绝，不代表真实EXE运行 |
 
 CI 位于 `.github/workflows/ci.yml`：按portable→quality→Windows顺序执行；quality强制运行Windows目标staticcheck/govulncheck及npm audit，每项实际结果独立记录，失败阻止Windows统一构建。具体结果核对提交号和 [Actions](https://github.com/ZJing1125/LeaguePingo/actions)，不能把另一个提交的成功套用到当前改动。静态分析范围和工具链更新见 [DEPENDENCIES.md](DEPENDENCIES.md)。
 
 窗口回归用可释放响应屏障覆盖原生事件先于请求完成的顺序；按钮标签更新不代表可操作。键盘还原与标题双击须等待aria-busy=false，忙状态按键不得重复调用；不用固定sleep或加长超时掩盖时序。
+
+Electron 原生烟测不发现客户端、不启动输入钩子，所有配置与进程只属于临时测试目录；实际启动的窗口与游戏验收分开记录。Linux 云机无 X11/显示服务时会明确失败，不能把 headless 浏览器结果写成原生 Electron 通过。WS 序号缺口、跨窗取消隔离、旧焦点结果与侧栏被迫折叠恢复在 Node 合成测试覆盖，第一下右键、DPI 与 P99 仍依照 collab 的 G1–G4。
 
 Windows全包竞态通过`CGO_ENABLED=1 go test -race ./...`执行，需要本机PATH已有兼容Go竞态运行库的MinGW-w64 GCC；缺失明确失败，不自动安装。该CGO设置只作用于竞态命令，正式产品仍沿用原构建设置。perfprobe两项Windows测试只采样测试进程自身并校验CSV/进程身份，不连接客户端，不代表F5整局性能实测。
 

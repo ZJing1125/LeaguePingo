@@ -1,6 +1,6 @@
 import { shallowRef } from 'vue';
-import { Events } from '@wailsio/runtime';
-import * as Service from '../bindings/leaguepingo/appservice';
+import { Events } from "./desktop";
+import * as Service from "./apiClient";
 import type { State } from '../bindings/leaguepingo/internal/guides/models';
 const state=shallowRef<State|null>(null);let started=false;
 export function acceptGuide(value:State|undefined){if(value&&(!state.value||value.revision>=state.value.revision))state.value=value;}

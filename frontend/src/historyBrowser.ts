@@ -1,9 +1,10 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch, type Ref } from "vue";
-import * as Service from "../bindings/leaguepingo/appservice";
+import * as Service from "./apiClient";
 import type { Participant } from "../bindings/leaguepingo/internal/core/models";
 import { errorMessage, queueName, type PlayerViewState } from "./presentation";
 import { recordVisibleResponse } from "./responseMetrics";
 import { codedError, retryTime } from './errors';
+import { hostSleeping } from './hostActivity';
 
 export const HISTORY_PAGE_SIZE = 20;
 export const MAX_HISTORY_PAGES = 50;
@@ -91,10 +92,10 @@ export function useHistoryBrowser(
     props.state.stopRequested = true;
   });
   watch(
-    () => [props.active, props.state, props.player.key, props.player.connectionId, props.state.queue],
+    () => [props.active, props.state, props.player.key, props.player.connectionId, props.state.queue, hostSleeping.value],
     () => {
       pendingPage?.cancel();
-      if (props.active === false) props.state.stopRequested = true;
+      if (props.active === false || hostSleeping.value) props.state.stopRequested = true;
     },
     { flush: "sync" },
   );
@@ -149,7 +150,7 @@ export function useHistoryBrowser(
   );
   const canFetch = computed(
     () =>
-      props.connected &&
+      !hostSleeping.value && props.connected &&
       props.player.identityState === "known",
   );
   const maxJumpPage = computed(() =>
@@ -209,7 +210,7 @@ export function useHistoryBrowser(
     }
     scroll.value?.scrollTo({ top: 0 });
   }
-  const workspaceActive = () => props.active !== false;
+  const workspaceActive = () => !hostSleeping.value && props.active !== false;
 
   async function fill(
     page = props.state.page ?? 1,

@@ -30,6 +30,7 @@ node scripts/check-copy.mjs
 node --test scripts/artifacts.test.mjs scripts/workflow.test.mjs scripts/environment.test.mjs scripts/version.test.mjs scripts/ci-download.test.mjs scripts/publish-release.test.mjs scripts/sbom.test.mjs scripts/champion-portraits.test.mjs scripts/ui-assets.test.mjs scripts/app-icons.test.mjs scripts/check-styles.test.mjs scripts/check-copy.test.mjs
 npm --prefix frontend run test:unit
 npm --prefix electron test
+npm --prefix frontend run build:electron
 if [[ "$task_scope" == portable ]]; then
   npm --prefix frontend run build
   go test ./internal/... ./cmd/sidecar
@@ -55,5 +56,6 @@ if [[ -z "${BROWSER_EXECUTABLE:-}" ]]; then
   export BROWSER_EXECUTABLE="$(node scripts/environment.mjs browser)"
 fi
 npm --prefix frontend run test:smoke
+npm --prefix frontend run test:electron
 git diff --check
 echo 'PASS: Windows automated verification. NOT RUN: real client/game acceptance and FPS/network measurements.'

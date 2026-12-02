@@ -4,10 +4,12 @@
   "private": true,
   "license": "MIT",
   "engines": { "node": ">=22" },
-  "main": "dist/main.js",
+  "main": "dist/application.js",
   "scripts": {
-    "build": "tsc && node scripts/copy-renderer.cjs",
-    "test": "npm run build && node scripts/test.cjs",
+    "build:host": "tsc",
+    "build": "npm run build:host && npm --prefix ../frontend run build:electron",
+    "test": "npm run build:host && node scripts/test.cjs",
+    "test:native": "node scripts/smoke.cjs",
     "start": "electron ."
   },
   "dependencies": { "ws": "8.23.1" },

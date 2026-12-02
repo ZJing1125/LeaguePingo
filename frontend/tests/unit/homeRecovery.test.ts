@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createRenderer, defineComponent, nextTick, ref } from 'vue';
-import * as Service from '../../bindings/leaguepingo/appservice';
+import * as Service from '../../src/apiClient';
 import { useHomePlayer } from '../../src/composables/useHomePlayer';
+import { hostSleeping } from '../../src/hostActivity';
 import type { Participant, Snapshot } from '../../bindings/leaguepingo/internal/core/models';
 
-vi.mock('../../bindings/leaguepingo/appservice', () => ({CurrentPlayer:vi.fn(),EnsureProfile:vi.fn()}));
+vi.mock('../../src/apiClient', () => ({CurrentPlayer:vi.fn(),EnsureProfile:vi.fn()}));
 const renderer = createRenderer<object, object>({
  createElement:()=>({}),createText:()=>({}),createComment:()=>({}),insert(){},remove(){},
  setText(){},setElementText(){},patchProp(){},parentNode:()=>null,nextSibling:()=>null,
@@ -20,7 +21,18 @@ function setup() {
 }
 const player = {key:'self',puuid:'self',connectionId:1,displayName:'Ready#TEST',history:[]} as unknown as Participant;
 beforeEach(()=>{vi.useFakeTimers();vi.resetAllMocks();vi.mocked(Service.EnsureProfile).mockResolvedValue(player);});
-afterEach(()=>{close?.();vi.useRealTimers();});
+afterEach(()=>{close?.();hostSleeping.value=false;vi.useRealTimers();});
+
+test('native sleep cancels home loading and does not retry until wake',async()=>{
+ let release!:(value:Participant)=>void;
+ const cancel=vi.fn().mockResolvedValue(undefined);
+ vi.mocked(Service.CurrentPlayer).mockReturnValueOnce(Object.assign(new Promise<Participant>(resolve=>{release=resolve;}),{cancel}) as unknown as ReturnType<typeof Service.CurrentPlayer>).mockResolvedValue(player);
+ setup();await nextTick();hostSleeping.value=true;await nextTick();
+ expect(cancel).toHaveBeenCalledOnce();release(player);await vi.advanceTimersByTimeAsync(3000);
+ expect(Service.CurrentPlayer).toHaveBeenCalledTimes(1);
+ hostSleeping.value=false;await nextTick();await vi.advanceTimersByTimeAsync(0);
+ expect(Service.CurrentPlayer).toHaveBeenCalledTimes(2);
+});
 
 test('initial failure recovers automatically and stops after success',async()=>{
  vi.mocked(Service.CurrentPlayer).mockRejectedValueOnce(new Error('starting')).mockResolvedValue(player);

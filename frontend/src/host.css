@@ -1,0 +1,7 @@
+:root[data-sleep='true'] *, :root[data-sleep='true'] *::before, :root[data-sleep='true'] *::after {
+  animation-play-state: paused !important;
+  transition-duration: 0s !important;
+}
+:root[data-host='electron'][data-window='hud'], :root[data-host='electron'][data-window='hud'] body {
+  background: transparent;
+}

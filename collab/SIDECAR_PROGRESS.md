@@ -1,5 +1,7 @@
 # Sidecar 迁移交接
 
+> 本页为前批历史证据。2026-12-02 的 Vue 双入口、44 方法与窗口候选进度以 [ELECTRON_PROGRESS.md](ELECTRON_PROGRESS.md) 为准，下文“下一批”不再代表当前行动。
+
 本批从 `3747cca` 开始，当前 Linux 主机推进 P0 和 P1 的基础通路。默认安装包入口仍为 Wails。Electron 窗口和实际游戏测试尚未交付。
 
 ## 已实现

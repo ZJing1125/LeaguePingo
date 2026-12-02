@@ -21,10 +21,10 @@
 
 ## 2. 下一步行动（Next Action）
 
-- **当前阶段**：`P0 · Go Sidecar 抽离` 已有可运行候选，`P1` 只读采集与会话隔离基础已接通。
+- **当前阶段**：P0/P1 基础已接通，P2/P3 已有 Vue 双入口与窗口宿主候选。当前交接见 [ELECTRON_PROGRESS.md](ELECTRON_PROGRESS.md)，前批证据仍保留。
 - **核心任务**：
-  1. P2 完成托盘、辅助窗和 13 个宿主方法。现有连接原型已打通 health/bootstrap/WS 与受限 preload。
-  2. P3 增加 apiClient 与取消/错误码契约，接入现有 Vue 页面；双入口完成前继续维护原桌面交付。
+  1. 核对新 Windows CI 原生 Electron 离线检查，修复自动化可复现的问题；不能据此填写 G1–G4。
+  2. P2/P4 补权限诊断、Win11 Snap、资源计量和 Electron 安装/更新；49 个入口已有对应行为，4 个更新入口暂降级。旧交付继续维护。
   3. P1 下一批接攻略基线与可解释出装候选；赛季规则和实际 2999 字段覆盖取得证据前，保持计时规则未核验状态。
 - **P0 放行门禁**：
   - `go test ./...` 全绿。
@@ -40,10 +40,10 @@
 
 | 阶段 | 模块与交付范围 | 代码实现 | 自动化验证 | Windows 实机验收 | 证据 / 提交 / 备注 |
 | --- | --- | --- | --- | --- | --- |
-| **P0 · Sidecar 抽离** | appcore 共享服务、40 个 HTTP 方法、HTTP/WS 鉴权、Token 握手、父进程与 EOF 退出 | 进行中 | Linux/Windows CI、竞态、真实子进程与协议集成通过 | 游戏电脑待验收 | 代码提交 5c98522，CI 46805080265；13 个宿主方法待 P2/P4；见 SIDECAR_PROGRESS |
+| **P0 · Sidecar 抽离** | appcore、44 个 HTTP 方法、HTTP/WS 鉴权、父进程/EOF 退出与私有窗口持久化/焦点接口 | 进行中 | 前批 Windows CI 已通过；本批 Linux/竞态/协议通过，Windows 待推送 | 游戏电脑待验收 | 53 前端签名另有 5 个窗口和 4 个未迁更新入口；见 ELECTRON_PROGRESS |
 | **P1 · 2999 局内引擎** | 固定回环采集、最小解码、模式隔离、会话代次、live.snapshot、可配置计时算法 | 进行中 | Linux 合成与竞态通过 | G4 待测 | 默认规则未核验；出装推算、开野模板、强化协同与 Win32 诊断仍待实现 |
-| **P2 · Electron 双窗壳** | Electron 主进程、Sidecar 托管、白名单 preload、连接状态入口；双窗、穿透、休眠、侧栏与托盘待实现 | 进行中 | TypeScript 与 4 项 Node/Go 测试在 Linux/Windows 通过，含真实 HTTP/WS | 待实机 | Electron 45.5.0 固定版本；当前未启动原生 Electron 窗口 |
-| **P3 · 前端接入与双入口** | `frontend/` 拆 `index.html` + `hud.html`；去 `@wailsio/runtime` 与 `bindings/` 改 `apiClient.ts`；迁 67 个单测 | 待开始 | 未运行 | 待实机 | HUD 具体 UI 布局暂缓，先接通 `live.snapshot` 通道 |
+| **P2 · Electron 双窗壳** | 双窗、侧栏、托盘、纯穿透/显式交互、休眠合并、位置保存与有界断线恢复候选 | 进行中 | Linux 17 项 Node/Go 测试通过；Windows 新增原生烟测待运行 | G1–G3 未测 | 权限/UAC、Snap、资源计量和可选 Job Object 仍有缺口 |
+| **P3 · 前端接入与双入口** | apiClient/desktop、取消/固定错误码、独立 index/hud 输出、接入已有 Vue 页面 | 进行中 | 74 前端单测、原浏览器回归及双入口合成桥接通过 | 待实机 | 旧 Wails 入口集中兼容、DTO 仍保留生成绑定；彻底移除待 P4 |
 | **P4 · 验收与 CI 切换** | 移除 `wails/v3` 与旧 `desktop_*.go`/`overlay*.go`；切 `Taskfile.yml` 与 CI 至 Sidecar + `electron-builder` NSIS/blockmap + COS | 待开始 | 未运行 | 待实机（团战一票否决） | 通过四项硬门槛后方可合并 `main` |
 | **专项 · HUD 视觉布局** | Vue 3 局内计时条、动态出装卡片、海克斯大乱斗等娱乐模式具体排版与样式 | 暂缓定稿 | — | — | 留待后续专项方案，不阻塞 P0–P3 通道落地 |
 

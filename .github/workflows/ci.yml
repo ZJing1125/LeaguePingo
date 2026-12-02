@@ -220,6 +220,14 @@ jobs:
       - name: Verify and build (scripts/build.sh)
         run: bash scripts/build.sh bin/leaguepingo-ci.exe
 
+      - name: Install locked Electron desktop runtime
+        timeout-minutes: 5
+        run: node electron/node_modules/electron/install.js
+
+      - name: Verify native Electron and Vue entries (isolated offline core)
+        timeout-minutes: 3
+        run: npm --prefix electron run test:native
+
       - name: Package NSIS installer
         timeout-minutes: 5
         run: bash scripts/package-windows.sh --binary bin/leaguepingo-ci.exe --output artifacts/installer-check/leaguepingo-ci-installer.exe

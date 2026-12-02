@@ -1,8 +1,9 @@
 import { computed, onUnmounted, ref, watch, type Ref } from "vue";
-import * as Service from "../../bindings/leaguepingo/appservice";
+import * as Service from "../apiClient";
 import type { Participant, Snapshot } from "../../bindings/leaguepingo/internal/core/models";
 import { newestPlayer, playerProfileComplete } from "../playerState";
 import { errorMessage } from "../presentation";
+import { hostSleeping } from '../hostActivity';
 
 const retryDelays = [2000, 5000];
 const recoveryWindow = 60000;
@@ -11,7 +12,7 @@ export function useHomePlayer(snapshot: Ref<Snapshot | null>, view: Ref<string>,
   const result = ref<Participant | null>(null);
   const loading = ref(false), error = ref("");
   const scope = computed(() => `${snapshot.value?.connectionId}:${snapshot.value?.selfKey}`);
-  const eligible = computed(() => view.value === "home" && snapshot.value?.connected &&
+  const eligible = computed(() => !hostSleeping.value && view.value === "home" && snapshot.value?.connected &&
     !!snapshot.value.selfKey && snapshot.value.stage === "idle" && !busy.value);
   let alive = true, epoch = 0, attempts = 0, profileAttempts = 0, started = 0;
   let retryReady = false;

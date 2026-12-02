@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import * as Service from '../../bindings/leaguepingo/appservice';
+import * as Service from "../apiClient";
 import type { Snapshot } from '../../bindings/leaguepingo/internal/core/models';
 import { brief, applyAnalysisBrief } from '../analysisBriefState';
 import { uiText } from '../uiText';

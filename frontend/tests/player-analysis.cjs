@@ -60,17 +60,23 @@ async function verifyPlayerHistoryJumps(page, lookups, calls) {
  const beforeLookups = lookups.length;
  const teammate = '暮色旅人#演示';
  const opponent = '秋日序曲#演示';
+ const lookupResponse = id => page.waitForResponse(response => {
+  const request = response.request();
+  return request.method()==='POST' && request.url().endsWith('/wails/runtime') && request.postDataJSON()?.args?.args?.[0]===id;
+ });
 
  const firstCard = cards.first();
  assert.equal(await firstCard.locator('.match-mini-roster button[tabindex="0"]').count(),1);
  await firstCard.locator('.match-main').press('Tab');
  await page.keyboard.press('ArrowDown');
  assert.match(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label') || ''),/暮色旅人#演示/);
+ const teammateLoaded = lookupResponse(teammate);
  await cards.first().getByRole('button',{name:`查看 ${teammate} 的战绩`,exact:true}).locator('.game-icon').click();
  const teammateTab = page.getByRole('tab',{name:teammate,exact:true});
  await teammateTab.waitFor();
  assert.equal(await teammateTab.getAttribute('aria-selected'),'true');
  assert.equal(details(),beforeDetails,'clicking the roster avatar opened match details');
+ await teammateLoaded;
  assert.deepEqual(lookups.slice(beforeLookups),[teammate]);
 
  await nav.getByRole('button',{name:'首页',exact:true}).click();
@@ -78,12 +84,14 @@ async function verifyPlayerHistoryJumps(page, lookups, calls) {
  await cards.first().locator('.match-main').click();
  const dialog = page.getByRole('dialog',{name:'对局详情',exact:true});
  const opponentAction = dialog.getByRole('button',{name:`查看 ${opponent} 的战绩`,exact:true});
+ const opponentLoaded = lookupResponse(opponent);
  await opponentAction.press('Enter');
  await dialog.waitFor({state:'detached'});
  const opponentTab = page.getByRole('tab',{name:opponent,exact:true});
  await opponentTab.waitFor();
  assert.equal(await opponentTab.getAttribute('aria-selected'),'true');
  await page.waitForFunction(name=>document.activeElement?.textContent?.includes(name),opponent);
+ await opponentLoaded;
  assert.deepEqual(lookups.slice(beforeLookups),[teammate,opponent]);
 
  await nav.getByRole('button',{name:'首页',exact:true}).click();

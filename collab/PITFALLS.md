@@ -83,3 +83,14 @@
 
 17. **Sidecar 进程测试必须按宿主隔离配置**
     - **处理**：Windows 配置使用 APPDATA，Linux 使用 XDG_CONFIG_HOME；测试同时设置两者和绝对 LP_DATA_DIR。Electron 原型默认使用自身用户目录中的 core 子目录，避免恢复旧助手的自动化开关。正式配置迁移需在 P4 单独实现。
+
+18. **旧宿主的两条懒加载路径会形成循环 chunk**
+    - **证据**：Vue 接入 apiClient 后，Wails 运行时和生成调用各自动态导入，在浏览器偶发 objectNames.Call 未初始化，首屏没有发出服务请求。
+    - **处理**：两者集中到 legacyDesktop 单入口；Electron 通过 preload，不执行该入口。保留原浏览器首屏与窗口断言。
+
+19. **条件动态导入可能丢掉辅助页 CSS 预载**
+    - **证据**：本批 Vite/Rolldown 把两分支合并成一个 preload，只携带 App CSS；辅助页 DOM 已渲染却没有快览拖拽和布局样式。
+    - **处理**：为主/辅助页保留独立 loader，不用一个条件 import 表达式。双入口测试检查真实 computedStyle，不能只判断 DOM 存在。
+
+20. **不能直接复用单 EXE 更新器替换 Electron**
+    - **处理**：候选更新入口显式 unavailable/Unsupported。P4 安装器/差异更新与配置迁移完成前，不调用旧 Wails 替换器、不改默认交付。
