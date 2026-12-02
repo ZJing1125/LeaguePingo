@@ -1,21 +1,11 @@
 package livegame
 
-// Player identity is used transiently to match the active player. It never
-// leaves this package, enters the HUD snapshot, or gets written to disk.
+// Decode only the current clock/gold/event inputs. Player identity and unused
+// statistics in the raw response are ignored and never enter a HUD snapshot.
 type Raw struct {
 	Active struct {
-		RiotID string   `json:"riotId"`
-		Gold   *float64 `json:"currentGold"`
+		Gold *float64 `json:"currentGold"`
 	} `json:"activePlayer"`
-	Players []struct {
-		RiotID   string `json:"riotId"`
-		Champion string `json:"championName"`
-		Team     string `json:"team"`
-		Items    []struct {
-			ID    int `json:"itemID"`
-			Count int `json:"count"`
-		} `json:"items"`
-	} `json:"allPlayers"`
 	Events struct {
 		Events []Event `json:"Events"`
 	} `json:"events"`

@@ -4,6 +4,8 @@ bin
 /artifacts/
 frontend/dist
 frontend/node_modules
+/electron/node_modules/
+/electron/dist/
 frontend/preview/node_modules
 frontend/preview/.histoire
 build/windows/nsis/MicrosoftEdgeWebview2Setup.exe

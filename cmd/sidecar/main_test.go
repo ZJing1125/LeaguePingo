@@ -27,7 +27,7 @@ func launch(t *testing.T) (*exec.Cmd, io.WriteCloser, string) {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestSidecarHelper$")
 	config := t.TempDir()
-	cmd.Env = append(os.Environ(), "LP_TEST_CHILD=1", "LP_AUTH_TOKEN="+strings.Repeat("b", 64), "LP_PARENT_PID="+strconv.Itoa(os.Getpid()), "XDG_CONFIG_HOME="+config, "APPDATA="+config, "GORACE=atexit_sleep_ms=0")
+	cmd.Env = append(os.Environ(), "LP_TEST_CHILD=1", "LP_AUTH_TOKEN="+strings.Repeat("b", 64), "LP_PARENT_PID="+strconv.Itoa(os.Getpid()), "LP_DATA_DIR="+config, "XDG_CONFIG_HOME="+config, "APPDATA="+config, "GORACE=atexit_sleep_ms=0")
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatal(err)

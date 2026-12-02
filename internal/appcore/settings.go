@@ -62,7 +62,6 @@ func (s *Service) Info() AppInfo {
 func (s *Service) ConfigureGuides(enabled bool) (serviceValue AppInfo, serviceErr error) {
 	settingsMu.Lock()
 	defer settingsMu.Unlock()
-	defer apperrors.Present(&serviceErr)
 	old := s.settings.Snapshot()
 	s.settings.SetGuides(enabled)
 	if err := s.settings.Save(); err != nil {
@@ -78,7 +77,6 @@ func (s *Service) ConfigureGuides(enabled bool) (serviceValue AppInfo, serviceEr
 func (s *Service) ConfigureAutoAccept(enabled bool, delay int) (serviceValue AppInfo, serviceErr error) {
 	settingsMu.Lock()
 	defer settingsMu.Unlock()
-	defer apperrors.Present(&serviceErr)
 	if !settings.ValidAutoAcceptDelay(delay) {
 		return AppInfo{}, apperrors.New(apperrors.InvalidAcceptDelay)
 	}
@@ -96,14 +94,12 @@ func (s *Service) ConfigureAutoAccept(enabled bool, delay int) (serviceValue App
 func (s *Service) AutoAcceptStatus() readycheck.State { return s.engine.AutoAcceptStatus() }
 
 func (s *Service) SkipAutoAccept() (serviceValue readycheck.State, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
 	return s.engine.SkipAutoAccept()
 }
 
 func (s *Service) ConfigurePostGame(ret, queue bool, delay int, skipHonor bool) (serviceValue AppInfo, serviceErr error) {
 	settingsMu.Lock()
 	defer settingsMu.Unlock()
-	defer apperrors.Present(&serviceErr)
 	if !settings.ValidAutoQueueDelay(delay) {
 		return AppInfo{}, apperrors.New(apperrors.InvalidQueueDelay)
 	}
@@ -123,14 +119,12 @@ func (s *Service) ConfigurePostGame(ret, queue bool, delay int, skipHonor bool) 
 func (s *Service) PostGameStatus() postgame.State { return s.engine.PostGameStatus() }
 
 func (s *Service) CancelPostGame() (serviceValue postgame.State, serviceErr error) {
-	defer apperrors.Present(&serviceErr)
 	return s.engine.CancelPostGame()
 }
 
 func (s *Service) ConfigureAnalysisBrief(enabled bool, audience string, includeSelf bool) (serviceValue AppInfo, serviceErr error) {
 	settingsMu.Lock()
 	defer settingsMu.Unlock()
-	defer apperrors.Present(&serviceErr)
 	if audience != "team" && audience != "self" {
 		return AppInfo{}, apperrors.New(apperrors.InvalidResponse)
 	}

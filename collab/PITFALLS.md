@@ -76,3 +76,10 @@
 
 15. **严禁把 `collab/` 混入任何交付物**
     - **约束**：`collab/` 只用于本地与云端共享进度；任何打包脚本（现有 Wails/NSIS/COS/Website 及未来 `electron-builder`）均不得包含 `collab/**`。
+
+16. **共享服务抽离时保留公开入口的错误边界**
+    - **证据**：`c8966fe` 的 Windows CI 46803573121 中，TestEveryServiceErrorReturnHasPublicBoundary 拒绝只有委托调用的 AppService 方法。
+    - **处理**：Wails 入口继续以 defer Present 开始；HTTP 入口在输出错误前 Present。共享核心不再重复记录同一错误，旧 AST 门禁原样保留。
+
+17. **Sidecar 进程测试必须按宿主隔离配置**
+    - **处理**：Windows 配置使用 APPDATA，Linux 使用 XDG_CONFIG_HOME；测试同时设置两者和绝对 LP_DATA_DIR。Electron 原型默认使用自身用户目录中的 core 子目录，避免恢复旧助手的自动化开关。正式配置迁移需在 P4 单独实现。

@@ -45,8 +45,15 @@ func run() error {
 	if err != nil {
 		return errors.New("cannot resolve settings directory")
 	}
+	dir = filepath.Join(dir, "LeaguePingo")
+	if override := os.Getenv("LP_DATA_DIR"); override != "" {
+		if !filepath.IsAbs(override) {
+			return errors.New("invalid sidecar data directory")
+		}
+		dir = override
+	}
 	hub := &rpc.Hub{}
-	runtime := appcore.Open(ctx, filepath.Join(dir, "LeaguePingo"), nil, hub.Publish)
+	runtime := appcore.Open(ctx, dir, nil, hub.Publish)
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return errors.New("cannot open local transport")

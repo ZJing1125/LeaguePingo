@@ -120,6 +120,7 @@ func (s *Server) call(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	result, err := method(ctx, args)
 	if err != nil {
+		apperrors.Present(&err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnprocessableEntity)
 		writeJSON(w, apperrors.Normalize(err, apperrors.Unexpected))

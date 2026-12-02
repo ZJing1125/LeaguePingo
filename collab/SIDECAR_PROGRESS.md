@@ -31,6 +31,8 @@ WS 为 `/ws/events`，与 HTTP 使用相同 Authorization。Topic 包括 engine.
 - 曾因并行前端构建清空 dist，导致同一时刻的根包交叉编译找不到旧文件。前端构建完成后顺序重跑通过。
 - Windows CI 待推送后核对，结果须绑定具体提交和运行链接。
 
+首轮 `c8966fe` 的 [CI 46803573121](https://github.com/ZJing1125/LeaguePingo/actions/runs/46803573121) 在 Windows 发现旧 AppService 的错误边界 AST 门禁失败。抽离后错误转换曾位于共享服务，门禁要求公开桌面入口第一条语句保留 Present。修复将转换放回 Wails/HTTP 两个入口，共享服务返回业务错误，避免错误统计重复计数。Linux 与 quality 已通过，Windows 全量待修复后重跑。
+
 ## 尚未完成与自行作出的实现选择
 
 1. 当前 P0 只交付共享核心和通信候选。Electron 托管、崩溃重启、13 个宿主方法以及 Job Object 强杀兜底待 P2/P4。现有更新器不能直接拿来替换 Electron/Go 双进程安装目录。
@@ -43,3 +45,11 @@ WS 为 `/ws/events`，与 HTTP 使用相同 Authorization。Topic 包括 engine.
 ## 下一批
 
 先接 Electron 主进程到现有 Sidecar 的 health/bootstrap/WS，并加白名单 preload。用合成离线快照验证两个入口共享状态与关闭清理，再接旧 Vue 页面。HUD 专项视觉仍按总方案暂缓定稿。P1 的出装与规则引擎可以独立补齐，实际规则证据和 G1–G4 保持待验收。
+
+## P2 连接原型追加
+
+代码已加入 electron 目录，固定 Electron 45.5.0 与独立锁文件。主进程可启动 Sidecar，校验 5 秒/4 KiB ready 握手、PID、端口和协议。受限 preload 不暴露 Token、原始 IPC 或任意 URL。页面当前仅显示本地客户端连接状态，Vue 页面和双窗尚未迁移。
+
+TypeScript 编译、3 项 Node 测试、1 项真实 Go Sidecar HTTP/WS/退出集成通过。测试脚本自动构建本机 Go 候选并隔离 APPDATA/XDG_CONFIG_HOME，portable 和 Windows verify 已接入此入口。CI 安装锁定依赖时跳过 Electron 原生二进制下载，quality 增加独立 Electron npm audit。本地完整 npm audit 为 0 个漏洞。
+
+Electron 尚缺托盘、常驻 HUD、侧栏贴靠、应用休眠、会话恢复、13 个宿主方法、安装器和更新。此次测试运行 Node 主进程模块，不证明 Chromium 窗口与游戏叠加表现。下一批应先迁移前端 apiClient 并实现托盘和辅助窗生命周期，再准备 G1–G4 候选。

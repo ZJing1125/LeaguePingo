@@ -42,7 +42,7 @@
 | --- | --- | --- | --- | --- | --- |
 | **P0 · Sidecar 抽离** | appcore 共享服务、40 个 HTTP 方法、HTTP/WS 鉴权、Token 握手、父进程与 EOF 退出 | 进行中 | Linux portable/竞态通过；Windows 交叉编译通过，CI 待核对 | 待 Windows 进程验收 | 53 方法清单由测试核对；13 个宿主方法待 P2/P4；见 SIDECAR_PROGRESS |
 | **P1 · 2999 局内引擎** | 固定回环采集、最小解码、模式隔离、会话代次、live.snapshot、可配置计时算法 | 进行中 | Linux 合成与竞态通过 | G4 待测 | 默认规则未核验；出装推算、开野模板、强化协同与 Win32 诊断仍待实现 |
-| **P2 · Electron 双窗壳** | `electron/`（`main`/`sidecar`/`preload`/`windows/{main,hud,sidebar}`）；穿透、主窗休眠、侧栏贴靠、托盘与单实例 | 待开始 | 未运行 | 待实机 | 依赖 P0、P1 |
+| **P2 · Electron 双窗壳** | Electron 主进程、Sidecar 托管、白名单 preload、连接状态入口；双窗、穿透、休眠、侧栏与托盘待实现 | 进行中 | TypeScript 与 4 项 Node/Go 测试通过，含真实 HTTP/WS | 待实机 | Electron 45.5.0 固定版本；当前未启动原生 Electron 窗口 |
 | **P3 · 前端接入与双入口** | `frontend/` 拆 `index.html` + `hud.html`；去 `@wailsio/runtime` 与 `bindings/` 改 `apiClient.ts`；迁 67 个单测 | 待开始 | 未运行 | 待实机 | HUD 具体 UI 布局暂缓，先接通 `live.snapshot` 通道 |
 | **P4 · 验收与 CI 切换** | 移除 `wails/v3` 与旧 `desktop_*.go`/`overlay*.go`；切 `Taskfile.yml` 与 CI 至 Sidecar + `electron-builder` NSIS/blockmap + COS | 待开始 | 未运行 | 待实机（团战一票否决） | 通过四项硬门槛后方可合并 `main` |
 | **专项 · HUD 视觉布局** | Vue 3 局内计时条、动态出装卡片、海克斯大乱斗等娱乐模式具体排版与样式 | 暂缓定稿 | — | — | 留待后续专项方案，不阻塞 P0–P3 通道落地 |

@@ -1,0 +1,20 @@
+{
+  "name": "leaguepingo-desktop",
+  "version": "0.2.0-dev",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc && node scripts/copy-renderer.cjs",
+    "test": "npm run build && node scripts/test.cjs",
+    "start": "electron ."
+  },
+  "dependencies": { "ws": "8.23.1" },
+  "devDependencies": {
+    "@types/node": "22.19.7",
+    "@types/ws": "8.18.2",
+    "electron": "45.5.0",
+    "typescript": "5.9.3"
+  }
+}

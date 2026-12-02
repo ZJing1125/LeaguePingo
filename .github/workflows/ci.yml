@@ -53,6 +53,9 @@ jobs:
       - name: Install frontend dependencies (locked)
         run: npm --prefix frontend ci
 
+      - name: Install Electron prototype dependencies (without desktop runtime)
+        run: npm --prefix electron ci --ignore-scripts
+
       # 内容：workflow 策略检查、脚本测试、前端单元测试 + vue-tsc + 生产构建、
       # go test/vet ./internal/...、git diff --check
       - name: Portable verification
@@ -121,6 +124,11 @@ jobs:
         if: ${{ !cancelled() && steps.frontend.outcome == 'success' }}
         run: npm --prefix frontend audit --audit-level=high
 
+      - name: Electron npm audit
+        id: electron_audit
+        if: ${{ !cancelled() }}
+        run: npm --prefix electron audit --audit-level=high
+
       - name: Publish quality summary
         id: summary
         if: always()
@@ -132,8 +140,10 @@ jobs:
             echo "| staticcheck | ${{ steps.staticcheck.outcome }} |"
             echo "| govulncheck | ${{ steps.govulncheck.outcome }} |"
             echo "| npm audit | ${{ steps.npm_audit.outcome }} |"
+            echo "| Electron npm audit | ${{ steps.electron_audit.outcome }} |"
             echo
             echo "All three checks must succeed before Windows verification and build."
+            echo "The Electron prototype dependency audit must also succeed."
           } >> "$GITHUB_STEP_SUMMARY"
 
   # 第二关：Windows 完整验证 + 编译。只验证自动化部分，不等于真实国服客户端验收。
@@ -191,6 +201,9 @@ jobs:
 
       - name: Install frontend dependencies (locked)
         run: npm --prefix frontend ci
+
+      - name: Install Electron prototype dependencies (without desktop runtime)
+        run: npm --prefix electron ci --ignore-scripts
 
       # 使用 windows-latest 自带的 Edge；找不到时脚本会明确报错，不会静默跳过。
       - name: Locate browser for Playwright tests

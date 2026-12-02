@@ -45,6 +45,7 @@ type AppInfo struct {
 
 func (s *AppService) Info() AppInfo { return AppInfo(s.business().Info()) }
 func (s *AppService) ConfigureGuides(enabled bool) (serviceValue AppInfo, serviceErr error) {
+	defer apperrors.Present(&serviceErr)
 	value, err := s.business().ConfigureGuides(enabled)
 	return AppInfo(value), err
 }
@@ -111,24 +112,29 @@ func (s *AppService) ExportDiagnostics() (serviceValue string, serviceErr error)
 }
 
 func (s *AppService) ConfigureAutoAccept(enabled bool, delay int) (serviceValue AppInfo, serviceErr error) {
+	defer apperrors.Present(&serviceErr)
 	value, err := s.business().ConfigureAutoAccept(enabled, delay)
 	return AppInfo(value), err
 }
 func (s *AppService) AutoAcceptStatus() readycheck.State { return s.business().AutoAcceptStatus() }
 func (s *AppService) SkipAutoAccept() (serviceValue readycheck.State, serviceErr error) {
+	defer apperrors.Present(&serviceErr)
 	return s.business().SkipAutoAccept()
 }
 
 func (s *AppService) ConfigurePostGame(ret, queue bool, delay int, skipHonor bool) (serviceValue AppInfo, serviceErr error) {
+	defer apperrors.Present(&serviceErr)
 	value, err := s.business().ConfigurePostGame(ret, queue, delay, skipHonor)
 	return AppInfo(value), err
 }
 func (s *AppService) PostGameStatus() postgame.State { return s.business().PostGameStatus() }
 func (s *AppService) CancelPostGame() (serviceValue postgame.State, serviceErr error) {
+	defer apperrors.Present(&serviceErr)
 	return s.business().CancelPostGame()
 }
 
 func (s *AppService) ConfigureAnalysisBrief(enabled bool, audience string, includeSelf bool) (serviceValue AppInfo, serviceErr error) {
+	defer apperrors.Present(&serviceErr)
 	value, err := s.business().ConfigureAnalysisBrief(enabled, audience, includeSelf)
 	return AppInfo(value), err
 }
