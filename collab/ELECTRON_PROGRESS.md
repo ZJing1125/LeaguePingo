@@ -152,3 +152,5 @@ Frame只增加connectionId，无原生PID/创建身份。采集途中换连接�
 范围明确：只完成客户端侧栏和对应权限目标，不是用户客户端切换入口；游戏窗口、按住键和焦点仍未按LCU归属绑定。连接帧编号也不代表游戏属于该LCU，不能填G1–G3或多开HUD完成。见docs/HOST_CLIENT_BINDING.md。没有改main、默认交付、HUD视觉、UAC或生产野怪规则。
 
 另已复核公共Data Dragon 16.23.1：863个条目和378个顶层groups，逐装备group/groups都缺失。已记PITFALLS，后续同效果去重须补同版本映射，不能凭分组总表/名字/宽泛tags猜。该项仍是可继续调查的代码工作，不升级为睡前人工决策阻塞。
+
+f60efb0首轮CI 47184187264：portable通过，quality的Staticcheck SA4000拒绝测试条件内重复的有状态acceptsPID调用，Windows/发布/官网均跳过。已拆成两次断言保留首次/重复窗口检查，没有关闭规则或减少断言。定向竞态与锁定0.8.2的Windows目标Staticcheck（根、cmd、internal项目包）通过；本机直接./...会包含忽略的历史artifacts Go调查片段并编译失败，未删除它们，也不把该失败称为全量通过。最终完整CI按修正提交另记。

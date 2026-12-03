@@ -75,7 +75,10 @@ func TestNativeSelectionIgnoresForeignPIDAndRejectsTwoClientOwners(t *testing.T)
 	if s.acceptsPID(999) || s.pid != 0 || s.ambiguous {
 		t.Fatal("foreign window entered selection")
 	}
-	if !s.acceptsPID(20) || !s.acceptsPID(20) || s.ambiguous {
+	if !s.acceptsPID(20) || s.ambiguous {
+		t.Fatal("first same-owner window rejected")
+	}
+	if !s.acceptsPID(20) || s.ambiguous {
 		t.Fatal("same-owner windows became ambiguous")
 	}
 	if !s.acceptsPID(30) || !s.ambiguous {
