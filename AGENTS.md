@@ -34,6 +34,8 @@
 
 ## 产品与架构边界
 
+- BUG-0171：Sidecar window.frame/host.frame.access 只读自身、已核验客户端/游戏的 TokenElevation，失败/无目标为 unknown，不能把 IsElevated=false 当作成功读取。角色/PID/窗口五秒三槽缓存，变更失效；只在活动阶段采集，不在键盘钩子内查询。提权差异不是热键失败证明，不自动提权；UAC/面板/显示模式/G3 仍待完成，见 docs/HOST_ACCESS.md。
+
 - BUG-0168：Sidecar 局内出装基线只复用现有当前 Base 核心攻略，核对 scope/revision/本人英雄/模式/位置/补丁及新鲜期，不新增玩家或攻略请求。公共价格/配方与 Riot 英雄映射独立于图集和 OP.GG slug；同补丁才算价，未知字段/娱乐模式/特殊配方降级。组件按物理槽位只抵扣一次，已购升级成装跳过，未知金币不补零。换号换局立即清空旧建议。威胁克制、娱乐模型与 HUD 仍待接；见 docs/LIVEGAME.md。
 
 - BUG-0167：Electron/Vue/Go 为渐进迁移候选，默认交付仍为 Wails。组件只经 apiClient/desktop；旧运行时与生成调用集中 legacyDesktop 懒加载，主/辅助页保留独立 loader，防循环 chunk 和 CSS 预载丢失。44 个 Go HTTP 方法、5 个窗口行为与4个暂不可用更新入口分别核对，禁止用旧单 EXE 更新器覆盖 Electron。按住/预览不可聚焦且纯穿透，不使用 forward:true；焦点归还只允许本 HUD 仍在前台，迟到请求不能隐藏重开的窗。隐藏页有界合并，设置事务开始后完成写入；原生离线自动化不等于 G1–G4。见 electron/README.md 和 collab/ELECTRON_PROGRESS.md。

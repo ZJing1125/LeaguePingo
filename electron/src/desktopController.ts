@@ -9,7 +9,9 @@ export interface OverlayState {
   sidebarSide: string; collapsed: boolean;
 }
 interface Snapshot { connected: boolean; phase: string; region: string; gameId: number; generation?: number; updatedAt?: string; participants?: unknown[] }
-interface Frame { supported: boolean; clientActive: boolean; gameActive: boolean; client: Rectangle }
+type Elevation = 'unknown' | 'standard' | 'elevated';
+export interface HostAccess { self: Elevation; client: Elevation; game: Elevation; elevationMismatch: boolean }
+interface Frame { supported: boolean; clientActive: boolean; gameActive: boolean; client: Rectangle; access?: HostAccess }
 export interface Ports {
   main: BrowserWindow; hud: BrowserWindow;
   call(method: string, args: unknown[], signal?: AbortSignal): Promise<unknown>;

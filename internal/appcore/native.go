@@ -50,6 +50,9 @@ func (r *Runtime) HostStatus() any {
 	r.native.mu.RLock()
 	frame := r.native.frame
 	r.native.mu.RUnlock()
+	if frame.Access.Self == "" {
+		frame.Access = windowstate.UnknownAccess()
+	}
 	warning := ""
 	if !r.native.available.Load() {
 		warning = apperrors.Message(apperrors.HoldUnavailable)

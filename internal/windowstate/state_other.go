@@ -2,5 +2,5 @@
 
 package windowstate
 
-func Capture() Frame         { return Frame{} }
+func Capture(bool) Frame     { return Frame{Access: UnknownAccess()} }
 func FocusGame(uintptr) bool { return false }

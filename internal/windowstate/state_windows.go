@@ -67,14 +67,17 @@ func find(game bool) uintptr {
 	return s.handle
 }
 
-func Capture() Frame {
+func Capture(gameExpected bool) Frame {
 	foreground, _, _ := user.NewProc("GetForegroundWindow").Call()
 	root, _, _ := user.NewProc("GetAncestor").Call(foreground, 2)
 	out := Frame{Supported: true, GameActive: Matches(root, "League of Legends.exe")}
+	game := gameWindow(root, out.GameActive, gameExpected)
 	if out.GameActive {
+		out.Access = captureAccess(0, game)
 		return out
 	}
 	client := find(false)
+	out.Access = captureAccess(client, game)
 	if client == 0 {
 		return out
 	}

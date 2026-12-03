@@ -8,4 +8,5 @@ type Frame struct {
 	ClientActive bool          `json:"clientActive"`
 	GameActive   bool          `json:"gameActive"`
 	Client       settings.Rect `json:"client"`
+	Access       Access        `json:"access"`
 }

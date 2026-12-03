@@ -20,10 +20,10 @@ func (r *Runtime) forwardFrames(ctx context.Context) {
 			if !r.native.enabled.Load() {
 				continue
 			}
-			frame := windowstate.Frame{}
+			frame := windowstate.Frame{Access: windowstate.UnknownAccess()}
 			snapshot := r.Service.Snapshot()
 			if companion.Pregame(snapshot) || companion.InGame(snapshot) {
-				frame = windowstate.Capture()
+				frame = windowstate.Capture(companion.InGame(snapshot))
 			}
 			if frame != previous {
 				r.native.mu.Lock()

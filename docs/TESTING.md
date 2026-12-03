@@ -71,6 +71,8 @@ Electron 原生烟测按本地入口 URL 区分主窗与 HUD，不依赖 firstWi
 
 BUG-0169 回归：`node --test scripts/publish-release.test.mjs scripts/workflow.test.mjs`、`npm --prefix website test`、`go test -race ./internal/updatecheck`。覆盖旧包晚发、完整/浅 Git 历史、发布途中 head 变化、同版本方向未知/逆序、仅 COS 清单可用、来源合并及请求预算。`go test ./internal/livegame -run '^$' -bench BenchmarkLiveDecode -benchmem -count=3` 为 BUG-0170 的单机合成解码基准，不采样真实玩家。
 
+权限状态回归：`go test -race ./internal/windowstate ./internal/appcore ./internal/rpc`。Windows 另执行只读自身令牌/无效 PID 的原生测试；缓存预算、并发合并、目标改变/缺失和未知分类在通用环境验证。没有主动 UAC 或真实游戏提权测试，参见 [HOST_ACCESS.md](HOST_ACCESS.md)。
+
 每次发版的基础步骤和空白结果表见[R3固定回归](internal/RELEASE_REGRESSION.md)。六项模板均为NOT_RUN；只有同候选的R1及实际步骤完成后才能记录R3通过。
 
 按用户安排，当前优先完成非人工任务；[ACCEPTANCE.md](internal/ACCEPTANCE.md)、[HOLD_INPUT.md](HOLD_INPUT.md)、[INSTALLATION.md](INSTALLATION.md)与[性能记录](PERFORMANCE.md)中的整局、焦点/DPI/反作弊、干净 Win10、发布证书及 FPS/延迟检查保留待验收。CI、单账号只读成功或离线资源采样均不能替代这些结论。
