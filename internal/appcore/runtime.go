@@ -122,5 +122,5 @@ func (r *Runtime) Bootstrap() any {
 		Live            livegame.Snapshot `json:"live"`
 		Guides          guides.State      `json:"guides"`
 		Host            any               `json:"host"`
-	}{snapshot, r.Settings.Snapshot(), r.SettingsWarning, r.live.SnapshotFor(snapshot), r.Service.GuideStatus(), r.HostStatus()}
+	}{snapshot, r.Settings.Snapshot(), r.SettingsWarning, r.live.SnapshotFor(snapshot), r.Service.GuideStatus(), r.hostStatusFor(snapshot.ConnectionID)}
 }

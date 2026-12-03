@@ -135,3 +135,20 @@ test('late game ID and Reconnect cannot renew a dismissed entry preview',async()
     assert.equal(f.controller.getStatus().visible,false,dismiss);f.controller.close();
   }
 });
+
+test('client frames cannot cross connections and future frames survive event reordering',async()=>{
+ const f=fixture();
+ await f.controller.call('AuxiliaryReady',[]);
+ f.controller.observe({...snapshot,connectionId:1});
+ const frame={supported:true,clientActive:true,gameActive:false,client:{x:0,y:0,width:1200,height:800},connectionId:1};
+ f.controller.frameChanged(frame);assert.equal(f.controller.getStatus().mode,'sidebar');
+ f.controller.frameChanged({...frame,connectionId:2});assert.equal(f.controller.getStatus().visible,false);
+ f.controller.frameChanged({...frame,connectionId:undefined});assert.equal(f.controller.getStatus().visible,false);
+ f.controller.observe({...snapshot,generation:2,connectionId:2});assert.equal(f.controller.getStatus().mode,'sidebar');
+ const count=f.operations.length;
+ f.controller.frameChanged(frame);assert.equal(f.operations.length,count);
+ f.controller.observe({...snapshot,generation:3,connectionId:3});assert.equal(f.controller.getStatus().visible,false);
+ f.controller.frameChanged({...frame,connectionId:2});assert.equal(f.controller.getStatus().visible,false);
+ f.controller.frameChanged({...frame,connectionId:undefined});assert.equal(f.controller.getStatus().visible,false);
+ f.controller.close();
+});

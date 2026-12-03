@@ -8,10 +8,10 @@ export interface OverlayState {
   sidebarEnabled: boolean; previewEnabled: boolean; sidebarWidth: number;
   sidebarSide: string; collapsed: boolean;
 }
-interface Snapshot { connected: boolean; phase: string; region: string; gameId: number; generation?: number; updatedAt?: string; participants?: unknown[] }
+interface Snapshot { connected: boolean; phase: string; region: string; gameId: number; connectionId?: number; generation?: number; updatedAt?: string; participants?: unknown[] }
 type Elevation = 'unknown' | 'standard' | 'elevated';
 export interface HostAccess { self: Elevation; client: Elevation; game: Elevation; elevationMismatch: boolean }
-interface Frame { supported: boolean; clientActive: boolean; gameActive: boolean; client: Rectangle; access?: HostAccess }
+interface Frame { supported: boolean; clientActive: boolean; gameActive: boolean; client: Rectangle; connectionId?: number; access?: HostAccess }
 export interface Ports {
   main: BrowserWindow; hud: BrowserWindow;
   call(method: string, args: unknown[], signal?: AbortSignal): Promise<unknown>;
@@ -86,6 +86,7 @@ export class DesktopController {
     const wasInGame = inGame.has(this.snapshot.phase);
     const previousGame = this.snapshot.gameId;
     const previousPhase = this.snapshot.phase;
+    if (this.snapshot.connectionId !== snapshot.connectionId) this.hide(false);
     this.snapshot = snapshot;
     const currentGame = snapshot.connected && inGame.has(snapshot.phase);
     if (!snapshot.connected || !currentGame && snapshot.phase !== 'Reconnect') {
@@ -108,7 +109,13 @@ export class DesktopController {
   }
 
   frameChanged(frame: Frame) {
+    if (frame.connectionId === undefined && (this.snapshot.connectionId !== undefined || this.frame?.connectionId !== undefined)) return;
+    if (frame.connectionId !== undefined && this.frame?.connectionId !== undefined && frame.connectionId < this.frame.connectionId) return;
     this.frame = frame;
+    if (this.snapshot.connectionId !== frame.connectionId) {
+      if (['sidebar','rail','preview'].includes(this.state.mode)) this.hide(false);
+      return;
+    }
     if (inGame.has(this.snapshot.phase) && !frame.gameActive && !this.ports.hud.isFocused()) this.hide(false);
     this.reconcile();
   }
@@ -125,7 +132,8 @@ export class DesktopController {
 
   private reconcile() {
     if (this.disposed || this.transportPaused || !this.ready) return;
-    if (this.snapshot.connected && pregame.has(this.snapshot.phase) && this.state.sidebarEnabled && this.frame?.clientActive) {
+    const currentFrame = this.frame?.connectionId === this.snapshot.connectionId;
+    if (currentFrame && this.snapshot.connected && pregame.has(this.snapshot.phase) && this.state.sidebarEnabled && this.frame?.clientActive) {
       const placement = this.ports.place(this.frame.client, this.state.sidebarWidth, this.userCollapsed);
       const oldMode = this.state.mode;
       const changed = this.state.collapsed !== placement.collapsed || this.state.sidebarSide !== placement.side;
@@ -136,7 +144,7 @@ export class DesktopController {
       if (changed && oldMode === this.state.mode) this.publish();
     } else if (['sidebar','rail'].includes(this.state.mode) && !this.ports.hud.isFocused()) this.hide(false);
     const key = `${this.snapshot.region}:${this.snapshot.gameId}`;
-    if (this.snapshot.connected && inGame.has(this.snapshot.phase) && this.snapshot.gameId > 0 && this.frame?.gameActive && this.state.previewEnabled && !this.entrySuppressed && !this.previewed.has(key) && Date.now() >= this.gameEntered && Date.now()-this.gameEntered <= 45000 && this.snapshot.participants?.length && this.state.mode === 'hidden') {
+    if (currentFrame && this.snapshot.connected && inGame.has(this.snapshot.phase) && this.snapshot.gameId > 0 && this.frame?.gameActive && this.state.previewEnabled && !this.entrySuppressed && !this.previewed.has(key) && Date.now() >= this.gameEntered && Date.now()-this.gameEntered <= 45000 && this.snapshot.participants?.length && this.state.mode === 'hidden') {
       this.consumePreview(); this.show('preview');
       this.previewTimer = setTimeout(() => { if (this.state.mode === 'preview') this.hide(false); }, 6000);
     }

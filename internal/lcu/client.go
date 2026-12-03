@@ -19,19 +19,22 @@ import (
 
 	"leaguepingo/internal/apperrors"
 	"leaguepingo/internal/diagnostics"
+	"leaguepingo/internal/processstats"
 )
 
 var ErrNotFound = apperrors.New(apperrors.ClientNotRunning)
 
 type Credentials struct {
+	pid      uint32
 	Port     int
 	Password string
 	Region   string
 }
 
 type Client struct {
-	HTTP *http.Client
-	Cred Credentials
+	process clientProcess
+	HTTP    *http.Client
+	Cred    Credentials
 }
 
 func ParseLockfile(raw string) (Credentials, error) {
@@ -42,14 +45,15 @@ func ParseLockfile(raw string) (Credentials, error) {
 	if len(parts) != 5 || parts[0] != "LeagueClient" || parts[4] != "https" {
 		return Credentials{}, apperrors.New(apperrors.ClientConfigurationInvalid)
 	}
-	if pid, err := strconv.Atoi(parts[1]); err != nil || pid <= 0 {
+	pid, err := strconv.ParseUint(parts[1], 10, 32)
+	if err != nil || pid == 0 {
 		return Credentials{}, apperrors.New(apperrors.ClientConfigurationInvalid)
 	}
 	port, err := strconv.Atoi(parts[2])
 	if err != nil || port < 1 || port > 65535 || parts[3] == "" {
 		return Credentials{}, apperrors.New(apperrors.ClientConfigurationInvalid)
 	}
-	return Credentials{Port: port, Password: parts[3]}, nil
+	return Credentials{Port: port, Password: parts[3], pid: uint32(pid)}, nil
 }
 
 func DiscoverFromPaths(paths []string) (*Client, error) {
@@ -125,7 +129,7 @@ func ParseConnectionArgs(args []string) (Credentials, error) {
 }
 
 func NewClient(cred Credentials) *Client {
-	return &Client{Cred: cred, HTTP: &http.Client{
+	return &Client{Cred: cred, process: pinClientProcess(cred.pid, processstats.ReadIdentity), HTTP: &http.Client{
 		Timeout: httpTimeout,
 		Transport: &http.Transport{
 			Proxy:             nil,

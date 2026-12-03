@@ -91,6 +91,7 @@ func discoverProcess(pid uint32) (*Client, error) {
 	if err != nil {
 		return nil, errors.Join(err, lockErr)
 	}
+	cred.pid = pid
 	return NewClient(cred), nil
 }
 

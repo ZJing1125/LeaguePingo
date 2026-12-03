@@ -81,6 +81,8 @@ func gameWindow(root uintptr, active, expected bool) uintptr {
 	return handle
 }
 
-func captureAccess(client, game uintptr) Access {
-	return processAccess.snapshot(processKey{pid: uint32(os.Getpid())}, windowKey(client), windowKey(game))
+func captureAccess(client, game uintptr, clientCreated uint64) Access {
+	key := windowKey(client)
+	key.created = clientCreated
+	return processAccess.snapshot(processKey{pid: uint32(os.Getpid())}, key, windowKey(game))
 }

@@ -77,6 +77,8 @@ BUG-0169 回归：`node --test scripts/publish-release.test.mjs scripts/workflow
 
 Sidecar 资源回归：`go test -race ./internal/diagnostics ./internal/appcore ./internal/rpc ./cmd/sidecar`。新增实际启动父进程树范围、阶段启停和取消/导出检查，Windows 原生仅测自身创建身份与错误身份拒绝；没有游戏 FPS 或 Electron 整套占用达标结论，见 [HOST_RESOURCES.md](HOST_RESOURCES.md)。
 
+LCU客户端窗口绑定：`go test -race ./internal/lcu ./internal/engine ./internal/windowstate ./internal/appcore` 与 `npm --prefix electron test`。覆盖身份私有、进程分支/创建顺序/预算、歧义拒绝、权限缓存新身份失效及连接帧乱序。Windows仅读测试进程的元数据/无关进程拒绝；真实WeGame多开和游戏归属仍未测，见 [HOST_CLIENT_BINDING.md](HOST_CLIENT_BINDING.md)。
+
 每次发版的基础步骤和空白结果表见[R3固定回归](internal/RELEASE_REGRESSION.md)。六项模板均为NOT_RUN；只有同候选的R1及实际步骤完成后才能记录R3通过。
 
 按用户安排，当前优先完成非人工任务；[ACCEPTANCE.md](internal/ACCEPTANCE.md)、[HOLD_INPUT.md](HOLD_INPUT.md)、[INSTALLATION.md](INSTALLATION.md)与[性能记录](PERFORMANCE.md)中的整局、焦点/DPI/反作弊、干净 Win10、发布证书及 FPS/延迟检查保留待验收。CI、单账号只读成功或离线资源采样均不能替代这些结论。

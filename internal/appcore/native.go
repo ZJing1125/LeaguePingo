@@ -47,9 +47,16 @@ func (r *Runtime) publishHold() {
 }
 
 func (r *Runtime) HostStatus() any {
+	return r.hostStatusFor(r.Service.Snapshot().ConnectionID)
+}
+
+func (r *Runtime) hostStatusFor(connection uint64) any {
 	r.native.mu.RLock()
 	frame := r.native.frame
 	r.native.mu.RUnlock()
+	if frame.ConnectionID != connection {
+		frame = windowstate.Frame{ConnectionID: connection, Access: windowstate.UnknownAccess()}
+	}
 	if frame.Access.Self == "" {
 		frame.Access = windowstate.UnknownAccess()
 	}

@@ -99,3 +99,10 @@
     - **证据**：62e4edf 先发布，旧 db9d58e 后重跑成功，2026-12-03 读取线上 downloads.json 已选 db9d58e；远程 dev 未回退。旧重跑还因共用并发组取消新官网步骤。
     - **处理**：官网完整 fetch 后按 first-parent 选最近已发布预览，历史重跑分组；新发布脚本核对 dev，旧脚本仍可能发布历史包，因此不删除旧 Release，而在官网与新版更新器分别判提交方向。清单 sourceCommits 有界，保证普通国内更新不额外依赖 GitHub；未知/分叉不当更新。
     - **边界**：需要功能回退时在 dev 提交明确回退并发新包；不借旧任务重跑或篡改已有附件来回退。
+
+22. **Data Dragon 分组总表不等于逐装备效果映射**
+    - **证据**：2026-12-04读取官方16.23.1 en_US/item.json：863个条目、378个顶层groups，但条目中group/groups字段均为0个。顶层LastWhisper/Lifeline等名称不能证明哪些装备属于它。
+    - **约束**：同效果去重需补可核验的同版本逐装备映射，不能按名字、宽泛tags或旧plaintext猜。该代码项仍待实现，不是人工决策阻塞。来源：https://ddragon.leagueoflegends.com/cdn/16.23.1/data/en_US/item.json 。
+
+23. **连接编号与游戏进程归属不是同一件事**
+    - **处理**：BUG-0174先绑定客户端Ux并隔离连接帧；游戏窗口、按住键、焦点仍需独立归属验证，不能凭window.frame.connectionId宣称多开HUD完成。原生创建身份不进入前端或诊断。

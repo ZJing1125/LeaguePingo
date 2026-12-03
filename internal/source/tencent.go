@@ -35,6 +35,13 @@ type TencentLCU struct {
 }
 
 func (*TencentLCU) Region() string { return "CN" }
+
+func (s *TencentLCU) NativeProcess() (uint32, uint64) {
+	if s.client == nil {
+		return 0, 0
+	}
+	return s.client.NativeProcess()
+}
 func (s *TencentLCU) ResetIdentity() {
 	s.metaMu.Lock()
 	s.meta = SessionMetadata{}

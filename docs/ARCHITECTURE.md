@@ -25,6 +25,8 @@ Electron 迁移候选使用 `cmd/sidecar` 与 `electron/`。`internal/appcore` �
 
 Sidecar 资源诊断在 Go 的独立 worker 中统计实际启动父进程及可读后代，以覆盖 Electron/渲染器/GPU与Go；创建身份固定、错误不缩小范围，只在已连接 InProgress 每五秒运行，导出只有聚合值。源码启动器的树不当作正式 Electron 实测，见 [HOST_RESOURCES.md](HOST_RESOURCES.md)。
 
+客户端侧栏由LCU私有进程身份经source/engine传入窗口适配器，验证Ux进程树，Frame只携带连接编号和几何/状态；bootstrap及Electron拒绝跨连接旧帧。游戏进程归属仍待接，连接编号本身不是归属证明。见 [HOST_CLIENT_BINDING.md](HOST_CLIENT_BINDING.md)。
+
 Vue 产品组件只依赖 apiClient/desktop 适配器。Electron 通过隔离 preload 调用，读取取消按窗口 ID 传到 Go context；旧 Wails 通过单一懒加载 legacyDesktop 兼容，生成绑定未手改。Electron 主窗和 hud.html 分别装载现有 App/AuxiliaryApp，独立输出 dist-electron 并使用禁止直接联网的 CSP；HUD 专项视觉仍未定稿。
 
 Electron 管托盘、双窗、快捷键、隐藏页状态合并与几何工作区恢复，Go 管持久设置、物理按住键、可信客户端边界和焦点归还。按住/预览纯穿透且不可聚焦；显式切换才进入交互，不使用 forward:true。私有 focus-game 仅在前台仍为当前 HUD 时归还游戏，不能在 Alt+Tab 后抢回焦点。断线先隐藏辅助窗，bootstrap 后恢复；连续三次失败或子进程/渲染器崩溃退出候选，不自动重放写动作。

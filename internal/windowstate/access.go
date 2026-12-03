@@ -28,8 +28,9 @@ func UnknownAccess() Access {
 }
 
 type processKey struct {
-	pid    uint32
-	window uintptr
+	pid     uint32
+	window  uintptr
+	created uint64
 }
 type cachedAccess struct {
 	key     processKey

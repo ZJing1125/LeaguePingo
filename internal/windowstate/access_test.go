@@ -85,3 +85,23 @@ func TestConcurrentReadersShareOneTokenObservation(t *testing.T) {
 		t.Fatal("concurrent capture duplicated token queries")
 	}
 }
+
+func TestClientAccessInvalidatesOnReusedProcessAndWindowIdentity(t *testing.T) {
+	calls := 0
+	r := accessReader{now: time.Now, query: func(uint32) Elevation {
+		calls++
+		if calls == 1 {
+			return ElevationElevated
+		}
+		return ElevationStandard
+	}}
+	first := processKey{pid: 42, window: 50, created: 100}
+	if r.read(1, first) != ElevationElevated {
+		t.Fatal("initial status")
+	}
+	second := first
+	second.created = 200
+	if r.read(1, second) != ElevationStandard || calls != 2 {
+		t.Fatal("reused PID/window retained old elevation")
+	}
+}

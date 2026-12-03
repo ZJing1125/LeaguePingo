@@ -23,7 +23,12 @@ func (r *Runtime) forwardFrames(ctx context.Context) {
 			frame := windowstate.Frame{Access: windowstate.UnknownAccess()}
 			snapshot := r.Service.Snapshot()
 			if companion.Pregame(snapshot) || companion.InGame(snapshot) {
-				frame = windowstate.Capture(companion.InGame(snapshot))
+				pid, created := r.Service.engine.ClientProcess(snapshot.ConnectionID)
+				frame = windowstate.Capture(companion.InGame(snapshot), pid, created)
+			}
+			frame.ConnectionID = snapshot.ConnectionID
+			if r.Service.Snapshot().ConnectionID != snapshot.ConnectionID {
+				continue
 			}
 			if frame != previous {
 				r.native.mu.Lock()

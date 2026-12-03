@@ -4,6 +4,7 @@ package windowstate
 import "leaguepingo/internal/settings"
 
 type Frame struct {
+	ConnectionID uint64        `json:"connectionId"`
 	Supported    bool          `json:"supported"`
 	ClientActive bool          `json:"clientActive"`
 	GameActive   bool          `json:"gameActive"`

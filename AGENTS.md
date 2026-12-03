@@ -34,6 +34,8 @@
 
 ## 产品与架构边界
 
+- BUG-0174：Sidecar客户端侧栏按当前LCU的私有PID+创建时间与Ux进程树绑定，不再全局按面积选同名客户端。未知/重用/歧义/超限不猜选，客户端权限缓存包含创建身份；Frame只带connectionId隔离旧帧，不导出PID或进程元数据。游戏/热键/焦点归属和切换入口仍待接，不能把帧编号当游戏归属证明，见 docs/HOST_CLIENT_BINDING.md。
+
 - BUG-0173：Sidecar 资源计量从实际启动父进程树采集，不能用Go自身树冒称整套Electron占用。创建身份固定、失败不回退小树，仅已连接InProgress每五秒；导出只有聚合值和partial/失败信息。源码启动树、原生自身测试和真实游戏P99分别记录，见 docs/HOST_RESOURCES.md。
 
 - BUG-0172：`cmd/liveprobe`/`internal/liveprobe` 是显式 G4 开发工具，不随产品或默认测试采样、不进交付包。只保留白名单匿名数值/事件，身份只在单帧关联，报告仅新建于 artifacts/liveprobe 且有预算；不得添加 raw/远程 URL/自动上传。槽位不视作稳定身份，真实规则与 G4 仍未验证，见 docs/LIVEGAME_PROBE.md。

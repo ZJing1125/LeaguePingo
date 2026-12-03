@@ -25,6 +25,10 @@ type Source interface {
 	PlayerSource
 }
 
+// ClientProcessSource carries immutable backend metadata, not a public DTO.
+// Implementations must not make HTTP or OS calls from this accessor.
+type ClientProcessSource interface{ NativeProcess() (uint32, uint64) }
+
 // Optional enrichment must not make a valid history lookup fail.
 type ProfileSource interface {
 	Profile(context.Context, string) core.Profile

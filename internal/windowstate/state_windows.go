@@ -31,11 +31,6 @@ func Matches(handle uintptr, executable string) bool {
 }
 
 type rectangle struct{ L, T, R, B int32 }
-type scan struct {
-	handle uintptr
-	game   bool
-	area   int64
-}
 
 var enumerate = syscall.NewCallback(func(handle uintptr, data unsafe.Pointer) uintptr {
 	s := (*scan)(data)
@@ -44,14 +39,10 @@ var enumerate = syscall.NewCallback(func(handle uintptr, data unsafe.Pointer) ui
 	if visible == 0 || minimized != 0 {
 		return 1
 	}
-	name := "LeagueClientUx.exe"
-	if s.game {
-		name = "League of Legends.exe"
-	}
 	var rect rectangle
 	ok, _, _ := user.NewProc("GetWindowRect").Call(handle, uintptr(unsafe.Pointer(&rect)))
 	area := int64(rect.R-rect.L) * int64(rect.B-rect.T)
-	if ok != 0 && rect.R > rect.L && rect.B > rect.T && area > s.area && Matches(handle, name) {
+	if ok != 0 && rect.R > rect.L && rect.B > rect.T && s.accepts(handle) && area > s.area {
 		s.handle = handle
 		s.area = area
 	}
@@ -59,6 +50,9 @@ var enumerate = syscall.NewCallback(func(handle uintptr, data unsafe.Pointer) ui
 })
 
 func find(game bool) uintptr {
+	if !game {
+		return 0
+	} // Client windows require an explicitly pinned LCU owner.
 	s := scan{game: game}
 	var pin runtime.Pinner
 	pin.Pin(&s)
@@ -67,17 +61,17 @@ func find(game bool) uintptr {
 	return s.handle
 }
 
-func Capture(gameExpected bool) Frame {
+func Capture(gameExpected bool, clientPID uint32, clientCreated uint64) Frame {
 	foreground, _, _ := user.NewProc("GetForegroundWindow").Call()
 	root, _, _ := user.NewProc("GetAncestor").Call(foreground, 2)
 	out := Frame{Supported: true, GameActive: Matches(root, "League of Legends.exe")}
 	game := gameWindow(root, out.GameActive, gameExpected)
 	if out.GameActive {
-		out.Access = captureAccess(0, game)
+		out.Access = captureAccess(0, game, 0)
 		return out
 	}
-	client := find(false)
-	out.Access = captureAccess(client, game)
+	client, born := findClient(clientPID, clientCreated)
+	out.Access = captureAccess(client, game, born)
 	if client == 0 {
 		return out
 	}

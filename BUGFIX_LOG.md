@@ -4,6 +4,14 @@
 
 历史条目描述当时行为；如后续需求调整，以较新条目为准。当前局内请求边界见 BUG-0043；BUG-0045 仅为临时按住快览恢复鼠标穿透，手动模式保持可交互。
 
+## BUG-0174 / Sidecar侧栏可能贴到另一个同名客户端
+
+2026-12-04。原窗口查找只匹配LeagueClientUx.exe并取最大窗口，未保留LCU lockfile PID；多开可能把A的资料放在B窗口旁。新增私有创建身份与可选source访问器，engine按连接版本提供后端目标；原生验证Ux祖先/创建顺序和名称，PID复用、缺节点、权限/预算失败、多个可见Ux均不猜选。权限缓存进一步包含Ux创建身份，避免短期PID/句柄复用继承旧提权状态。
+
+Frame只新增connectionId；采集中连接变化丢弃、bootstrap清除错连接帧，Electron支持未来帧先到并拒绝旧/无编号帧污染，连接切换先隐藏旧窗。身份查询只用PROCESS_QUERY_LIMITED_INFORMATION，不读内存或额外LCU接口；元数据失败不阻断原HTTP连接。
+
+本批先完成客户端侧栏及其权限目标。游戏进程/按住键/焦点归属、客户端切换入口仍未实现，不能标多开局内HUD完成。Linux定向竞态、23项Electron Node/Go及Windows目标编译通过；完整portable/Windows证据另记。真实国服进程树/权限与G1–G3仍待验收，操作与边界见 docs/HOST_CLIENT_BINDING.md。
+
 ## BUG-0173 / Sidecar 诊断遗漏 Electron 宿主和兄弟渲染进程
 
 2026-12-04。已有资源计量只从自身树开始，Sidecar 原导出也只标Go，没有接整套宿主范围。保留 Wails 的自身树逻辑，Sidecar 新增实际启动父进程树读取，启动仅固定创建身份，采样前后核对，PID复用或不可读时计失败而不悄悄缩小范围。没有接受远程/前端传入任意PID，也不导出PID/创建身份。
