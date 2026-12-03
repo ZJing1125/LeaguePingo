@@ -1,6 +1,6 @@
 # LeaguePingo 实时协作工作树
 
-本目录是本地与云端多人、多 Agent 共享的实时迭代工作树。接手任何任务前先读本页与 [PITFALLS.md](PITFALLS.md)，做方案权衡或架构/代码审查时遵循 [REVIEW_PRINCIPLES.md](REVIEW_PRINCIPLES.md)，无需重讲上下文。
+本目录是本地与云端多人、多 Agent 共享的实时迭代工作树。接手任何任务前先读本页与 [PITFALLS.md](PITFALLS.md)，做方案权衡、目录分层或架构/代码审查时遵循 [REVIEW_PRINCIPLES.md](REVIEW_PRINCIPLES.md) 与 [STRUCTURE_PRINCIPLES.md](STRUCTURE_PRINCIPLES.md)，无需重讲上下文。
 
 > [!IMPORTANT]
 > 本目录仅用于研发协作与进度同步，**严禁嵌入程序、打进安装包、上传 COS、发布 Release 或部署至官网**。目录内规划均属目标方案，不代表当前分支已实现。
@@ -94,3 +94,4 @@
 - [02-electron-overlay-and-migration.html](plans/02-electron-overlay-and-migration.html) — Electron 主进程规划、双窗口穿透与焦点归还实现、HUD UI 暂缓约定、五阶段迁移与 CI 切换详案
 - [PITFALLS.md](PITFALLS.md) — 已踩过的坑与架构硬红线清单
 - [REVIEW_PRINCIPLES.md](REVIEW_PRINCIPLES.md) — 软件工程与项目架构审查的第一性原理方法
+- [STRUCTURE_PRINCIPLES.md](STRUCTURE_PRINCIPLES.md) — 项目层级结构、依赖边界与防腐化治理原则
