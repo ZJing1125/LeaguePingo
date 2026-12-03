@@ -21,6 +21,8 @@ desktopApplication ── 主窗 / 托盘 / companion 辅助窗口
 
 Electron 迁移候选使用 `cmd/sidecar` 与 `electron/`。`internal/appcore` 为 Wails 和 Sidecar 复用服务，`internal/rpc` 提供鉴权 HTTP 与单订阅事件流，`internal/lifecycle` 处理父进程和 stdin 退出。53 个前端签名经 apiClient 分派：44 个 Go HTTP 方法、5 个 Electron 窗口方法、4 个暂未迁移的更新入口（返回 unavailable/Unsupported，禁止运行旧 Wails 替换器）。默认桌面交付仍使用 Wails。
 
+`cmd/liveprobe` 与 `internal/liveprobe` 是隔离的 G4 开发工具：固定回环只读采样、白名单投影和有界匿名报告，不被产品运行时导入，也不启用生产规则。入口仅装配参数、输出和退出；投影/记录属于独立功能包。见 [LIVEGAME_PROBE.md](LIVEGAME_PROBE.md)。
+
 Vue 产品组件只依赖 apiClient/desktop 适配器。Electron 通过隔离 preload 调用，读取取消按窗口 ID 传到 Go context；旧 Wails 通过单一懒加载 legacyDesktop 兼容，生成绑定未手改。Electron 主窗和 hud.html 分别装载现有 App/AuxiliaryApp，独立输出 dist-electron 并使用禁止直接联网的 CSP；HUD 专项视觉仍未定稿。
 
 Electron 管托盘、双窗、快捷键、隐藏页状态合并与几何工作区恢复，Go 管持久设置、物理按住键、可信客户端边界和焦点归还。按住/预览纯穿透且不可聚焦；显式切换才进入交互，不使用 forward:true。私有 focus-game 仅在前台仍为当前 HUD 时归还游戏，不能在 Alt+Tab 后抢回焦点。断线先隐藏辅助窗，bootstrap 后恢复；连续三次失败或子进程/渲染器崩溃退出候选，不自动重放写动作。

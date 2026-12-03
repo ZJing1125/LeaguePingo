@@ -40,6 +40,8 @@ go test ./internal/livegame
 
 ## 尚未实现 / 尚未验证
 
+G4 显式脱敏工具已提供：`go run ./cmd/liveprobe`，运行边界与匿名对照步骤见 [LIVEGAME_PROBE.md](LIVEGAME_PROBE.md)。它独立于运行时，仅用于 Windows 游戏电脑主动采样；工具/合成测试通过不改变生产 rulesStatus 或 G4 的未验证状态。
+
 威胁五维规则、同效果组件去重、第二条克制建议、回城/死亡提示窗口、娱乐模式独立价格与协同、常见开野参考、龙魂/远古龙分支和完整赛后回放均待实现。娱乐模式明确返回 unsupported，不套用峡谷出装。野怪生产规则仍为 unverified；没有靠旧赛季数字填通过。
 
 Go 单元/竞态/微基准检验确定性计算与会话边界，不能证明推荐正确率、国服字段覆盖或对局 FPS；Windows 整局、焦点/DPI/权限和 P99/1% Low 仍需 G1–G4。

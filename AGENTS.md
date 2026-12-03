@@ -34,6 +34,8 @@
 
 ## 产品与架构边界
 
+- BUG-0172：`cmd/liveprobe`/`internal/liveprobe` 是显式 G4 开发工具，不随产品或默认测试采样、不进交付包。只保留白名单匿名数值/事件，身份只在单帧关联，报告仅新建于 artifacts/liveprobe 且有预算；不得添加 raw/远程 URL/自动上传。槽位不视作稳定身份，真实规则与 G4 仍未验证，见 docs/LIVEGAME_PROBE.md。
+
 - BUG-0171：Sidecar window.frame/host.frame.access 只读自身、已核验客户端/游戏的 TokenElevation，失败/无目标为 unknown，不能把 IsElevated=false 当作成功读取。角色/PID/窗口五秒三槽缓存，变更失效；只在活动阶段采集，不在键盘钩子内查询。提权差异不是热键失败证明，不自动提权；UAC/面板/显示模式/G3 仍待完成，见 docs/HOST_ACCESS.md。
 
 - BUG-0168：Sidecar 局内出装基线只复用现有当前 Base 核心攻略，核对 scope/revision/本人英雄/模式/位置/补丁及新鲜期，不新增玩家或攻略请求。公共价格/配方与 Riot 英雄映射独立于图集和 OP.GG slug；同补丁才算价，未知字段/娱乐模式/特殊配方降级。组件按物理槽位只抵扣一次，已购升级成装跳过，未知金币不补零。换号换局立即清空旧建议。威胁克制、娱乐模型与 HUD 仍待接；见 docs/LIVEGAME.md。

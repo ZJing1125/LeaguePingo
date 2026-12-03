@@ -6,7 +6,7 @@
 
 | 入口 | 范围 |
 | --- | --- |
-| `bash scripts/verify.sh portable` | 策略/工具脚本、组件样式/文案、Go AST函数长度、前端类型/纯逻辑单测与生产构建、internal 与 cmd/sidecar Go test/vet、diff |
+| `bash scripts/verify.sh portable` | 策略/工具脚本、组件样式/文案、Go AST函数长度、前端类型/纯逻辑单测与生产构建、internal、cmd/sidecar 与 cmd/liveprobe Go test/vet、diff |
 | `bash scripts/verify.sh windows` | Windows amd64 完整验证，含绑定生成/一致性、原生 Go test/vet及全包竞态、前端浏览器回归 |
 | `go run ./cmd/functioncheck` | 检查Git受管及未忽略的新生产Go声明/闭包不超过100物理行；包含平台专用文件，排除测试 |
 | `node scripts/check-copy.mjs` | 检查含根应用的全部产品组件无中文硬编码（脚本、模板、属性及转义）；沿用uiText，无新依赖 |
@@ -41,6 +41,8 @@ LEAGUEPINGO_DESKTOP_TEST=1 go test . -run '^TestNativeDesktopSingleInstance$' -c
 ```
 
 ## 显式国服检查
+
+G4 局内采样使用 [LIVEGAME_PROBE.md](LIVEGAME_PROBE.md) 的 `go run ./cmd/liveprobe -out artifacts/liveprobe/<新文件>.jsonl`。仅游戏电脑显式运行，匿名字段观察与完整实机验收分别记录；它不随程序或默认测试启动。离线回归为 `go test -race ./internal/liveprobe ./cmd/liveprobe`。
 
 仅在用户准备好当前游戏电脑、稳定登录和对应阶段后执行；不能在云开发机运行后宣称客户端通过，不保存鉴权、身份或完整响应。以下是从原 README 移来的入口，当前批次没有执行：
 

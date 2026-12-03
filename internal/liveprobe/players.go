@@ -1,0 +1,81 @@
+package liveprobe
+
+import "encoding/json"
+
+type wirePlayer struct {
+	ID     string          `json:"riotId"`
+	Name   string          `json:"summonerName"`
+	Team   string          `json:"team"`
+	Level  json.RawMessage `json:"level"`
+	Scores struct {
+		CS json.RawMessage `json:"creepScore"`
+	} `json:"scores"`
+	Items json.RawMessage `json:"items"`
+}
+
+func players(raw json.RawMessage, activeID, activeName string) ([]Slot, Status) {
+	var result []Slot
+	rows, s := array[*wirePlayer](raw, 32)
+	if s != Present {
+		return nil, s
+	}
+	self := uniqueSelf(rows, activeID, activeName)
+	for i, p := range rows {
+		if p == nil {
+			return nil, Invalid
+		}
+		team := "unknown"
+		if p.Team == "ORDER" || p.Team == "CHAOS" {
+			team = p.Team
+		}
+		items, itemStatus := inventory(p.Items)
+		relation := "unknown"
+		if i == self {
+			relation = "self"
+		} else if self >= 0 && team != "unknown" {
+			if rows[self].Team == team {
+				relation = "ally"
+			} else if rows[self].Team == "ORDER" || rows[self].Team == "CHAOS" {
+				relation = "enemy"
+			}
+		}
+		result = append(result, Slot{Index: i, Team: team, Relation: relation, Level: number(p.Level, 100, true), CreepScore: number(p.Scores.CS, 1e6, true), ItemsStatus: itemStatus, Items: items})
+	}
+	return result, Present
+}
+
+func uniqueSelf(rows []*wirePlayer, id, name string) int {
+	self := -1
+	for i, p := range rows {
+		if p == nil {
+			continue
+		}
+		match := id != "" && p.ID == id || id == "" && name != "" && p.Name == name
+		if match {
+			if self != -1 {
+				return -1
+			}
+			self = i
+		}
+	}
+	return self
+}
+
+func inventory(raw json.RawMessage) ([]Item, Status) {
+	rows, s := array[struct {
+		ID    json.RawMessage `json:"itemID"`
+		Slot  json.RawMessage `json:"slot"`
+		Count json.RawMessage `json:"count"`
+	}](raw, 7)
+	var out []Item
+	seen := map[float64]bool{}
+	for _, r := range rows {
+		item := Item{number(r.ID, 1e7, true), number(r.Slot, 6, true), number(r.Count, 100, true)}
+		if item.ID.Value == nil || *item.ID.Value == 0 || item.Slot.Value == nil || item.Count.Value == nil || *item.Count.Value == 0 || seen[*item.Slot.Value] {
+			return nil, Invalid
+		}
+		seen[*item.Slot.Value] = true
+		out = append(out, item)
+	}
+	return out, s
+}
