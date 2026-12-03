@@ -64,6 +64,14 @@ type Resources struct {
 func NewResources() *Resources {
 	return newResources(readResources, resourceSupported(), logicalProcessors())
 }
+
+// NewHostResources is for a Sidecar launched by its desktop host. Unlike the
+// legacy in-process host, its own descendants exclude Chromium and siblings.
+// The native reader pins the actual parent's creation identity; it never falls
+// back to a smaller tree on access failure or PID reuse.
+func NewHostResources() *Resources {
+	return newResources(hostResourceReader(), resourceSupported(), logicalProcessors())
+}
 func newResources(read func() (resourceReading, error), supported bool, cores int) *Resources {
 	return &Resources{wake: make(chan struct{}, 1), read: read, cores: max(1, cores), metric: ResourceMetric{Supported: supported, IntervalMS: resourceInterval.Milliseconds(), LogicalProcessors: max(1, cores)}}
 }

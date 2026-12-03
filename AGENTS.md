@@ -34,6 +34,8 @@
 
 ## 产品与架构边界
 
+- BUG-0173：Sidecar 资源计量从实际启动父进程树采集，不能用Go自身树冒称整套Electron占用。创建身份固定、失败不回退小树，仅已连接InProgress每五秒；导出只有聚合值和partial/失败信息。源码启动树、原生自身测试和真实游戏P99分别记录，见 docs/HOST_RESOURCES.md。
+
 - BUG-0172：`cmd/liveprobe`/`internal/liveprobe` 是显式 G4 开发工具，不随产品或默认测试采样、不进交付包。只保留白名单匿名数值/事件，身份只在单帧关联，报告仅新建于 artifacts/liveprobe 且有预算；不得添加 raw/远程 URL/自动上传。槽位不视作稳定身份，真实规则与 G4 仍未验证，见 docs/LIVEGAME_PROBE.md。
 
 - BUG-0171：Sidecar window.frame/host.frame.access 只读自身、已核验客户端/游戏的 TokenElevation，失败/无目标为 unknown，不能把 IsElevated=false 当作成功读取。角色/PID/窗口五秒三槽缓存，变更失效；只在活动阶段采集，不在键盘钩子内查询。提权差异不是热键失败证明，不自动提权；UAC/面板/显示模式/G3 仍待完成，见 docs/HOST_ACCESS.md。

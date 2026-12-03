@@ -26,6 +26,7 @@ type Runtime struct {
 	workers         sync.WaitGroup
 	live            *livegame.Runner
 	liveClient      *livegame.Client
+	resources       *diagnostics.Resources
 	configDir       string
 	native          nativeState
 }
@@ -36,6 +37,7 @@ func Open(ctx context.Context, dir string, discover engine.Discoverer, emit func
 		emit = func(string, any) {}
 	}
 	r := &Runtime{Settings: store, SettingsWarning: settingsErr != nil, emit: emit, configDir: dir}
+	r.resources = diagnostics.NewHostResources()
 	r.native.held = hold.New(r.publishHold)
 	r.liveClient = livegame.NewClient()
 	r.live = livegame.NewRunner(ctx, r.liveClient, emit)
@@ -46,6 +48,7 @@ func Open(ctx context.Context, dir string, discover engine.Discoverer, emit func
 		discover = source.DiscoverTencent
 	}
 	e, err := engine.NewWithHistoryCache(discover, func(s core.Snapshot) {
+		r.observeResources(s)
 		g.Observe(s)
 		r.live.Observe(s)
 		r.live.SetGuide(g.Snapshot())
@@ -67,9 +70,10 @@ func Open(ctx context.Context, dir string, discover engine.Discoverer, emit func
 }
 
 func (r *Runtime) Run(ctx context.Context) {
-	r.workers.Add(2)
+	r.workers.Add(3)
 	go func() { defer r.workers.Done(); r.forward(ctx) }()
 	go func() { defer r.workers.Done(); r.forwardFrames(ctx) }()
+	go func() { defer r.workers.Done(); r.resources.Run(ctx) }()
 	r.Service.engine.Run(ctx)
 	r.workers.Wait()
 }
