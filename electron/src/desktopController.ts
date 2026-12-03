@@ -206,6 +206,7 @@ export class DesktopController {
     const own = handle.length >= 8 ? handle.readBigUInt64LE().toString() : String(handle.readUInt32LE());
     const allowed = await this.ports.authorizeGame(own, snapshot.connectionId ?? 0, snapshot.gameId, frame.gameRevision, signal);
     if (allowed !== true || signal?.aborted || this.disposed || this.transportPaused || revision !== this.focusRevision || this.snapshot.connectionId !== snapshot.connectionId || this.snapshot.gameId !== snapshot.gameId) return false;
+    if (!this.frame?.gameAvailable || this.frame.connectionId !== frame.connectionId || this.frame.gameId !== frame.gameId || this.frame.gameRevision !== frame.gameRevision) return false;
     this.show('persistent');
     return this.state.visible;
   }

@@ -185,6 +185,22 @@ test('foreign hold state and unverified explicit game windows stay hidden',async
  f.controller.close();
 });
 
+test('late game authorization cannot open a replaced native target or foreign frame',async()=>{
+ for(const next of [{gameRevision:2},{connectionId:2}]) {
+  const f=fixture();f.controller.observe({...snapshot,phase:'InProgress',generation:2});
+  const frame={connectionId:1,gameId:7,gameRevision:1,gameAvailable:true,supported:true,clientActive:false,gameActive:true,client:{x:0,y:0,width:0,height:0}};
+  f.controller.frameChanged(frame);
+  let finish!:(allowed:boolean)=>void;
+  f.ports.authorizeGame=()=>new Promise(resolve=>{finish=resolve;});
+  const pending=f.controller.call('ToggleOverlay',[]);
+  f.controller.frameChanged({...frame,...next});
+  finish(true);
+  assert.equal(await pending,false);
+  assert.equal(f.controller.getStatus().visible,false);
+  f.controller.close();
+ }
+});
+
 test('reopening HUD aborts a pending native focus return',async()=>{
  const f=fixture();f.controller.observe({...snapshot,phase:'InProgress',generation:2});
  f.controller.frameChanged({connectionId:1,gameId:7,gameRevision:1,gameAvailable:true,supported:true,clientActive:false,gameActive:true,client:{x:0,y:0,width:0,height:0}});
