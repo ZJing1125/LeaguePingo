@@ -13,19 +13,19 @@ func TestClientMembersExcludeOtherLCUAndReusedParents(t *testing.T) {
 	read := func(id uint32) (processstats.Identity, error) {
 		return processstats.Identity{Created: births[id], Name: nodes[id].name}, nil
 	}
-	got := clientMembers(10, 100, nodes, read)
+	got := processMembers("LeagueClientUx.exe", 10, 100, nodes, read)
 	if len(got) != 2 || got[20] != 200 || got[30] != 250 || got[21] != 0 {
 		t.Fatal("cross-client process selection")
 	}
 	births[12] = 300
-	got = clientMembers(10, 100, nodes, read)
+	got = processMembers("LeagueClientUx.exe", 10, 100, nodes, read)
 	if len(got) != 1 || got[20] != 200 {
 		t.Fatal("accepted reused intermediate parent")
 	}
-	if got := clientMembers(10, 99, nodes, read); len(got) != 0 {
+	if got := processMembers("LeagueClientUx.exe", 10, 99, nodes, read); len(got) != 0 {
 		t.Fatal("accepted replaced LCU root")
 	}
-	if got := clientMembers(20, 200, nodes, read); len(got) != 1 || got[20] != 200 {
+	if got := processMembers("LeagueClientUx.exe", 20, 200, nodes, read); len(got) != 1 || got[20] != 200 {
 		t.Fatal("direct Ux root rejected")
 	}
 }
@@ -35,11 +35,11 @@ func TestClientMembersFailClosedOnMetadataGapsAndCycles(t *testing.T) {
 	read := func(id uint32) (processstats.Identity, error) {
 		return processstats.Identity{Created: 100, Name: nodes[id].name}, nil
 	}
-	if got := clientMembers(1, 100, nodes, read); len(got) != 0 {
+	if got := processMembers("LeagueClientUx.exe", 1, 100, nodes, read); len(got) != 0 {
 		t.Fatal("cycle selected")
 	}
 	nodes[2] = processNode{99, "LeagueClientUx.exe"}
-	if got := clientMembers(1, 100, nodes, read); len(got) != 0 {
+	if got := processMembers("LeagueClientUx.exe", 1, 100, nodes, read); len(got) != 0 {
 		t.Fatal("missing ancestor selected")
 	}
 	nodes[2] = processNode{1, "LeagueClientUx.exe"}
@@ -49,7 +49,7 @@ func TestClientMembersFailClosedOnMetadataGapsAndCycles(t *testing.T) {
 			return processstats.Identity{Created: 100, Name: "unrelated.exe"}, nil
 		},
 	} {
-		if got := clientMembers(1, 100, nodes, failure); len(got) != 0 {
+		if got := processMembers("LeagueClientUx.exe", 1, 100, nodes, failure); len(got) != 0 {
 			t.Fatal("unverified name selected")
 		}
 	}
@@ -61,7 +61,7 @@ func TestClientMembersBoundQueriesAndRejectAmbiguousOverflow(t *testing.T) {
 		nodes[id] = processNode{1, "LeagueClientUx.exe"}
 	}
 	calls := 0
-	got := clientMembers(1, 100, nodes, func(id uint32) (processstats.Identity, error) {
+	got := processMembers("LeagueClientUx.exe", 1, 100, nodes, func(id uint32) (processstats.Identity, error) {
 		calls++
 		return processstats.Identity{Created: 100, Name: nodes[id].name}, nil
 	})
@@ -83,5 +83,16 @@ func TestNativeSelectionIgnoresForeignPIDAndRejectsTwoClientOwners(t *testing.T)
 	}
 	if !s.acceptsPID(30) || !s.ambiguous {
 		t.Fatal("different Ux owners selected by window size")
+	}
+}
+
+func TestGameProcessesBelongToTheSelectedLCUBranch(t *testing.T) {
+	nodes := map[uint32]processNode{10: {0, "LeagueClient.exe"}, 20: {10, "LeagueClientUx.exe"}, 30: {20, "League of Legends.exe"}, 11: {0, "LeagueClient.exe"}, 31: {11, "League of Legends.exe"}}
+	read := func(id uint32) (processstats.Identity, error) {
+		return processstats.Identity{Created: uint64(id + 100), Name: nodes[id].name}, nil
+	}
+	got := processMembers("League of Legends.exe", 10, 110, nodes, read)
+	if len(got) != 1 || got[30] != 130 || got[31] != 0 {
+		t.Fatal("foreign LCU game selected")
 	}
 }

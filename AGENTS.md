@@ -34,6 +34,8 @@
 
 ## 产品与架构边界
 
+- BUG-0175：Sidecar的GameBinding按当前LCU树、连接/对局与私有创建身份解析唯一游戏，共用于按住工作任务、authorize-game和focus-game。钩子不做原生查询；前端只收gameAvailable/gameRevision等状态。目标未知/替换、旧版本、切屏/取消请求不猜另一个同名游戏。WeGame拓扑不能证明时HUD不可用，覆盖和G1–G3仍未实测；默认Wails按住入口保留，见docs/HOST_GAME_BINDING.md。
+
 - BUG-0174：Sidecar客户端侧栏按当前LCU的私有PID+创建时间与Ux进程树绑定，不再全局按面积选同名客户端。未知/重用/歧义/超限不猜选，客户端权限缓存包含创建身份；Frame只带connectionId隔离旧帧，不导出PID或进程元数据。游戏/热键/焦点归属和切换入口仍待接，不能把帧编号当游戏归属证明，见 docs/HOST_CLIENT_BINDING.md。
 
 - BUG-0173：Sidecar 资源计量从实际启动父进程树采集，不能用Go自身树冒称整套Electron占用。创建身份固定、失败不回退小树，仅已连接InProgress每五秒；导出只有聚合值和partial/失败信息。源码启动树、原生自身测试和真实游戏P99分别记录，见 docs/HOST_RESOURCES.md。

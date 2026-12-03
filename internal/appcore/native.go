@@ -16,12 +16,13 @@ type nativeState struct {
 	enabled   atomic.Bool
 	mu        sync.RWMutex
 	frame     windowstate.Frame
+	game      *windowstate.GameBinding
 }
 
 func (r *Runtime) EnableNative() {
 	r.native.enabled.Store(true)
 	r.ApplyHoldSettings()
-	monitor, err := hold.Start(r.native.held)
+	monitor, err := hold.StartWithForeground(r.native.held, r.boundGameForeground)
 	if err == nil {
 		r.native.monitor = monitor
 		r.native.available.Store(true)
@@ -39,23 +40,28 @@ func (r *Runtime) publishHold() {
 	if !r.native.available.Load() {
 		warning = apperrors.Message(apperrors.HoldUnavailable)
 	}
+	// Observer notifications must not re-enter the engine's mutex.
+	scope, revision := r.native.game.Context()
 	r.emit("hold.state", struct {
-		Visible   bool   `json:"visible"`
-		Available bool   `json:"available"`
-		Warning   string `json:"warning"`
-	}{r.native.held.Desired(), r.native.available.Load(), warning})
+		Visible    bool   `json:"visible"`
+		Available  bool   `json:"available"`
+		Warning    string `json:"warning"`
+		Connection uint64 `json:"connectionId"`
+		Game       int64  `json:"gameId"`
+		Revision   uint64 `json:"gameRevision"`
+	}{r.native.held.Desired() && r.native.game.Ready(scope), r.native.available.Load(), warning, scope.Connection, scope.GameID, revision})
 }
 
 func (r *Runtime) HostStatus() any {
-	return r.hostStatusFor(r.Service.Snapshot().ConnectionID)
+	return r.hostStatusFor(nativeScope(r.Service.Snapshot()))
 }
 
-func (r *Runtime) hostStatusFor(connection uint64) any {
+func (r *Runtime) hostStatusFor(scope windowstate.GameScope) any {
 	r.native.mu.RLock()
 	frame := r.native.frame
 	r.native.mu.RUnlock()
-	if frame.ConnectionID != connection {
-		frame = windowstate.Frame{ConnectionID: connection, Access: windowstate.UnknownAccess()}
+	if frame.ConnectionID != scope.Connection || frame.GameID != scope.GameID {
+		frame = windowstate.Frame{ConnectionID: scope.Connection, GameID: scope.GameID, Access: windowstate.UnknownAccess()}
 	}
 	if frame.Access.Self == "" {
 		frame.Access = windowstate.UnknownAccess()
@@ -64,10 +70,14 @@ func (r *Runtime) hostStatusFor(connection uint64) any {
 	if !r.native.available.Load() {
 		warning = apperrors.Message(apperrors.HoldUnavailable)
 	}
+	boundScope, boundRevision := r.native.game.Context()
 	return struct {
-		HoldAvailable bool              `json:"holdAvailable"`
-		HoldVisible   bool              `json:"holdVisible"`
-		HoldWarning   string            `json:"holdWarning"`
-		Frame         windowstate.Frame `json:"frame"`
-	}{r.native.available.Load(), r.native.held.Desired(), warning, frame}
+		HoldAvailable  bool              `json:"holdAvailable"`
+		HoldVisible    bool              `json:"holdVisible"`
+		HoldWarning    string            `json:"holdWarning"`
+		Frame          windowstate.Frame `json:"frame"`
+		HoldConnection uint64            `json:"holdConnectionId"`
+		HoldGame       int64             `json:"holdGameId"`
+		HoldRevision   uint64            `json:"holdGameRevision"`
+	}{r.native.available.Load(), boundScope == scope && r.native.held.Desired() && r.native.game.Ready(scope), warning, frame, scope.Connection, scope.GameID, boundRevision}
 }

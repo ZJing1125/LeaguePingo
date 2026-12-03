@@ -71,6 +71,14 @@ type keyEvent struct {
 }
 
 func Start(state *State) (*Monitor, error) {
+	return StartWithForeground(state, GameForeground)
+}
+
+// The supplied check runs only on the worker, never the native callback thread.
+func StartWithForeground(state *State, foregroundCheck func() bool) (*Monitor, error) {
+	if foregroundCheck == nil {
+		return nil, apperrors.New(apperrors.HoldUnavailable)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	m := &Monitor{State: state, cancel: cancel}
 	ready := make(chan error, 1)
@@ -113,7 +121,7 @@ func Start(state *State) (*Monitor, error) {
 		defer unhookEvent.Call(f)
 		// Force message queue creation before publishing readiness/allowing Stop.
 		user.NewProc("PeekMessageW").Call(uintptr(unsafe.Pointer(&message{})), 0, 0, 0, 0)
-		go state.run(ctx, configuredKeyDown, GameForeground)
+		go state.run(ctx, configuredKeyDown, foregroundCheck)
 		ready <- nil
 		var msg message
 		for {

@@ -78,7 +78,7 @@ async function resynchronize() {
     else {
       controller.observe(data.snapshot);
       if (data.host?.frame) controller.frameChanged(data.host.frame);
-      controller.holdChanged({visible:data.host?.holdVisible === true,available:data.host?.holdAvailable === true,warning:data.host?.holdWarning});
+      controller.holdChanged({visible:data.host?.holdVisible === true,available:data.host?.holdAvailable === true,warning:data.host?.holdWarning,connectionId:data.host?.holdConnectionId,gameId:data.host?.holdGameId,gameRevision:data.host?.holdGameRevision});
     }
     send('leaguepingo:snapshot',data.snapshot);
     send('leaguepingo:guide',data.guides);
@@ -136,7 +136,8 @@ function createWindows() {
     register:(key,callback) => globalShortcut.register(key,callback),unregister:key => globalShortcut.unregister(key),
     emit:send,place:(rect,width,collapsed) => dock(screen,rect,width,collapsed),panel:() => panelBounds ? fit(screen,panelBounds) : panel(screen),
     fit:(rect,main) => fit(screen,rect,main ? {width:880,height:640} : undefined),
-    focusGame:own => core.request('/api/v1/window/focus-game',[own]),
+    focusGame:(own,connection,game,revision,signal) => core.request('/api/v1/window/focus-game',[own,connection,game,revision],signal ? AbortSignal.any([signal,AbortSignal.timeout(800)]) : AbortSignal.timeout(800)),
+    authorizeGame:(own,connection,game,revision,signal) => core.request('/api/v1/window/authorize-game',[own,connection,game,revision],signal ? AbortSignal.any([signal,AbortSignal.timeout(800)]) : AbortSignal.timeout(800)),
   });
   for (const window of [mainWindow,hud]) {
     const id = window.webContents.id;

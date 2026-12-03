@@ -11,7 +11,7 @@ export interface OverlayState {
 interface Snapshot { connected: boolean; phase: string; region: string; gameId: number; connectionId?: number; generation?: number; updatedAt?: string; participants?: unknown[] }
 type Elevation = 'unknown' | 'standard' | 'elevated';
 export interface HostAccess { self: Elevation; client: Elevation; game: Elevation; elevationMismatch: boolean }
-interface Frame { supported: boolean; clientActive: boolean; gameActive: boolean; client: Rectangle; connectionId?: number; access?: HostAccess }
+interface Frame { supported: boolean; clientActive: boolean; gameActive: boolean; gameId?: number; gameAvailable?: boolean; gameRevision?: number; client: Rectangle; connectionId?: number; access?: HostAccess }
 export interface Ports {
   main: BrowserWindow; hud: BrowserWindow;
   call(method: string, args: unknown[], signal?: AbortSignal): Promise<unknown>;
@@ -19,7 +19,8 @@ export interface Ports {
   unregister(key: string): void;
   emit(name: string, data: unknown): void;
   place(client: Rectangle, width: number, collapsed: boolean): { bounds: Rectangle; side: string; collapsed: boolean };
-  focusGame(own: string): Promise<unknown>;
+  focusGame(own: string, connection: number, game: number, revision: number, signal?: AbortSignal): Promise<unknown>;
+  authorizeGame(own: string, connection: number, game: number, revision: number, signal?: AbortSignal): Promise<unknown>;
   panel(): Rectangle;
   fit?(bounds: Rectangle, main: boolean): Rectangle;
 }
@@ -39,10 +40,12 @@ export class DesktopController {
   private ready = false;
   private disposed = false;
   private focusRevision = 0;
+  private focusAbort?: AbortController;
   private lane: Promise<unknown> = Promise.resolve();
   private userCollapsed = false;
   private transportPaused = false;
   private held = false;
+  private holdContext?: { connectionId?: number; gameId?: number; gameRevision?: number };
 
   constructor(private ports: Ports) {}
 
@@ -58,7 +61,7 @@ export class DesktopController {
     else this.state.warning = '快捷键不可用';
     this.observe(data.snapshot);
     if (data.host?.frame) this.frameChanged(data.host.frame);
-    if (data.host?.holdVisible) this.holdChanged({visible:true,available:this.state.holdAvailable,warning:this.state.holdWarning});
+    if (data.host?.holdVisible) this.holdChanged({visible:true,available:this.state.holdAvailable,warning:this.state.holdWarning,connectionId:data.host.holdConnectionId,gameId:data.host.holdGameId,gameRevision:data.host.holdGameRevision});
   }
 
   getStatus() { return { ...this.state }; }
@@ -66,8 +69,8 @@ export class DesktopController {
   suspend() { this.transportPaused = true; this.hide(false); }
   resume() {
     this.transportPaused = false;
-    if (this.held) this.holdChanged({visible:true,available:this.state.holdAvailable,warning:this.state.holdWarning});
-    else this.reconcile();
+    if (this.held) this.holdChanged({visible:true,available:this.state.holdAvailable,warning:this.state.holdWarning,...this.holdContext});
+    this.reconcile();
   }
 
   refreshDisplays() {
@@ -86,7 +89,7 @@ export class DesktopController {
     const wasInGame = inGame.has(this.snapshot.phase);
     const previousGame = this.snapshot.gameId;
     const previousPhase = this.snapshot.phase;
-    if (this.snapshot.connectionId !== snapshot.connectionId) this.hide(false);
+    if (this.snapshot.connectionId !== snapshot.connectionId || this.snapshot.gameId !== snapshot.gameId) { this.held = false; this.holdContext = undefined; this.hide(false); }
     this.snapshot = snapshot;
     const currentGame = snapshot.connected && inGame.has(snapshot.phase);
     if (!snapshot.connected || !currentGame && snapshot.phase !== 'Reconnect') {
@@ -111,17 +114,22 @@ export class DesktopController {
   frameChanged(frame: Frame) {
     if (frame.connectionId === undefined && (this.snapshot.connectionId !== undefined || this.frame?.connectionId !== undefined)) return;
     if (frame.connectionId !== undefined && this.frame?.connectionId !== undefined && frame.connectionId < this.frame.connectionId) return;
+    if (frame.gameRevision !== undefined && this.frame?.gameRevision !== undefined && frame.gameRevision < this.frame.gameRevision) return;
+    const changed = this.frame?.gameRevision !== frame.gameRevision;
     this.frame = frame;
     if (this.snapshot.connectionId !== frame.connectionId) {
       if (['sidebar','rail','preview'].includes(this.state.mode)) this.hide(false);
       return;
     }
+    if (inGame.has(this.snapshot.phase) && (!frame.gameAvailable || frame.gameId !== this.snapshot.gameId || changed && this.state.mode === 'persistent')) this.hide(false);
     if (inGame.has(this.snapshot.phase) && !frame.gameActive && !this.ports.hud.isFocused()) this.hide(false);
     this.reconcile();
   }
 
-  holdChanged(value: { visible: boolean; available: boolean; warning?: string }) {
+  holdChanged(value: { visible: boolean; available: boolean; warning?: string; connectionId?: number; gameId?: number; gameRevision?: number }) {
+    if (value.connectionId !== this.snapshot.connectionId || value.gameId !== this.snapshot.gameId || value.gameRevision === undefined || this.frame?.gameRevision !== undefined && value.gameRevision < this.frame.gameRevision) return;
     this.held = value.visible;
+    this.holdContext = {connectionId:value.connectionId,gameId:value.gameId,gameRevision:value.gameRevision};
     this.state.holdAvailable = value.available;
     this.state.holdWarning = value.warning ?? '';
     if (value.visible && this.snapshot.connected && inGame.has(this.snapshot.phase) && this.state.mode !== 'persistent') {
@@ -144,13 +152,14 @@ export class DesktopController {
       if (changed && oldMode === this.state.mode) this.publish();
     } else if (['sidebar','rail'].includes(this.state.mode) && !this.ports.hud.isFocused()) this.hide(false);
     const key = `${this.snapshot.region}:${this.snapshot.gameId}`;
-    if (currentFrame && this.snapshot.connected && inGame.has(this.snapshot.phase) && this.snapshot.gameId > 0 && this.frame?.gameActive && this.state.previewEnabled && !this.entrySuppressed && !this.previewed.has(key) && Date.now() >= this.gameEntered && Date.now()-this.gameEntered <= 45000 && this.snapshot.participants?.length && this.state.mode === 'hidden') {
+    if (currentFrame && this.snapshot.connected && inGame.has(this.snapshot.phase) && this.snapshot.gameId > 0 && this.frame?.gameId === this.snapshot.gameId && this.frame.gameAvailable === true && this.frame.gameActive && this.state.previewEnabled && !this.entrySuppressed && !this.previewed.has(key) && Date.now() >= this.gameEntered && Date.now()-this.gameEntered <= 45000 && this.snapshot.participants?.length && this.state.mode === 'hidden') {
       this.consumePreview(); this.show('preview');
       this.previewTimer = setTimeout(() => { if (this.state.mode === 'preview') this.hide(false); }, 6000);
     }
   }
 
   private show(mode: string) {
+    this.focusAbort?.abort(); this.focusAbort = undefined;
     if (this.disposed || this.transportPaused || this.ports.hud.isDestroyed()) return;
     if (this.state.mode === mode && this.state.visible) return;
     this.focusRevision++;
@@ -167,6 +176,7 @@ export class DesktopController {
   }
 
   private hide(restore: boolean) {
+    this.focusAbort?.abort(); this.focusAbort = undefined;
     const focusRevision = ++this.focusRevision;
     if (this.previewTimer) clearTimeout(this.previewTimer);
     this.previewTimer = undefined;
@@ -179,10 +189,25 @@ export class DesktopController {
       if (restore && ownedFocus && inGame.has(this.snapshot.phase)) {
         const handle = hud.getNativeWindowHandle();
         const own = handle.length >= 8 ? handle.readBigUInt64LE().toString() : String(handle.readUInt32LE());
-        void this.ports.focusGame(own).catch(() => {}).finally(() => { if (focusRevision === this.focusRevision && !hud.isDestroyed()) hud.hide(); });
+        this.focusAbort = new AbortController();
+        void this.ports.focusGame(own, this.snapshot.connectionId ?? 0, this.snapshot.gameId, this.frame?.gameRevision ?? 0, this.focusAbort.signal).catch(() => {}).finally(() => { if (focusRevision === this.focusRevision && !hud.isDestroyed()) hud.hide(); });
       } else hud.hide();
     }
     this.publish();
+  }
+
+  private async openGame(signal?: AbortSignal): Promise<boolean> {
+    const frame = this.frame;
+    const snapshot = this.snapshot;
+    if (!frame?.gameAvailable || frame.connectionId !== snapshot.connectionId || frame.gameId !== snapshot.gameId || frame.gameRevision === undefined) return false;
+    const revision = ++this.focusRevision;
+    const window = this.ports.hud.isFocused() ? this.ports.hud : this.ports.main;
+    const handle = window.getNativeWindowHandle();
+    const own = handle.length >= 8 ? handle.readBigUInt64LE().toString() : String(handle.readUInt32LE());
+    const allowed = await this.ports.authorizeGame(own, snapshot.connectionId ?? 0, snapshot.gameId, frame.gameRevision, signal);
+    if (allowed !== true || signal?.aborted || this.disposed || this.transportPaused || revision !== this.focusRevision || this.snapshot.connectionId !== snapshot.connectionId || this.snapshot.gameId !== snapshot.gameId) return false;
+    this.show('persistent');
+    return this.state.visible;
   }
 
   private consumePreview() {
@@ -222,7 +247,9 @@ export class DesktopController {
       case 'ToggleOverlay':
         this.consumePreview();
         if (['sidebar','rail'].includes(this.state.mode)) { this.userCollapsed = !this.userCollapsed; this.reconcile(); }
-        else if (this.state.visible) this.hide(true); else this.show('persistent');
+        else if (this.state.visible) this.hide(true);
+        else if (inGame.has(this.snapshot.phase)) return this.openGame(signal);
+        else this.show('persistent');
         return Promise.resolve(this.state.visible);
       case 'UpdateStatus': case 'CheckForUpdates': case 'CancelUpdate': return this.ports.call('Info', [], signal).then((info: any) => ({ status: 'unavailable', currentVersion: info.version, currentCommit: info.commit }));
       case 'InstallUpdate': return Promise.reject(new RpcFailure('Unsupported'));

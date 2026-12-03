@@ -29,6 +29,8 @@ test('supervisor authenticates, invokes allowed methods and stops the child', as
     assert.deepEqual(await core.bootstrap(), { snapshot: { connected: false } });
     assert.deepEqual(await core.call('Snapshot', []), { path: '/api/v1/rpc/business/Snapshot' });
     assert.throws(() => rpcPath('../../lifecycle/shutdown'));
+    assert.throws(() => rpcPath('AuthorizeGame'));
+    assert.throws(() => rpcPath('FocusGame'));
     await Promise.all([core.stop(), core.stop()]);
     await assert.rejects(core.bootstrap());
   } finally { await core.stop(); }

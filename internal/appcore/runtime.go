@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"sync"
 
-	"leaguepingo/internal/companion"
 	"leaguepingo/internal/core"
 	"leaguepingo/internal/diagnostics"
 	"leaguepingo/internal/engine"
@@ -15,6 +14,7 @@ import (
 	"leaguepingo/internal/livegame"
 	"leaguepingo/internal/settings"
 	"leaguepingo/internal/source"
+	"leaguepingo/internal/windowstate"
 )
 
 // Runtime owns the headless services. Run must finish before Close saves settings.
@@ -39,6 +39,7 @@ func Open(ctx context.Context, dir string, discover engine.Discoverer, emit func
 	r := &Runtime{Settings: store, SettingsWarning: settingsErr != nil, emit: emit, configDir: dir}
 	r.resources = diagnostics.NewHostResources()
 	r.native.held = hold.New(r.publishHold)
+	r.native.game = windowstate.NewGameBinding()
 	r.liveClient = livegame.NewClient()
 	r.live = livegame.NewRunner(ctx, r.liveClient, emit)
 	g := guides.New(ctx, filepath.Join(dir, "guide-cache"), nil)
@@ -52,7 +53,7 @@ func Open(ctx context.Context, dir string, discover engine.Discoverer, emit func
 		g.Observe(s)
 		r.live.Observe(s)
 		r.live.SetGuide(g.Snapshot())
-		r.native.held.Allow(companion.InGame(s))
+		r.observeNative(s)
 		emit("engine.snapshot", s)
 	}, filepath.Join(dir, "history-cache.json"))
 	if err != nil {
@@ -122,5 +123,5 @@ func (r *Runtime) Bootstrap() any {
 		Live            livegame.Snapshot `json:"live"`
 		Guides          guides.State      `json:"guides"`
 		Host            any               `json:"host"`
-	}{snapshot, r.Settings.Snapshot(), r.SettingsWarning, r.live.SnapshotFor(snapshot), r.Service.GuideStatus(), r.hostStatusFor(snapshot.ConnectionID)}
+	}{snapshot, r.Settings.Snapshot(), r.SettingsWarning, r.live.SnapshotFor(snapshot), r.Service.GuideStatus(), r.hostStatusFor(nativeScope(snapshot))}
 }

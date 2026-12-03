@@ -2,7 +2,6 @@ package windowstate
 
 import (
 	"path/filepath"
-	"runtime"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -49,31 +48,19 @@ var enumerate = syscall.NewCallback(func(handle uintptr, data unsafe.Pointer) ui
 	return 1
 })
 
-func find(game bool) uintptr {
-	if !game {
-		return 0
-	} // Client windows require an explicitly pinned LCU owner.
-	s := scan{game: game}
-	var pin runtime.Pinner
-	pin.Pin(&s)
-	defer pin.Unpin()
-	user.NewProc("EnumWindows").Call(enumerate, uintptr(unsafe.Pointer(&s)))
-	return s.handle
-}
-
-func Capture(gameExpected bool, clientPID uint32, clientCreated uint64) Frame {
-	foreground, _, _ := user.NewProc("GetForegroundWindow").Call()
-	root, _, _ := user.NewProc("GetAncestor").Call(foreground, 2)
-	out := Frame{Supported: true, GameActive: Matches(root, "League of Legends.exe")}
-	game := gameWindow(root, out.GameActive, gameExpected)
+func (b *GameBinding) Capture(scope GameScope, clientPID uint32, clientCreated uint64) (Frame, bool) {
+	root := foregroundRoot()
+	game, changed := b.Refresh(scope, clientPID, clientCreated)
+	_, revision := b.Context()
+	out := Frame{Supported: true, GameRevision: revision, GameAvailable: game.window != 0, GameActive: game.window != 0 && root == game.window}
 	if out.GameActive {
-		out.Access = captureAccess(0, game, 0)
-		return out
+		out.Access = captureAccess(0, game.processKey, 0)
+		return out, changed
 	}
-	client, born := findClient(clientPID, clientCreated)
-	out.Access = captureAccess(client, game, born)
+	client, born := findOwnedWindow(clientPID, clientCreated, "LeagueClientUx.exe")
+	out.Access = captureAccess(client, game.processKey, born)
 	if client == 0 {
-		return out
+		return out, changed
 	}
 	var rect rectangle
 	result, _, _ := dwm.NewProc("DwmGetWindowAttribute").Call(client, 9, uintptr(unsafe.Pointer(&rect)), unsafe.Sizeof(rect))
@@ -81,31 +68,9 @@ func Capture(gameExpected bool, clientPID uint32, clientCreated uint64) Frame {
 		user.NewProc("GetWindowRect").Call(client, uintptr(unsafe.Pointer(&rect)))
 	}
 	if rect.R <= rect.L || rect.B <= rect.T {
-		return out
+		return out, changed
 	}
 	out.Client = settings.Rect{X: int(rect.L), Y: int(rect.T), Width: int(rect.R - rect.L), Height: int(rect.B - rect.T)}
 	out.ClientActive = root == client
-	return out
-}
-
-// Only return focus from our active HUD, or accept an already active game.
-func FocusGame(own uintptr) bool {
-	foreground, _, _ := user.NewProc("GetForegroundWindow").Call()
-	if Matches(foreground, "League of Legends.exe") {
-		return true
-	}
-	if own == 0 || foreground != own {
-		return false
-	}
-	game := find(true)
-	if game == 0 {
-		return false
-	}
-	// Recheck after enumeration, since Alt+Tab may have occurred during it.
-	current, _, _ := user.NewProc("GetForegroundWindow").Call()
-	if current != own {
-		return false
-	}
-	ok, _, _ := user.NewProc("SetForegroundWindow").Call(game)
-	return ok != 0
+	return out, changed
 }

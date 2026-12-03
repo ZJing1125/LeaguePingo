@@ -15,11 +15,11 @@ func TestNativeClientRejectsUnrelatedOwnProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal("own metadata unavailable")
 	}
-	window, born := findClient(pid, i.Created)
+	window, born := findOwnedWindow(pid, i.Created, "LeagueClientUx.exe")
 	if window != 0 || born != 0 {
 		t.Fatal("unrelated executable selected as client")
 	}
-	if window, born := findClient(0, 0); window != 0 || born != 0 {
+	if window, born := findOwnedWindow(0, 0, "LeagueClientUx.exe"); window != 0 || born != 0 {
 		t.Fatal("missing native target")
 	}
 }

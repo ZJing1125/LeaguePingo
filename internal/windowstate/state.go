@@ -4,10 +4,13 @@ package windowstate
 import "leaguepingo/internal/settings"
 
 type Frame struct {
-	ConnectionID uint64        `json:"connectionId"`
-	Supported    bool          `json:"supported"`
-	ClientActive bool          `json:"clientActive"`
-	GameActive   bool          `json:"gameActive"`
-	Client       settings.Rect `json:"client"`
-	Access       Access        `json:"access"`
+	GameRevision  uint64        `json:"gameRevision"`
+	GameID        int64         `json:"gameId"`
+	GameAvailable bool          `json:"gameAvailable"`
+	ConnectionID  uint64        `json:"connectionId"`
+	Supported     bool          `json:"supported"`
+	ClientActive  bool          `json:"clientActive"`
+	GameActive    bool          `json:"gameActive"`
+	Client        settings.Rect `json:"client"`
+	Access        Access        `json:"access"`
 }

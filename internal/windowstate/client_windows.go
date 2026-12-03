@@ -33,7 +33,7 @@ func processNodes() (map[uint32]processNode, error) {
 	return nodes, nil
 }
 
-func findClient(pid uint32, created uint64) (uintptr, uint64) {
+func findOwnedWindow(pid uint32, created uint64, executable string) (uintptr, uint64) {
 	if pid == 0 || created == 0 {
 		return 0, 0
 	}
@@ -41,7 +41,7 @@ func findClient(pid uint32, created uint64) (uintptr, uint64) {
 	if err != nil {
 		return 0, 0
 	}
-	members := clientMembers(pid, created, nodes, processstats.ReadIdentity)
+	members := processMembers(executable, pid, created, nodes, processstats.ReadIdentity)
 	if len(members) == 0 {
 		return 0, 0
 	}
@@ -70,8 +70,5 @@ func findClient(pid uint32, created uint64) (uintptr, uint64) {
 }
 
 func (s *scan) accepts(handle uintptr) bool {
-	if s.game {
-		return Matches(handle, "League of Legends.exe")
-	}
 	return s.acceptsPID(windowKey(handle).pid)
 }

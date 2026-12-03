@@ -12,6 +12,6 @@
 
 当前只完成后端状态与 TypeScript 契约。没有接诊断面板、主动 UAC 入口或应用重启；未知状态不触发提权。独占全屏识别、Win11 Snap 和实际 WeGame 权限矩阵仍未完成，不据此将 P2 或 G1–G3 标为已验收。
 
-客户端侧栏已按当前 LCU 的私有 PID/创建时间绑定并验证 Ux 父子关系，客户端权限缓存也包含 Ux 创建身份；失败不按同名窗口猜选。详见 [HOST_CLIENT_BINDING.md](HOST_CLIENT_BINDING.md)。游戏窗口/热键/焦点归属和客户端切换入口仍未完成，不能宣称多开权限适配全部完成；缓存状态也不替代未来 UAC 操作执行前的目标进程核验。
+客户端侧栏已按当前LCU私有身份绑定；游戏侧新增GameBinding复核进程树和目标版本，权限缓存也包含相应创建身份。失败不按同名窗口猜选。见 [HOST_CLIENT_BINDING.md](HOST_CLIENT_BINDING.md) 和 [HOST_GAME_BINDING.md](HOST_GAME_BINDING.md)。客户端切换入口与真实WeGame覆盖仍未完成，不能宣称多开权限适配全部完成；缓存不替代未来UAC执行前的核验。
 
 自动化：通用测试验证查询限流、缓存失效、并发合并、失败不变成标准权限及目标丢失；Windows 专用测试只读取测试进程自身令牌并验证无效进程返回 unknown。Linux 交叉编译不等于已执行 Windows 原生用例，具体 CI 结果另记。

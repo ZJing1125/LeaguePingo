@@ -15,7 +15,6 @@ type processNode struct {
 // Windows. Multiple windows of one Ux may compete by area; two Ux PIDs may not.
 type scan struct {
 	handle    uintptr
-	game      bool
 	area      int64
 	members   [64]uint32
 	count     int
@@ -38,7 +37,7 @@ func (s *scan) acceptsPID(pid uint32) bool {
 
 // Process ancestry is accepted only with ordered creation identities. A reused
 // intermediate PID, a missing node, an unreadable process or a cycle is unknown.
-func clientMembers(pid uint32, created uint64, nodes map[uint32]processNode, read func(uint32) (processstats.Identity, error)) map[uint32]uint64 {
+func processMembers(executable string, pid uint32, created uint64, nodes map[uint32]processNode, read func(uint32) (processstats.Identity, error)) map[uint32]uint64 {
 	out := map[uint32]uint64{}
 	if pid == 0 || created == 0 {
 		return out
@@ -65,7 +64,7 @@ func clientMembers(pid uint32, created uint64, nodes map[uint32]processNode, rea
 		return out
 	}
 	for id, node := range nodes {
-		if !strings.EqualFold(node.name, "LeagueClientUx.exe") {
+		if !strings.EqualFold(node.name, executable) {
 			continue
 		}
 		if born := ownedClient(id, pid, created, nodes, lookup); born != 0 {

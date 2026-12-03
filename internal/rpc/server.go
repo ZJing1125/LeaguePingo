@@ -7,9 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"leaguepingo/internal/windowstate"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/coder/websocket"
@@ -55,20 +53,9 @@ func (s *Server) Handler() http.Handler {
 		return s.Runtime.ExportDiagnostics()
 	}
 	s.methods["/api/v1/window/save-bounds"] = windowBoundsMethod(s.Runtime)
-	s.methods["/api/v1/window/focus-game"] = func(ctx context.Context, args []json.RawMessage) (any, error) {
-		var own string
-		if err := decodeArgs(args, &own); err != nil {
-			return nil, err
-		}
-		handle, err := strconv.ParseUint(own, 10, 64)
-		if err != nil {
-			return nil, apperrors.New(apperrors.InvalidResponse)
-		}
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		return windowstate.FocusGame(uintptr(handle)), nil
-	}
+	s.methods["/api/v1/window/focus-game"] = gameWindowMethod(s.Runtime, true)
+	s.methods["/api/v1/window/authorize-game"] = gameWindowMethod(s.Runtime, false)
+
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")

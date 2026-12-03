@@ -22,14 +22,22 @@ func (r *Runtime) forwardFrames(ctx context.Context) {
 			}
 			frame := windowstate.Frame{Access: windowstate.UnknownAccess()}
 			snapshot := r.Service.Snapshot()
+			scope := nativeScope(snapshot)
+			r.observeNative(snapshot)
+			changed := false
 			if companion.Pregame(snapshot) || companion.InGame(snapshot) {
 				pid, created := r.Service.engine.ClientProcess(snapshot.ConnectionID)
-				frame = windowstate.Capture(companion.InGame(snapshot), pid, created)
+				frame, changed = r.native.game.Capture(scope, pid, created)
 			}
 			frame.ConnectionID = snapshot.ConnectionID
-			if r.Service.Snapshot().ConnectionID != snapshot.ConnectionID {
+			frame.GameID = snapshot.GameID
+			if !r.sameGameScope(scope) {
 				continue
 			}
+			if changed {
+				r.native.held.Allow(false)
+			}
+			r.native.held.Allow(scope.InGame && frame.GameAvailable)
 			if frame != previous {
 				r.native.mu.Lock()
 				r.native.frame = frame
