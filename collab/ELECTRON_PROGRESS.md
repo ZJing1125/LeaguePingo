@@ -154,3 +154,13 @@ Frame只增加connectionId，无原生PID/创建身份。采集途中换连接�
 另已复核公共Data Dragon 16.23.1：863个条目和378个顶层groups，逐装备group/groups都缺失。已记PITFALLS，后续同效果去重须补同版本映射，不能凭分组总表/名字/宽泛tags猜。该项仍是可继续调查的代码工作，不升级为睡前人工决策阻塞。
 
 f60efb0首轮CI 47184187264：portable通过，quality的Staticcheck SA4000拒绝测试条件内重复的有状态acceptsPID调用，Windows/发布/官网均跳过。已拆成两次断言保留首次/重复窗口检查，没有关闭规则或减少断言。定向竞态与锁定0.8.2的Windows目标Staticcheck（根、cmd、internal项目包）通过；本机直接./...会包含忽略的历史artifacts Go调查片段并编译失败，未删除它们，也不把该失败称为全量通过。最终完整CI按修正提交另记。
+
+
+## 2026-12-04 LCU客户端绑定最终交接
+
+- 实现 `f60efb0a9c8daf636d927488b2b2eb27d83661de`，Staticcheck测试修正 `c44e74be8b4719da0c0522833b9948a8974167d3`。首轮quality失败记录保留，不当作完整通过。
+- 最终 [CI 47185426101](https://github.com/ZJing1125/LeaguePingo/actions/runs/47185426101) 全部成功：Linux portable、quality、Windows全量/竞态/浏览器、23项Electron Node/Go、真实Electron离线双页、绑定一致性、Windows自身元数据/无关客户端拒绝、默认Wails NSIS安装卸载、发布及官网校验部署。自动化不代表真实WeGame多开、输入/焦点或G1–G4通过。
+- 预发布 `v0.2.0-dev.gc44e74be` 六附件完整。CI完成匿名COS字节/校验核对；本机另核对六对象HEAD200/大小与Release及清单一致，线上preview.commit及sourceCommits首条为c44e74b、证明236条，首页安装与便携按钮均匹配。默认仍为Wails，没有切Electron正式交付、人工上传或收费加速；服务器内部同步状态未通过SSH验证。
+- 本机定向竞态、portable、双入口浏览器、Windows目标根/LCU/窗口测试编译、函数门禁和锁定Staticcheck项目包通过。忽略的旧调查Go文件导致本机直接./...分析失败，不删除历史文件、不冒称通过；完整干净源码分析以本次CI为准。本机无受管Windows交付清单，审计仍拒绝本机交付，临时测试EXE不供用户运行。
+
+下一步优先补游戏窗口/按住键/焦点与所连LCU的归属校验，再接客户端选择/切换、权限面板/UAC、显示模式/Snap和P4安装更新。P1威胁/克制、同效果映射、娱乐模型/协同与开野参考仍有代码缺口；同效果元数据调查结论已记录，不将其当人工决策阻塞。HUD定稿、签名证书和G1–G4实机按原计划后置。当前没有新增需立即人工决策的事项；不得把客户端绑定、帧连接编号或完整CI成功写成多开局内HUD已经完成。
