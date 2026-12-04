@@ -4,6 +4,11 @@ bin
 /artifacts/
 frontend/dist
 /frontend/dist-electron/
+# Hash-verified public artwork downloaded from the tracked game manifests.
+# Keep JSON metadata and application source visible in fresh clones as well.
+/frontend/src/assets/game/*.png
+/frontend/src/assets/game/**/*.png
+/frontend/src/assets/game/**/*.jpg
 frontend/node_modules
 /electron/node_modules/
 /electron/dist/

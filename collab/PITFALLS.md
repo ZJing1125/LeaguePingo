@@ -123,3 +123,4 @@
     - **打包陷阱**：builder会清理依赖README和package.json工具字段；暂存阶段先显式归一化再哈希，不能为通过而把代码哈希检查降为只看文件名。构建依赖的修复版tar/minimatch独立锁定，旧minimatch调用方不可全局替换。
     - **边界**：目录包不等于安装器、增量更新、发布信任或G1–G4；不上传至现有Wails下载链，不登记游戏通过。
     - **Windows回归**：asar 3.4.1的listPackage使用宿主分隔符，getFile内部也按path.sep拆目录。POSIX清单不能直接传给Windows的statFile/extractFile；API调用前path.normalize，清单独立保留正斜杠。首轮CI 47411175944已复现，原断言保持。
+    - **新克隆脏文件**：公共游戏图片曾仅在云机.git/info/exclude忽略，新CI克隆会产生449个未跟踪图片；须在受管.gitignore限定忽略生成PNG/JPG，保留JSON元数据/源码可见，并通过隔离git仓库回归。不得放宽候选clean检查或隐藏未知源码来规避。
