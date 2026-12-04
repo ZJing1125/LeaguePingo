@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
-const { files,fingerprint,stageApplication,auditCandidate } = require('./package-files.cjs');
+const { files,fingerprint,stageApplication,removeRuntimeBootstrap,auditCandidate } = require('./package-files.cjs');
 const root = path.resolve(__dirname,'../..');
 function run(exe,args,options={}) {
   return execFileSync(exe,args,{cwd:root,stdio:'inherit',...options});
@@ -41,7 +41,7 @@ async function main() {
     const buildTime = new Date().toISOString();
     run('go',['build','-trimpath','-buildvcs=false','-ldflags',`-s -w -H=windowsgui -X main.version=${version} -X main.commit=${commit} -X main.buildTime=${buildTime}`,'-o',core,'./cmd/sidecar']);
     const { build,Platform,Arch } = require('electron-builder');
-    await build({projectDir:stage,targets:Platform.WINDOWS.createTarget(['dir'],Arch.x64),config:{
+    await build({projectDir:stage,publish:'never',targets:Platform.WINDOWS.createTarget(['dir'],Arch.x64),config:{
       appId:'top.lolpingo.candidate',productName:'LeaguePingo Candidate',executableName:'LeaguePingoCandidate',
       electronVersion:pkg.devDependencies.electron,electronDist:runtime,asar:true,npmRebuild:false,
       directories:{app:stage,output},files:['**/*','!collab{,/**/*}','!**/*.test.*','!**/*.map'],
@@ -51,6 +51,9 @@ async function main() {
       win:{signAndEditExecutable:false},
     }});
     const unpacked = path.join(output,'win-unpacked');
+    // Builder intentionally retains this bootstrap for custom electronDist.
+    // It is not our application and must not enter the candidate receipt.
+    removeRuntimeBootstrap(runtime,unpacked);
     const receipt = {schemaVersion:1,kind:'electron-directory-candidate',platform:'windows-amd64',
       version,commit,buildTime,electron:pkg.devDependencies.electron,builder:pkg.devDependencies['electron-builder'],
       defaultDelivery:false,realClientAcceptance:'pending',application,
@@ -63,4 +66,11 @@ async function main() {
     console.log('PASS: audited Electron directory candidate; installer, update, signing and real-game acceptance remain pending.');
   } finally { fs.rmdirSync(lock); }
 }
-if (require.main === module) main().catch(error => { console.error(error.message);process.exitCode=1; });
+function fail(error) {
+  console.error(error.message);process.exitCode=1;
+  // Same safeguard as electron-builder's CLI (#2940): dependency exit hooks
+  // can reset a prior exitCode. Never turn a failed final audit green.
+  process.on('exit',()=>{process.exitCode=1;});
+}
+module.exports={fail};
+if (require.main === module) main().catch(fail);

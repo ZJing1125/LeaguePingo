@@ -75,6 +75,14 @@ function validateAppName(name) {
   if (/^node_modules\/ws\/(?:package\.json|LICENSE|README\.md|index\.js|browser\.js|wrapper\.mjs|lib\/[a-z-]+\.js)$/.test(name)) return;
   throw new Error('Unexpected ASAR entry');
 }
+function removeRuntimeBootstrap(runtime,unpacked) {
+  const name='resources/default_app.asar';
+  const target=path.join(unpacked,name),source=path.join(runtime,name);
+  if (!fs.existsSync(target)) return;
+  if (!fs.lstatSync(target).isFile() || !fs.existsSync(source) || !fs.lstatSync(source).isFile() || fingerprint(target).sha256 !== fingerprint(source).sha256) throw new Error('Unexpected runtime bootstrap content');
+  // Only the verified copy in this newly-created candidate is ours to remove.
+  fs.unlinkSync(target);
+}
 function auditCandidate(output,receipt) {
   if (receipt.schemaVersion !== 1 || receipt.kind !== 'electron-directory-candidate' || receipt.platform !== 'windows-amd64' || !/^[a-f0-9]{40}$/.test(receipt.commit) || receipt.realClientAcceptance !== 'pending' || receipt.defaultDelivery !== false) throw new Error('Invalid candidate receipt');
   const unpacked = path.join(output,'win-unpacked');
@@ -84,7 +92,7 @@ function auditCandidate(output,receipt) {
   for (const file of receipt.files) {
     const info = fingerprint(path.join(unpacked,file.name));
     if (info.bytes !== file.bytes || info.sha256 !== file.sha256) throw new Error('Candidate hash mismatch');
-    if (file.name.startsWith('resources/') && !['resources/app.asar','resources/leaguepingo-core.exe'].includes(file.name)) throw new Error('Unexpected external resource');
+    if (file.name.startsWith('resources/') && !['resources/app.asar','resources/leaguepingo-core.exe'].includes(file.name)) throw new Error('Unexpected external resource: '+file.name);
   }
   for (const required of ['LeaguePingoCandidate.exe','resources/app.asar','resources/leaguepingo-core.exe']) {
     if (!expected.includes(required)) throw new Error('Missing candidate executable or resource');
@@ -113,4 +121,4 @@ function auditCandidate(output,receipt) {
   if (pkg.version !== receipt.version || pkg.main !== 'application.js' || pkg.devDependencies || pkg.scripts || pkg.build || Object.keys(pkg.dependencies ?? {}).join(',') !== 'ws') throw new Error('Unexpected packaged metadata');
   return receipt;
 }
-module.exports = { hostFiles,sha256,fingerprint,safeName,files,stageApplication,auditCandidate };
+module.exports = { hostFiles,sha256,fingerprint,safeName,files,stageApplication,removeRuntimeBootstrap,auditCandidate };

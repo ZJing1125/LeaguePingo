@@ -217,3 +217,5 @@ Sidecar按住检查注入既有独立工作任务，回调仍是原子键状态/
 BUG-0177首轮7622683的CI 47411175944在Windows真实ASAR回归发现多级路径查找失败：清单统一为POSIX格式，但asar 3.4.1内部按宿主path.sep逐级搜索。修正为清单仍用正斜杠，调用statFile/extractFile时转为宿主路径；保留原内容/额外文件断言，没有改成忽略失败。首轮未进入目录构建/发布，不能作为最终通过证据；以修复后CI续记。
 
 第二轮f68b5d6的CI 47412768649已通过完整Windows全量/原生源码启动；目录入口的干净源码门禁拒绝新克隆。调查发现公共游戏图片仅由本云机.git/info/exclude忽略，仓库.gitignore缺规则；CI下载449张PNG/JPG后全部为未跟踪文件。本批将相同的限定图片规则纳入仓库，并用隔离git新克隆回归检查图片被忽略、JSON清单与TS源码仍可见；不放宽clean门禁、不删除图片、不用云机私有exclude冒充所有主机规则。目录和分发仍须修复后CI验证。
+
+第三轮29cf1f3的CI 47415897303已通过干净源码、完整Windows/原生源码和builder目录生成，但最终审计拒绝额外资源，故未写CANDIDATE。源码核查确认builder对custom electronDist不清理resources/default_app.asar；只允许删除新候选中与锁定运行时源哈希相同的该副本，不扩大外部资源白名单。另发现依赖exit hook可把最终审计的exitCode=1覆盖为0，导致构建步骤误绿；沿用builder官方CLI的exit守卫并用子进程回归，主调用显式publish:never。包内烟测因缺清单拒绝，整轮没有发布。新增两项回归后本机36项Node/Go；最终Windows/分发按后续CI续记。

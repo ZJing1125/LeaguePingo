@@ -5,7 +5,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 const asar = require('@electron/asar');
-const {hostFiles,files,fingerprint,stageApplication,auditCandidate} = require('./package-files.cjs');
+const {hostFiles,files,fingerprint,stageApplication,removeRuntimeBootstrap,auditCandidate} = require('./package-files.cjs');
 
 function temporary(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'leaguepingo-package-'));
@@ -70,6 +70,22 @@ test('actual ASAR and external core audit matches exact source hashes',async t=>
   fs.appendFileSync(path.join(f.unpacked,'resources/leaguepingo-core.exe'),'changed');
   assert.throws(()=>auditCandidate(f.output,f.receipt),/hash/);
 });
+test('only the copied and unchanged Electron bootstrap can be removed',t=>{
+  const root=temporary(t),runtime=path.join(root,'runtime'),output=path.join(root,'candidate');
+  write(runtime,'resources/default_app.asar','upstream');write(output,'resources/default_app.asar','modified');
+  write(output,'resources/unknown.txt');
+  assert.throws(()=>removeRuntimeBootstrap(runtime,output),/Unexpected/);
+  assert.ok(fs.existsSync(path.join(output,'resources/default_app.asar')));
+  write(output,'resources/default_app.asar','upstream');removeRuntimeBootstrap(runtime,output);
+  assert.ok(!fs.existsSync(path.join(output,'resources/default_app.asar')));
+  assert.ok(fs.existsSync(path.join(output,'resources/unknown.txt')));
+  assert.ok(fs.existsSync(path.join(runtime,'resources/default_app.asar')));
+});
+test('final audit failures remain nonzero despite an earlier dependency exit hook',()=>{
+  const script=`process.on('exit',()=>{process.exitCode=0});require(${JSON.stringify(path.join(__dirname,'package.cjs'))}).fail(new Error('synthetic final audit failure'));`;
+  const result=spawnSync(process.execPath,['-e',script],{encoding:'utf8'});
+  assert.equal(result.status,1);assert.match(result.stderr,/synthetic final audit failure/);
+});
 test('additional files, missing core and optimistic acceptance cannot be hidden in receipt',async t=>{
   const f=await fixture(t);
   write(f.unpacked,'extra.txt');
@@ -93,6 +109,7 @@ test('builder packing configuration and default CI delivery remain independent',
   assert.match(config,/createTarget\(\['dir'\],Arch.x64\)/);
   assert.match(config,/extraResources:\[\{from:core,to:'leaguepingo-core.exe'\}\]/);
   assert.match(config,/publish:null/);
+  assert.match(config,/publish:'never'/);
   const ci=fs.readFileSync(path.join(root,'.github/workflows/ci.yml'),'utf8');
   assert.ok(ci.indexOf('Build audited Electron directory candidate') > ci.indexOf('run: bash scripts/build.sh bin/leaguepingo-ci.exe'));
   assert.ok(ci.indexOf('Verify packaged Electron and external core') < ci.indexOf('Prepare development download'));
