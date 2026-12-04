@@ -121,6 +121,9 @@ function installIPC() {
       case 'Minimise': window.minimize(); return;
       case 'ToggleMaximise': if (window.isMaximized()) window.unmaximize(); else window.maximize(); return;
       case 'Close': window.close(); return;
+      case 'HostStatus':
+        if (window !== mainWindow) throw new Error('Forbidden caller');
+        return core.request('/api/v1/host/status',undefined,AbortSignal.timeout(1200));
       default: throw new Error('Unsupported window action');
     }
   });

@@ -23,6 +23,8 @@ Electron 迁移候选使用 `cmd/sidecar` 与 `electron/`。`internal/appcore` �
 
 `cmd/liveprobe` 与 `internal/liveprobe` 是隔离的 G4 开发工具：固定回环只读采样、白名单投影和有界匿名报告，不被产品运行时导入，也不启用生产规则。入口仅装配参数、输出和退出；投影/记录属于独立功能包。见 [LIVEGAME_PROBE.md](LIVEGAME_PROBE.md)。
 
+Electron候选设置的宿主诊断通过主窗私有HostStatus读取鉴权GET /api/v1/host/status，只用当前上下文与三秒内的窗口缓存；可见时五秒读取，隐藏休眠停止。导出包含无身份的权限三态/窗口状态；原生标识与游戏编号不进入该DTO。主动UAC和显示模式仍待完成，见[HOST_ACCESS.md](HOST_ACCESS.md)。
+
 Sidecar 资源诊断在 Go 的独立 worker 中统计实际启动父进程及可读后代，以覆盖 Electron/渲染器/GPU与Go；创建身份固定、错误不缩小范围，只在已连接 InProgress 每五秒运行，导出只有聚合值。源码启动器的树不当作正式 Electron 实测，见 [HOST_RESOURCES.md](HOST_RESOURCES.md)。
 
 客户端侧栏由LCU私有身份验证Ux进程树；每个Runtime的GameBinding复用该根核验游戏目标，按住键工作任务与私有交互/焦点接口共用目标。Frame和hold事件只携带连接/对局及状态版本，bootstrap和Electron拒绝旧上下文；原生身份不出Go。连接编号本身不是归属证明，真实WeGame覆盖仍待核验。见 [HOST_CLIENT_BINDING.md](HOST_CLIENT_BINDING.md)、[HOST_GAME_BINDING.md](HOST_GAME_BINDING.md)。

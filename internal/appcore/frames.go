@@ -38,10 +38,10 @@ func (r *Runtime) forwardFrames(ctx context.Context) {
 				r.native.held.Allow(false)
 			}
 			r.native.held.Allow(scope.InGame && frame.GameAvailable)
+			r.native.mu.Lock()
+			r.native.frame, r.native.checked = frame, time.Now()
+			r.native.mu.Unlock()
 			if frame != previous {
-				r.native.mu.Lock()
-				r.native.frame = frame
-				r.native.mu.Unlock()
 				r.emit("window.frame", frame)
 				previous = frame
 			}

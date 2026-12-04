@@ -79,6 +79,8 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"protocol": 1, "version": s.Version, "status": "ready"})
 	case "GET /api/v1/bootstrap":
 		writeJSON(w, s.Runtime.Bootstrap())
+	case "GET /api/v1/host/status":
+		writeJSON(w, s.Runtime.HostDiagnostics())
 	case "GET /ws/events":
 		s.events(w, r)
 	case "POST /api/v1/lifecycle/shutdown":

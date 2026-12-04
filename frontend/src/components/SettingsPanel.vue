@@ -8,6 +8,7 @@ import { errorMessage } from "../presentation";
 import { assetVersion } from "../gameAssets";
 import type { ThemePreference } from "../composables/useTheme";
 import AppIcon from "./AppIcon.vue";
+import HostDiagnostics from "./HostDiagnostics.vue";
 const props = defineProps<{ overlayState?: OverlayState | null; theme: ThemePreference; resolvedTheme: string; themeError: string; initialArea?: string; updateState?: UpdateState | null; updateError?: string }>();
 defineEmits<{ close: []; theme: [value: ThemePreference]; automation: []; checkUpdate: []; installUpdate: []; cancelUpdate: [] }>();
 const areas = [{ id: 'appearance', label: uiText.settingsPanel.appearance }, { id: 'game', label: uiText.common.automation }, { id: 'diagnostics', label: uiText.settingsPanel.about }];
@@ -33,6 +34,7 @@ const info = ref<AppInfo | null>(null), busy = ref(false), message = ref(''), er
 const dirty = computed(() => !!info.value && (shortcut.value !== info.value.shortcut || holdEnabled.value !== (info.value.holdEnabled ?? true) || holdKey.value !== (info.value.holdKey || 'Backquote') || sidebarEnabled.value !== (info.value.sidebarEnabled ?? true) || previewEnabled.value !== (info.value.previewEnabled ?? true) || sidebarWidth.value !== (info.value.sidebarWidth || 320) || guidesEnabled.value !== (info.value.guidesEnabled ?? true)));
 const metrics = computed(() => Object.entries(info.value?.requests ?? {}).flatMap(([category, metric]) => metric ? [{ category, ...metric }] : []));
 const panel = ref<HTMLElement | null>(null);
+const hostDiagnostics = ref<InstanceType<typeof HostDiagnostics> | null>(null);
 const opener = document.activeElement;
 let alive = true;
 const queueChecking=ref(false), queueResult=ref("");
@@ -70,7 +72,7 @@ async function load() {
     sidebarEnabled.value=result.sidebarEnabled ?? true;previewEnabled.value=result.previewEnabled ?? true;sidebarWidth.value=result.sidebarWidth || 320;
     guidesEnabled.value=result.guidesEnabled ?? true;
   } catch (reason) { if (alive) error.value = errorMessage(reason); }
-  finally { busy.value = false; }
+  finally { busy.value = false; void hostDiagnostics.value?.refresh(); }
 }
 async function saveGame() {
   if (busy.value || !info.value) return;
@@ -146,6 +148,7 @@ onUnmounted(() => { alive = false; queueCheck?.cancel(); void nextTick(() => { i
           <div v-if="updateState?.status === 'downloading' || updateState?.status === 'verifying'" class="update-progress" role="progressbar" :aria-valuenow="updateState.progress ?? 0" aria-valuemin="0" aria-valuemax="100"><span :style="{ width: `${updateState.progress ?? 0}%` }" /></div>
           <section class="settings-validation" :aria-label="uiText.settingsPanel.validationLabel"><h2>{{ uiText.settingsPanel.validation }}</h2><p class="muted">{{ uiText.settingsPanel.validationHelp }}</p></section>
           <h2>{{ uiText.settingsPanel.diagnostics }}</h2><p class="muted">{{ uiText.settingsPanel.diagnosticsHelp }}</p>
+          <HostDiagnostics ref="hostDiagnostics" :shortcut-available="overlayState?.shortcutAvailable" />
           <div v-if="info" class="runtime-summary"><span>{{ uiText.settingsPanel.heap((info.goHeapBytes / 1048576).toFixed(1)) }}</span><span>{{ uiText.settingsPanel.goroutines(info.goroutines) }}</span><small>{{ info.performanceScope }}</small></div>
           <table v-if="metrics.length" class="diagnostic-table"><thead><tr><th>{{ uiText.settingsPanel.category }}</th><th>{{ uiText.settingsPanel.requests }}</th><th>{{ uiText.settingsPanel.latency }}</th></tr></thead><tbody><tr v-for="metric in metrics" :key="metric.category"><td>{{ metric.category }}</td><td>{{ metric.calls }} / {{ metric.failed }}</td><td>{{ metric.calls ? Math.round(metric.totalMs / metric.calls) : '—' }} / {{ metric.maxMs }}</td></tr></tbody></table>
           <div class="settings-actions"><button class="secondary" :disabled="busy" @click="load">{{ uiText.settingsPanel.refreshDiagnostics }}</button><button class="secondary" :disabled="busy" @click="exportReport">{{ uiText.settingsPanel.exportDiagnostics }}</button><button type="button" class="secondary" :disabled="busy || queueChecking" @click="verifyQueue">{{ queueChecking ? uiText.settingsPanel.queueChecking : uiText.settingsPanel.verifyQueue }}</button><span v-if="queueResult" role="status">{{queueResult}}</span></div>

@@ -31,6 +31,7 @@ test('supervisor authenticates, invokes allowed methods and stops the child', as
     assert.throws(() => rpcPath('../../lifecycle/shutdown'));
     assert.throws(() => rpcPath('AuthorizeGame'));
     assert.throws(() => rpcPath('FocusGame'));
+    assert.throws(() => rpcPath('HostStatus'));
     await Promise.all([core.stop(), core.stop()]);
     await assert.rejects(core.bootstrap());
   } finally { await core.stop(); }

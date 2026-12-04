@@ -1,4 +1,5 @@
 import { hostBridge, type HostEvent } from './hostBridge';
+import { codedError } from './errors';
 
 const common = Object.fromEntries(['WindowMaximise','WindowUnMaximise','WindowRestore','WindowFocus','WindowLostFocus'].map(name => [name, `common:${name}`]));
 export const Events = {
@@ -27,4 +28,10 @@ export const Window = {
   Minimise: () => control('Minimise'),
   ToggleMaximise: () => control('ToggleMaximise'),
   Close: () => control('Close'),
+  HostStatus: async () => {
+    const bridge = hostBridge();
+    if (!bridge) return null;
+    try { return await bridge.control('HostStatus'); }
+    catch { throw codedError('NetworkUnavailable'); }
+  },
 };

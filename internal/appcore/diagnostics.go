@@ -41,7 +41,8 @@ func (r *Runtime) ExportDiagnostics() (string, error) {
 		Info      AppInfo                    `json:"info"`
 		Scope     string                     `json:"scope"`
 		Resources diagnostics.ResourceMetric `json:"resources"`
-	}{time.Now().UTC(), r.Service.Info(), "launch-parent-tree", r.resources.Snapshot()}
+		Host      HostDiagnostics            `json:"host"`
+	}{time.Now().UTC(), r.Service.Info(), "launch-parent-tree", r.resources.Snapshot(), r.HostDiagnostics()}
 	return WriteDiagnostics(r.configDir, report)
 }
 

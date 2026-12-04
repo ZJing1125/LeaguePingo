@@ -34,6 +34,11 @@ async function run() {
     const runtime=await main.evaluate(async()=>({bridge:!!window.leaguepingo,node:typeof window.require,info:await window.leaguepingo.call('Info',[],crypto.randomUUID())}));
     assert.equal(runtime.bridge,true);assert.equal(runtime.node,'undefined');assert.equal(runtime.info.ok,true);
     assert.equal(runtime.info.value.autoAnalysisBrief,false);
+    const host=await main.evaluate(()=>window.leaguepingo.control('HostStatus'));
+    assert.equal(host.state,'inactive');assert.equal(host.stage,'inactive');
+    assert.deepEqual(host.access,{self:'unknown',client:'unknown',game:'unknown',elevationMismatch:false});
+    const foreign=await hud.evaluate(()=>window.leaguepingo.control('HostStatus').then(()=>true,()=>false));
+    assert.equal(foreign,false,'HUD cannot invoke main-only host diagnostics');
     const forbidden=await main.evaluate(()=>window.leaguepingo.call('../../lifecycle/shutdown',[],crypto.randomUUID()));
     assert.equal(forbidden.ok,false);
     await main.evaluate(()=>window.leaguepingo.control('Close'));

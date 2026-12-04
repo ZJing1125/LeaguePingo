@@ -13,6 +13,8 @@ async function run() {
       const page=await context.newPage(),errors=[],calls=[],urls=[];
       const snapshot={connected:false,connectionId:0,generation:1,selfKey:'',phase:'None',stage:'idle',gameId:0,region:'',updatedAt:'2026-12-02T00:00:00Z',participants:[]};
       const overlay={revision:1,visible:false,mode:'hidden',pinned:true,shortcut:'Ctrl+Shift+P',sidebarEnabled:true,previewEnabled:true,sidebarWidth:320};
+      let nativeStatus={state:'observed',stage:'game',clientAvailable:true,gameAvailable:true,holdAvailable:true,access:{self:'standard',client:'elevated',game:'unknown',elevationMismatch:true}};
+      let controls=[],delayHost=false,finishHost;
       const info={version:'0.2.0-dev',commit:'synthetic',shortcut:'Ctrl+Shift+P',holdKey:'Backquote',holdEnabled:true,sidebarEnabled:true,previewEnabled:true,sidebarWidth:320,guidesEnabled:false,requests:{}};
       page.on('pageerror',error=>errors.push(error.message));
       await page.exposeFunction('testCall',async(method,args)=>{
@@ -21,10 +23,11 @@ async function run() {
         assert.ok(Object.hasOwn(results,method),'unexpected method '+method);
         return {ok:true,value:results[method]};
       });
+      await page.exposeFunction('testControl',async action=>{controls.push(action);if(action==='HostStatus'&&delayHost){delayHost=false;const captured=nativeStatus;return new Promise(resolve=>{finishHost=()=>resolve(captured);});}return action==='HostStatus'?nativeStatus:['IsFocused','IsMaximised'].includes(action)?false:undefined;});
       await page.addInitScript(()=>{
         const listeners=new Set();
-        window.testCalls=[];
-        window.leaguepingo={call:(method,args)=>{window.testCalls.push(method);return window.testCall(method,args);},cancel:()=>{},control:async action=>['IsFocused','IsMaximised'].includes(action)?false:undefined,subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn);}};
+        window.testCalls=[];window.testControlDone=0;
+        window.leaguepingo={call:(method,args)=>{window.testCalls.push(method);return window.testCall(method,args);},cancel:()=>{},control:action=>window.testControl(action).finally(()=>{window.testControlDone++;}),subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn);}};
         window.testEmit=(name,data)=>{for(const listener of listeners)listener({name,data});};
       });
       await page.route('**/*',async route=>{
@@ -44,6 +47,50 @@ async function run() {
         await page.evaluate(()=>window.testEmit('leaguepingo:sleep',false));
         assert.equal(await page.locator('html').getAttribute('data-sleep'),'false');
         assert.ok(calls.some(value=>value.method==='Snapshot'));
+        await page.getByRole('button',{name:'设置与诊断',exact:true}).click();
+        await page.locator('#settings-tab-diagnostics').click();
+        await page.waitForSelector('.host-diagnostics');
+        await page.getByText('客户端或游戏以管理员权限运行。若快捷键异常，可手动以管理员方式重启助手。',{exact:true}).waitFor();
+        assert.ok(controls.includes('HostStatus'));
+        assert.equal(await page.locator('.host-diagnostics').getByText('已确认 · 权限未知',{exact:true}).count(),1);
+        for(const [width,height,theme] of [[1280,800,'light'],[880,640,'dark']]) {
+          await page.setViewportSize({width,height});
+          await page.locator('html').evaluate((el,theme)=>{el.dataset.theme=theme;},theme);
+          await page.locator('.host-diagnostics').scrollIntoViewIfNeeded();
+          assert.ok(await page.locator('.settings-area').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'diagnostic panel must not overflow');
+          if(process.env.HOST_DIAGNOSTICS_SCREENSHOT) await page.locator('.settings-panel').screenshot({path:process.env.HOST_DIAGNOSTICS_SCREENSHOT+'-'+theme+'.png'});
+        }
+        nativeStatus={...nativeStatus,state:'pending',clientAvailable:false,gameAvailable:false};
+        await page.getByRole('button',{name:'刷新诊断',exact:true}).click();
+        await page.waitForFunction(()=>!document.querySelector('.host-diagnostics .quality-warning'));
+        assert.equal(await page.locator('.host-diagnostics').getByText('已确认 · 管理员权限',{exact:true}).count(),0);
+        nativeStatus={...nativeStatus,state:'inactive',stage:'inactive'};
+        await page.getByRole('button',{name:'刷新诊断',exact:true}).click();
+        await page.waitForFunction(()=>document.querySelectorAll('.host-diagnostics dd')[2]?.textContent==='未采样');
+        nativeStatus={...nativeStatus,state:'observed',stage:'game',clientAvailable:true,gameAvailable:true};
+        delayHost=true;
+        await page.getByRole('button',{name:'刷新诊断',exact:true}).click();
+        const deadline=Date.now()+3000;
+        while(!finishHost&&Date.now()<deadline) await new Promise(resolve=>setTimeout(resolve,10));
+        assert.ok(finishHost,'delayed diagnostic request must start');
+        const completed=await page.evaluate(()=>window.testControlDone);
+        await page.evaluate(state=>window.testEmit('leaguepingo:snapshot',{...state,connectionId:2,generation:2}),snapshot);
+        finishHost();
+        await page.waitForFunction(count=>window.testControlDone>count,completed);
+        assert.equal(await page.locator('.host-diagnostics .quality-warning').count(),0,'old permission conflict must not return after context change');
+        nativeStatus={...nativeStatus,state:'pending',clientAvailable:false,gameAvailable:false};
+        await page.evaluate(()=>window.testEmit('leaguepingo:sleep',true));
+        await page.waitForTimeout(100);
+        const dormant=controls.filter(action=>action==='HostStatus').length;
+        await page.waitForTimeout(5200);
+        assert.equal(controls.filter(action=>action==='HostStatus').length,dormant,'sleep must stop diagnostic polling');
+        nativeStatus={...nativeStatus,state:'observed'};
+        await page.evaluate(()=>window.testEmit('leaguepingo:sleep',false));
+        await page.waitForFunction(()=>document.querySelector('.host-diagnostics')?.textContent.includes('尚未确认当前游戏窗口'));
+        await page.getByRole('button',{name:'关闭设置',exact:true}).click();
+        const closed=controls.filter(action=>action==='HostStatus').length;
+        await page.waitForTimeout(5200);
+        assert.equal(controls.filter(action=>action==='HostStatus').length,closed,'unmount must stop diagnostic polling');
       } else {
         await page.waitForFunction(()=>window.testCalls.includes('AuxiliaryReady'));
         assert.equal(await page.locator('.overlay-head').evaluate(el=>getComputedStyle(el).getPropertyValue('--wails-draggable').trim()),'drag');

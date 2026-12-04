@@ -40,9 +40,13 @@ func TestSidecarResourceActivationAndExportScope(t *testing.T) {
 	var report struct {
 		Scope     string                     `json:"scope"`
 		Resources diagnostics.ResourceMetric `json:"resources"`
+		Host      HostDiagnostics            `json:"host"`
 	}
 	if json.Unmarshal(data, &report) != nil || report.Scope != "launch-parent-tree" || report.Resources.MemorySamples != 0 || report.Resources.LastPrivateBytes != nil || report.Resources.LastCPUPercentMachine != nil {
 		t.Fatal("unobserved resources fabricated or wrong export scope")
+	}
+	if report.Host.State != "inactive" || report.Host.ClientAvailable || report.Host.GameAvailable || report.Host.Access.ElevationMismatch {
+		t.Fatal("diagnostic export fabricated native observations")
 	}
 	cancel()
 	done := make(chan struct{})

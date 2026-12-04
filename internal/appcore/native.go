@@ -3,6 +3,7 @@ package appcore
 import (
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"leaguepingo/internal/apperrors"
 	"leaguepingo/internal/hold"
@@ -16,6 +17,7 @@ type nativeState struct {
 	enabled   atomic.Bool
 	mu        sync.RWMutex
 	frame     windowstate.Frame
+	checked   time.Time
 	game      *windowstate.GameBinding
 }
 
