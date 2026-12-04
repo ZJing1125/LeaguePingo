@@ -20,6 +20,8 @@
 | `npm --prefix frontend run build:electron` | 独立构建 dist-electron/index.html 与 hud.html、注入 CSP，不覆盖 Wails 的 dist |
 | `npm --prefix frontend run test:electron` | 已构建双入口在浏览器中使用合成 preload，验证主窗/快览/侧栏、样式、休眠与无 Wails 请求；需 BROWSER_EXECUTABLE |
 | `npm --prefix electron run test:native` | 实际 Electron sandbox + 两个 Vue 页面 + 隔离离线 Go；需先 build 及安装锁定 Electron 运行时；Windows CI 强制执行 |
+| `npm --prefix electron run package:candidate` | 同提交完整受管 Windows 构建后的 Electron 目录候选与 ASAR/文件哈希审计，不生成安装器、不发布 |
+| `node electron/scripts/smoke.cjs --packaged artifacts/electron-candidate/<完整提交>` | 实际包内 EXE/外部 Sidecar 离线启动，核对构建身份及双入口，不代替游戏验收 |
 | `node --test scripts/ci-download.test.mjs` | 临时夹具核验下载包内容、提交/哈希、脏或篡改产物拒绝，不代表真实EXE运行 |
 
 CI 位于 `.github/workflows/ci.yml`：按portable→quality→Windows顺序执行；quality强制运行Windows目标staticcheck/govulncheck及npm audit，每项实际结果独立记录，失败阻止Windows统一构建。具体结果核对提交号和 [Actions](https://github.com/ZJing1125/LeaguePingo/actions)，不能把另一个提交的成功套用到当前改动。静态分析范围和工具链更新见 [DEPENDENCIES.md](DEPENDENCIES.md)。

@@ -164,7 +164,7 @@ for (const [id, champion] of Object.entries(catalog.champions)) {
 }
 await writeFile(
   new URL('portraits/manifest.json', root),
-  JSON.stringify({ catalogVersion: catalog.version, source: 'Riot Data Dragon champion loading art', images: portraitImages }, null, 2) + '\n',
+  JSON.stringify({ catalogVersion: catalog.version, source: 'Riot Games Data Dragon classic loading art', images: portraitImages }, null, 2) + '\n',
 )
 counts.portraits = Object.keys(portraitImages).length
 

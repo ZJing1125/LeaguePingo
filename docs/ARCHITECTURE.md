@@ -21,6 +21,8 @@ desktopApplication ── 主窗 / 托盘 / companion 辅助窗口
 
 Electron 迁移候选使用 `cmd/sidecar` 与 `electron/`。`internal/appcore` 为 Wails 和 Sidecar 复用服务，`internal/rpc` 提供鉴权 HTTP 与单订阅事件流，`internal/lifecycle` 处理父进程和 stdin 退出。53 个前端签名经 apiClient 分派：44 个 Go HTTP 方法、5 个 Electron 窗口方法、4 个暂未迁移的更新入口（返回 unavailable/Unsupported，禁止运行旧 Wails 替换器）。默认桌面交付仍使用 Wails。
 
+Electron目录候选已加入独立受管构建入口：同提交完整Windows构建后，将生产宿主/双Vue入口/ws装入ASAR，外置带精确版本/提交的Sidecar，并逐文件审计及实际包内离线启动。不进入现有Wails保留清单/Release/COS；Electron安装器、更新和配置迁移尚未实现，见[ELECTRON_PACKAGING.md](ELECTRON_PACKAGING.md)。
+
 `cmd/liveprobe` 与 `internal/liveprobe` 是隔离的 G4 开发工具：固定回环只读采样、白名单投影和有界匿名报告，不被产品运行时导入，也不启用生产规则。入口仅装配参数、输出和退出；投影/记录属于独立功能包。见 [LIVEGAME_PROBE.md](LIVEGAME_PROBE.md)。
 
 Electron候选设置的宿主诊断通过主窗私有HostStatus读取鉴权GET /api/v1/host/status，只用当前上下文与三秒内的窗口缓存；可见时五秒读取，隐藏休眠停止。导出包含无身份的权限三态/窗口状态；原生标识与游戏编号不进入该DTO。主动UAC和显示模式仍待完成，见[HOST_ACCESS.md](HOST_ACCESS.md)。
@@ -33,7 +35,7 @@ Vue 产品组件只依赖 apiClient/desktop 适配器。Electron 通过隔离 pr
 
 Electron 管托盘、双窗、快捷键、隐藏页状态合并与几何工作区恢复，Go 管持久设置、物理按住键、可信客户端边界和焦点归还。按住/预览纯穿透且不可聚焦；显式切换才进入交互，不使用 forward:true。私有 focus-game 仅在前台仍为当前 HUD 时归还游戏，不能在 Alt+Tab 后抢回焦点。断线先隐藏辅助窗，bootstrap 后恢复；连续三次失败或子进程/渲染器崩溃退出候选，不自动重放写动作。
 
-`windowstate.Frame.access` 给出自身/已核验客户端/游戏的只读提权状态，失败为 unknown；五秒三槽缓存且按进程/窗口失效，查询不进入输入回调。当前只有后端与类型，UAC/诊断面板、全屏模式识别和 G3 待完成，见 [HOST_ACCESS.md](HOST_ACCESS.md)。
+`windowstate.Frame.access` 给出自身/已核验客户端/游戏的只读提权状态，失败为 unknown；五秒三槽缓存且按进程/窗口失效，查询不进入输入回调。只读诊断面板与脱敏导出已接入，主动UAC、全屏模式识别和 G3 待完成，见 [HOST_ACCESS.md](HOST_ACCESS.md)。
 
 Sidecar 中的 `internal/livegame` 在已连接且有比赛 ID 的加载/对局阶段读取固定回环 2999 接口，按连接、本人和比赛代次拒绝迟到结果。输出不含玩家身份。已接当前攻略核心序列、本人已购/升级去重及配方组件补差价，按版本/模式隔离，通过 `live.snapshot.buildAdvice` 输出；没有新增攻略网络请求或 HUD 布局。娱乐模式、威胁克制建议及提示时机仍待实现。生产计时规则继续 `rulesStatus=unverified`，权限/UAC 和 G1–G4 待验收。字段、公共目录维护与边界见 [LIVEGAME.md](LIVEGAME.md)。
 

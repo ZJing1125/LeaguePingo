@@ -34,6 +34,8 @@
 
 ## 产品与架构边界
 
+- BUG-0177：Electron目录候选仅Windows amd64、干净提交且同提交默认受管完整构建后生成，固定electron-builder dir目标与已安装锁定运行时。ASAR仅生产宿主/双Vue入口/ws，Sidecar外置且注入精确构建身份；白名单与逐文件哈希审计拒绝私有/测试/额外资源，原生烟测必须实际运行包内EXE。目录候选不上传、不成为默认交付、不登记游戏验收；NSIS/blockmap、签名、配置迁移、保留清理与G1–G4仍待完成，见docs/ELECTRON_PACKAGING.md。
+
 - BUG-0176：Electron候选设置的窗口/权限诊断只读Sidecar缓存，主窗私有HostStatus控制转固定鉴权GET /api/v1/host/status，不增加53个前端方法。帧更新时间每次采集维护但无变化不推事件；超过三秒、连接/局/目标版本不符均清旧权限。诊断页可见时五秒读取，休眠/隐藏/离页停止，迟到结果拒收；导出仅有状态/权限三态，不含原生或游戏身份。未确认权限不推断普通权限，差异不等于输入阻断；主动UAC与显示模式/Snap、真实G1–G4仍待完成，见docs/HOST_ACCESS.md。
 
 - BUG-0175：Sidecar的GameBinding按当前LCU树、连接/对局与私有创建身份解析唯一游戏，共用于按住工作任务、authorize-game和focus-game。钩子不做原生查询；前端只收gameAvailable/gameRevision等状态。目标未知/替换、旧版本、切屏/取消请求不猜另一个同名游戏。WeGame拓扑不能证明时HUD不可用，覆盖和G1–G3仍未实测；默认Wails按住入口保留，见docs/HOST_GAME_BINDING.md。

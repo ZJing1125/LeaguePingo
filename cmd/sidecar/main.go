@@ -21,6 +21,8 @@ import (
 )
 
 var version = "0.2.0-dev"
+var commit = "sidecar"
+var buildTime = "unrecorded"
 
 func main() {
 	log.SetOutput(os.Stderr)
@@ -60,6 +62,7 @@ func run() error {
 		discover = func() (source.Source, error) { return nil, source.ErrNotConnected }
 	}
 	runtime := appcore.Open(ctx, dir, discover, hub.Publish)
+	runtime.Service.WithEnvironment(runtime.Settings, runtime.Service.Info().SettingsWarning, version, commit, buildTime)
 	if os.Getenv("LEAGUEPINGO_OFFLINE_SMOKE") != "1" {
 		runtime.EnableNative()
 	}

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { checkVersion, parseVersion } from './version.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const files = Object.fromEntries(['VERSION', 'preferences.go', 'build/config.yml', 'build/windows/info.json',
+const files = Object.fromEntries(['VERSION', 'preferences.go', 'cmd/sidecar/main.go', 'electron/package.json', 'build/config.yml', 'build/windows/info.json',
   'build/windows/wails.exe.manifest', 'build/windows/nsis/wails_tools.nsh']
   .map(file => [file, fs.readFileSync(path.join(root, file), 'utf8')]));
 
@@ -21,5 +21,7 @@ test('semantic version source yields Windows numeric version', () => {
 });
 
 test('version drift is rejected', () => {
-  assert.throws(() => checkVersion(file => file === 'preferences.go' ? files[file].replace('0.2.0-dev', '9.9.9') : files[file]), /mismatch/);
+  for (const changed of ['preferences.go','cmd/sidecar/main.go','electron/package.json']) {
+    assert.throws(() => checkVersion(file => file === changed ? files[file].replace('0.2.0-dev', '9.9.9') : files[file]), /mismatch/);
+  }
 });

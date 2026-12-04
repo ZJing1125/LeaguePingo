@@ -3,20 +3,31 @@
   "version": "0.2.0-dev",
   "private": true,
   "license": "MIT",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "main": "dist/application.js",
   "scripts": {
     "build:host": "tsc",
     "build": "npm run build:host && npm --prefix ../frontend run build:electron",
     "test": "npm run build:host && node scripts/test.cjs",
     "test:native": "node scripts/smoke.cjs",
-    "start": "electron ."
+    "start": "electron .",
+    "package:candidate": "node scripts/package.cjs"
   },
-  "dependencies": { "ws": "8.23.1" },
+  "dependencies": {
+    "ws": "8.23.1"
+  },
   "devDependencies": {
     "@types/node": "22.19.7",
     "@types/ws": "8.18.2",
     "electron": "45.5.0",
-    "typescript": "5.9.3"
+    "electron-builder": "26.18.0",
+    "typescript": "5.9.3",
+    "@electron/asar": "3.4.1"
+  },
+  "overrides": {
+    "minimatch@>=7 <11.0.8": "11.0.10",
+    "tar@<8.1.2": "8.1.2"
   }
 }

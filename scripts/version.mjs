@@ -18,6 +18,8 @@ export function checkVersion(read = file => fs.readFileSync(path.join(root, file
   const version = parseVersion(read('VERSION'));
   const required = [
     ['preferences.go', `var Version = "${version.value}"`],
+    ['cmd/sidecar/main.go', `var version = "${version.value}"`],
+    ['electron/package.json', `"version": "${version.value}"`],
     ['build/config.yml', `version: "${version.base}"`],
     ['build/windows/info.json', `"file_version": "${version.numeric}"`],
     ['build/windows/info.json', `"ProductVersion": "${version.value}"`],

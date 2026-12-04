@@ -9,7 +9,8 @@ export const policyFiles = ['AGENTS.md', 'Taskfile.yml', 'build/windows/Taskfile
   'scripts/dev.sh', 'scripts/verify.sh', 'scripts/audit-player-data.sh', 'docs/ci/verify.yml.example',
   'scripts/package-windows.sh', 'scripts/sign-windows.sh', 'scripts/verify-installer.sh', 'scripts/version.mjs',
   'frontend/package.json', 'frontend/preview/package.json', 'frontend/preview/histoire.config.ts',
-  '.github/workflows/ci.yml', '.github/workflows/website.yml', '.github/dependabot.yml', 'go.mod'];
+  '.github/workflows/ci.yml', '.github/workflows/website.yml', '.github/dependabot.yml', 'go.mod',
+  'electron/package.json', 'electron/scripts/package.cjs'];
 
 // A deliberately restricted policy check, not a general YAML parser. Keep
 // entry tasks simple and also test their expansion with the real Wails runner.
@@ -184,6 +185,12 @@ export function checkWorkflow(read) {
   requireText('scripts/verify.sh', 'npm --prefix frontend run build:electron');
   requireText('scripts/verify.sh', 'npm --prefix frontend run test:electron');
   requireText('.github/workflows/ci.yml', 'run: npm --prefix electron run test:native');
+  requireText('.github/workflows/ci.yml', 'run: npm --prefix electron run package:candidate');
+  requireText('.github/workflows/ci.yml', 'run: node electron/scripts/smoke.cjs --packaged');
+  requireText('electron/scripts/package.cjs', 'manager(root).audit().current');
+  requireText('electron/scripts/package.cjs', "Platform.WINDOWS.createTarget(['dir'],Arch.x64)");
+  requireText('electron/scripts/package.cjs', 'auditCandidate(output,receipt)');
+  if (JSON.parse(contents['electron/package.json']).scripts['package:candidate'] !== 'node scripts/package.cjs') throw new Error('Candidate packaging must use the managed directory-only entry');
   requireText('scripts/verify.sh', 'go run ./cmd/functioncheck');
   requireText('scripts/verify.sh', 'node scripts/check-styles.mjs');
   requireText('scripts/verify.sh', 'scripts/check-styles.test.mjs');
