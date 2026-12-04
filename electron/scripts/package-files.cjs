@@ -93,7 +93,9 @@ function auditCandidate(output,receipt) {
   asar.uncache(archive);
   const entries = asar.listPackage(archive).map(name => name.replaceAll('\\','/').replace(/^\//,'')).filter(name => {
     safeName(name);
-    const stat = asar.statFile(archive,name,false);
+    // ASAR's public path API splits directories with the host separator.
+    // Receipts stay POSIX; lookups must use native separators on Windows.
+    const stat = asar.statFile(archive,path.normalize(name),false);
     if (stat.link || stat.unpacked) throw new Error('ASAR links/unpacked entries refused');
     return !stat.files;
   }).sort();
@@ -101,7 +103,7 @@ function auditCandidate(output,receipt) {
   const sourceNames = receipt.application.map(f => f.name).sort();
   if (new Set(sourceNames).size !== sourceNames.length || JSON.stringify(entries) !== JSON.stringify(sourceNames)) throw new Error('ASAR files differ from staged source');
   for (const file of receipt.application) {
-    const value = asar.extractFile(archive,file.name);
+    const value = asar.extractFile(archive,path.normalize(file.name));
     if (value.length !== file.bytes || sha256(value) !== file.sha256) throw new Error('ASAR content differs from source');
   }
   for (const name of [...hostFiles,'frontend/index.html','frontend/hud.html','package.json','LICENSE','node_modules/ws/package.json']) {

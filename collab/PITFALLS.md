@@ -122,3 +122,4 @@
     - **处理**：BUG-0177新增同提交受管目录候选和实际包内EXE离线启动；ASAR只含生产代码，Sidecar从resources执行，LP_CORE_PATH不得作为打包回退。统一构建身份、版本与逐文件哈希。
     - **打包陷阱**：builder会清理依赖README和package.json工具字段；暂存阶段先显式归一化再哈希，不能为通过而把代码哈希检查降为只看文件名。构建依赖的修复版tar/minimatch独立锁定，旧minimatch调用方不可全局替换。
     - **边界**：目录包不等于安装器、增量更新、发布信任或G1–G4；不上传至现有Wails下载链，不登记游戏通过。
+    - **Windows回归**：asar 3.4.1的listPackage使用宿主分隔符，getFile内部也按path.sep拆目录。POSIX清单不能直接传给Windows的statFile/extractFile；API调用前path.normalize，清单独立保留正斜杠。首轮CI 47411175944已复现，原断言保持。
