@@ -7,24 +7,27 @@ const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 const { _electron } = require('../../frontend/node_modules/playwright');
 const { entryWindow } = require('../dist/smokeEntry');
-const { auditCandidate } = require('./package-files.cjs');
+const { auditCandidate,auditInstalled } = require('./package-files.cjs');
 
-async function run() {
-  const packaged = process.argv[2] === '--packaged';
-  if (process.argv.length !== (packaged ? 4 : 2)) throw new Error('Usage: smoke.cjs [--packaged <candidate-folder>]');
+async function run(options={}) {
+  const installed=options.installed;
+  const packaged = !!installed || process.argv[2] === '--packaged';
+  if (!installed && process.argv.length !== (packaged ? 4 : 2)) throw new Error('Usage: smoke.cjs [--packaged <candidate-folder>]');
   let receipt, candidate;
-  if (packaged) {
+  if (installed) {
+    receipt=auditInstalled(installed,options.receipt);
+  } else if (packaged) {
     candidate = resolve(process.argv[3]);
     receipt = auditCandidate(candidate,JSON.parse(readFileSync(join(candidate,'CANDIDATE.json'))));
   }
-  const directory=mkdtempSync(join(tmpdir(),'leaguepingo-desktop-'));
+  const directory=options.directory ?? mkdtempSync(join(tmpdir(),'leaguepingo-desktop-'));
   const binary=join(directory,process.platform==='win32'?'core.exe':'core');
   let desktop;
   const errors=[];
   try {
     if (!packaged) execFileSync('go',['build','-o',binary,'./cmd/sidecar'],{cwd:resolve(__dirname,'../..'),stdio:'inherit'});
     desktop=await _electron.launch({
-      executablePath:packaged ? join(candidate,'win-unpacked/LeaguePingoCandidate.exe') : require('electron'),
+      executablePath:installed ? join(installed,'LeaguePingoCandidate.exe') : packaged ? join(candidate,'win-unpacked/LeaguePingoCandidate.exe') : require('electron'),
       args:packaged ? [] : [...(process.platform==='linux'?['--no-sandbox']:[]),resolve(__dirname,'..')],
       env:{...process.env,LP_CORE_PATH:binary,LEAGUEPINGO_OFFLINE_SMOKE:'1',LP_TEST_DESKTOP_DIR:join(directory,'desktop'),APPDATA:directory,XDG_CONFIG_HOME:directory},
       timeout:30000,
@@ -57,6 +60,7 @@ async function run() {
     assert.equal(foreign,false,'HUD cannot invoke main-only host diagnostics');
     const forbidden=await main.evaluate(()=>window.leaguepingo.call('../../lifecycle/shutdown',[],crypto.randomUUID()));
     assert.equal(forbidden.ok,false);
+    if(options.whileRunning)await options.whileRunning(main);
     await main.evaluate(()=>window.leaguepingo.control('Close'));
     assert.equal(await desktop.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(window=>window.webContents.getURL().endsWith('index.html')).isVisible()),false);
     assert.deepEqual(errors,[]);
@@ -69,7 +73,8 @@ async function run() {
     throw error;
   } finally {
     if(desktop) await desktop.close();
-    rmSync(directory,{recursive:true,force:true,maxRetries:5,retryDelay:100});
+    if(!options.directory)rmSync(directory,{recursive:true,force:true,maxRetries:5,retryDelay:100});
   }
 }
-run().catch(error=>{console.error(error);process.exitCode=1;});
+module.exports={run};
+if(require.main===module)run().catch(error=>{console.error(error);process.exitCode=1;});

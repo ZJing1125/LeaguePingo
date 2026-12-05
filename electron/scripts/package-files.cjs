@@ -83,14 +83,23 @@ function removeRuntimeBootstrap(runtime,unpacked) {
   // Only the verified copy in this newly-created candidate is ours to remove.
   fs.unlinkSync(target);
 }
-function auditCandidate(output,receipt) {
+function checkedFile(root,name) {
+  safeName(name);
+  if(fs.lstatSync(root).isSymbolicLink())throw new Error('Installed root link refused');
+  let current=root;
+  for(const part of name.split('/')) {
+    current=path.join(current,part);
+    if(fs.lstatSync(current).isSymbolicLink())throw new Error('Installed file link refused');
+  }
+  if(!fs.statSync(current).isFile())throw new Error('Managed installed file missing');
+  return current;
+}
+function auditApplication(unpacked,receipt,exact) {
   if (receipt.schemaVersion !== 1 || receipt.kind !== 'electron-directory-candidate' || receipt.platform !== 'windows-amd64' || !/^[a-f0-9]{40}$/.test(receipt.commit) || receipt.realClientAcceptance !== 'pending' || receipt.defaultDelivery !== false) throw new Error('Invalid candidate receipt');
-  const unpacked = path.join(output,'win-unpacked');
-  const actual = files(unpacked);
   const expected = receipt.files.map(f => safeName(f.name));
-  if (new Set(expected).size !== expected.length || JSON.stringify(actual) !== JSON.stringify([...expected].sort())) throw new Error('Candidate files differ from receipt');
+  if (new Set(expected).size !== expected.length || exact && JSON.stringify(files(unpacked)) !== JSON.stringify([...expected].sort())) throw new Error('Candidate files differ from receipt');
   for (const file of receipt.files) {
-    const info = fingerprint(path.join(unpacked,file.name));
+    const info = fingerprint(checkedFile(unpacked,file.name));
     if (info.bytes !== file.bytes || info.sha256 !== file.sha256) throw new Error('Candidate hash mismatch');
     if (file.name.startsWith('resources/') && !['resources/app.asar','resources/leaguepingo-core.exe'].includes(file.name)) throw new Error('Unexpected external resource: '+file.name);
   }
@@ -121,4 +130,8 @@ function auditCandidate(output,receipt) {
   if (pkg.version !== receipt.version || pkg.main !== 'application.js' || pkg.devDependencies || pkg.scripts || pkg.build || Object.keys(pkg.dependencies ?? {}).join(',') !== 'ws') throw new Error('Unexpected packaged metadata');
   return receipt;
 }
-module.exports = { hostFiles,sha256,fingerprint,safeName,files,stageApplication,removeRuntimeBootstrap,auditCandidate };
+function auditCandidate(output,receipt) {return auditApplication(path.join(output,'win-unpacked'),receipt,true);}
+// Installed users can add files. Verify only managed bytes; do not read their
+// extra files or let them enter an uninstall/deletion list.
+function auditInstalled(root,receipt) {return auditApplication(root,receipt,false);}
+module.exports = { hostFiles,sha256,fingerprint,safeName,files,stageApplication,removeRuntimeBootstrap,auditCandidate,auditInstalled };

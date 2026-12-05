@@ -10,7 +10,7 @@ try {
     cwd: resolve(__dirname, '..', '..'), stdio: 'inherit',
   });
   const tests = readdirSync(resolve(__dirname, '..', 'dist')).filter(name => name.endsWith('.test.js')).map(name => resolve(__dirname, '..', 'dist', name));
-  tests.push(resolve(__dirname,'package.test.cjs'));
+  tests.push(resolve(__dirname,'package.test.cjs'),resolve(__dirname,'installer.test.cjs'));
   execFileSync(process.execPath, ['--test', ...tests], {
     stdio: 'inherit', env: { ...process.env, LP_TEST_CORE: binary, LEAGUEPINGO_OFFLINE_SMOKE: '1' },
   });

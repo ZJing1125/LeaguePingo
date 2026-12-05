@@ -1,0 +1,105 @@
+// Windows-only isolated installer acceptance. Never discovers a game or runs
+// hooks, elevates, kills a user app, or removes installed files to fake success.
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const os=require('node:os');
+const {execFileSync}=require('node:child_process');
+const {auditCandidate,auditInstalled,fingerprint}=require('./package-files.cjs');
+const {guid,marker,uninstaller,auditInstaller}=require('./installer-policy.cjs');
+const {run}=require('./smoke.cjs');
+const root=path.resolve(__dirname,'../..');
+const installKey=`Software\\${guid}`;
+const uninstallKey=`Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${guid}`;
+function registryExists(key) {
+  return execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',
+    'if(Test-Path -LiteralPath ("Registry::HKEY_CURRENT_USER\\"+$env:LP_TEST_REGISTRY_KEY)){"yes"}else{"no"}'],
+    {encoding:'utf8',env:{...process.env,LP_TEST_REGISTRY_KEY:key}}).trim()==='yes';
+}
+function runFile(file,args) {
+  const result=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',`
+    $ErrorActionPreference="Stop"
+    $p=Start-Process -FilePath $env:LP_TEST_INSTALLER -ArgumentList $env:LP_TEST_INSTALL_ARGS -PassThru
+    if(-not $p.WaitForExit(60000)) {
+      try {$p.Kill(); $p.WaitForExit(5000) | Out-Null} catch {}
+      throw "Owned test installer timed out"
+    }
+    Write-Output $p.ExitCode
+  `],{encoding:'utf8',timeout:75000,env:{...process.env,LP_TEST_INSTALLER:file,LP_TEST_INSTALL_ARGS:args}});
+  const code=Number(result.trim());
+  assert.ok(Number.isInteger(code) && result.trim()!=='','Missing native installer exit code');
+  return code;
+}
+function preserved(file,before) {assert.deepEqual(fingerprint(file),before,`Changed preserved file: ${path.basename(file)}`);}
+async function main() {
+  if(process.platform!=='win32' || process.arch!=='x64' || process.argv.length!==2)throw new Error('Installer smoke requires Windows amd64; no flags');
+  const commit=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
+  const candidate=path.join(root,'artifacts/electron-candidate',commit);
+  const receipt=auditCandidate(candidate,JSON.parse(fs.readFileSync(path.join(candidate,'CANDIDATE.json'))));
+  auditInstaller(candidate,receipt);
+  const setup=path.join(candidate,'installer/leaguepingo-candidate-setup.exe');
+  const shortcut=path.join(process.env.APPDATA,'Microsoft/Windows/Start Menu/Programs/LeaguePingo Candidate.lnk');
+  assert.equal(registryExists(installKey),false,'Existing candidate installation; not ours to test');
+  assert.equal(registryExists(uninstallKey),false,'Existing candidate uninstall entry');
+  assert.equal(fs.existsSync(shortcut),false,'Existing candidate shortcut');
+  const owned=fs.mkdtempSync(path.join(os.tmpdir(),'LeaguePingo Candidate Test '));
+  const target=path.join(owned,'installed candidate'),legacy=path.join(owned,'existing Wails');
+  const userData=path.join(owned,'isolated user data'),copied=path.join(owned,'uninstall-test.exe');
+  let success=false;
+  try {
+    fs.mkdirSync(legacy);
+    const legacyExe=path.join(legacy,'LeaguePingo.exe'),legacyConfig=path.join(legacy,'settings.json');
+    fs.writeFileSync(legacyExe,'Synthetic old Wails program; never execute');
+    fs.writeFileSync(legacyConfig,'{"synthetic":"legacy settings"}');
+    const oldExe=fingerprint(legacyExe),oldConfig=fingerprint(legacyConfig);
+    assert.equal(runFile(setup,`/S /D=${legacy}`),33,'Nonempty legacy directory must be refused');
+    preserved(legacyExe,oldExe);preserved(legacyConfig,oldConfig);
+    assert.equal(registryExists(installKey),false);
+    assert.equal(runFile(setup,`/S /D=${target}`),0);
+    auditInstalled(target,receipt);
+    assert.ok(fs.existsSync(path.join(target,uninstaller)));
+    assert.ok(fs.existsSync(shortcut));
+    assert.equal(registryExists(installKey),true);assert.equal(registryExists(uninstallKey),true);
+    fs.copyFileSync(path.join(target,uninstaller),copied,fs.constants.COPYFILE_EXCL);
+    const config=path.join(userData,'desktop/core/settings.json');
+    fs.mkdirSync(path.dirname(config),{recursive:true});
+    fs.writeFileSync(config,JSON.stringify({schema:1,autoAnalysisBrief:false}));
+    await run({installed:target,receipt,directory:userData,whileRunning:async main=>{
+      assert.equal(runFile(setup,`/S /D=${path.join(owned,'other empty target')}`),32,'Running candidate must not be stopped');
+      assert.equal(runFile(copied,`/S _?=${target}`),32,'Running uninstall must be refused');
+      auditInstalled(target,receipt);
+      const response=await main.evaluate(()=>window.leaguepingo.call('Info',[],crypto.randomUUID()));
+      assert.equal(response.ok,true,'Original installed app must remain responsive');
+    }});
+    const saved=fingerprint(config);
+    assert.equal(runFile(setup,`/S /D=${target}`),33,'Existing candidate must not be upgraded');
+    assert.equal(runFile(copied,`/S --delete-app-data _?=${target}`),33,'Config removal flag must be refused');
+    auditInstalled(target,receipt);preserved(config,saved);
+    // A swapped resource directory must not redirect uninstall outside its tree.
+    const resources=path.join(target,'resources'),backup=path.join(target,'resources-owned-backup');
+    const external=path.join(owned,'junction external');fs.mkdirSync(external);
+    const sentinel=path.join(external,'leaguepingo-core.exe');fs.writeFileSync(sentinel,'do not delete');
+    const sentinelHash=fingerprint(sentinel);
+    fs.renameSync(resources,backup);fs.symlinkSync(external,resources,'junction');
+    assert.equal(runFile(copied,`/S _?=${target}`),33,'Uninstall must refuse a reparse point');
+    preserved(sentinel,sentinelHash);
+    fs.rmdirSync(resources);fs.renameSync(backup,resources);auditInstalled(target,receipt);
+    const extra=path.join(target,'user-notes.txt'),nested=path.join(target,'resources/user-note.txt');
+    fs.writeFileSync(extra,'Keep my notes');fs.writeFileSync(nested,'Keep nested notes');
+    const extraHash=fingerprint(extra),nestedHash=fingerprint(nested);
+    assert.equal(runFile(copied,`/S _?=${target}`),0,'Native uninstaller must remove managed files itself');
+    // Check before any test cleanup. Never delete an installation to pass these.
+    for(const name of [...receipt.files.map(f=>f.name),uninstaller,'uninstallerIcon.ico',marker])
+      assert.equal(fs.existsSync(path.join(target,name)),false,`Managed file remains: ${name}`);
+    preserved(extra,extraHash);preserved(nested,nestedHash);preserved(config,saved);
+    preserved(legacyExe,oldExe);preserved(legacyConfig,oldConfig);preserved(sentinel,sentinelHash);
+    assert.equal(registryExists(installKey),false);assert.equal(registryExists(uninstallKey),false);
+    assert.equal(fs.existsSync(shortcut),false);
+    success=true;
+    console.log('PASS: candidate NSIS install, installed native startup, running/legacy/reinstall/reparse guards, exact uninstall and configuration/unknown-file preservation (offline).');
+  } finally {
+    if(success)fs.rmSync(owned,{recursive:true,force:true,maxRetries:5,retryDelay:100});
+    else console.error('Installer test failed; isolated installation evidence retained:',owned);
+  }
+}
+if(require.main===module)main().catch(require('./package.cjs').fail);

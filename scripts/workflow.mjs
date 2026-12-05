@@ -10,7 +10,7 @@ export const policyFiles = ['AGENTS.md', 'Taskfile.yml', 'build/windows/Taskfile
   'scripts/package-windows.sh', 'scripts/sign-windows.sh', 'scripts/verify-installer.sh', 'scripts/version.mjs',
   'frontend/package.json', 'frontend/preview/package.json', 'frontend/preview/histoire.config.ts',
   '.github/workflows/ci.yml', '.github/workflows/website.yml', '.github/dependabot.yml', 'go.mod',
-  'electron/package.json', 'electron/scripts/package.cjs'];
+  'electron/package.json', 'electron/scripts/package.cjs', 'electron/scripts/installer.cjs', 'electron/scripts/installer-policy.cjs', 'electron/scripts/nsis-tools.cjs'];
 
 // A deliberately restricted policy check, not a general YAML parser. Keep
 // entry tasks simple and also test their expansion with the real Wails runner.
@@ -187,6 +187,17 @@ export function checkWorkflow(read) {
   requireText('.github/workflows/ci.yml', 'run: npm --prefix electron run test:native');
   requireText('.github/workflows/ci.yml', 'run: npm --prefix electron run package:candidate');
   requireText('.github/workflows/ci.yml', 'run: node electron/scripts/smoke.cjs --packaged');
+  requireText('.github/workflows/ci.yml', 'run: node electron/scripts/nsis-tools.cjs');
+  requireText('.github/workflows/ci.yml', 'run: npm --prefix electron run package:installer');
+  requireText('.github/workflows/ci.yml', 'run: npm --prefix electron run test:installer');
+  requireText('electron/scripts/installer.cjs', "prepackaged:path.join(candidate,'win-unpacked')");
+  requireText('electron/scripts/installer.cjs', 'auditCandidate(candidate,receipt)');
+  requireText('electron/scripts/installer.cjs', 'auditInstaller(candidate,receipt)');
+  requireText('electron/scripts/installer-policy.cjs', 'forceClose!==false');
+  requireText('electron/scripts/nsis-tools.cjs', '56997fdefe25e7928a1a68b4583d08b240b66cf660234053b20131a74cc082f4');
+  for (const [name,entry] of [['package:installer','installer.cjs'],['test:installer','installer-smoke.cjs']]) {
+    if (JSON.parse(contents['electron/package.json']).scripts[name] !== 'node scripts/'+entry) throw new Error('Candidate installer must use its managed entry');
+  }
   requireText('electron/scripts/package.cjs', 'manager(root).audit().current');
   requireText('electron/scripts/package.cjs', "Platform.WINDOWS.createTarget(['dir'],Arch.x64)");
   requireText('electron/scripts/package.cjs', 'auditCandidate(output,receipt)');

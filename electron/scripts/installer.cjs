@@ -1,0 +1,43 @@
+const fs=require('node:fs');
+const path=require('node:path');
+const {execFileSync}=require('node:child_process');
+const {fingerprint,auditCandidate}=require('./package-files.cjs');
+const {readTools,archiveHash}=require('./nsis-tools.cjs');
+const {guid,policy,installerConfig,auditInstaller}=require('./installer-policy.cjs');
+const {fail}=require('./package.cjs');
+const root=path.resolve(__dirname,'../..');
+const git=args=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
+async function main() {
+  if(process.platform!=='win32' || process.arch!=='x64' || process.argv.length!==2)throw new Error('Candidate installer requires Windows amd64; no flags');
+  execFileSync(process.execPath,['scripts/workflow.mjs','environment'],{cwd:root,stdio:'inherit'});
+  const commit=git(['rev-parse','HEAD']);
+  if(git(['status','--porcelain']))throw new Error('Installer requires clean committed source');
+  const candidate=path.join(root,'artifacts/electron-candidate',commit);
+  const sourceReceipt=path.join(candidate,'CANDIDATE.json');
+  const receipt=auditCandidate(candidate,JSON.parse(fs.readFileSync(sourceReceipt)));
+  if(receipt.commit!==commit)throw new Error('Installer candidate commit mismatch');
+  const sourceHash=fingerprint(sourceReceipt).sha256;
+  const tools=readTools(); // No implicit compiler, plugin or signing downloads.
+  process.env.ELECTRON_BUILDER_NSIS_DIR=tools;
+  process.env.ELECTRON_BUILDER_NSIS_RESOURCES_DIR=tools;
+  const output=path.join(candidate,'installer');
+  fs.mkdirSync(output);
+  const include=path.join(output,'candidate-policy.nsh');
+  fs.writeFileSync(include,'\ufeff'+policy(receipt),{flag:'wx'});
+  const {build,Platform,Arch}=require('electron-builder');
+  await build({projectDir:path.join(candidate,'app'),prepackaged:path.join(candidate,'win-unpacked'),
+    publish:'never',targets:Platform.WINDOWS.createTarget(['nsis'],Arch.x64),
+    config:{...installerConfig(root,output,include),electronVersion:receipt.electron},
+  });
+  auditCandidate(candidate,receipt); // NSIS must not mutate the audited runtime.
+  if(sourceHash!==fingerprint(sourceReceipt).sha256 || git(['rev-parse','HEAD'])!==commit || git(['status','--porcelain']))throw new Error('Installer input changed');
+  const name='leaguepingo-candidate-setup.exe';
+  const result={schemaVersion:1,kind:'electron-nsis-candidate',commit,version:receipt.version,
+    guid,sourceReceiptSha256:sourceHash,nsisArchiveSha256:archiveHash,
+    perUser:true,forceClose:false,supportsUpgrade:false,automaticUpdate:false,signed:false,defaultDelivery:false,
+    realClientAcceptance:'pending',file:{name,...fingerprint(path.join(output,name))}};
+  fs.writeFileSync(path.join(output,'INSTALLER.json'),JSON.stringify(result,null,2)+'\n',{flag:'wx'});
+  auditInstaller(candidate,receipt);
+  console.log('PASS: audited per-user candidate NSIS; no publishing, in-place upgrades, automatic updates or signing.');
+}
+if(require.main===module)main().catch(fail);

@@ -5,7 +5,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 const asar = require('@electron/asar');
-const {hostFiles,files,fingerprint,stageApplication,removeRuntimeBootstrap,auditCandidate} = require('./package-files.cjs');
+const {hostFiles,files,fingerprint,stageApplication,removeRuntimeBootstrap,auditCandidate,auditInstalled} = require('./package-files.cjs');
 
 function temporary(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'leaguepingo-package-'));
@@ -120,4 +120,17 @@ test('builder packing configuration and default CI delivery remain independent',
 test('unsupported host refuses candidate build without creating an output',{skip:process.platform==='win32'},()=>{
   const result=spawnSync(process.execPath,[path.join(__dirname,'package.cjs')],{encoding:'utf8'});
   assert.equal(result.status,1);assert.match(result.stderr,/Windows amd64/);
+});
+
+test('installed audit preserves unknown files while rejecting changed managed bytes and redirected paths',async t=>{
+  const f=await fixture(t);
+  write(f.unpacked,'resources/user-note.txt','Keep me');
+  assert.equal(auditInstalled(f.unpacked,f.receipt),f.receipt);
+  assert.throws(()=>auditCandidate(f.output,f.receipt),/differ/);
+  fs.appendFileSync(path.join(f.unpacked,'resources/app.asar'),'changed');
+  assert.throws(()=>auditInstalled(f.unpacked,f.receipt),/hash/);
+  const g=await fixture(t);
+  fs.renameSync(path.join(g.unpacked,'resources'),path.join(g.root,'redirect-target'));
+  fs.symlinkSync(path.join(g.root,'redirect-target'),path.join(g.unpacked,'resources'),'junction');
+  assert.throws(()=>auditInstalled(g.unpacked,g.receipt),/link/);
 });

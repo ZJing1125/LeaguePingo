@@ -1,0 +1,89 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const os=require('node:os');
+const {spawnSync}=require('node:child_process');
+const tar=require('tar');
+const {sha256,fingerprint}=require('./package-files.cjs');
+const {policy,installerConfig,auditInstaller,nsisName,guid}=require('./installer-policy.cjs');
+const {archiveHash,selected,extractTools,readTools}=require('./nsis-tools.cjs');
+function temporary(t) {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'leaguepingo-installer-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;
+}
+function write(root,name,value='fixture') {
+  const file=path.join(root,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);return file;
+}
+const source={commit:'c'.repeat(40),version:'0.2.0-dev',files:[{name:'LeaguePingoCandidate.exe'},{name:'resources/leaguepingo-core.exe'},{name:'resources/app.asar'}]};
+test('candidate NSIS uses audited prepackaged inputs without signing, elevation or default switching',t=>{
+  const root=temporary(t),config=installerConfig(root,'output','policy');
+  assert.equal(config.nsis.guid,guid);assert.equal(config.nsis.oneClick,true);
+  for(const flag of ['perMachine','allowElevation','runAfterFinish','createDesktopShortcut','deleteAppDataOnUninstall','packElevateHelper','differentialPackage'])assert.equal(config.nsis[flag],false,flag);
+  assert.equal(config.win.signExecutable,false);assert.equal(config.win.signAndEditExecutable,false);
+  const entry=fs.readFileSync(path.join(__dirname,'installer.cjs'),'utf8');
+  assert.match(entry,/prepackaged:path.join\(candidate,'win-unpacked'\)/);
+  assert.match(entry,/publish:'never'/);assert.match(entry,/readTools\(\)/);
+  assert.ok(!/fetch\(|https:\/\//.test(entry),'Product command cannot implicitly download tools');
+});
+test('generated removal policy contains exact managed paths and rejects overwrite, process kill and links',()=>{
+  const value=policy(source);
+  for(const file of source.files)assert.ok(value.includes('Delete "$INSTDIR\\'+nsisName(file.name)+'"'));
+  assert.ok(value.includes('CandidateReject 32'));assert.ok(value.includes('InstallLocation'));
+  assert.ok(value.includes('--delete-app-data'));assert.ok(value.includes('GetFileAttributesW'));
+  assert.ok(value.includes('CandidateIdentity'));assert.ok(value.includes(source.commit));
+  assert.ok(!/RMDir \/r|taskkill|Stop-Process|KillProcess|FindProcDLL/.test(value));
+  assert.equal(nsisName('resources/app.asar'),'resources\\app.asar');
+  for(const name of ['../outside','/absolute','C:/outside','a/../b','a\\b','a$var','a"b','*.*','a\nb'])
+    assert.throws(()=>policy({...source,files:[{name}]}),undefined,name);
+  assert.throws(()=>policy({...source,commit:'bad'}),/commit/);
+  assert.throws(()=>policy({...source,files:[source.files[0],source.files[0]]}),/Duplicate/);
+  const template=fs.readFileSync(require.resolve('app-builder-lib/templates/nsis/include/allowOnlyOneInstallerInstance.nsh'),'utf8');
+  assert.match(template,/!ifmacrodef customCheckAppRunning[\s\S]*!insertmacro customCheckAppRunning/);
+  const uninstall=fs.readFileSync(require.resolve('app-builder-lib/templates/nsis/uninstaller.nsh'),'utf8');
+  assert.match(uninstall,/!ifmacrodef customRemoveFiles[\s\S]*!insertmacro customRemoveFiles/);
+});
+test('installer audit binds bytes, source receipt, source commit, compiler and pending acceptance',t=>{
+  const root=temporary(t);write(root,'CANDIDATE.json',JSON.stringify(source));
+  const setup=write(root,'installer/leaguepingo-candidate-setup.exe','synthetic PE bytes');
+  const receipt={schemaVersion:1,kind:'electron-nsis-candidate',commit:source.commit,version:source.version,guid,
+    sourceReceiptSha256:fingerprint(path.join(root,'CANDIDATE.json')).sha256,nsisArchiveSha256:archiveHash,
+    perUser:true,forceClose:false,supportsUpgrade:false,automaticUpdate:false,signed:false,defaultDelivery:false,
+    realClientAcceptance:'pending',file:{name:'leaguepingo-candidate-setup.exe',...fingerprint(setup)}};
+  function save(value){write(root,'installer/INSTALLER.json',JSON.stringify(value));}
+  save(receipt);assert.deepEqual(auditInstaller(root,source),receipt);
+  for(const change of [{commit:'d'.repeat(40)},{supportsUpgrade:true},{signed:true},{defaultDelivery:true},{forceClose:true},{automaticUpdate:true},{realClientAcceptance:'passed'},{nsisArchiveSha256:'x'},{sourceReceiptSha256:'x'},{file:{...receipt.file,name:'../other.exe'}}]) {
+    save({...receipt,...change});assert.throws(()=>auditInstaller(root,source));
+  }
+  save(receipt);fs.appendFileSync(setup,'tampered');assert.throws(()=>auditInstaller(root,source),/integrity/);
+});
+test('tool archive verifies bytes before extraction and permits only required Windows regular entries',async t=>{
+  const root=temporary(t),output=path.join(root,'tools'),bytes=Buffer.from('not trusted');
+  await assert.rejects(extractTools(bytes,output),/integrity/);assert.equal(fs.existsSync(output),false);
+  assert.equal(selected('nsis-bundle/windows/makensis.exe',{type:'File'}),true);
+  assert.equal(selected('nsis-bundle/linux/makensis',{type:'File'}),false);
+  for(const name of ['../escape','/absolute','C:/escape','nsis-bundle/windows/../../escape','nsis-bundle\\windows\\x'])assert.throws(()=>selected(name,{type:'File'}),/path/);
+  assert.throws(()=>selected('nsis-bundle/windows/x',{type:'SymbolicLink'}),/link/);
+  const tree=path.join(root,'input');write(tree,'nsis-bundle/makensis.cmd');write(tree,'nsis-bundle/windows/makensis.exe');write(tree,'nsis-bundle/linux/not-needed');
+  const file=path.join(root,'test.tar.gz');await tar.c({file,cwd:tree,gzip:true},['nsis-bundle']);
+  const archive=fs.readFileSync(file);await extractTools(archive,output,sha256(archive));
+  assert.ok(fs.existsSync(path.join(output,'nsis-bundle/windows/makensis.exe')));
+  assert.equal(fs.existsSync(path.join(output,'nsis-bundle/linux')),false);
+  assert.throws(()=>readTools(output),/receipt/,'Synthetic archive is not accepted as the pinned compiler');
+});
+test('pinned cache refuses modified, missing or redirected compiler and plugin files',t=>{
+  const root=temporary(t),names=['makensis.cmd','windows/makensis.exe','windows/Plugins/x86-unicode/nsProcess.dll','windows/Plugins/x86-unicode/StdUtils.dll','windows/Plugins/x86-unicode/nsisunz.dll'];
+  const files=names.map(name=>({name,...fingerprint(write(root,'nsis-bundle/'+name))})).sort((a,b)=>a.name<b.name?-1:1);
+  write(root,'TOOLS.json',JSON.stringify({schemaVersion:1,archiveHash,files}));
+  assert.equal(readTools(root),path.join(root,'nsis-bundle'));
+  fs.appendFileSync(path.join(root,'nsis-bundle/windows/makensis.exe'),'tamper');assert.throws(()=>readTools(root),/changed/);
+  write(root,'nsis-bundle/windows/makensis.exe');fs.unlinkSync(path.join(root,'nsis-bundle/makensis.cmd'));assert.throws(()=>readTools(root),/changed/);
+  write(root,'nsis-bundle/makensis.cmd');fs.symlinkSync(path.join(root,'nsis-bundle/windows'),path.join(root,'nsis-bundle/redirect'),'junction');
+  assert.throws(()=>readTools(root),/link/);
+});
+test('unsupported installer commands refuse before writing or downloading',{skip:process.platform==='win32'},()=>{
+  for(const name of ['installer.cjs','nsis-tools.cjs','installer-smoke.cjs']) {
+    const result=spawnSync(process.execPath,[path.join(__dirname,name)],{encoding:'utf8'});
+    assert.equal(result.status,1,name);assert.match(result.stderr,/Windows amd64/);
+  }
+});

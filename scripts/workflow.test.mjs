@@ -55,6 +55,10 @@ test('policy regression mutations are rejected', () => {
     ['scripts/verify.sh', 'wails3 generate syso -arch amd64', 'echo skipped Windows resources'],
     ['scripts/dev.sh', 'node scripts/app-icons.mjs check', 'echo skipped brand validation'],
     ['build/Taskfile.yml', 'node ../scripts/app-icons.mjs generate', 'echo skipped icon generation'],
+    ['.github/workflows/ci.yml', 'run: npm --prefix electron run test:installer', 'run: echo skipped candidate install'],
+    ['electron/scripts/installer.cjs', 'auditInstaller(candidate,receipt)', 'console.log(receipt)'],
+    ['electron/scripts/installer-policy.cjs', 'forceClose!==false', 'forceClose!==true'],
+    ['electron/scripts/nsis-tools.cjs', '56997fdefe25e7928a1a68b4583d08b240b66cf660234053b20131a74cc082f4', 'unverified'],
     ['AGENTS.md', 'node scripts/artifacts.mjs audit', 'skip audit'],
     ['docs/ci/verify.yml.example', 'bash scripts/build.sh bin/leaguepingo-ci.exe', 'go build .'],
   ]) {

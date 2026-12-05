@@ -131,3 +131,10 @@
     - **处理**：阶段策略用无Engine的独立Runtime夹具；真实Open的导出/关闭单独集成验证，原断言全部保留。拆分后300轮与完整定向竞态通过；不加sleep、不放宽超时或重试，不据此修改生产频率或声称游戏采样完成。
 
 BUG-0177最终验证：6435e6491d14379faf1c8ef9abb4b73967984930 / CI 47494220094全部六任务成功，包含Windows完整竞态、目录审计及实际包内启动、默认Wails安装与分发。新克隆忽略、ASAR宿主路径、已核验bootstrap清理、非零退出守卫和资源夹具拆分均保留严格门禁；G1–G4、候选安装/更新与默认切换仍未完成。
+
+### 2026-12-05 候选NSIS删除范围与工具（BUG-0178）
+
+- electron-builder默认静默流程可能自动结束正在运行的程序，默认卸载递归移除安装树；不能直接用于本项目候选。通过官方customCheckAppRunning/customRemoveFiles钩子改为拒绝运行中、只删清单文件和空目录；拒绝--delete-app-data，保护额外文件与旧Wails目录。目录被换成junction时先拒绝，不沿链接删除。
+- 外部副本加最终未引用_?=参数才能等到实际卸载进程；必须先检查原文件确实消失，再清理测试目录，失败保留证据。安装后还要启动真正的安装EXE，不能用源码启动冒称安装通过。
+- 官方electron-builder统一NSIS工具包含8192字符构建和插件，不与默认Wails的Chocolatey NSIS混用。候选工具只在显式CI前置步骤准备、先核验归档哈希，再检查逐文件清单；产品构建命令不隐式安装工具。
+- 本轮npm审计出现新glob公告GHSA-c6wh-w8c3-cv3g：10项moderate、0 high/critical，关联旧asar及未启用的Squirrel/temp/rimraf链。不可将旧glob7强行覆盖到glob14（callback/Promise API不兼容）。本候选先用独立白名单暂存且不传glob ignore；保留公告记录，后续依赖升级需实际打包复核，不宣称零漏洞。

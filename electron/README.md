@@ -1,6 +1,6 @@
 # Electron 迁移入口
 
-当前候选已接入 Vue 主界面、独立辅助页、托盘、侧栏、按住快览和交互快捷键。Windows 受管目录候选及 ASAR 审计见 [打包说明](../docs/ELECTRON_PACKAGING.md)；尚无 Electron 安装器、差异更新或签名交付，默认产品仍为 Wails。
+当前候选已接入 Vue 主界面、独立辅助页、托盘、侧栏、按住快览和交互快捷键。Windows 受管目录候选及 ASAR 审计见 [打包说明](../docs/ELECTRON_PACKAGING.md)；另有独立当前用户候选NSIS及安装后离线验收，尚无覆盖升级、差异更新或签名交付，默认产品仍为 Wails。
 
 原型通过 LP_DATA_DIR 使用 Electron 自己的 core 配置目录，避免测试时恢复旧助手保存的自动化开关或改写旧设置。旧配置迁移留待 P4 单独实现。
 
@@ -32,7 +32,7 @@ go build -o artifacts/electron-dev/leaguepingo-core.exe ./cmd/sidecar
 LP_CORE_PATH="$(node -p "require('path').resolve('artifacts/electron-dev/leaguepingo-core.exe')")" npm --prefix electron start
 ```
 
-LP_CORE_PATH 仅用于开发，必须是绝对路径。目录候选已从 extraResources 直接执行 leaguepingo-core.exe；安装器与 blockmap 尚未实现。collab 不进入 dist 或产品资源。
+LP_CORE_PATH 仅用于开发，必须是绝对路径。目录候选已从 extraResources 直接执行 leaguepingo-core.exe；候选安装器见打包说明，blockmap 与覆盖升级尚未实现。collab 不进入 dist 或产品资源。
 
 Token 只存在主进程和 Go 环境，preload 不返回端口或 Token。业务调用映射到固定 RPC 路径；主进程校验来源 webContents 和顶层 frame，窗口禁止导航与新窗口。HTTP 使用 node:http 固定回环地址，规避环境代理；WS 同样使用固定回环地址。两端均有消息大小限制。
 

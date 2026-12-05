@@ -2,6 +2,10 @@
 
 本文件记录开发分支的重要变化，不代表已发布版本。完整问题、当时验证范围和未覆盖项保留在 [BUGFIX_LOG.md](BUGFIX_LOG.md)；当前行为只以[架构](docs/ARCHITECTURE.md)、专题文档和代码为准。旧条目中的缓存格式、请求边界和交付状态可能已被后续变更替代。
 
+## 2026-12-05 · Electron 独立候选安装器
+
+- 新增当前用户NSIS与清单卸载、运行中/旧目录保护及安装后原生离线验收；候选不支持覆盖升级、不改默认Wails下载。更新/迁移、宿主品牌资源及G1–G4继续待完成。见BUG-0178、[安装范围](docs/ELECTRON_PACKAGING.md)。
+
 ## 2026-12-05 · Electron 受管目录候选
 
 - 新增Windows目录包的生产文件白名单、ASAR与外置Sidecar哈希审计，并将实际包内双入口/构建身份离线启动纳入CI。默认Wails安装和下载链保留；Electron安装器、差异更新与迁移尚未完成。见BUG-0177、[候选打包](docs/ELECTRON_PACKAGING.md)。
