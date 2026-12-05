@@ -216,8 +216,17 @@ Sidecar按住检查注入既有独立工作任务，回调仍是原子键状态/
 
 BUG-0177首轮7622683的CI 47411175944在Windows真实ASAR回归发现多级路径查找失败：清单统一为POSIX格式，但asar 3.4.1内部按宿主path.sep逐级搜索。修正为清单仍用正斜杠，调用statFile/extractFile时转为宿主路径；保留原内容/额外文件断言，没有改成忽略失败。首轮未进入目录构建/发布，不能作为最终通过证据；以修复后CI续记。
 
-第二轮f68b5d6的CI 47412768649已通过完整Windows全量/原生源码启动；目录入口的干净源码门禁拒绝新克隆。调查发现公共游戏图片仅由本云机.git/info/exclude忽略，仓库.gitignore缺规则；CI下载449张PNG/JPG后全部为未跟踪文件。本批将相同的限定图片规则纳入仓库，并用隔离git新克隆回归检查图片被忽略、JSON清单与TS源码仍可见；不放宽clean门禁、不删除图片、不用云机私有exclude冒充所有主机规则。目录和分发仍须修复后CI验证。
+第二轮f68b5d6的CI 47412768649已通过完整Windows全量/原生源码启动；目录入口的干净源码门禁拒绝新克隆。调查发现公共游戏图片仅由本云机.git/info/exclude忽略，仓库.gitignore缺规则；CI下载449张PNG/JPG后按仓库规则会成为未跟踪文件。本批将相同的限定图片规则纳入仓库，并用隔离git新克隆回归检查图片被忽略、JSON清单与TS源码仍可见；不放宽clean门禁、不删除图片、不用云机私有exclude冒充所有主机规则。目录和分发仍须修复后CI验证。
 
 第三轮29cf1f3的CI 47415897303已通过干净源码、完整Windows/原生源码和builder目录生成，但最终审计拒绝额外资源，故未写CANDIDATE。源码核查确认builder对custom electronDist不清理resources/default_app.asar；只允许删除新候选中与锁定运行时源哈希相同的该副本，不扩大外部资源白名单。另发现依赖exit hook可把最终审计的exitCode=1覆盖为0，导致构建步骤误绿；沿用builder官方CLI的exit守卫并用子进程回归，主调用显式publish:never。包内烟测因缺清单拒绝，整轮没有发布。新增两项回归后本机36项Node/Go；最终Windows/分发按后续CI续记。
 
 2026-12-05继续核查：ae4a591的CI 47419385494未进入候选打包，Windows竞态在已有TestSidecarResourceActivationAndExportScope失败。通过GitHub集成获取完整日志定位到resources_test.go:29，本机原用例300轮复现8次失败。原因是Open初始化的有序异步未连接回调与测试直接注入InProgress形成两个写者；生产只有Engine回调。把原阶段表保留到无Engine的独立Runtime夹具，真实Open继续验证无样本导出/匿名范围与关闭，拆分后300轮和appcore/diagnostics完整竞态通过。没有改生产资源策略、放宽断言或加sleep/重试。候选清理/退出码修复仍须最终WindowsCI确认，当前官网仍以已通过版本为准。
+
+## 2026-12-05：受管目录候选的 Windows 验证结果
+
+- 最终代码/测试提交 `6435e6491d14379faf1c8ef9abb4b73967984930`（实现7622683、路径f68b5d6、新克隆忽略29cf1f3、运行时/退出守卫ae4a591、资源夹具6435e64）。仅以最终提交的 [CI 47494220094](https://github.com/ZJing1125/LeaguePingo/actions/runs/47494220094) 作为本批放行证据；四轮中间失败仍保留在上文，不将其写成已通过。
+- Linux/quality/Windows 软件任务已成功：78项前端单测；36项Node/Go套件在Linux全过，Windows执行35项、跳过1项非Windows拒绝用例；完整Windows Go/竞态/浏览器、源码原生Electron、受管目录构建/ASAR哈希审计、实际包内EXE双页与外置核心启动、精确提交/版本/时间、LP_CORE_PATH无回退、默认Wails NSIS安装卸载及生成绑定一致性均通过。原生离线关闭游戏发现/输入钩子，不等于G1–G4。
+- `v0.2.0-dev.g6435e649` 已由既有链路自动发布，六附件齐全，默认仍为Wails。完整CI的六个任务全部成功，COS公开对象一致性校验及官网部署完成。本机另核对六对象匿名HEAD200/精确大小、清单SHA-256与Release资产digest逐项匹配；线上preview.commit/sourceCommits首条为6435e64，证明247条，首页安装/便携按钮一致。早期六对象404后保留原等待自动完成，未检查服务内部SSH状态；公开读取不等于大陆速度验收。不上传Electron目录候选，不做人工COS上传或收费加速。
+- 本机新增资源用例在原夹具300轮复现8次失败，隔离后阶段/导出/关闭共300轮及定向完整竞态通过。另有真实builder合成ASAR源哈希核对；其PE不是Electron运行时，不能计作原生启动证据。Linux交付审计继续拒绝本机未受管测试程序，未向用户交付临时EXE。
+
+本批目录候选代码及Windows离线启动已验证，P4仍是进行中。下一代码批次为独立候选NSIS/品牌资源、安装卸载与旧版保护、配置显式迁移和更新/blockmap校验；不提前开启4个更新入口或替换默认Wails。客户端选择/切换、主动UAC/显示模式/Snap和P1威胁/效果映射/娱乐模型/开野参考仍有代码缺口。真实WeGame拓扑、G1–G4、HUD定稿与证书按既定计划后置，无新增需立即人工决策事项。
