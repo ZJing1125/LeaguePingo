@@ -65,15 +65,15 @@ async function main() {
     assert.equal(fs.existsSync(leaf),false,'Verified installer copy must not remain');
     assert.deepEqual(fingerprint(sibling),siblingHash);
   }
-  for(const mode of ['corrupt','bad-owner','missing-copy']) {
+  for(const mode of ['corrupt','badowner','missingcopy']) {
     const folder=path.join(directory,'failure '+mode);
     assert.equal(run(folder,'policy retains failed cache: '+mode,mode),33);
     assert.equal(fs.existsSync(path.join(folder,'completed.txt')),false);
     if(mode==='corrupt')assert.equal(fs.readFileSync(path.join(leaf,'installer.exe'),'utf8'),'tampered fixture');
-    if(mode==='bad-owner')assert.deepEqual(fingerprint(path.join(leaf,'installer.exe')),fingerprint(binary));
-    clearLeaf(mode==='missing-copy'?[ownerFile]:[ownerFile,'installer.exe']);
+    if(mode==='badowner')assert.deepEqual(fingerprint(path.join(leaf,'installer.exe')),fingerprint(binary));
+    clearLeaf(mode==='missingcopy'?[ownerFile]:[ownerFile,'installer.exe']);
   }
-  assert.equal(run(path.join(directory,'extra file'),'policy preserves extra cache files','extra-file'),0);
+  assert.equal(run(path.join(directory,'extra file'),'policy preserves extra cache files','extrafile'),0);
   assert.deepEqual(fs.readdirSync(leaf),['keep.txt']);
   assert.equal(fs.readFileSync(path.join(leaf,'keep.txt'),'utf8'),'preserve cache note');clearLeaf(['keep.txt']);
   assert.deepEqual(fingerprint(sibling),siblingHash);fs.unlinkSync(sibling);fs.rmdirSync(cacheBase);
