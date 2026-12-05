@@ -46,7 +46,7 @@ SectionEnd
   execFileSync(path.join(win,'Bin/makensis.exe'),['-V2',source],{stdio:'inherit',env:{...process.env,NSISDIR:win}});
   function run(folder,label) {
     console.log('Native policy probe:',label);
-    const value=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',path.join(__dirname,'installer-process.ps1')],
+    const value=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',fs.readFileSync(path.join(__dirname,'installer-process.ps1'),'utf8')],
       {encoding:'utf8',timeout:75000,env:{...process.env,LP_TEST_INSTALLER:binary,LP_TEST_INSTALL_ARGS:`/S /D=${folder}`,LP_TEST_INSTALL_PHASE:label}});
     return Number(value.trim());
   }

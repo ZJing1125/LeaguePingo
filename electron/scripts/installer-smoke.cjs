@@ -18,7 +18,7 @@ function registryExists(key) {
 }
 function runFile(file,args,label) {
   console.log("Native installer check:",label);
-  const result=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',path.join(__dirname,'installer-process.ps1')],
+  const result=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',fs.readFileSync(path.join(__dirname,'installer-process.ps1'),'utf8')],
     {encoding:'utf8',timeout:75000,env:{...process.env,LP_TEST_INSTALLER:file,LP_TEST_INSTALL_ARGS:args,LP_TEST_INSTALL_PHASE:label}});
   const code=Number(result.trim());
   assert.ok(Number.isInteger(code) && result.trim()!=='','Missing native installer exit code');

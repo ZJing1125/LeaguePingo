@@ -19,8 +19,9 @@ public static class LPInstallerWindow {
   [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint message, UIntPtr size, StringBuilder text, uint flags, uint timeout, out UIntPtr result);
   public static string[] Capture(IntPtr hwnd, uint owner) {
-    var lines = new List<string>();
+    var lines = new List<string>(); int visited = 0;
     Visitor capture = delegate(IntPtr child, IntPtr ignored) {
+      if (++visited > 24) return false;
       uint actual; GetWindowThreadProcessId(child, out actual);
       if (actual == owner) {
         var text = new StringBuilder(512); UIntPtr result;
