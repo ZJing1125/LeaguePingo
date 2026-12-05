@@ -142,3 +142,5 @@ BUG-0177最终验证：6435e6491d14379faf1c8ef9abb4b73967984930 / CI 47494220094
 - 第二轮NSIS实测：上游makensis.cmd接受electron-builder复杂-X参数时出现unterminated string；固定工具包中原生windows/Bin/makensis.exe配合NSISDIR可避开cmd二次转义。builder还会隐式下载7zip；必须同样显式准备官方固定哈希工具，并设置ELECTRON_BUILDER_7ZIP_PATH。两者需实际Windows构建确认，不能只凭最小语法样例认定通过。
 
 - NSIS FindFirst/FindNext不能仅用文件名为空判定结束，必须检查错误位并关闭有效句柄。空目录只有点目录项时，忽略FindNext终止可循环到测试超时。保持原60秒限制及真实空目录安装断言，增加固定阶段日志，不能靠加长等待掩盖循环。
+
+- 最终12e7200原生证据：独立策略在非空/空/不存在目录全过，完整ZIP路径仍超时，原因未确认。回到锁定builder默认7z/installTimeDecodable后，安装、安装后启动及8个保护/卸载场景在原限制内通过；不保留未通过的ZIP候选，不宣称修复其底层插件。曾有一次标题栏挂载测试超时，Linux连续3轮和本轮Windows均通过，保留诊断，不编造确定根因。
