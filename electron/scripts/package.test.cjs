@@ -130,7 +130,8 @@ test('installed audit preserves unknown files while rejecting changed managed by
   fs.appendFileSync(path.join(f.unpacked,'resources/app.asar'),'changed');
   assert.throws(()=>auditInstalled(f.unpacked,f.receipt),/hash/);
   const g=await fixture(t);
-  fs.renameSync(path.join(g.unpacked,'resources'),path.join(g.root,'redirect-target'));
-  fs.symlinkSync(path.join(g.root,'redirect-target'),path.join(g.unpacked,'resources'),'junction');
-  assert.throws(()=>auditInstalled(g.unpacked,g.receipt),/link/);
+  const redirected=path.join(g.root,'linked-install');fs.mkdirSync(redirected);
+  fs.copyFileSync(path.join(g.unpacked,'LeaguePingoCandidate.exe'),path.join(redirected,'LeaguePingoCandidate.exe'));
+  fs.symlinkSync(path.join(g.unpacked,'resources'),path.join(redirected,'resources'),'junction');
+  assert.throws(()=>auditInstalled(redirected,g.receipt),/link/);
 });

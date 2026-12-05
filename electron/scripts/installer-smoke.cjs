@@ -76,14 +76,15 @@ async function main() {
     assert.equal(runFile(copied,`/S --delete-app-data _?=${target}`),33,'Config removal flag must be refused');
     auditInstalled(target,receipt);preserved(config,saved);
     // A swapped resource directory must not redirect uninstall outside its tree.
-    const resources=path.join(target,'resources'),backup=path.join(target,'resources-owned-backup');
+    const linked=path.join(owned,'linked installation');fs.mkdirSync(linked);
     const external=path.join(owned,'junction external');fs.mkdirSync(external);
     const sentinel=path.join(external,'leaguepingo-core.exe');fs.writeFileSync(sentinel,'do not delete');
     const sentinelHash=fingerprint(sentinel);
-    fs.renameSync(resources,backup);fs.symlinkSync(external,resources,'junction');
-    assert.equal(runFile(copied,`/S _?=${target}`),33,'Uninstall must refuse a reparse point');
+    fs.copyFileSync(path.join(target,marker),path.join(linked,marker));
+    fs.symlinkSync(external,path.join(linked,'resources'),'junction');
+    assert.equal(runFile(copied,`/S _?=${linked}`),33,'Uninstall must refuse a reparse point');
     preserved(sentinel,sentinelHash);
-    fs.rmdirSync(resources);fs.renameSync(backup,resources);auditInstalled(target,receipt);
+    auditInstalled(target,receipt);
     const extra=path.join(target,'user-notes.txt'),nested=path.join(target,'resources/user-note.txt');
     fs.writeFileSync(extra,'Keep my notes');fs.writeFileSync(nested,'Keep nested notes');
     const extraHash=fingerprint(extra),nestedHash=fingerprint(nested);
