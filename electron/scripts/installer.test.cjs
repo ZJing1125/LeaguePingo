@@ -50,11 +50,11 @@ test('installer audit binds bytes, source receipt, source commit, compiler and p
   const setup=write(root,'installer/leaguepingo-candidate-setup.exe','synthetic PE bytes');
   const receipt={schemaVersion:1,kind:'electron-nsis-candidate',commit:source.commit,version:source.version,guid,
     sourceReceiptSha256:fingerprint(path.join(root,'CANDIDATE.json')).sha256,nsisArchiveSha256:archiveHash,compressorArchiveSha256:compressorHash,
-    perUser:true,forceClose:false,supportsUpgrade:false,automaticUpdate:false,signed:false,defaultDelivery:false,
+    perUser:true,forceClose:false,supportsUpgrade:false,automaticUpdate:false,installerCache:'verified-copy-removed',signed:false,defaultDelivery:false,
     realClientAcceptance:'pending',file:{name:'leaguepingo-candidate-setup.exe',...fingerprint(setup)}};
   function save(value){write(root,'installer/INSTALLER.json',JSON.stringify(value));}
   save(receipt);assert.deepEqual(auditInstaller(root,source),receipt);
-  for(const change of [{commit:'d'.repeat(40)},{supportsUpgrade:true},{signed:true},{defaultDelivery:true},{forceClose:true},{automaticUpdate:true},{realClientAcceptance:'passed'},{nsisArchiveSha256:'x'},{compressorArchiveSha256:'x'},{sourceReceiptSha256:'x'},{file:{...receipt.file,name:'../other.exe'}}]) {
+  for(const change of [{commit:'d'.repeat(40)},{supportsUpgrade:true},{signed:true},{defaultDelivery:true},{forceClose:true},{automaticUpdate:true},{installerCache:'retain'},{realClientAcceptance:'passed'},{nsisArchiveSha256:'x'},{compressorArchiveSha256:'x'},{sourceReceiptSha256:'x'},{file:{...receipt.file,name:'../other.exe'}}]) {
     save({...receipt,...change});assert.throws(()=>auditInstaller(root,source));
   }
   save(receipt);fs.appendFileSync(setup,'tampered');assert.throws(()=>auditInstaller(root,source),/integrity/);
@@ -84,7 +84,7 @@ test('pinned cache refuses modified, missing or redirected compiler and plugin f
   assert.throws(()=>readTools(root),/link/);
 });
 test('unsupported installer commands refuse before writing or downloading',{skip:process.platform==='win32'},()=>{
-  for(const name of ['installer.cjs','nsis-tools.cjs','installer-smoke.cjs']) {
+  for(const name of ['installer.cjs','nsis-tools.cjs','installer-smoke.cjs','nsis-probe.cjs']) {
     const result=spawnSync(process.execPath,[path.join(__dirname,name)],{encoding:'utf8'});
     assert.equal(result.status,1,name);assert.match(result.stderr,/Windows amd64/);
   }
@@ -102,4 +102,25 @@ test('compressor prerequisite checks archive before writing and rejects modified
   write(target,'TOOLS.json',JSON.stringify({schemaVersion:1,archiveHash:compressorHash,files:[{name:'bin/7za.exe',...fingerprint(binary)}]}));
   assert.equal(readCompressor(target),binary);
   fs.appendFileSync(binary,'changed');assert.throws(()=>readCompressor(target),/integrity/);
+});
+
+test('installer cache namespace is bound to exact commit and rejects unsafe identities',()=>{
+  const {cacheDirectory,cacheRelative,cacheRoot,legacyCacheRoot,cachePolicy}=require('./installer-cache.cjs');
+  assert.equal(cacheRelative(source.commit),cacheDirectory(source.commit)+'/installer.exe');
+  assert.ok(cacheDirectory(source.commit).startsWith(cacheRoot+'/'));
+  assert.notEqual(cacheRoot,legacyCacheRoot);
+  for(const commit of ['../x','a'.repeat(39),'A'.repeat(40),'$INSTDIR'])assert.throws(()=>cacheDirectory(commit),/commit/);
+  for(const identity of ['a"b','a$b','a\nb'])assert.throws(()=>cachePolicy(source.commit,identity),/identity/);
+  const text=policy(source);
+  assert.ok(!/@(?:CACHE|OWNER|COMMIT|APP_ID)/.test(text));
+  assert.ok(!text.includes(legacyCacheRoot),'Legacy updater cache must not be rewritten or deleted');
+  assert.match(text,/CreateDirectoryW/);assert.match(text,/StdUtils.HashFile/);
+  assert.match(text,/!undef APP_INSTALLER_STORE_FILE/);assert.ok(!/RMDir \/r/.test(text));
+});
+test('locked upstream cache-copy hook still uses the overridden destination',()=>{
+  const template=fs.readFileSync(require.resolve('app-builder-lib/templates/nsis/include/installer.nsh'),'utf8');
+  assert.ok(template.includes('!insertmacro copyFile "$EXEPATH" "$LOCALAPPDATA\\${APP_INSTALLER_STORE_FILE}"'));
+  const policyText=policy(source);
+  assert.match(policyText,/candidate_no_handle:\n    !insertmacro CandidateCacheBegin/);
+  assert.match(policyText,/!macro customInstall[\s\S]*!insertmacro CandidateCacheFinish/);
 });

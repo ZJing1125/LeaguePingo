@@ -10,7 +10,7 @@ export const policyFiles = ['AGENTS.md', 'Taskfile.yml', 'build/windows/Taskfile
   'scripts/package-windows.sh', 'scripts/sign-windows.sh', 'scripts/verify-installer.sh', 'scripts/version.mjs',
   'frontend/package.json', 'frontend/preview/package.json', 'frontend/preview/histoire.config.ts',
   '.github/workflows/ci.yml', '.github/workflows/website.yml', '.github/dependabot.yml', 'go.mod',
-  'electron/package.json', 'electron/scripts/package.cjs', 'electron/scripts/installer.cjs', 'electron/scripts/installer-policy.cjs', 'electron/scripts/nsis-tools.cjs'];
+  'electron/package.json', 'electron/scripts/package.cjs', 'electron/scripts/installer.cjs', 'electron/scripts/installer-policy.cjs', 'electron/scripts/nsis-tools.cjs', 'electron/scripts/installer-cache.cjs', 'electron/scripts/installer-cache.nsh'];
 
 // A deliberately restricted policy check, not a general YAML parser. Keep
 // entry tasks simple and also test their expansion with the real Wails runner.
@@ -195,6 +195,13 @@ export function checkWorkflow(read) {
   requireText('electron/scripts/installer.cjs', 'auditCandidate(candidate,receipt)');
   requireText('electron/scripts/installer.cjs', 'auditInstaller(candidate,receipt)');
   requireText('electron/scripts/installer-policy.cjs', 'forceClose!==false');
+  requireText('electron/scripts/installer-policy.cjs', "value.installerCache!=='verified-copy-removed'");
+  requireText('electron/scripts/installer-policy.cjs', 'cachePolicy(receipt.commit,appId)');
+  requireText('electron/scripts/installer-policy.cjs', '!insertmacro CandidateCacheBegin');
+  requireText('electron/scripts/installer-policy.cjs', '!insertmacro CandidateCacheFinish');
+  requireText('electron/scripts/installer-cache.nsh', 'kernel32::CreateDirectoryW');
+  requireText('electron/scripts/installer-cache.nsh', '${StdUtils.HashFile}');
+
   requireText('electron/scripts/nsis-tools.cjs', '56997fdefe25e7928a1a68b4583d08b240b66cf660234053b20131a74cc082f4');
   for (const [name,entry] of [['package:installer','installer.cjs'],['test:installer','installer-smoke.cjs']]) {
     if (JSON.parse(contents['electron/package.json']).scripts[name] !== 'node scripts/'+entry) throw new Error('Candidate installer must use its managed entry');

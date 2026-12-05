@@ -8,6 +8,7 @@ const {execFileSync}=require('node:child_process');
 const {auditCandidate,auditInstalled,fingerprint}=require('./package-files.cjs');
 const {guid,marker,uninstaller,auditInstaller}=require('./installer-policy.cjs');
 const {run}=require('./smoke.cjs');
+const {cacheRoot,legacyCacheRoot,cacheDirectory}=require('./installer-cache.cjs');
 const root=path.resolve(__dirname,'../..');
 const installKey=`Software\\${guid}`;
 const uninstallKey=`Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${guid}`;
@@ -36,11 +37,20 @@ async function main() {
   assert.equal(registryExists(installKey),false,'Existing candidate installation; not ours to test');
   assert.equal(registryExists(uninstallKey),false,'Existing candidate uninstall entry');
   assert.equal(fs.existsSync(shortcut),false,'Existing candidate shortcut');
+  const local=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',"[Environment]::GetFolderPath('LocalApplicationData')"],{encoding:'utf8'}).trim();
+  assert.ok(path.isAbsolute(local));
+  const cacheBase=path.join(local,cacheRoot),cacheLeaf=path.join(local,cacheDirectory(commit));
+  const legacyCache=path.join(local,legacyCacheRoot);
+  for(const folder of [cacheBase,legacyCache])assert.equal(fs.lstatSync(folder,{throwIfNoEntry:false}),undefined,'Existing installer cache; not ours to test');
   const owned=fs.mkdtempSync(path.join(os.tmpdir(),'LeaguePingo Candidate Test '));
   const target=path.join(owned,'installed candidate'),legacy=path.join(owned,'existing Wails');
   const userData=path.join(owned,'isolated user data'),copied=path.join(owned,'uninstall-test.exe');
   let success=false;
   try {
+    fs.mkdirSync(cacheBase);fs.mkdirSync(legacyCache);
+    const cacheNote=path.join(cacheBase,'keep.txt'),oldCache=path.join(legacyCache,'installer.exe');
+    fs.writeFileSync(cacheNote,'Preserve unrelated cache note');fs.writeFileSync(oldCache,'Unknown legacy cache; never execute');
+    const cacheNoteHash=fingerprint(cacheNote),oldCacheHash=fingerprint(oldCache);
     fs.mkdirSync(legacy);
     const legacyExe=path.join(legacy,'LeaguePingo.exe'),legacyConfig=path.join(legacy,'settings.json');
     fs.writeFileSync(legacyExe,'Synthetic old Wails program; never execute');
@@ -49,7 +59,19 @@ async function main() {
     assert.equal(runFile(setup,`/S /D=${legacy}`,'reject nonempty old-program directory'),33,'Nonempty legacy directory must be refused');
     preserved(legacyExe,oldExe);preserved(legacyConfig,oldConfig);
     assert.equal(registryExists(installKey),false);
+    fs.mkdirSync(cacheLeaf);const unknownCache=path.join(cacheLeaf,'installer.exe');
+    fs.writeFileSync(unknownCache,'Unknown candidate cache');const unknownCacheHash=fingerprint(unknownCache);
+    assert.equal(runFile(setup,`/S /D=${target}`,'reject existing installer cache'),33);
+    preserved(unknownCache,unknownCacheHash);assert.equal(registryExists(installKey),false);
+    fs.unlinkSync(unknownCache);fs.rmdirSync(cacheLeaf); // Only our asserted synthetic fixture.
+    const cacheOutside=path.join(owned,'cache outside');fs.mkdirSync(cacheOutside);
+    const cacheSentinel=path.join(cacheOutside,'installer.exe');fs.writeFileSync(cacheSentinel,'Preserve linked cache');
+    const cacheSentinelHash=fingerprint(cacheSentinel);fs.symlinkSync(cacheOutside,cacheLeaf,'junction');
+    assert.equal(runFile(setup,`/S /D=${target}`,'reject linked installer cache'),33);
+    preserved(cacheSentinel,cacheSentinelHash);assert.equal(registryExists(installKey),false);fs.unlinkSync(cacheLeaf);
     assert.equal(runFile(setup,`/S /D=${target}`,'fresh empty-directory installation'),0);
+    assert.equal(fs.existsSync(cacheLeaf),false,'Successful install must remove its verified cached copy');
+    preserved(cacheNote,cacheNoteHash);preserved(oldCache,oldCacheHash);preserved(cacheSentinel,cacheSentinelHash);
     auditInstalled(target,receipt);
     assert.ok(fs.existsSync(path.join(target,uninstaller)));
     assert.ok(fs.existsSync(shortcut));
@@ -90,15 +112,18 @@ async function main() {
     preserved(legacyExe,oldExe);preserved(legacyConfig,oldConfig);preserved(sentinel,sentinelHash);
     assert.equal(registryExists(installKey),false);assert.equal(registryExists(uninstallKey),false);
     assert.equal(fs.existsSync(shortcut),false);
+    assert.equal(fs.existsSync(cacheLeaf),false);preserved(cacheNote,cacheNoteHash);preserved(oldCache,oldCacheHash);
+    // Uninstall assertions above must pass before we clean test-owned siblings.
+    fs.unlinkSync(cacheNote);fs.rmdirSync(cacheBase);fs.unlinkSync(oldCache);fs.rmdirSync(legacyCache);
     success=true;
-    console.log('PASS: candidate NSIS install, installed native startup, running/legacy/reinstall/reparse guards, exact uninstall and configuration/unknown-file preservation (offline).');
+    console.log('PASS: candidate NSIS install, installed native startup, running/legacy/reinstall/reparse guards, verified installer-cache removal, exact uninstall and configuration/unknown-file preservation (offline).');
   } finally {
     if(success)fs.rmSync(owned,{recursive:true,force:true,maxRetries:5,retryDelay:100});
     else {
       console.error('Installer file-state diagnostics:',JSON.stringify({
         managedPresent:receipt.files.filter(file=>fs.existsSync(path.join(target,file.name))).length,
         managedExpected:receipt.files.length,marker:fs.existsSync(path.join(target,marker)),
-        uninstaller:fs.existsSync(path.join(target,uninstaller)),
+        uninstaller:fs.existsSync(path.join(target,uninstaller)),cacheLeaf:fs.existsSync(cacheLeaf),
       }));
       console.error('Installer test failed; isolated installation evidence retained:',owned);
     }

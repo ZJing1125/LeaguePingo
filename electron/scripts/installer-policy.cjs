@@ -1,6 +1,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {safeName,fingerprint}=require('./package-files.cjs');
+const {cachePolicy}=require('./installer-cache.cjs');
 const appId='top.lolpingo.candidate';
 const guid='5b9e2aba-d1b9-42a6-898d-a13495f864d7';
 const uninstaller='Uninstall LeaguePingoCandidate.exe';
@@ -39,6 +40,7 @@ function policy(receipt) {
     Quit
   \${EndIf}`).join('\n');
   return `; Generated from the audited candidate. No recursive deletion or process kill.
+${cachePolicy(receipt.commit,appId)}
 !macro CandidateReject Code Text
   IfSilent +2
     MessageBox MB_OK|MB_ICONEXCLAMATION "\${Text}"
@@ -132,13 +134,19 @@ ${links}
       IfFileExists "$INSTDIR\\." 0 candidate_no_handle
       !insertmacro CandidateReject 33 "无法读取目标目录，已停止安装。"
     candidate_no_handle:
+    !insertmacro CandidateCacheBegin
   !endif
   ClearErrors
 !macroend
 
 !macro customInstall
+  ClearErrors
   WriteINIStr "$INSTDIR\\${marker}" Candidate AppId "${appId}"
   WriteINIStr "$INSTDIR\\${marker}" Candidate Commit "${receipt.commit}"
+  \${If} \${Errors}
+    !insertmacro CandidateReject 33 "无法记录安装目录归属，已停止安装。"
+  \${EndIf}
+  !insertmacro CandidateCacheFinish
 !macroend
 
 !macro customRemoveFiles
@@ -165,7 +173,7 @@ function installerConfig(root,output,include) {
 function auditInstaller(candidate,receipt) {
   const file=path.join(candidate,'installer/INSTALLER.json');
   const value=JSON.parse(fs.readFileSync(file));
-  if(value.schemaVersion!==1 || value.kind!=='electron-nsis-candidate' || value.commit!==receipt.commit || value.version!==receipt.version || value.guid!==guid || value.perUser!==true || value.forceClose!==false || value.supportsUpgrade!==false || value.automaticUpdate!==false || value.signed!==false || value.defaultDelivery!==false || value.realClientAcceptance!=='pending')throw new Error('Invalid candidate installer receipt');
+  if(value.schemaVersion!==1 || value.kind!=='electron-nsis-candidate' || value.commit!==receipt.commit || value.version!==receipt.version || value.guid!==guid || value.perUser!==true || value.forceClose!==false || value.supportsUpgrade!==false || value.automaticUpdate!==false || value.installerCache!=='verified-copy-removed' || value.signed!==false || value.defaultDelivery!==false || value.realClientAcceptance!=='pending')throw new Error('Invalid candidate installer receipt');
   if(value.sourceReceiptSha256!==fingerprint(path.join(candidate,'CANDIDATE.json')).sha256 || value.nsisArchiveSha256!==require('./nsis-tools.cjs').archiveHash || value.compressorArchiveSha256!==require('./nsis-tools.cjs').compressorHash || value.file?.name!=='leaguepingo-candidate-setup.exe')throw new Error('Installer input identity mismatch');
   const info=fingerprint(path.join(candidate,'installer',value.file.name));
   if(info.sha256!==value.file.sha256 || info.bytes!==value.file.bytes)throw new Error('Installer integrity failed');
