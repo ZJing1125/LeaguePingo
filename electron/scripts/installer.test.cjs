@@ -18,7 +18,7 @@ function write(root,name,value='fixture') {
 const source={commit:'c'.repeat(40),version:'0.2.0-dev',files:[{name:'LeaguePingoCandidate.exe'},{name:'resources/leaguepingo-core.exe'},{name:'resources/app.asar'}]};
 test('candidate NSIS uses audited prepackaged inputs without signing, elevation or default switching',t=>{
   const root=temporary(t),config=installerConfig(root,'output','policy');
-  assert.equal(config.nsis.guid,guid);assert.equal(config.nsis.oneClick,true);
+  assert.equal(config.nsis.guid,guid);assert.equal(config.nsis.oneClick,true);assert.equal(config.nsis.useZip,false);
   for(const flag of ['perMachine','allowElevation','runAfterFinish','createDesktopShortcut','deleteAppDataOnUninstall','packElevateHelper','differentialPackage'])assert.equal(config.nsis[flag],false,flag);
   assert.equal(config.win.signExecutable,false);assert.equal(config.win.signAndEditExecutable,false);
   const entry=fs.readFileSync(path.join(__dirname,'installer.cjs'),'utf8');

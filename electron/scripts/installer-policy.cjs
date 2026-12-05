@@ -158,7 +158,7 @@ function installerConfig(root,output,include) {
     win:{signAndEditExecutable:false,signExecutable:false},
     nsis:{guid,oneClick:true,perMachine:false,allowElevation:false,runAfterFinish:false,
       createDesktopShortcut:false,createStartMenuShortcut:true,shortcutName:'LeaguePingo Candidate',
-      deleteAppDataOnUninstall:false,packElevateHelper:false,differentialPackage:false,useZip:true,
+      deleteAppDataOnUninstall:false,packElevateHelper:false,differentialPackage:false,useZip:false,
       installerIcon:icon,uninstallerIcon:icon,include},
   };
 }
