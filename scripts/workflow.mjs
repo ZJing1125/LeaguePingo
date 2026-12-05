@@ -188,6 +188,7 @@ export function checkWorkflow(read) {
   requireText('.github/workflows/ci.yml', 'run: npm --prefix electron run package:candidate');
   requireText('.github/workflows/ci.yml', 'run: node electron/scripts/smoke.cjs --packaged');
   requireText('.github/workflows/ci.yml', 'run: node electron/scripts/nsis-tools.cjs');
+  requireText('.github/workflows/ci.yml', 'run: node electron/scripts/nsis-probe.cjs');
   requireText('.github/workflows/ci.yml', 'run: npm --prefix electron run package:installer');
   requireText('.github/workflows/ci.yml', 'run: npm --prefix electron run test:installer');
   requireText('electron/scripts/installer.cjs', "prepackaged:path.join(candidate,'win-unpacked')");

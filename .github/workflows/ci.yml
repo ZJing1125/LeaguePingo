@@ -217,6 +217,14 @@ jobs:
       - name: Install pinned NSIS packaging tool
         run: choco install nsis --version=3.13.0 --no-progress --yes --limit-output
 
+      - name: Prepare pinned candidate NSIS compiler (explicit CI prerequisite)
+        timeout-minutes: 3
+        run: node electron/scripts/nsis-tools.cjs
+
+      - name: Verify native candidate policy with synthetic payload
+        timeout-minutes: 3
+        run: node electron/scripts/nsis-probe.cjs
+
       # build.sh 内含：environment/check/audit → verify.sh（生成绑定、前端构建、syso、
       # go test ./...、go vet ./...、Playwright 烟测）→ 编译 → sha256 → 登记产物。
       - name: Verify and build (scripts/build.sh)
@@ -238,10 +246,6 @@ jobs:
       - name: Verify packaged Electron and external core (isolated offline)
         timeout-minutes: 3
         run: node electron/scripts/smoke.cjs --packaged "artifacts/electron-candidate/$(git rev-parse HEAD)"
-
-      - name: Prepare pinned candidate NSIS compiler (explicit CI prerequisite)
-        timeout-minutes: 3
-        run: node electron/scripts/nsis-tools.cjs
 
       - name: Build audited Electron candidate installer
         timeout-minutes: 5
