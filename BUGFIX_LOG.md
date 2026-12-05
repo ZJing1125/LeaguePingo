@@ -10,7 +10,9 @@
 
 候选清单独立记录ASAR源文件及目录包的字节数/SHA-256，逐项核对集合、内容、私有/测试文件、符号链接、额外资源及虚假的验收标记。新增真实ASAR通用回归与Windows实际包内EXE离线烟测，核对isPackaged、精确构建身份、隔离配置、双页sandbox/桥接/托盘，以及旧更新器仍不可用。源码烟测保持原断言，不以包内测试替代。公共图片下载脚本的来源说明与受管manifest统一，避免每次正常构建制造无意义脏文件；Sidecar与Electron版本加入统一VERSION门禁。
 
-本机Linux portable、34项Electron Node/Go（含7项打包回归）、版本/工作流策略和Windows Sidecar目标编译通过。锁定构建依赖新增tar/minimatch修复版本覆盖，npm审计无漏洞；真实Windows目录打包/包内烟测及完整CI按对应提交另记。Windows目录候选不生成安装器、不上传、不签名，不修改默认Wails Release/COS/官网或游戏验收；品牌资源、NSIS/blockmap、配置迁移和G1–G4仍待完成。见[打包范围](docs/ELECTRON_PACKAGING.md)。
+本机Linux portable、初始34项Electron Node/Go（含7项打包回归）、版本/工作流策略和Windows Sidecar目标编译通过。后续补运行时bootstrap核验清理与错误退出守卫，现为36项Node/Go（9项打包回归），保留未知资源拒绝和显式publish:never。锁定构建依赖新增tar/minimatch修复版本覆盖，npm审计无漏洞；真实Windows目录打包/包内烟测及完整CI按对应提交另记。Windows目录候选不生成安装器、不上传、不签名，不修改默认Wails交付链或游戏验收；品牌资源、NSIS/blockmap、配置迁移和G1–G4仍待完成。见[打包范围](docs/ELECTRON_PACKAGING.md)。
+
+第四轮CI 47419385494的Windows竞态检查暴露已有资源测试的伪多写者：直接注入InProgress与Open初始化异步未连接通知竞争。本机原用例300轮复现8次失败；将阶段策略注入限定于无Engine的独立Runtime夹具，真实Open继续单独验证未采样导出/关闭，全部原断言保留。拆分后300轮及appcore/diagnostics完整竞态通过，没有新增sleep、重试或修改生产采样频率；最终CI另记。
 
 ## BUG-0176 / 候选宿主权限状态未进入排障入口，静态帧无法判断新鲜度
 

@@ -125,3 +125,7 @@
     - **Windows回归**：asar 3.4.1的listPackage使用宿主分隔符，getFile内部也按path.sep拆目录。POSIX清单不能直接传给Windows的statFile/extractFile；API调用前path.normalize，清单独立保留正斜杠。首轮CI 47411175944已复现，原断言保持。
     - **新克隆脏文件**：公共游戏图片曾仅在云机.git/info/exclude忽略，新CI克隆会产生449个未跟踪图片；须在受管.gitignore限定忽略生成PNG/JPG，保留JSON元数据/源码可见，并通过隔离git仓库回归。不得放宽候选clean检查或隐藏未知源码来规避。
     - **custom electronDist与退出码**：builder 26.18保留custom运行时的default_app.asar，须只删除新候选中与锁定源哈希相同的副本；其它资源继续拒绝。其依赖exit hook也可能覆盖process.exitCode，官方CLI采用exit监听守卫（上游#2940）；候选使用同一策略，并显式publish:never，不能只凭步骤绿灯断言生成成功。
+
+27. **异步初始化回调与测试直接注入会形成伪多写者**
+    - **证据**：CI 47419385494资源阶段断言失败；Linux竞态重复300轮原用例复现8次。Open通过ConfigureAnalysisBrief排队初始断线快照，晚到回调会覆盖测试直接设置的InProgress。
+    - **处理**：阶段策略用无Engine的独立Runtime夹具；真实Open的导出/关闭单独集成验证，原断言全部保留。拆分后300轮与完整定向竞态通过；不加sleep、不放宽超时或重试，不据此修改生产频率或声称游戏采样完成。

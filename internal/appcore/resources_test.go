@@ -12,11 +12,10 @@ import (
 	"leaguepingo/internal/source"
 )
 
-func TestSidecarResourceActivationAndExportScope(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	r := Open(ctx, t.TempDir(), func() (source.Source, error) { return nil, source.ErrNotConnected }, nil)
-	t.Cleanup(func() { _ = r.Close() })
+func TestSidecarResourceActivationPhases(t *testing.T) {
+	// Policy injection must not compete with Open's asynchronous initial
+	// engine snapshot. Production has only the ordered engine callback writer.
+	r := &Runtime{resources: diagnostics.NewHostResources()}
 	for _, tc := range []struct {
 		connected bool
 		phase     string
@@ -26,9 +25,16 @@ func TestSidecarResourceActivationAndExportScope(t *testing.T) {
 	} {
 		r.observeResources(core.Snapshot{Connected: tc.connected, Phase: tc.phase})
 		if r.resources.Snapshot().Active != tc.active {
-			t.Fatal("unexpected resource sampling phase")
+			t.Fatalf("connected=%v phase=%s: active=%v, want %v", tc.connected, tc.phase, r.resources.Snapshot().Active, tc.active)
 		}
 	}
+}
+
+func TestSidecarResourceExportAndShutdownScope(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	r := Open(ctx, t.TempDir(), func() (source.Source, error) { return nil, source.ErrNotConnected }, nil)
+	t.Cleanup(func() { _ = r.Close() })
 	path, err := r.ExportDiagnostics()
 	if err != nil {
 		t.Fatal(err)
