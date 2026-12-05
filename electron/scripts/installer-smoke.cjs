@@ -16,16 +16,17 @@ function registryExists(key) {
     'if(Test-Path -LiteralPath ("Registry::HKEY_CURRENT_USER\\"+$env:LP_TEST_REGISTRY_KEY)){"yes"}else{"no"}'],
     {encoding:'utf8',env:{...process.env,LP_TEST_REGISTRY_KEY:key}}).trim()==='yes';
 }
-function runFile(file,args) {
+function runFile(file,args,label) {
+  console.log("Native installer check:",label);
   const result=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',`
     $ErrorActionPreference="Stop"
     $p=Start-Process -FilePath $env:LP_TEST_INSTALLER -ArgumentList $env:LP_TEST_INSTALL_ARGS -PassThru
     if(-not $p.WaitForExit(60000)) {
       try {$p.Kill(); $p.WaitForExit(5000) | Out-Null} catch {}
-      throw "Owned test installer timed out"
+      throw ("Owned test installer timed out: "+$env:LP_TEST_INSTALL_PHASE)
     }
     Write-Output $p.ExitCode
-  `],{encoding:'utf8',timeout:75000,env:{...process.env,LP_TEST_INSTALLER:file,LP_TEST_INSTALL_ARGS:args}});
+  `],{encoding:'utf8',timeout:75000,env:{...process.env,LP_TEST_INSTALLER:file,LP_TEST_INSTALL_ARGS:args,LP_TEST_INSTALL_PHASE:label}});
   const code=Number(result.trim());
   assert.ok(Number.isInteger(code) && result.trim()!=='','Missing native installer exit code');
   return code;
@@ -52,10 +53,10 @@ async function main() {
     fs.writeFileSync(legacyExe,'Synthetic old Wails program; never execute');
     fs.writeFileSync(legacyConfig,'{"synthetic":"legacy settings"}');
     const oldExe=fingerprint(legacyExe),oldConfig=fingerprint(legacyConfig);
-    assert.equal(runFile(setup,`/S /D=${legacy}`),33,'Nonempty legacy directory must be refused');
+    assert.equal(runFile(setup,`/S /D=${legacy}`,'reject nonempty old-program directory'),33,'Nonempty legacy directory must be refused');
     preserved(legacyExe,oldExe);preserved(legacyConfig,oldConfig);
     assert.equal(registryExists(installKey),false);
-    assert.equal(runFile(setup,`/S /D=${target}`),0);
+    assert.equal(runFile(setup,`/S /D=${target}`,'fresh empty-directory installation'),0);
     auditInstalled(target,receipt);
     assert.ok(fs.existsSync(path.join(target,uninstaller)));
     assert.ok(fs.existsSync(shortcut));
@@ -65,15 +66,15 @@ async function main() {
     fs.mkdirSync(path.dirname(config),{recursive:true});
     fs.writeFileSync(config,JSON.stringify({schema:1,autoAnalysisBrief:false}));
     await run({installed:target,receipt,directory:userData,whileRunning:async main=>{
-      assert.equal(runFile(setup,`/S /D=${path.join(owned,'other empty target')}`),32,'Running candidate must not be stopped');
-      assert.equal(runFile(copied,`/S _?=${target}`),32,'Running uninstall must be refused');
+      assert.equal(runFile(setup,`/S /D=${path.join(owned,'other empty target')}`,'reject install while running'),32,'Running candidate must not be stopped');
+      assert.equal(runFile(copied,`/S _?=${target}`,'reject uninstall while running'),32,'Running uninstall must be refused');
       auditInstalled(target,receipt);
       const response=await main.evaluate(()=>window.leaguepingo.call('Info',[],crypto.randomUUID()));
       assert.equal(response.ok,true,'Original installed app must remain responsive');
     }});
     const saved=fingerprint(config);
-    assert.equal(runFile(setup,`/S /D=${target}`),33,'Existing candidate must not be upgraded');
-    assert.equal(runFile(copied,`/S --delete-app-data _?=${target}`),33,'Config removal flag must be refused');
+    assert.equal(runFile(setup,`/S /D=${target}`,'reject existing candidate upgrade'),33,'Existing candidate must not be upgraded');
+    assert.equal(runFile(copied,`/S --delete-app-data _?=${target}`,'reject config deletion'),33,'Config removal flag must be refused');
     auditInstalled(target,receipt);preserved(config,saved);
     // A swapped resource directory must not redirect uninstall outside its tree.
     const linked=path.join(owned,'linked installation');fs.mkdirSync(linked);
@@ -82,13 +83,13 @@ async function main() {
     const sentinelHash=fingerprint(sentinel);
     fs.copyFileSync(path.join(target,marker),path.join(linked,marker));
     fs.symlinkSync(external,path.join(linked,'resources'),'junction');
-    assert.equal(runFile(copied,`/S _?=${linked}`),33,'Uninstall must refuse a reparse point');
+    assert.equal(runFile(copied,`/S _?=${linked}`,'reject linked resource directory'),33,'Uninstall must refuse a reparse point');
     preserved(sentinel,sentinelHash);
     auditInstalled(target,receipt);
     const extra=path.join(target,'user-notes.txt'),nested=path.join(target,'resources/user-note.txt');
     fs.writeFileSync(extra,'Keep my notes');fs.writeFileSync(nested,'Keep nested notes');
     const extraHash=fingerprint(extra),nestedHash=fingerprint(nested);
-    assert.equal(runFile(copied,`/S _?=${target}`),0,'Native uninstaller must remove managed files itself');
+    assert.equal(runFile(copied,`/S _?=${target}`,'exact managed uninstall'),0,'Native uninstaller must remove managed files itself');
     // Check before any test cleanup. Never delete an installation to pass these.
     for(const name of [...receipt.files.map(f=>f.name),uninstaller,'uninstallerIcon.ico',marker])
       assert.equal(fs.existsSync(path.join(target,name)),false,`Managed file remains: ${name}`);

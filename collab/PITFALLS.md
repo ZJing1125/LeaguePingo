@@ -140,3 +140,5 @@ BUG-0177最终验证：6435e6491d14379faf1c8ef9abb4b73967984930 / CI 47494220094
 - 本轮npm审计出现新glob公告GHSA-c6wh-w8c3-cv3g：10项moderate、0 high/critical，关联旧asar及未启用的Squirrel/temp/rimraf链。不可将旧glob7强行覆盖到glob14（callback/Promise API不兼容）。本候选先用独立白名单暂存且不传glob ignore；保留公告记录，后续依赖升级需实际打包复核，不宣称零漏洞。
 
 - 第二轮NSIS实测：上游makensis.cmd接受electron-builder复杂-X参数时出现unterminated string；固定工具包中原生windows/Bin/makensis.exe配合NSISDIR可避开cmd二次转义。builder还会隐式下载7zip；必须同样显式准备官方固定哈希工具，并设置ELECTRON_BUILDER_7ZIP_PATH。两者需实际Windows构建确认，不能只凭最小语法样例认定通过。
+
+- NSIS FindFirst/FindNext不能仅用文件名为空判定结束，必须检查错误位并关闭有效句柄。空目录只有点目录项时，忽略FindNext终止可循环到测试超时。保持原60秒限制及真实空目录安装断言，增加固定阶段日志，不能靠加长等待掩盖循环。

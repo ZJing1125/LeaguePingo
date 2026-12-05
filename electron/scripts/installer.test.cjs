@@ -31,6 +31,8 @@ test('generated removal policy contains exact managed paths and rejects overwrit
   for(const file of source.files)assert.ok(value.includes('Delete "$INSTDIR\\'+nsisName(file.name)+'"'));
   assert.ok(value.includes('CandidateReject 32'));assert.ok(value.includes('InstallLocation'));
   assert.ok(value.includes('--delete-app-data'));assert.ok(value.includes('GetFileAttributesW'));
+  assert.match(value,/FindFirst \$R0 \$R1[^\n]+\n    IfErrors candidate_enumeration_failed/);
+  assert.match(value,/FindNext \$R0 \$R1\n      IfErrors candidate_empty/);
   assert.ok(value.includes('CandidateIdentity'));assert.ok(value.includes(source.commit));
   assert.ok(!/RMDir \/r|taskkill|Stop-Process|KillProcess|FindProcDLL/.test(value));
   assert.equal(nsisName('resources/app.asar'),'resources\\app.asar');

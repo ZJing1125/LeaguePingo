@@ -109,7 +109,9 @@ ${links}
     \${If} \${FileExists} "$SMPROGRAMS\\LeaguePingo Candidate.lnk"
       !insertmacro CandidateReject 33 "候选快捷方式已存在，已停止安装。"
     \${EndIf}
+    ClearErrors
     FindFirst $R0 $R1 "$INSTDIR\\*.*"
+    IfErrors candidate_enumeration_failed
     candidate_files_loop:
       \${If} $R1 == ""
         Goto candidate_empty
@@ -119,10 +121,17 @@ ${links}
         FindClose $R0
         !insertmacro CandidateReject 33 "请选择空目录，已有文件不会被覆盖。"
       \${EndIf}
+      ClearErrors
       FindNext $R0 $R1
+      IfErrors candidate_empty
       Goto candidate_files_loop
     candidate_empty:
     FindClose $R0
+    Goto candidate_no_handle
+    candidate_enumeration_failed:
+      IfFileExists "$INSTDIR\\." 0 candidate_no_handle
+      !insertmacro CandidateReject 33 "无法读取目标目录，已停止安装。"
+    candidate_no_handle:
   !endif
   ClearErrors
 !macroend
