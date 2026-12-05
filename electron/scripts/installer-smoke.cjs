@@ -18,15 +18,8 @@ function registryExists(key) {
 }
 function runFile(file,args,label) {
   console.log("Native installer check:",label);
-  const result=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',`
-    $ErrorActionPreference="Stop"
-    $p=Start-Process -FilePath $env:LP_TEST_INSTALLER -ArgumentList $env:LP_TEST_INSTALL_ARGS -PassThru
-    if(-not $p.WaitForExit(60000)) {
-      try {$p.Kill(); $p.WaitForExit(5000) | Out-Null} catch {}
-      throw ("Owned test installer timed out: "+$env:LP_TEST_INSTALL_PHASE)
-    }
-    Write-Output $p.ExitCode
-  `],{encoding:'utf8',timeout:75000,env:{...process.env,LP_TEST_INSTALLER:file,LP_TEST_INSTALL_ARGS:args,LP_TEST_INSTALL_PHASE:label}});
+  const result=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',path.join(__dirname,'installer-process.ps1')],
+    {encoding:'utf8',timeout:75000,env:{...process.env,LP_TEST_INSTALLER:file,LP_TEST_INSTALL_ARGS:args,LP_TEST_INSTALL_PHASE:label}});
   const code=Number(result.trim());
   assert.ok(Number.isInteger(code) && result.trim()!=='','Missing native installer exit code');
   return code;
@@ -101,7 +94,14 @@ async function main() {
     console.log('PASS: candidate NSIS install, installed native startup, running/legacy/reinstall/reparse guards, exact uninstall and configuration/unknown-file preservation (offline).');
   } finally {
     if(success)fs.rmSync(owned,{recursive:true,force:true,maxRetries:5,retryDelay:100});
-    else console.error('Installer test failed; isolated installation evidence retained:',owned);
+    else {
+      console.error('Installer file-state diagnostics:',JSON.stringify({
+        managedPresent:receipt.files.filter(file=>fs.existsSync(path.join(target,file.name))).length,
+        managedExpected:receipt.files.length,marker:fs.existsSync(path.join(target,marker)),
+        uninstaller:fs.existsSync(path.join(target,uninstaller)),
+      }));
+      console.error('Installer test failed; isolated installation evidence retained:',owned);
+    }
   }
 }
 if(require.main===module)main().catch(require('./package.cjs').fail);
