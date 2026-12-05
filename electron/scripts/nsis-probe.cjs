@@ -27,15 +27,17 @@ RequestExecutionLevel user
 !include LogicLib.nsh
 !include FileFunc.nsh
 !include "${nsProcess}"
-!define INSTALL_REGISTRY_KEY "Software\${guid}"
+!define INSTALL_REGISTRY_KEY "${'Software\\'+guid}"
 Var installMode
 !include "${include}"
 Function .onInit
   StrCpy $installMode "CurrentUser"
+  SetShellVarContext current
   !insertmacro customInit
 FunctionEnd
 Section
   !insertmacro customCheckAppRunning
+  SetOutPath $INSTDIR
   FileOpen $R0 "$INSTDIR\completed.txt" w
   FileWrite $R0 "synthetic policy reached payload"
   FileClose $R0
@@ -52,6 +54,9 @@ SectionEnd
   assert.equal(fs.readFileSync(path.join(old,'existing.txt'),'utf8'),'preserve');
   assert.equal(run(target,'policy allows empty directory'),0);
   assert.equal(fs.readFileSync(path.join(target,'completed.txt'),'utf8'),'synthetic policy reached payload');
+  const missing=path.join(directory,'missing target');
+  assert.equal(run(missing,'policy allows missing directory'),0);
+  assert.equal(fs.readFileSync(path.join(missing,'completed.txt'),'utf8'),'synthetic policy reached payload');
   fs.rmSync(directory,{recursive:true,force:true});
   console.log('PASS: native NSIS policy rejects nonempty and terminates on empty directory (synthetic payload only).');
 }
