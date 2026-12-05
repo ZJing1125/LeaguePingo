@@ -245,3 +245,5 @@ BUG-0177首轮7622683的CI 47411175944在Windows真实ASAR回归发现多级路�
 第二轮5b46048的CI 47498796088：Linux/quality、Windows完整构建、源码/目录双入口原生均通过，NSIS工具准备成功，但官方makensis.cmd二次转义导致命令行unterminated string，安装器未生成。改用同一固定归档windows/Bin/makensis.exe并显式NSISDIR，保留编译参数；同时将日志发现的7zip隐式下载前移到固定哈希CI前置步骤，入口只读核验后的原生压缩器。增加压缩器篡改回归/回执绑定，后续结果另记。
 
 第三轮227a2fb的CI 47500212066：Linux/quality、完整Windows构建、源码/目录原生与候选NSIS审计通过，无额外隐式工具下载；安装验收在64秒时超时。复查发现空目录FindNext结束未检查错误位，可能反复保留最后文件名。补FindFirst/FindNext明确错误出口并保留60秒超时；原安装/卸载/保护断言不减，新增固定阶段日志便于分辨具体超时点。后续以实际Windows验收确认。
+
+第四轮dc9bf3c的CI 47501887371：Linux/quality、44项Node/Go（Windows42过/2平台跳过）、全Go/竞态均通过；已有overlay-smoke在首次标题栏挂载等待15秒超时，未进入候选NSIS，不能评价FindNext修正的Windows执行结果。此前同一浏览器用例连续三轮通过；保留原超时和断言，补充首次挂载失败的pageerror/调用/合成资源诊断，并在本机重跑定位。未将该轮记为安装通过或因无关失败放行发布。

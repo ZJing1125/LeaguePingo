@@ -415,7 +415,12 @@ async function main() {
       });
     });
     await page.goto("http://127.0.0.1:43199/");
-    await page.locator(".desktop-titlebar").waitFor();
+    await page.locator(".desktop-titlebar").waitFor().catch(error=>{
+      // This harness serves synthetic fixtures only. Preserve the original
+      // timeout/assertion while exposing boot errors before the first UI exists.
+      console.error({stage:"titlebar bootstrap",errors,calls,external});
+      throw error;
+    });
     await page.waitForFunction(() =>
       document.querySelector(".toolbar-status")?.textContent.includes("对局中"),
     ).catch(error=>{console.error({errors,calls});throw error;});
