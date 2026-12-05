@@ -7,7 +7,7 @@ const {spawnSync}=require('node:child_process');
 const tar=require('tar');
 const {sha256,fingerprint}=require('./package-files.cjs');
 const {policy,installerConfig,auditInstaller,nsisName,guid}=require('./installer-policy.cjs');
-const {archiveHash,selected,extractTools,readTools}=require('./nsis-tools.cjs');
+const {archiveHash,compressorHash,selected,extractTools,readTools,selectedCompressor,extractCompressor,readCompressor}=require('./nsis-tools.cjs');
 function temporary(t) {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'leaguepingo-installer-'));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;
@@ -47,12 +47,12 @@ test('installer audit binds bytes, source receipt, source commit, compiler and p
   const root=temporary(t);write(root,'CANDIDATE.json',JSON.stringify(source));
   const setup=write(root,'installer/leaguepingo-candidate-setup.exe','synthetic PE bytes');
   const receipt={schemaVersion:1,kind:'electron-nsis-candidate',commit:source.commit,version:source.version,guid,
-    sourceReceiptSha256:fingerprint(path.join(root,'CANDIDATE.json')).sha256,nsisArchiveSha256:archiveHash,
+    sourceReceiptSha256:fingerprint(path.join(root,'CANDIDATE.json')).sha256,nsisArchiveSha256:archiveHash,compressorArchiveSha256:compressorHash,
     perUser:true,forceClose:false,supportsUpgrade:false,automaticUpdate:false,signed:false,defaultDelivery:false,
     realClientAcceptance:'pending',file:{name:'leaguepingo-candidate-setup.exe',...fingerprint(setup)}};
   function save(value){write(root,'installer/INSTALLER.json',JSON.stringify(value));}
   save(receipt);assert.deepEqual(auditInstaller(root,source),receipt);
-  for(const change of [{commit:'d'.repeat(40)},{supportsUpgrade:true},{signed:true},{defaultDelivery:true},{forceClose:true},{automaticUpdate:true},{realClientAcceptance:'passed'},{nsisArchiveSha256:'x'},{sourceReceiptSha256:'x'},{file:{...receipt.file,name:'../other.exe'}}]) {
+  for(const change of [{commit:'d'.repeat(40)},{supportsUpgrade:true},{signed:true},{defaultDelivery:true},{forceClose:true},{automaticUpdate:true},{realClientAcceptance:'passed'},{nsisArchiveSha256:'x'},{compressorArchiveSha256:'x'},{sourceReceiptSha256:'x'},{file:{...receipt.file,name:'../other.exe'}}]) {
     save({...receipt,...change});assert.throws(()=>auditInstaller(root,source));
   }
   save(receipt);fs.appendFileSync(setup,'tampered');assert.throws(()=>auditInstaller(root,source),/integrity/);
@@ -72,7 +72,7 @@ test('tool archive verifies bytes before extraction and permits only required Wi
   assert.throws(()=>readTools(output),/receipt/,'Synthetic archive is not accepted as the pinned compiler');
 });
 test('pinned cache refuses modified, missing or redirected compiler and plugin files',t=>{
-  const root=temporary(t),names=['makensis.cmd','windows/makensis.exe','windows/Plugins/x86-unicode/nsProcess.dll','windows/Plugins/x86-unicode/StdUtils.dll','windows/Plugins/x86-unicode/nsisunz.dll'];
+  const root=temporary(t),names=['makensis.cmd','windows/makensis.exe','windows/Bin/makensis.exe','windows/Plugins/x86-unicode/nsProcess.dll','windows/Plugins/x86-unicode/StdUtils.dll','windows/Plugins/x86-unicode/nsisunz.dll'];
   const files=names.map(name=>({name,...fingerprint(write(root,'nsis-bundle/'+name))})).sort((a,b)=>a.name<b.name?-1:1);
   write(root,'TOOLS.json',JSON.stringify({schemaVersion:1,archiveHash,files}));
   assert.equal(readTools(root),path.join(root,'nsis-bundle'));
@@ -86,4 +86,18 @@ test('unsupported installer commands refuse before writing or downloading',{skip
     const result=spawnSync(process.execPath,[path.join(__dirname,name)],{encoding:'utf8'});
     assert.equal(result.status,1,name);assert.match(result.stderr,/Windows amd64/);
   }
+});
+
+test('compressor prerequisite checks archive before writing and rejects modified cached binaries',async t=>{
+  const root=temporary(t),target=path.join(root,'compressor');
+  await assert.rejects(extractCompressor(Buffer.from('bad'),target),/integrity/);
+  assert.equal(fs.existsSync(target),false);
+  assert.equal(selectedCompressor('7zip/bin/7za.exe',{type:'File'}),true);
+  assert.equal(selectedCompressor('7zip/bin/7za.ps1',{type:'File'}),false);
+  assert.throws(()=>selectedCompressor('../x',{type:'File'}),/path/);
+  assert.throws(()=>selectedCompressor('7zip/bin/7za.exe',{type:'Link'}),/link/);
+  const binary=write(target,'7zip/bin/7za.exe');
+  write(target,'TOOLS.json',JSON.stringify({schemaVersion:1,archiveHash:compressorHash,files:[{name:'bin/7za.exe',...fingerprint(binary)}]}));
+  assert.equal(readCompressor(target),binary);
+  fs.appendFileSync(binary,'changed');assert.throws(()=>readCompressor(target),/integrity/);
 });

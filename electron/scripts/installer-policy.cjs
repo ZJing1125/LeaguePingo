@@ -157,7 +157,7 @@ function auditInstaller(candidate,receipt) {
   const file=path.join(candidate,'installer/INSTALLER.json');
   const value=JSON.parse(fs.readFileSync(file));
   if(value.schemaVersion!==1 || value.kind!=='electron-nsis-candidate' || value.commit!==receipt.commit || value.version!==receipt.version || value.guid!==guid || value.perUser!==true || value.forceClose!==false || value.supportsUpgrade!==false || value.automaticUpdate!==false || value.signed!==false || value.defaultDelivery!==false || value.realClientAcceptance!=='pending')throw new Error('Invalid candidate installer receipt');
-  if(value.sourceReceiptSha256!==fingerprint(path.join(candidate,'CANDIDATE.json')).sha256 || value.nsisArchiveSha256!==require('./nsis-tools.cjs').archiveHash || value.file?.name!=='leaguepingo-candidate-setup.exe')throw new Error('Installer input identity mismatch');
+  if(value.sourceReceiptSha256!==fingerprint(path.join(candidate,'CANDIDATE.json')).sha256 || value.nsisArchiveSha256!==require('./nsis-tools.cjs').archiveHash || value.compressorArchiveSha256!==require('./nsis-tools.cjs').compressorHash || value.file?.name!=='leaguepingo-candidate-setup.exe')throw new Error('Installer input identity mismatch');
   const info=fingerprint(path.join(candidate,'installer',value.file.name));
   if(info.sha256!==value.file.sha256 || info.bytes!==value.file.bytes)throw new Error('Installer integrity failed');
   return value;

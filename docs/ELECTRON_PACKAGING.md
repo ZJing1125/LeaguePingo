@@ -33,7 +33,7 @@ Windows CI 在同提交完整构建和源码原生烟测之后生成目录包，
 
 目录候选审计通过后，新增 `npm --prefix electron run package:installer` 和 `npm --prefix electron run test:installer`。只支持同一干净提交的 Windows amd64，输出在该候选的 `installer/` 中；已有输出拒绝覆盖，失败证据保留。安装器包装已审计的 `win-unpacked`，结束后再次审计原目录，`INSTALLER.json` 绑定目录清单哈希、安装器字节数/SHA-256、完整提交、版本和工具归档哈希。不会上传该安装器或改变默认下载。
 
-NSIS 工具须显式准备；安装器入口只验证已有工具，不自动安装。Windows CI 的独立 `node electron/scripts/nsis-tools.cjs` 步骤下载 electron-builder 官方 `nsis@1.2.1/nsis-bundle-3.12.tar.gz`，先验证 SHA-256 `56997fdefe25e7928a1a68b4583d08b240b66cf660234053b20131a74cc082f4`，再仅提取 Windows 常规文件、包装器与许可证，逐文件登记复核，拒绝链接与篡改。它是显式 CI 前置步骤，其他主机和产品命令不下载；默认 Wails 的 Chocolatey NSIS 3.13.0 保留。两者工具用途不同，不能混用插件目录。此候选不请求签名工具或证书。
+NSIS 工具须显式准备；安装器入口只验证已有工具，不自动安装。Windows CI 的独立 `node electron/scripts/nsis-tools.cjs` 步骤下载 electron-builder 官方 `nsis@1.2.1/nsis-bundle-3.12.tar.gz`，先验证 SHA-256 `56997fdefe25e7928a1a68b4583d08b240b66cf660234053b20131a74cc082f4`，再仅提取 Windows 常规文件、包装器与许可证，逐文件登记复核，拒绝链接与篡改。它是显式 CI 前置步骤，其他主机和产品命令不下载；默认 Wails 的 Chocolatey NSIS 3.13.0 保留。两者工具用途不同，不能混用插件目录。同一步骤还显式准备官方 `7zip@1.0.0/7zip-win-x64.tar.gz`，SHA-256 `be071f15bd6da2f78fe81c6ddef2009b0c4d8a51f36b780cb806c7e6df95e1b3`，仅保留原生EXE和许可证并登记哈希。构建通过环境路径使用原生NSIS编译器和已核验压缩器，避免官方cmd包装器二次解析引号及7zip隐式下载；两套工具缺失或变化均拒绝。此候选不请求签名工具或证书。
 
 安装范围固定当前用户，名称 `LeaguePingo Candidate`、EXE `LeaguePingoCandidate.exe`，独立 appId/GUID、注册表和开始菜单快捷方式。首次默认目录是 `%LOCALAPPDATA%/Programs/leaguepingo-desktop`，不会使用 Wails 的安装目录。没有桌面快捷方式、提权或安装后自启动。安装/卸载图标使用现有 C 款 ICO；宿主 EXE 文件资源尚未编辑，仍不能称品牌资源全部完成。
 

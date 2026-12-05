@@ -241,3 +241,5 @@ BUG-0177首轮7622683的CI 47411175944在Windows真实ASAR回归发现多级路�
 本机本批：Linux portable通过，43项Electron Node/Go测试全过，前端78项单测通过；独立合成NSIS语法编译通过，不代表安装执行。npm audit的high门禁通过，但当前有10项moderate（glob新公告，详情见PITFALLS），不能沿用上批“零漏洞”口径。本机历史交付审计仍因缺manifest/未受管旧二进制拒绝，未伪造通过，安装器结论以全新Windows CI为准。
 
 首轮048d100的CI 47498020703：Linux/quality通过，Windows停在新增ASAR测试夹具的资源目录rename报EPERM，未执行安装器。链接拒绝用例改为独立目录链接同一资源，不移动刚写入/启动过的目录；原native重解析点检查也使用独立有效标记目录，保持拒绝及外部哨兵未变断言。未增加sleep/重试或修改生产判定，后续结果另记。
+
+第二轮5b46048的CI 47498796088：Linux/quality、Windows完整构建、源码/目录双入口原生均通过，NSIS工具准备成功，但官方makensis.cmd二次转义导致命令行unterminated string，安装器未生成。改用同一固定归档windows/Bin/makensis.exe并显式NSISDIR，保留编译参数；同时将日志发现的7zip隐式下载前移到固定哈希CI前置步骤，入口只读核验后的原生压缩器。增加压缩器篡改回归/回执绑定，后续结果另记。

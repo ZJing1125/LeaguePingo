@@ -2,7 +2,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const {fingerprint,auditCandidate}=require('./package-files.cjs');
-const {readTools,archiveHash}=require('./nsis-tools.cjs');
+const {readTools,readCompressor,archiveHash,compressorHash}=require('./nsis-tools.cjs');
 const {guid,policy,installerConfig,auditInstaller}=require('./installer-policy.cjs');
 const {fail}=require('./package.cjs');
 const root=path.resolve(__dirname,'../..');
@@ -18,7 +18,9 @@ async function main() {
   if(receipt.commit!==commit)throw new Error('Installer candidate commit mismatch');
   const sourceHash=fingerprint(sourceReceipt).sha256;
   const tools=readTools(); // No implicit compiler, plugin or signing downloads.
-  process.env.ELECTRON_BUILDER_NSIS_DIR=tools;
+  // Native compiler avoids the upstream .cmd wrapper's double argument parsing.
+  process.env.ELECTRON_BUILDER_NSIS_DIR=path.join(tools,'windows');
+  process.env.ELECTRON_BUILDER_7ZIP_PATH=readCompressor();
   process.env.ELECTRON_BUILDER_NSIS_RESOURCES_DIR=tools;
   const output=path.join(candidate,'installer');
   fs.mkdirSync(output);
@@ -33,7 +35,7 @@ async function main() {
   if(sourceHash!==fingerprint(sourceReceipt).sha256 || git(['rev-parse','HEAD'])!==commit || git(['status','--porcelain']))throw new Error('Installer input changed');
   const name='leaguepingo-candidate-setup.exe';
   const result={schemaVersion:1,kind:'electron-nsis-candidate',commit,version:receipt.version,
-    guid,sourceReceiptSha256:sourceHash,nsisArchiveSha256:archiveHash,
+    guid,sourceReceiptSha256:sourceHash,nsisArchiveSha256:archiveHash,compressorArchiveSha256:compressorHash,
     perUser:true,forceClose:false,supportsUpgrade:false,automaticUpdate:false,signed:false,defaultDelivery:false,
     realClientAcceptance:'pending',file:{name,...fingerprint(path.join(output,name))}};
   fs.writeFileSync(path.join(output,'INSTALLER.json'),JSON.stringify(result,null,2)+'\n',{flag:'wx'});
