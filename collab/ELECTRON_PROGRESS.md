@@ -298,3 +298,27 @@ G1–G4、WeGame真实拓扑/输入和P99/1% Low、交互安装/Windows10/杀软
 默认Wails Release及官网为 `v0.2.0-dev.gf310cd80`，完整提交与preview/sourceCommits首项一致，共261条证明。六附件集合严格为BUILD-INFO、SHA256SUMS、README、EXE、默认安装器和sbom；本机核对清单SHA-256元数据与GitHub资产digest、匿名COS HEAD200/精确大小以及首页安装/便携按钮均一致。大文件内容校验由CI执行，本次没有重下整包、测大陆速度或SSH内部同步。Electron候选及collab不在发布附件中。
 
 本机历史交付审计仍因缺manifest/未受管二进制拒绝，未清理未知文件或从Linux交付临时EXE。功能与规范已在实现提交中；本次仅补协作证据，paths-ignore避免重复发版。下一批优先主EXE品牌资源，再继续完整候选保留/失败缓存回收、显式迁移和更新校验；真实游戏门禁、HUD定稿和证书按原计划后置。当前没有新增需立即人工决策的问题。
+
+
+## 2026-12-06 续批 · 主EXE品牌资源（BUG-0180）
+
+实现提交 `82609eab982d871b0f62b61cfd86cdbdf645146e`，在bed7ba1继续。主EXE改用正式C款十帧ICO和现有公司/版权，候选名称与描述为LeaguePingo Candidate，字符串FileVersion使用完整VERSION，固定文件/产品版本为主次补丁.0；buildNumber固定0。CANDIDATE增加品牌输入，ASAR仅增加现有LeaguePingo作者身份，不纳入编辑库。
+
+锁定builder 26.18.0实际使用内置resedit 1.7.2，无需另下载rcedit。以signExecutable:false只跳过签名，保留资源编辑；signAndEditExecutable:false会把编辑一并关闭，不能继续用于目录构建。编辑对象仅为新候选副本，另校验原Electron运行时哈希不变。NSIS继续使用原受审字节，不二次修改EXE，不发现证书。
+
+目录/安装审计解析实际PE的十帧字节、全部目标字段、固定版本、asInvoker和无证书表；重写文件哈希也不能掩盖品牌/提权改变。包内和安装后烟测另用Windows FileVersionInfo独立读取，再执行原sandbox/双页/Sidecar/关闭托盘断言。不把合成PE或资源解析当作真实任务栏/多屏外观验收。
+
+本机Linux portable通过，48项Electron Node/Go、78项前端及Go test/vet等门禁通过；新增两个PE回归覆盖正常与六类篡改，工作流33份文件约束通过。锁定builder图标解析在Linux保留源ICO原字节。依赖审计仍为既有10项moderate、0 high/critical，不作跨大版本强制覆盖或宣称零漏洞。远端 [CI 47629229135](https://github.com/ZJing1125/LeaguePingo/actions/runs/47629229135) 的全部6个任务已过，Windows job为146018946340；最终分发核对见下方。
+
+完整候选轮转/失败缓存显式回收、配置迁移、覆盖升级/回滚、blockmap和独立上传继续待完成；P1威胁克制/娱乐模型、P2客户端切换/UAC/显示模式/Snap仍有代码缺口。默认Wails、4个更新入口降级、G1–G4未测、HUD定稿和签名后置均保持。当前没有新增需立即人工决策问题。
+
+
+### BUG-0180 最终自动化与公开分发核对
+
+[CI 47629229135](https://github.com/ZJing1125/LeaguePingo/actions/runs/47629229135)全部6任务success。Windows完整Go/vet/竞态、绑定、浏览器、默认NSIS及48项Node/Go（46过/2按平台跳过）、78项前端通过。10个前置原生策略/缓存场景和10个实际安装/保护/卸载场景通过，源码/目录包/安装后三种真实Electron双页与Go启动继续通过。
+
+真实目录构建已通过十帧PE资源、元数据、固定版本、manifest与无证书表审计，并确认原Electron运行时未被修改。包内和安装后各实际运行一次Windows FileVersionInfo核验（日志共两次PASS），随后保留精确构建身份及原生启动断言。NSIS仍包装同一份品牌主EXE；完整安装、缓存核验清除和精确卸载没有放宽原断言。品牌资源实现与候选自动验收完成；真实任务栏/文件管理器缓存、多屏DPI外观、签名和G1–G4未测，不能将P4整体结项。
+
+默认Wails Release和官网已同步 `v0.2.0-dev.g82609eab`，完整源码提交 `82609eab982d871b0f62b61cfd86cdbdf645146e`，preview及sourceCommits首项相同，共263条证明。独立复核六附件集合、清单SHA-256与GitHub资产digest、匿名COS HEAD200/精确大小及首页安装/便携按钮均一致。大文件内容由CI校验；本机未重下整包、未测大陆速度或SSH同步内部状态。候选目录/NSIS和collab没有进入发布资产，默认Wails交付未切换。
+
+下一批优先完整候选保留/失败安装缓存显式回收，再推进配置显式迁移、覆盖升级/回滚及blockmap/更新校验。P1/P2缺口、HUD定稿、证书与真实游戏门禁仍按看板保留，无新增需立即人工决策事项。本次仅回写协作证据，按paths-ignore不重复触发构建；本机未知历史程序继续保留，不提供绕过完整Windows门禁的临时交付。
