@@ -21,7 +21,7 @@
 | `npm --prefix frontend run test:electron` | 已构建双入口在浏览器中使用合成 preload，验证主窗/快览/侧栏、样式、休眠与无 Wails 请求；需 BROWSER_EXECUTABLE |
 | `npm --prefix electron run test:native` | 实际 Electron sandbox + 两个 Vue 页面 + 隔离离线 Go；需先 build 及安装锁定 Electron 运行时；Windows CI 强制执行 |
 | `npm --prefix electron run package:candidate` | 同提交完整受管 Windows 构建后的 Electron 目录候选与 ASAR/文件哈希审计，不生成安装器、不发布 |
-| `node electron/scripts/smoke.cjs --packaged artifacts/electron-candidate/<完整提交>` | 实际包内 EXE/外部 Sidecar 离线启动，核对构建身份及双入口，不代替游戏验收 |
+| `node electron/scripts/smoke.cjs --packaged artifacts/electron-candidate/<完整提交>` | 实际包内 EXE/外部 Sidecar 离线启动，核对PE品牌/Windows原生版本字段、构建身份及双入口，不代替游戏验收 |
 | `node electron/scripts/nsis-probe.cjs` | 已准备固定工具的Windows原生策略/缓存10场景，合成载荷，不启动产品或游戏；拒绝已有测试缓存命名空间 |
 | `npm --prefix electron run package:installer` | 同提交目录候选转独立当前用户NSIS，要求已显式准备固定哈希工具，不下载/发布/覆盖升级 |
 | `npm --prefix electron run test:installer` | Windows实际安装后启动，运行中/旧目录/重复/重解析点与缓存拒绝、成功后核验清除副本及精确卸载；旧缓存/配置/额外文件保留，先拒绝已有测试命名空间，不代替交互及游戏验收 |

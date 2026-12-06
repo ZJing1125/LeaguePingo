@@ -34,6 +34,8 @@
 
 ## 产品与架构边界
 
+- BUG-0180：Electron候选主EXE复用C款ICO，锁定builder内置resedit编辑资源；仅signExecutable:false，不以signAndEditExecutable:false跳过品牌。目录/安装审计核对十帧原始字节、元数据、数字版本、无证书表及asInvoker，包内和安装后启动另用Windows FileVersionInfo独立读取。编辑只作用于新候选副本，不改上游运行时，不下载编辑器、不发现证书；签名、更新和默认切换后置。见docs/ELECTRON_PACKAGING.md。
+
 - BUG-0179：未启用更新的Electron候选不保留安装器副本。NSIS缓存重定向到当前用户独立命名空间/完整提交目录，以CreateDirectoryW独占预留；已有叶目录或重解析点拒绝，不写旧updater缓存。成功后核对标记及运行安装器/副本SHA-256，只删副本、标记和空目录，未知/变更/失败缓存保留，不递归回收。原生微测和实际安装必须先断言行为再清理自建夹具，不能碰已有用户缓存。见docs/ELECTRON_PACKAGING.md。
 
 - BUG-0178：Electron候选NSIS仅包装同提交已审计目录；独立当前用户身份，拒绝运行中程序、已有注册/快捷方式或非空目录，不杀进程、不覆盖升级。卸载核验精确标记和重解析点，只删清单文件/空目录，保留配置和额外文件，拒绝清配置参数。NSIS工具仅独立Windows CI前置入口显式下载固定官方哈希归档，安装器命令不自动准备；默认Wails、上传和更新入口不切换。必须实际安装并启动、由外部副本实际卸载后再验文件，禁止测试清理伪造通过。见docs/ELECTRON_PACKAGING.md。

@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const asar = require('@electron/asar');
+const {branding,auditBrand}=require('./branding.cjs');
 
 const hostFiles = ['application.js','preload.js','sidecar.js','requests.js',
   'desktopController.js','placement.js','rendererMessages.js','externalURL.js'];
@@ -41,7 +42,7 @@ function stageApplication(root,stage,version) {
   fs.mkdirSync(stage); // Never merge a previous build into the candidate.
   const pkg = JSON.parse(fs.readFileSync(path.join(root,'electron/package.json')));
   fs.writeFileSync(path.join(stage,'package.json'),JSON.stringify({
-    name:'leaguepingo-desktop',version,main:'application.js',license:'MIT',
+    name:'leaguepingo-desktop',version,main:'application.js',license:'MIT',author:{name:branding(version).strings.CompanyName},
     description:'LeaguePingo Electron migration candidate',dependencies:pkg.dependencies,
   },null,2)+'\n',{flag:'wx'});
   for (const name of hostFiles) copyFile(path.join(root,'electron/dist',name),path.join(stage,name));
@@ -106,6 +107,7 @@ function auditApplication(unpacked,receipt,exact) {
   for (const required of ['LeaguePingoCandidate.exe','resources/app.asar','resources/leaguepingo-core.exe']) {
     if (!expected.includes(required)) throw new Error('Missing candidate executable or resource');
   }
+  auditBrand(path.join(unpacked,'LeaguePingoCandidate.exe'),receipt.branding,receipt.version);
   const archive = path.join(unpacked,'resources/app.asar');
   asar.uncache(archive);
   const entries = asar.listPackage(archive).map(name => name.replaceAll('\\','/').replace(/^\//,'')).filter(name => {

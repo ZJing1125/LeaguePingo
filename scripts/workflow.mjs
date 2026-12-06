@@ -10,7 +10,7 @@ export const policyFiles = ['AGENTS.md', 'Taskfile.yml', 'build/windows/Taskfile
   'scripts/package-windows.sh', 'scripts/sign-windows.sh', 'scripts/verify-installer.sh', 'scripts/version.mjs',
   'frontend/package.json', 'frontend/preview/package.json', 'frontend/preview/histoire.config.ts',
   '.github/workflows/ci.yml', '.github/workflows/website.yml', '.github/dependabot.yml', 'go.mod',
-  'electron/package.json', 'electron/scripts/package.cjs', 'electron/scripts/installer.cjs', 'electron/scripts/installer-policy.cjs', 'electron/scripts/nsis-tools.cjs', 'electron/scripts/installer-cache.cjs', 'electron/scripts/installer-cache.nsh'];
+  'electron/package.json', 'electron/scripts/package.cjs', 'electron/scripts/branding.cjs', 'electron/scripts/branding-native.ps1', 'electron/scripts/smoke.cjs', 'electron/scripts/package-files.cjs', 'electron/scripts/installer.cjs', 'electron/scripts/installer-policy.cjs', 'electron/scripts/nsis-tools.cjs', 'electron/scripts/installer-cache.cjs', 'electron/scripts/installer-cache.nsh'];
 
 // A deliberately restricted policy check, not a general YAML parser. Keep
 // entry tasks simple and also test their expansion with the real Wails runner.
@@ -209,6 +209,12 @@ export function checkWorkflow(read) {
   requireText('electron/scripts/package.cjs', 'manager(root).audit().current');
   requireText('electron/scripts/package.cjs', "Platform.WINDOWS.createTarget(['dir'],Arch.x64)");
   requireText('electron/scripts/package.cjs', 'auditCandidate(output,receipt)');
+  requireText('electron/scripts/package.cjs', 'signExecutable:false');
+  if(contents['electron/scripts/package.cjs'].includes('signAndEditExecutable:false'))throw new Error('Candidate EXE branding must not be skipped');
+  requireText('electron/scripts/package-files.cjs', 'auditBrand(');
+  requireText('electron/scripts/smoke.cjs', 'if(packaged)auditNativeBrand(');
+  requireText('electron/scripts/branding-native.ps1', '[System.Diagnostics.FileVersionInfo]::GetVersionInfo');
+  requireText('electron/scripts/branding.cjs', 'assert.deepEqual(frames,iconFrames(');
   if (JSON.parse(contents['electron/package.json']).scripts['package:candidate'] !== 'node scripts/package.cjs') throw new Error('Candidate packaging must use the managed directory-only entry');
   requireText('scripts/verify.sh', 'go run ./cmd/functioncheck');
   requireText('scripts/verify.sh', 'node scripts/check-styles.mjs');

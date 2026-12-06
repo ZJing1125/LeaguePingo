@@ -13,7 +13,7 @@ node electron/scripts/smoke.cjs --packaged "artifacts/electron-candidate/$(git r
 
 构建拒绝非 Windows/amd64、额外参数、脏工作树、未通过当前提交受管 Windows 构建的程序、已有输出和并行打包。目录为 `artifacts/electron-candidate/<完整提交>/`；失败产物保留供调查，不自动覆盖、删除或晋升。此目录和现有 `bin/artifacts.json` 分开管理，不伪装成通过游戏验收的交付物。
 
-`electron-builder` 固定 26.18.0，只执行 `dir` 目标，运行时使用已安装的 Electron 45.5.0，不请求 NSIS、签名证书或系统工具。暂不编辑/签名宿主 EXE，因此仍可能显示上游 Electron 图标/文件资源；这是内部目录候选，不作为品牌安装包交付。锁文件对 tar 和 minimatch 指定已修复版本，保留旧版 minimatch 的调用约定；不运行 audit fix --force。后续更新须复核真实目录打包兼容性与依赖审计。
+`electron-builder` 固定 26.18.0，只执行 `dir` 目标，运行时使用已安装的 Electron 45.5.0，不请求 NSIS、签名证书或系统工具。主EXE品牌资源由锁定builder内置JS编辑器写入，明确关闭签名（见BUG-0180）；仍为不公开交付的内部候选。锁文件对 tar 和 minimatch 指定已修复版本，保留旧版 minimatch 的调用约定；不运行 audit fix --force。后续更新须复核真实目录打包兼容性与依赖审计。
 
 ASAR 输入通过新建暂存目录收窄为八个生产宿主模块、Vue 双入口及静态资源和锁定 `ws` 运行依赖。测试、smoke 辅助模块、源码、source map、协作文档和本机配置不进入暂存目录；资源树不允许符号链接。`leaguepingo-core.exe` 以 `windowsgui` 子系统编译，作为唯一自有外部资源直接放在安装资源目录，禁止向临时目录解压执行。
 
@@ -27,7 +27,7 @@ ASAR 输入通过新建暂存目录收窄为八个生产宿主模块、Vue 双�
 
 Windows CI 在同提交完整构建和源码原生烟测之后生成目录包，再启动实际包内 EXE。离线模式禁用游戏发现和输入钩子、使用独立配置；检查 `app.isPackaged`、sandbox、双入口、IPC 白名单、包内 Sidecar 的精确提交/版本/时间、关闭到托盘及旧更新器继续不可用。测试故意设置一个不存在的 LP_CORE_PATH，成功说明没有依赖开发 Sidecar 路径。该自动化不验证真实客户端或 G1–G4。
 
-尚未完成：Electron NSIS 安装/卸载与已有程序保护、品牌资源和证书签名、blockmap/更新清单与差异下载校验、旧配置显式迁移、候选保留清理与独立上传规则、P4 默认构建切换及 G1–G4。目录包通过不能将整个 P4 标为完成，不能称已提供增量更新或保证增量体积。
+尚未完成：证书签名、blockmap/更新清单与差异下载校验、旧配置显式迁移、候选保留清理与独立上传规则、P4 默认构建切换及 G1–G4。目录包通过不能将整个 P4 标为完成，不能称已提供增量更新或保证增量体积。
 
 ## 独立候选 NSIS 安装器（BUG-0178）
 
@@ -35,7 +35,7 @@ Windows CI 在同提交完整构建和源码原生烟测之后生成目录包，
 
 NSIS 工具须显式准备；安装器入口只验证已有工具，不自动安装。Windows CI 的独立 `node electron/scripts/nsis-tools.cjs` 步骤下载 electron-builder 官方 `nsis@1.2.1/nsis-bundle-3.12.tar.gz`，先验证 SHA-256 `56997fdefe25e7928a1a68b4583d08b240b66cf660234053b20131a74cc082f4`，再仅提取 Windows 常规文件、包装器与许可证，逐文件登记复核，拒绝链接与篡改。它是显式 CI 前置步骤，其他主机和产品命令不下载；默认 Wails 的 Chocolatey NSIS 3.13.0 保留。两者工具用途不同，不能混用插件目录。同一步骤还显式准备官方 `7zip@1.0.0/7zip-win-x64.tar.gz`，SHA-256 `be071f15bd6da2f78fe81c6ddef2009b0c4d8a51f36b780cb806c7e6df95e1b3`，仅保留原生EXE和许可证并登记哈希。构建通过环境路径使用原生NSIS编译器和已核验压缩器，避免官方cmd包装器二次解析引号及7zip隐式下载；两套工具缺失或变化均拒绝。此候选不请求签名工具或证书。
 
-安装范围固定当前用户，名称 `LeaguePingo Candidate`、EXE `LeaguePingoCandidate.exe`，独立 appId/GUID、注册表和开始菜单快捷方式。首次默认目录是 `%LOCALAPPDATA%/Programs/leaguepingo-desktop`，不会使用 Wails 的安装目录。没有桌面快捷方式、提权或安装后自启动。安装/卸载图标使用现有 C 款 ICO；宿主 EXE 文件资源尚未编辑，仍不能称品牌资源全部完成。
+安装范围固定当前用户，名称 `LeaguePingo Candidate`、EXE `LeaguePingoCandidate.exe`，独立 appId/GUID、注册表和开始菜单快捷方式。首次默认目录是 `%LOCALAPPDATA%/Programs/leaguepingo-desktop`，不会使用 Wails 的安装目录。没有桌面快捷方式、提权或安装后自启动。安装/卸载图标使用现有 C 款 ICO；宿主EXE也已复用相同ICO并写入候选版本信息（BUG-0180）；系统实际外观仍需实机检查。
 
 当前候选**不支持覆盖升级**。检测到已有候选注册、快捷方式或非空目标目录时停止；检测到候选或核心正在运行时返回 32，不结束进程；无法确认进程状态或安全条件不符返回 33。请正常退出后通过系统卸载，再安装新候选。它不是最终自动更新方案，不提供 blockmap 或增量体积承诺。载荷采用锁定 electron-builder 默认的7z及其可由安装期解码的压缩参数；此前试验的ZIP安装路径未通过，未作为交付方案。
 
@@ -43,7 +43,7 @@ NSIS 工具须显式准备；安装器入口只验证已有工具，不自动安
 
 `test:installer` 在带空格的独立目录执行实际静默安装，启动安装后的 Electron/Go 双入口，核验运行中拒绝安装/卸载、非空旧程序目录保护、重复安装拒绝、重解析点拒绝和实际卸载。卸载使用独有外部副本及最终未加引号 `_?=` 参数；先断言受管文件消失和配置/额外文件未变，才清理测试目录，失败保留证据。全程隔离配置、禁用游戏发现与输入钩子。这是 hosted Windows 离线验收，交互安装/UAC、杀软信任、Windows 10 和 G1–G4 仍需各自验证。
 
-本节更新上文历史目录批次中“安装器尚未实现”的状态；尚待完成项为覆盖升级/回滚、blockmap/更新清单与下载校验、宿主品牌资源/证书签名、旧配置显式迁移、候选保留/上传、默认切换及 G1–G4。
+本节更新上文历史目录批次中“安装器尚未实现”的状态；尚待完成项为覆盖升级/回滚、blockmap/更新清单与下载校验、证书签名、旧配置显式迁移、候选保留/上传、默认切换及 G1–G4。
 
 依赖审计更新：本批 `npm audit --audit-level=high` 通过，但新增 glob 公告 GHSA-c6wh-w8c3-cv3g 使开发依赖链产生10项 moderate。不能把上批扫描套到当前，也不强制用不兼容的 glob14 覆盖 callback 调用的 glob7；ASAR输入先经本项目白名单复制，当前未使用该公告的 absolute-ignore 选项。依赖升级仍需真实打包回归，当前不宣称零漏洞。
 
@@ -57,3 +57,13 @@ NSIS 工具须显式准备；安装器入口只验证已有工具，不自动安
 前置微测使用同一生成策略及固定工具，10个场景实际运行合成NSIS；实际安装另核验未知/链接缓存拒绝、成功后叶目录消失及旧缓存/额外文件哈希不变。夹具先确认缓存命名空间不存在，再创建自有哨兵；断言完成后才删自建内容，不借测试清理伪造安装成功。生产安装允许旧updater缓存存在并保持原状，但测试不会覆盖开发机已有缓存；应在干净Windows CI运行。
 
 本批仅完成安装副本的归属和成功后保留策略。完整候选目录/安装器轮转、失败缓存显式回收和独立上传仍待后续实现；配置和未知文件不能纳入自动清理。
+
+## 主EXE品牌资源（BUG-0180）
+
+目录构建使用正式C款ICO和现有CompanyName/版权；候选主程序名称与描述为`LeaguePingo Candidate`。明确`signExecutable:false`，保留builder 26.18.0内置resedit 1.7.2资源编辑，不设置跳过编辑的`signAndEditExecutable:false`。不新增外部资源编辑器、证书发现或下载。只编辑新复制到候选目录的EXE；NSIS仍包装已审计的原字节。
+
+字符串FileVersion为完整VERSION（当前`0.2.0-dev`），固定文件/产品版本及字符串ProductVersion为`0.2.0.0`；buildNumber固定为0，不取环境构建序号。完整Git身份仍由Sidecar构建信息和清单核对。ASAR内author仅复用现有LeaguePingo身份，不包含证书或个人资料。
+
+CANDIDATE记录图标哈希、设计/尺寸、预期字段与版本。目录和安装后审计检查实际PE：十帧主图标原始字节、字段及固定版本、asInvoker manifest和无证书表；品牌输入或PE修改即使重写文件清单也拒绝。包内及安装后离线烟测另用Windows原生FileVersionInfo独立读取版本字段，再保留原双入口/Sidecar启动断言。普通运行不加载构建用resedit或这些检查脚本。
+
+通用测试使用锁定builder真实资源编辑函数和合成PE，覆盖元数据、图标、提权声明与记录篡改；Windows CI才验证真实Electron EXE和原生读取。自动化不证明任务栏、文件管理器图标缓存、真实多屏DPI外观或游戏性能。候选仍未签名、不上传、不接替默认Wails下载。证书签名、覆盖升级/回滚、配置迁移、blockmap/更新校验、完整候选轮转和G1–G4仍待完成。

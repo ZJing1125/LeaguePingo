@@ -47,3 +47,5 @@ OP.GG 攻略来源链接是唯一外链例外：仅 HTTPS 固定主机的攻略�
 按住/预览只读、不可聚焦、纯穿透，绝不使用 forward:true；显式快捷键开启交互。Go 归还游戏焦点前核验当前前台仍为本 HUD，Alt+Tab 后不抢回焦点。位置由 Go 保存，跨屏/DPI 变化重新夹取工作区。只读权限/窗口诊断已接主窗设置与后端脱敏导出，辅助页拒绝HostStatus；主动UAC、显示模式、Win11 Snap 与 G1–G4 仍待完成，不能宣称支持独占全屏。
 
 进度与独立决定见 [交接文档](../collab/ELECTRON_PROGRESS.md)。
+
+BUG-0180：主EXE已接正式C款ICO及候选版本资源，目录/安装审计核对实际PE十帧字节、元数据与asInvoker；原生包内及安装后烟测独立读取Windows FileVersionInfo，再启动双入口与Sidecar。资源编辑仅在构建阶段使用已锁定resedit，不下载编辑工具、不发现证书、不签名。真实任务栏/多屏DPI外观与G1–G4仍待测；默认交付保持Wails。详见[打包边界](../docs/ELECTRON_PACKAGING.md)。

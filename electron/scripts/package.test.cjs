@@ -5,6 +5,9 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 const asar = require('@electron/asar');
+const {NtExecutable,NtExecutableResource,Resource}=require('resedit');
+const {branding,auditBrand}=require('./branding.cjs');
+const {editWindowsResources}=require('app-builder-lib/out/util/resEdit');
 const {hostFiles,files,fingerprint,stageApplication,removeRuntimeBootstrap,auditCandidate,auditInstalled} = require('./package-files.cjs');
 
 function temporary(t) {
@@ -33,10 +36,18 @@ async function fixture(t,mutate=()=>{}) {
   mutate(stage);
   const output=path.join(root,'candidate');
   const unpacked=path.join(output,'win-unpacked');
-  write(unpacked,'LeaguePingoCandidate.exe');
+  const executable=path.join(unpacked,'LeaguePingoCandidate.exe');
+  const brand=branding('0.2.0-dev');
+  const pe=NtExecutable.createEmpty(false,false),resource=NtExecutableResource.from(pe);
+  Resource.VersionInfo.create({lang:1033,fixedInfo:{},strings:[{lang:1033,codepage:1200,values:{FileVersion:'45.5.0',ProductName:'Electron'}}]}).outputToResourceEntries(resource.entries);
+  const manifest=Buffer.from('<assembly><requestedExecutionLevel level="asInvoker" uiAccess="false"/></assembly>');
+  resource.entries.push({type:24,id:1,lang:1033,codepage:0,bin:manifest.buffer.slice(manifest.byteOffset,manifest.byteOffset+manifest.byteLength)});
+  resource.outputResource(pe);write(unpacked,'LeaguePingoCandidate.exe',Buffer.from(pe.generate()));
+  await editWindowsResources({file:executable,versionStrings:brand.strings,fileVersion:brand.strings.FileVersion,
+    productVersion:brand.strings.ProductVersion,iconPath:path.resolve(__dirname,'../../build/windows/icon.ico'),requestedExecutionLevel:'asInvoker'});
   write(unpacked,'resources/leaguepingo-core.exe');
   await asar.createPackage(stage,path.join(unpacked,'resources/app.asar'));
-  const receipt={schemaVersion:1,kind:'electron-directory-candidate',platform:'windows-amd64',commit:'b'.repeat(40),version:'0.2.0-dev',realClientAcceptance:'pending',defaultDelivery:false,application,
+  const receipt={schemaVersion:1,kind:'electron-directory-candidate',platform:'windows-amd64',commit:'b'.repeat(40),version:'0.2.0-dev',realClientAcceptance:'pending',defaultDelivery:false,branding:brand,application,
     files:files(unpacked).map(name=>({name,...fingerprint(path.join(unpacked,name))})),
   };
   return {root,stage,output,unpacked,receipt};
@@ -51,6 +62,40 @@ test('staging selects production host, both entries and only the runtime depende
   const ws=JSON.parse(fs.readFileSync(path.join(stage,'node_modules/ws/package.json')));
   assert.equal(ws.scripts,undefined);assert.equal(ws.devDependencies,undefined);
   assert.throws(()=>stageApplication(root,stage,'0.2.0-dev'),/EEXIST/);
+});
+
+test('actual PE contains approved ten-frame icon, strings, fixed versions and asInvoker manifest',async t=>{
+  const f=await fixture(t);
+  assert.equal(auditBrand(path.join(f.unpacked,'LeaguePingoCandidate.exe'),f.receipt.branding),f.receipt.branding);
+  assert.deepEqual(f.receipt.branding.sizes,[16,20,24,32,40,48,64,96,128,256]);
+  assert.equal(f.receipt.branding.strings.CompanyName,'LeaguePingo');
+  assert.equal(f.receipt.branding.strings.FileVersion,'0.2.0-dev');
+  assert.equal(f.receipt.branding.numericVersion,'0.2.0.0');
+  assert.throws(()=>branding('1.2.65536-dev'),/Invalid/);
+  assert.throws(()=>branding('1.2.x'),/Invalid/);
+});
+test('changed PE metadata, icon, elevation or branding receipt fails even after file hashes are rewritten',async t=>{
+  for(const field of ['version','fixed','icon','manifest','receipt','certificate']) {
+    const f=await fixture(t),file=path.join(f.unpacked,'LeaguePingoCandidate.exe');
+    const pe=NtExecutable.from(fs.readFileSync(file)),resource=NtExecutableResource.from(pe);
+    if(field==='version') {
+      const vi=Resource.VersionInfo.fromEntries(resource.entries)[0];
+      vi.setStringValue(vi.getAllLanguagesForStringValues()[0],'ProductName','Electron');vi.outputToResourceEntries(resource.entries);
+    } else if(field==='fixed') {
+      const vi=Resource.VersionInfo.fromEntries(resource.entries)[0];vi.fixedInfo.productVersionLS+=1;vi.outputToResourceEntries(resource.entries);
+    } else if(field==='icon') {
+      const icon=resource.entries.find(e=>e.type===3);
+      new Uint8Array(icon.bin)[32]^=1;
+    } else if(field==='manifest') {
+      const entry=resource.entries.find(e=>e.type===24),bytes=Buffer.from('<requestedExecutionLevel level="requireAdministrator"/>');
+      entry.bin=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+    } else if(field==='receipt') f.receipt.branding.strings.ProductName='Electron';
+    resource.outputResource(pe);const bytes=Buffer.from(pe.generate());
+    if(field==='certificate')bytes.writeUInt32LE(8,pe.dosHeader.newHeaderAddress+pe.newHeader.getDataDirectoryOffset()+4*8+4);
+    fs.writeFileSync(file,bytes);
+    f.receipt.files=f.receipt.files.map(f=>f.name==='LeaguePingoCandidate.exe'?{name:f.name,...fingerprint(file)}:f);
+    assert.throws(()=>auditCandidate(f.output,f.receipt),/PE|Brand|icon|elevation|signed/i,field);
+  }
 });
 test('unsafe resources and symlinks are rejected before staging',t=>{
   const root=temporary(t);source(root);

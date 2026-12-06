@@ -8,6 +8,7 @@ const { join, resolve } = require('node:path');
 const { _electron } = require('../../frontend/node_modules/playwright');
 const { entryWindow } = require('../dist/smokeEntry');
 const { auditCandidate,auditInstalled } = require('./package-files.cjs');
+const {auditNativeBrand}=require('./branding.cjs');
 
 async function run(options={}) {
   const installed=options.installed;
@@ -20,6 +21,7 @@ async function run(options={}) {
     candidate = resolve(process.argv[3]);
     receipt = auditCandidate(candidate,JSON.parse(readFileSync(join(candidate,'CANDIDATE.json'))));
   }
+  if(packaged)auditNativeBrand(join(installed || join(candidate,'win-unpacked'),'LeaguePingoCandidate.exe'),receipt.branding);
   const directory=options.directory ?? mkdtempSync(join(tmpdir(),'leaguepingo-desktop-'));
   const binary=join(directory,process.platform==='win32'?'core.exe':'core');
   let desktop;

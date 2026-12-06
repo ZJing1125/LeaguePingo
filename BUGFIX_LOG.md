@@ -4,6 +4,16 @@
 
 历史条目描述当时行为；如后续需求调整，以较新条目为准。当前局内请求边界见 BUG-0043；BUG-0045 仅为临时按住快览恢复鼠标穿透，手动模式保持可交互。
 
+## BUG-0180 / Electron候选主EXE仍显示上游图标和版本信息
+
+2026-12-06。原目录候选关闭signAndEditExecutable，连同资源编辑一起跳过，安装器虽有C款图标，主程序仍保留上游资源。本批按锁定electron-builder 26.18.0实际源码，启用其内置resedit 1.7.2编辑，只关闭signExecutable，不下载rcedit/签名工具或查询证书。直接声明已锁定的resedit为构建依赖；程序ASAR仍仅含ws运行依赖。
+
+主EXE使用build/windows/icon.ico和build/brand.json对应的十帧C款图标，候选产品名/描述为LeaguePingo Candidate，CompanyName/版权复用现有info.json。FileVersion保留VERSION完整值，固定文件/产品版本与ProductVersion为主次补丁.0，固定buildNumber避免环境污染；完整提交仍由Sidecar握手和CANDIDATE清单核对。请求权限保持asInvoker。编辑发生于新候选副本，原始Electron运行时保持不变，安装器阶段不二次修改程序。
+
+CANDIDATE增加品牌输入记录；目录/安装审计解析实际PE版本字段、固定版本、主图标组全部十帧尺寸与原始字节、manifest和无证书表。即使重写文件哈希，错误图标/名称/提权声明及品牌记录仍拒绝。原生包内和安装后烟测在启动前另用Windows FileVersionInfo读取，不以同库读写自证实际系统行为。签名、真实任务栏/多屏DPI外观、更新/迁移、完整候选保留与G1–G4仍待完成。
+
+本机定向PE/ASAR及工作流策略回归已通过；完整portable和Windows CI按对应提交另记，不将合成PE或Linux结果记为原生外观/游戏验收。
+
 ## BUG-0179 / 候选安装器会在用户目录遗留未受管安装副本
 
 2026-12-05。锁定electron-builder即使关闭更新仍将安装器复制到默认updater目录，之前候选卸载只管理安装目录，且测试未检查该副本。新增独立当前用户/完整提交缓存路径，覆盖上游APP_INSTALLER_STORE_FILE，不触及已有默认updater缓存。通过CreateDirectoryW独占预留叶目录，拒绝既有目录/重解析点，记录当前安装器哈希与身份；安装完成后核验标记及副本SHA-256，只删除匹配副本、标记与空目录。缺失/篡改/写入或清理失败返回33并保留证据，额外文件/兄弟目录不递归删除。
