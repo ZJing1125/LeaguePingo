@@ -91,6 +91,9 @@ func (s *State) run(ctx context.Context, keyDown func(uint32) bool, foreground f
 		if ctx.Err() != nil {
 			return
 		}
+		if fn := s.consumeToggle(); fn != nil {
+			fn()
+		}
 		word := s.input.Load()
 		// A stale timer must not sample a new key edge before Windows commits it.
 		active := s.reconcile(word, checkPhysical && word == lastWord, keyDown, foreground)

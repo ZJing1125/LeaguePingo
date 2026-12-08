@@ -63,11 +63,19 @@ func processMembers(executable string, pid uint32, created uint64, nodes map[uin
 	if root.Created != created || !strings.EqualFold(root.Name, "LeagueClient.exe") && !strings.EqualFold(root.Name, "LeagueClientUx.exe") {
 		return out
 	}
+	searchPID, searchCreated := pid, created
+	if strings.EqualFold(executable, "League of Legends.exe") && strings.EqualFold(root.Name, "LeagueClientUx.exe") {
+		if parentID := nodes[pid].parent; parentID != 0 {
+			if parent := lookup(parentID); parent.Created != 0 && parent.Created <= created && strings.EqualFold(parent.Name, "LeagueClient.exe") {
+				searchPID, searchCreated = parentID, parent.Created
+			}
+		}
+	}
 	for id, node := range nodes {
 		if !strings.EqualFold(node.name, executable) {
 			continue
 		}
-		if born := ownedClient(id, pid, created, nodes, lookup); born != 0 {
+		if born := ownedClient(id, searchPID, searchCreated, nodes, lookup); born != 0 {
 			out[id] = born
 			if len(out) > 64 {
 				return map[uint32]uint64{}

@@ -165,4 +165,11 @@ BUG-0177最终验证：6435e6491d14379faf1c8ef9abb4b73967984930 / CI 47494220094
 - **补刀按 10 取整且有明显滞后**：同局实机 `self/enemy.creepScore` 严格向下按 10 取整（`78→70`、`82→80`、`174→170`），且滞后记分板约 4–20 秒；再次证实不可用于单组野怪或实时打野位推断。
 - **虚空巢虫事件名为 `HordeKill`，且接口不回报野怪战斗状态**：国服 `16.23` 实机每只巢虫击杀均触发 `HordeKill`（非 `VoidGrubKill`）；峡谷先锋未击杀时非战斗 `19:45` 消失、战斗状态 `19:55` 强制消失，两种情况大龙均在 `20:00` 刷新，但 `2999` 不回报野怪是否处于战斗状态，计时器不得伪造战斗状态判定。
 
+### 2026-12-08 国服 WeGame 实机热键、侧栏与进程树坑点
+
+- **游戏前台会吞掉 `RegisterHotKey`（Electron `globalShortcut`）**：实测桌面/大厅按 `Ctrl+Shift+K` 正常，进入 `League of Legends.exe` 前台后 `globalShortcut` 完全无响应，而 Go 侧 `WH_KEYBOARD_LL` 低级键盘钩子畅通；局内交互态热键必须由 Go `WH_KEYBOARD_LL` 原子捕获并经 WS `window.toggle` 与 `globalShortcut` 250ms 去重协同。
+- **客户端侧栏禁止每帧全系统扫描进程/窗口**：每帧无缓存调用 `CreateToolhelp32Snapshot + EnumWindows` 会导致拖动严重滞后漂移；必须缓存已核验的 `(hwnd, pid, created)` 并在句柄有效时仅执行 `DwmGetWindowAttribute` + `GetForegroundWindow`，同时 Sidecar 须启用 `PerMonitorV2` DPI 感知。
+- **国服 WeGame 下 `LeagueClientUx.exe` 与 `League of Legends.exe` 是 `LeagueClient.exe` 下的同级兄弟进程，且全链均为管理员权限（`elevated`）**：Ux 兜底连接时须经创建时序校验向上认领父进程 `LeagueClient.exe` 才能匹配游戏进程；普通权限助手会受 Windows UIPI 拦截，需管理员权限（后续补主动 UAC 入口）。
+- **`Ctrl+Shift+P` 与 LOL 训练营“重置游戏”快捷键冲突**：实机测试交互态时应改用如 `Ctrl+Shift+K` / `Ctrl+Shift+O`；且 `settings.overlay` 默认 `{x:0,y:0}` 不得当作用户已保存位置，否则浮窗会固定卡在左上角。
+
 - 最终82609ea / CI 47629229135全部6任务成功，真实目录/安装后原生读取各通过一次，原Electron运行时哈希和全部安装/缓存/卸载保护保持。未新增外部编辑器下载，候选继续不签名、不发布；图标真实显示/DPI与G1–G4仍未验收。官网默认Wails六附件与公开按钮另已核对，证据见ELECTRON_PROGRESS。

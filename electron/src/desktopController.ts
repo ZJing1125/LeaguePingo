@@ -46,6 +46,7 @@ export class DesktopController {
   private transportPaused = false;
   private held = false;
   private holdContext?: { connectionId?: number; gameId?: number; gameRevision?: number };
+  private lastToggleAt = 0;
 
   constructor(private ports: Ports) {}
 
@@ -56,12 +57,19 @@ export class DesktopController {
     if (cfg.main && this.ports.fit) this.ports.main.setBounds(this.ports.fit(cfg.main,true));
     this.state.holdAvailable = data.host?.holdAvailable === true;
     this.state.holdWarning = data.host?.holdWarning ?? '';
-    this.state.shortcutAvailable = this.ports.register(cfg.shortcut, () => { void this.call('ToggleOverlay', []).catch(() => {}); });
+    this.state.shortcutAvailable = this.ports.register(cfg.shortcut, () => { this.triggerToggle(); });
     if (this.state.shortcutAvailable) this.registered = cfg.shortcut;
     else this.state.warning = '快捷键不可用';
     this.observe(data.snapshot);
     if (data.host?.frame) this.frameChanged(data.host.frame);
     if (data.host?.holdVisible) this.holdChanged({visible:true,available:this.state.holdAvailable,warning:this.state.holdWarning,connectionId:data.host.holdConnectionId,gameId:data.host.holdGameId,gameRevision:data.host.holdGameRevision});
+  }
+
+  triggerToggle() {
+    const now = Date.now();
+    if (now - this.lastToggleAt < 250) return;
+    this.lastToggleAt = now;
+    void this.call('ToggleOverlay', []).catch(() => {});
   }
 
   getStatus() { return { ...this.state }; }
@@ -265,7 +273,7 @@ export class DesktopController {
       if (typeof raw !== 'string' || !/^CTRL\+SHIFT\+[A-Z]$/.test(raw.trim().toUpperCase())) throw new RpcFailure('InvalidShortcut');
       const key = 'Ctrl+Shift+'+raw.trim().slice(-1).toUpperCase();
       const old = this.registered;
-      if (key !== old && !this.ports.register(key, () => { void this.call('ToggleOverlay', []).catch(() => {}); })) throw new RpcFailure('ShortcutUnavailable');
+      if (key !== old && !this.ports.register(key, () => { this.triggerToggle(); })) throw new RpcFailure('ShortcutUnavailable');
       try {
         // Once dispatched, a settings mutation completes as a transaction even
         // if its UI requester leaves. Cancel only while it is still queued.

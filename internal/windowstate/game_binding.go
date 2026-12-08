@@ -32,10 +32,11 @@ type gameOps struct {
 // revisions reject late reads after a scope change or a competing capture.
 type GameBinding struct {
 	mu          sync.Mutex
-	scope       GameScope
-	revision    uint64
-	target      gameTarget
-	checked     time.Time
+	scope        GameScope
+	revision     uint64
+	target       gameTarget
+	clientTarget gameTarget
+	checked      time.Time
 	hint        processKey
 	root        processKey
 	readVersion uint64
@@ -57,7 +58,7 @@ func (b *GameBinding) Observe(scope GameScope) bool {
 	if b.scope == scope {
 		return false
 	}
-	b.scope, b.target, b.root, b.hint = scope, gameTarget{}, processKey{}, processKey{}
+	b.scope, b.target, b.clientTarget, b.root, b.hint = scope, gameTarget{}, gameTarget{}, processKey{}, processKey{}
 	b.checked = time.Time{}
 	b.revision++
 	b.readVersion++

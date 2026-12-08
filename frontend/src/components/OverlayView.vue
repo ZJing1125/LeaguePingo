@@ -559,6 +559,8 @@ defineEmits<{ hide: []; pin: [] }>();
   }
 }
 :where(.overlay-shell):is(.overlay-shell) {position:relative;}
+:where(.overlay-shell):is(.overlay-shell.hold-mode) {background:rgba(18,24,32,0.78);border-color:rgba(58,81,75,0.72);}
+:where(.overlay-player):is(.overlay-shell.hold-mode .overlay-player) {background:rgba(24,32,43,0.72);}
 :where(.preview-timer):is(.preview-timer) {position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--border);}
 :where(.preview-timer):is(.preview-timer) :deep(i) {display:block;height:100%;background:var(--ally);transform-origin:left;animation:preview-countdown 6s linear forwards;}
 @keyframes preview-countdown {to {transform:scaleX(0)}}

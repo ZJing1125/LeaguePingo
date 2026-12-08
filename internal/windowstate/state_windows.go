@@ -57,7 +57,7 @@ func (b *GameBinding) Capture(scope GameScope, clientPID uint32, clientCreated u
 		out.Access = captureAccess(0, game.processKey, 0)
 		return out, changed
 	}
-	client, born := findOwnedWindow(clientPID, clientCreated, "LeagueClientUx.exe")
+	client, born := b.resolveClient(clientPID, clientCreated)
 	out.Access = captureAccess(client, game.processKey, born)
 	if client == 0 {
 		return out, changed
@@ -73,4 +73,39 @@ func (b *GameBinding) Capture(scope GameScope, clientPID uint32, clientCreated u
 	out.Client = settings.Rect{X: int(rect.L), Y: int(rect.T), Width: int(rect.R - rect.L), Height: int(rect.B - rect.T)}
 	out.ClientActive = root == client
 	return out, changed
+}
+
+func (b *GameBinding) resolveClient(clientPID uint32, clientCreated uint64) (uintptr, uint64) {
+	if clientPID == 0 || clientCreated == 0 {
+		b.mu.Lock()
+		b.clientTarget = gameTarget{}
+		b.mu.Unlock()
+		return 0, 0
+	}
+	b.mu.Lock()
+	cached := b.clientTarget
+	b.mu.Unlock()
+	if cached.window != 0 && cached.rootPID == clientPID && cached.rootCreated == clientCreated && validClientWindow(cached) {
+		return cached.window, cached.created
+	}
+	h, born := findOwnedWindow(clientPID, clientCreated, "LeagueClientUx.exe")
+	next := gameTarget{}
+	if h != 0 {
+		key := windowKey(h)
+		key.created = born
+		next = gameTarget{key, clientPID, clientCreated}
+	}
+	b.mu.Lock()
+	b.clientTarget = next
+	b.mu.Unlock()
+	return h, born
+}
+
+func validClientWindow(t gameTarget) bool {
+	if t.window == 0 || t.pid == 0 || t.created == 0 || windowKey(t.window).pid != t.pid {
+		return false
+	}
+	visible, _, _ := user.NewProc("IsWindowVisible").Call(t.window)
+	iconic, _, _ := user.NewProc("IsIconic").Call(t.window)
+	return visible != 0 && iconic == 0
 }

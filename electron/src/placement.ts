@@ -22,6 +22,6 @@ export function dock(screen: Screen, physical: Rectangle, width: number, collaps
 
 export function panel(screen: Screen): Rectangle {
   const work = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const width = Math.min(1100,work.width), height = Math.min(640,work.height);
+  const width = Math.min(960,work.width), height = Math.min(640,work.height);
   return {x:work.x+Math.floor((work.width-width)/2),y:work.y+Math.floor((work.height-height)/2),width,height};
 }

@@ -36,7 +36,11 @@ func hostSettingsMethods(runtime *appcore.Runtime) map[string]Handler {
 			if err := decodeArgs(args, &key); err != nil {
 				return nil, err
 			}
-			return s.ConfigureShortcut(key)
+			info, err := s.ConfigureShortcut(key)
+			if err == nil {
+				runtime.ApplyHoldSettings()
+			}
+			return info, err
 		},
 		"/api/v1/rpc/settings/SetOverlayPinned": func(ctx context.Context, args []json.RawMessage) (any, error) {
 			var pinned bool

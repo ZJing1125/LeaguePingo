@@ -25,6 +25,7 @@ var commit = "sidecar"
 var buildTime = "unrecorded"
 
 func main() {
+	enableDPIAwareness()
 	log.SetOutput(os.Stderr)
 	if err := run(); err != nil {
 		log.Print(err)

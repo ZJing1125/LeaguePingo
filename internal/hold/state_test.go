@@ -288,3 +288,41 @@ func TestConcurrentConfigurationCaptureAndReads(t *testing.T) {
 		t.Fatal("concurrent phase exit lost")
 	}
 }
+
+func TestShortcutToggleEdgeAndRepeat(t *testing.T) {
+	if ShortcutKey("Ctrl+Shift+K") != 'K' || ShortcutKey("Alt+F4") != 0 || ShortcutKey("Ctrl+Shift+1") != 0 {
+		t.Fatal("unexpected shortcut key parsing")
+	}
+	s := New(func() {})
+	fired := 0
+	s.SetToggle(ShortcutKey("Ctrl+Shift+K"), func() { fired++ })
+	// Without both Ctrl and Shift, pressing K must not toggle.
+	s.capture('K', true)
+	s.capture('K', false)
+	if fn := s.consumeToggle(); fn != nil {
+		t.Fatal("toggled without modifiers")
+	}
+	// Hold LCtrl + LShift, press K twice (auto-repeat): must fire exactly once.
+	s.capture(0xA2, true)
+	s.capture(0xA0, true)
+	s.capture('K', true)
+	s.capture('K', true)
+	if fn := s.consumeToggle(); fn != nil {
+		fn()
+	}
+	if fn := s.consumeToggle(); fn != nil {
+		fn()
+	}
+	if fired != 1 {
+		t.Fatalf("expected 1 toggle on edge, got %d", fired)
+	}
+	// Release K and press again while modifiers remain held: fires a second time.
+	s.capture('K', false)
+	s.capture('K', true)
+	if fn := s.consumeToggle(); fn != nil {
+		fn()
+	}
+	if fired != 2 {
+		t.Fatalf("expected 2nd toggle after release, got %d", fired)
+	}
+}

@@ -339,3 +339,13 @@ G1–G4、WeGame真实拓扑/输入和P99/1% Low、交互安装/Windows10/杀软
   - `12:10` 敌方进入战争迷雾至 `12:41` 再照面期间，敌方新购 `2055`（真眼）+ `3057`（耀光）在迷雾全程未出现在 `2999` 中，直到重新进入视野后 `12:42.8`（约 1–2 秒，含 1 秒轮询粒度）才同步；`10:02`（`10:03.5` 同步）与 `23:25`（`23:25.7` 同步）同样印证 **`enemy.items` 严格受视野限制**。
   - `self.creepScore` 与 `enemy.creepScore` 全程严格向下按 10 取整（`78→70`、`82→80`、`174→170`），且存在约 4–20 秒不等的更新滞后。
 - **剩余 G4 未测项（不标 G4 全部通过）**：龙魂/远古龙分支切换、虚空巢虫首刷空坑精确时刻、娱乐模式（大乱斗/海克斯大乱斗）独立采样、以及正常匹配/排位对局队列核验仍待补测；生产 `rules.go` 暂未启用。
+
+## 2026-12-08 · G1/G2 实机初测与 4 项本机实锤修复
+
+在本地 Windows amd64（1920×1080 / 100%）国服 `16.23` WeGame 环境下实际拉起 Electron 候选（独立 `core` 配置目录，未改动旧 Wails）完成 G1–G3 实机初测，并逐项定位修复了 4 个云端 CI 无法暴露的真实问题：
+
+1. **国服 WeGame 进程树与提权拓扑实锤**：实测 `RiotClientServices.exe → LeagueClient.exe [elevated] → { LeagueClientUx.exe [elevated], League of Legends.exe [elevated] }`。当 LCU 锚定在 `LeagueClientUx.exe` 时，游戏进程为其同级兄弟节点；已在 `internal/windowstate/client_members.go` 增加受创建时序核验的父节点 `LeagueClient.exe` 向上认领（仅一步、拒绝 PID 复用与跨客户端）并补单测。
+2. **侧栏拖动卡顿与漂移修复**：根因是 `state_windows.go` 每帧无缓存执行 `CreateToolhelp32Snapshot + EnumWindows`；且 Sidecar 缺少 `PerMonitorV2` DPI 感知。已新增 `cmd/sidecar/dpi_windows.go` 启用 `PerMonitorV2`、`GameBinding.clientTarget` 句柄缓存，并将局前客户端活跃时的坐标追踪提至 `16ms`（空闲/局内保持 `1s`），本机实测侧栏拖动已跟手无漂移。
+3. **局内交互态热键被游戏吞掉修复**：实测桌面/大厅 `Ctrl+Shift+K` 可呼出关闭，但游戏前台时 Windows `RegisterHotKey`（Electron `globalShortcut`）被 `League of Legends.exe` 吞掉，而 Go `WH_KEYBOARD_LL` 完全畅通。已在 `internal/hold/state.go` 严格沿用无锁原子位与非阻塞信号接入 `Ctrl+Shift+<A-Z>` 边沿触发（满足 `callback_contract_test`），经 WS `window.toggle` 触发 `DesktopController.triggerToggle()`（250ms 去重），局内呼出/关闭与退出后**第一下右键走位直接生效**均实机通过。
+4. **快览居中、半透明与待重构 UI 记录**：修复 `application.ts` 将默认 `{x:0,y:0}` 误判为已保存坐标导致的左上角固定问题，`.hold-mode` 改为纯 `rgba` 半透明深色底（无 `backdrop-filter: blur()`）；同时实机确认现有竖排旧卡片在收紧窗口后容易裁切下方玩家数据，默认高度暂保持 `960×640` 居中，待后续「专项 · 局内 HUD 视觉布局」彻底重构。
+- **仍待完成**：G2 切分辨率/多屏高 DPI 缩放、G3 关助手 vs HUD 常驻 P99 / 1% Low FPS 对照与主动 UAC 重启入口、G4 龙魂/远古龙与娱乐模式、P4 候选轮转/显式配置迁移/blockmap 及 HUD 视觉重构。

@@ -60,6 +60,7 @@ function apply(event: any) {
   if (event.topic === 'engine.snapshot') controller.observe(event.payload);
   if (event.topic === 'hold.state') controller.holdChanged(event.payload);
   if (event.topic === 'window.frame') controller.frameChanged(event.payload);
+  if (event.topic === 'window.toggle') controller.triggerToggle();
   const name = topics[event.topic];
   if (name) send(name,event.payload);
 }
@@ -72,7 +73,9 @@ async function resynchronize() {
     const data = await core.bootstrap() as any;
     if (quitting || version !== syncVersion) return;
     if (!initialised) {
-      panelBounds = data.settings.overlay; controller.initialise(data); initialised = true;
+      const savedOverlay = data.settings.overlay;
+      panelBounds = savedOverlay && (savedOverlay.x !== 0 || savedOverlay.y !== 0) ? savedOverlay : undefined;
+      controller.initialise(data); initialised = true;
       if (!data.snapshot.connected || !['GameStart','InProgress'].includes(data.snapshot.phase)) mainWindow.show();
     }
     else {

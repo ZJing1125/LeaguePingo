@@ -95,4 +95,18 @@ func TestGameProcessesBelongToTheSelectedLCUBranch(t *testing.T) {
 	if len(got) != 1 || got[30] != 130 || got[31] != 0 {
 		t.Fatal("foreign LCU game selected")
 	}
+	// CN WeGame topology: LeagueClientUx.exe and League of Legends.exe are siblings under LeagueClient.exe.
+	siblingNodes := map[uint32]processNode{10: {0, "LeagueClient.exe"}, 20: {10, "LeagueClientUx.exe"}, 30: {10, "League of Legends.exe"}, 11: {0, "LeagueClient.exe"}, 31: {11, "League of Legends.exe"}}
+	births := map[uint32]uint64{10: 100, 20: 200, 30: 300, 11: 101, 31: 301}
+	siblingRead := func(id uint32) (processstats.Identity, error) {
+		return processstats.Identity{Created: births[id], Name: siblingNodes[id].name}, nil
+	}
+	got = processMembers("League of Legends.exe", 20, 200, siblingNodes, siblingRead)
+	if len(got) != 1 || got[30] != 300 || got[31] != 0 {
+		t.Fatal("Ux sibling game under verified LeagueClient parent rejected")
+	}
+	births[10] = 250
+	if got := processMembers("League of Legends.exe", 20, 200, siblingNodes, siblingRead); len(got) != 0 {
+		t.Fatal("reused LeagueClient parent accepted for Ux sibling game")
+	}
 }

@@ -9,7 +9,7 @@ import (
 )
 
 func (r *Runtime) forwardFrames(ctx context.Context) {
-	timer := time.NewTicker(time.Second)
+	timer := time.NewTimer(time.Second)
 	defer timer.Stop()
 	var previous windowstate.Frame
 	for {
@@ -17,7 +17,9 @@ func (r *Runtime) forwardFrames(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-timer.C:
+			delay := time.Second
 			if !r.native.enabled.Load() {
+				timer.Reset(delay)
 				continue
 			}
 			frame := windowstate.Frame{Access: windowstate.UnknownAccess()}
@@ -32,7 +34,11 @@ func (r *Runtime) forwardFrames(ctx context.Context) {
 			frame.ConnectionID = snapshot.ConnectionID
 			frame.GameID = snapshot.GameID
 			if !r.sameGameScope(scope) {
+				timer.Reset(delay)
 				continue
+			}
+			if companion.Pregame(snapshot) && frame.ClientActive {
+				delay = 16 * time.Millisecond
 			}
 			if changed {
 				r.native.held.Allow(false)
@@ -45,6 +51,7 @@ func (r *Runtime) forwardFrames(ctx context.Context) {
 				r.emit("window.frame", frame)
 				previous = frame
 			}
+			timer.Reset(delay)
 		}
 	}
 }

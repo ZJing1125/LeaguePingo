@@ -35,6 +35,14 @@ func (r *Runtime) EnableNative() {
 func (r *Runtime) ApplyHoldSettings() {
 	cfg := r.Settings.Snapshot()
 	r.native.held.Configure(cfg.HoldEnabled, hold.Key(cfg.HoldKey))
+	r.native.held.SetToggle(hold.ShortcutKey(cfg.Shortcut), r.triggerToggle)
+}
+
+func (r *Runtime) triggerToggle() {
+	scope, _ := r.native.game.Context()
+	if scope.InGame && r.native.game.Ready(scope) {
+		r.emit("window.toggle", struct{}{})
+	}
 }
 
 func (r *Runtime) publishHold() {
