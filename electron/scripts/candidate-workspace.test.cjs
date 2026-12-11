@@ -76,3 +76,18 @@ test('retention actions reject alternate roots/force and explicit repin can repa
     assert.throws(()=>plan(token),/absent/);pin(token,'1'.repeat(40));assert.equal(plan(token).current,'1'.repeat(40));
   });
 });
+
+test('Windows native helper rotates a real sealed workspace through the stdin protocol and preserves both retained candidates', {skip:process.platform!=='win32'}, async t=>{
+  const {execFileSync}=require('node:child_process');
+  const f=await ready(t,'1'.repeat(40)),second=await ready(t,'2'.repeat(40),f.project),third=await ready(t,'3'.repeat(40),f.project);
+  write(f.project,'go.mod','module leaguepingo\n');
+  const binary=path.join(f.project,'test-owned-candidateclean.exe');
+  execFileSync('go',['build','-o',binary,'./cmd/candidateclean'],{cwd:path.resolve(__dirname,'../..'),timeout:60000,stdio:'pipe'});
+  await withLock(f.project,token=>{
+    const result=sweep(token,(project,input)=>JSON.parse(execFileSync(binary,[],{cwd:project,input:JSON.stringify(input),encoding:'utf8',timeout:30000,stdio:['pipe','pipe','pipe']})));
+    assert.equal(result.results.length,1);assert.equal(result.results[0].state,'removed');
+    assert.equal(fs.existsSync(f.output),false,'Go must remove the eligible candidate itself');
+    assert.deepEqual(plan(token).entries.map(e=>e.state.commit),['2'.repeat(40),'3'.repeat(40)]);
+    assert.ok(fs.existsSync(path.join(second.output,stateName)));assert.ok(fs.existsSync(path.join(third.output,stateName)));
+  });
+});
