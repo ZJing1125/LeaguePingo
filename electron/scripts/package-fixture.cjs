@@ -1,6 +1,6 @@
 // Synthetic PE/ASAR fixtures shared by packaging/lifecycle tests only.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const asar=require('@electron/asar');
+const {execFileSync}=require('node:child_process');
 const {NtExecutable,NtExecutableResource,Resource}=require('resedit');
 const {editWindowsResources}=require('app-builder-lib/out/util/resEdit');
 const {hostFiles,stageApplication,files,fingerprint}=require('./package-files.cjs');
@@ -41,7 +41,10 @@ async function fixture(t,mutate=()=>{}) {
   await editWindowsResources({file:executable,versionStrings:brand.strings,fileVersion:brand.strings.FileVersion,
     productVersion:brand.strings.ProductVersion,iconPath:path.resolve(__dirname,'../../build/windows/icon.ico'),requestedExecutionLevel:'asInvoker'});
   write(unpacked,'resources/leaguepingo-core.exe');
-  await asar.createPackage(stage,path.join(unpacked,'resources/app.asar'));
+  // asar 3.4.1 resolves after out.end(), before the write stream finishes.
+  // A separate writer must exit normally before bytes are copied/fingerprinted.
+  execFileSync(process.execPath,['-e',"require(process.argv[1]).createPackage(process.argv[2],process.argv[3]).catch(()=>{process.exitCode=1})",
+    require.resolve('@electron/asar'),stage,path.join(unpacked,'resources/app.asar')],{timeout:30000,stdio:'pipe'});
   const receipt={schemaVersion:1,kind:'electron-directory-candidate',platform:'windows-amd64',commit:'b'.repeat(40),version:'0.2.0-dev',realClientAcceptance:'pending',defaultDelivery:false,branding:brand,application,
     files:files(unpacked).map(name=>({name,...fingerprint(path.join(unpacked,name))})),
   };

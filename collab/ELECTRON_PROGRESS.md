@@ -377,3 +377,6 @@ BUG-0182本机复核：Go1.26.12官方归档大小/SHA-256已核验，原工具�
 包装/安装/安装验证共用.package-lock；新工作区独占归属，实际安装/卸载后才封存完整白名单清单与本机单调序号。默认保留当前与一个有效回退，允许显式pin替换回退；旧/未知/改动目录保留。原生Go工具在固定开发命名空间先持所有目录防改名、所有文件独占读写/删除句柄，集合/哈希/归属通过后才删；运行文件、并发改名/写入、junction均应拒绝，物理部分失败独立报告。inspect/clean/pin不进产品/ASAR，不读取配置、不杀进程、不登记游戏验收。
 
 本机Linux portable成功：56项Node/Sidecar、78项前端与Go/vet/双入口构建；Windows目标编译成功，原生实际删除/运行文件保护和真实安装后的封存仍待本批CI。实现边界见docs/CANDIDATE_RETENTION.md与plans/03-candidate-lifecycle.md。配置迁移、覆盖升级/回滚、blockmap/独立上传、P1/P2缺口和真实游戏硬门槛仍未结项。
+
+
+BUG-0183首轮171a8dc / CI48861515983在Linux夹具阶段失败，Windows未执行：ASAR内容偶发未写完即被复制。锁定asar3.4.1的writeFilesystem只等待out.end调用，没有等待finish；旧夹具直接await createPackage仍可能过早读取。夹具改为独立Node写入进程正常退出后才复制/计算哈希，不加sleep/重试、不放宽审计；生产builder完成后审计路径不变。修复后完整CI另记。
