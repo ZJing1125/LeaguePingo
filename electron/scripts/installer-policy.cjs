@@ -1,7 +1,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {safeName,fingerprint}=require('./package-files.cjs');
-const {cachePolicy}=require('./installer-cache.cjs');
+const {cachePolicy,cacheProtocol}=require('./installer-cache.cjs');
 const appId='top.lolpingo.candidate';
 const guid='5b9e2aba-d1b9-42a6-898d-a13495f864d7';
 const uninstaller='Uninstall LeaguePingoCandidate.exe';
@@ -173,6 +173,7 @@ function installerConfig(root,output,include) {
 function auditInstaller(candidate,receipt) {
   const file=path.join(candidate,'installer/INSTALLER.json');
   const value=JSON.parse(fs.readFileSync(file));
+  if(value.cacheProtocol!==cacheProtocol)throw new Error('Invalid installer cache protocol');
   if(value.schemaVersion!==1 || value.kind!=='electron-nsis-candidate' || value.commit!==receipt.commit || value.version!==receipt.version || value.guid!==guid || value.perUser!==true || value.forceClose!==false || value.supportsUpgrade!==false || value.automaticUpdate!==false || value.installerCache!=='verified-copy-removed' || value.signed!==false || value.defaultDelivery!==false || value.realClientAcceptance!=='pending')throw new Error('Invalid candidate installer receipt');
   if(value.sourceReceiptSha256!==fingerprint(path.join(candidate,'CANDIDATE.json')).sha256 || value.nsisArchiveSha256!==require('./nsis-tools.cjs').archiveHash || value.compressorArchiveSha256!==require('./nsis-tools.cjs').compressorHash || value.file?.name!=='leaguepingo-candidate-setup.exe')throw new Error('Installer input identity mismatch');
   const info=fingerprint(path.join(candidate,'installer',value.file.name));

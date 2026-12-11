@@ -34,6 +34,8 @@
 
 ## 产品与架构边界
 
+- BUG-0181：候选缓存协议2持有独占.install.lock到安装完成，进程退出才释放失败锁。显式cache:manage仅处理当前用户固定目录/一个完整提交，inspect不删，clean必须--apply；获取同一锁后核验协议/appId/提交/哈希，无副本仅清已证明的标记。锁忙、旧协议、链接、未知/改动/额外文件保留，不遍历旧updater或配置；文件句柄阻止并发写入/执行，不自动提权或杀进程。11个原生回收场景需真实NSIS持锁验证，完整候选目录轮转仍待完成。见docs/ELECTRON_PACKAGING.md。
+
 - BUG-0180：Electron候选主EXE复用C款ICO，锁定builder内置resedit编辑资源；仅signExecutable:false，不以signAndEditExecutable:false跳过品牌。目录/安装审计核对十帧原始字节、元数据、数字版本、无证书表及asInvoker，包内和安装后启动另用Windows FileVersionInfo独立读取。编辑只作用于新候选副本，不改上游运行时，不下载编辑器、不发现证书；签名、更新和默认切换后置。见docs/ELECTRON_PACKAGING.md。
 
 - BUG-0179：未启用更新的Electron候选不保留安装器副本。NSIS缓存重定向到当前用户独立命名空间/完整提交目录，以CreateDirectoryW独占预留；已有叶目录或重解析点拒绝，不写旧updater缓存。成功后核对标记及运行安装器/副本SHA-256，只删副本、标记和空目录，未知/变更/失败缓存保留，不递归回收。原生微测和实际安装必须先断言行为再清理自建夹具，不能碰已有用户缓存。见docs/ELECTRON_PACKAGING.md。

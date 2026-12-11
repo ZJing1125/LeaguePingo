@@ -3,6 +3,7 @@
 !define LP_CACHE_ROOT "@CACHE_ROOT@"
 !define LP_CACHE_DIR "@CACHE_DIR@"
 !define LP_CACHE_OWNER "@OWNER_FILE@"
+!define LP_CACHE_LEASE "@LEASE_FILE@"
 !ifdef APP_INSTALLER_STORE_FILE
   !undef APP_INSTALLER_STORE_FILE
 !endif
@@ -10,6 +11,7 @@
 
 !ifndef BUILD_UNINSTALLER
 Var candidateCacheHash
+Var candidateCacheLease
 
 !macro CandidateCachePaths
   !insertmacro CandidateNoLink "$LOCALAPPDATA"
@@ -35,7 +37,16 @@ Var candidateCacheHash
   ${If} $0 == 0
     !insertmacro CandidateReject 33 "候选安装缓存已存在或不可用，已停止安装。"
   ${EndIf}
+  ; Hold an exclusive file handle for the whole install, including failure
+  ; paths. Windows releases the handle on process exit; the empty file stays
+  ; as evidence. Explicit recovery must acquire the same file exclusively.
+  System::Call 'kernel32::CreateFileW(w "$LOCALAPPDATA\${LP_CACHE_DIR}\${LP_CACHE_LEASE}", i 0xC0000000, i 0, p 0, i 1, i 0x80, p 0) p.r0'
+  StrCpy $candidateCacheLease $0
+  ${If} $candidateCacheLease == -1
+    !insertmacro CandidateReject 33 "无法锁定候选安装缓存，已停止安装。"
+  ${EndIf}
   ClearErrors
+  WriteINIStr "$LOCALAPPDATA\${LP_CACHE_DIR}\${LP_CACHE_OWNER}" Candidate Protocol "@PROTOCOL@"
   WriteINIStr "$LOCALAPPDATA\${LP_CACHE_DIR}\${LP_CACHE_OWNER}" Candidate AppId "@APP_ID@"
   WriteINIStr "$LOCALAPPDATA\${LP_CACHE_DIR}\${LP_CACHE_OWNER}" Candidate Commit "@COMMIT@"
   WriteINIStr "$LOCALAPPDATA\${LP_CACHE_DIR}\${LP_CACHE_OWNER}" Candidate InstallerHash "$candidateCacheHash"
@@ -47,13 +58,16 @@ Var candidateCacheHash
 !macro CandidateCacheFinish
   !insertmacro CandidateCachePaths
   !insertmacro CandidateNoLink "$LOCALAPPDATA\${LP_CACHE_DIR}\${LP_CACHE_OWNER}"
+  !insertmacro CandidateNoLink "$LOCALAPPDATA\${LP_CACHE_DIR}\${LP_CACHE_LEASE}"
   !insertmacro CandidateNoLink "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
   ReadINIStr $R0 "$LOCALAPPDATA\${LP_CACHE_DIR}\${LP_CACHE_OWNER}" Candidate AppId
   ReadINIStr $R1 "$LOCALAPPDATA\${LP_CACHE_DIR}\${LP_CACHE_OWNER}" Candidate Commit
   ReadINIStr $R2 "$LOCALAPPDATA\${LP_CACHE_DIR}\${LP_CACHE_OWNER}" Candidate InstallerHash
+  ReadINIStr $R3 "$LOCALAPPDATA\${LP_CACHE_DIR}\${LP_CACHE_OWNER}" Candidate Protocol
   ${If} $R0 != "@APP_ID@"
   ${OrIf} $R1 != "@COMMIT@"
   ${OrIf} $R2 != $candidateCacheHash
+  ${OrIf} $R3 != "@PROTOCOL@"
     !insertmacro CandidateReject 33 "候选安装缓存归属不一致，已保留缓存并停止。"
   ${EndIf}
   ${StdUtils.HashFile} $R0 "SHA2-256" "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
@@ -69,6 +83,16 @@ Var candidateCacheHash
   Delete "$LOCALAPPDATA\${LP_CACHE_DIR}\${LP_CACHE_OWNER}"
   ${If} ${Errors}
     !insertmacro CandidateReject 33 "无法清除安装缓存标记，已停止安装。"
+  ${EndIf}
+  System::Call 'kernel32::CloseHandle(p $candidateCacheLease) i.r0'
+  StrCpy $candidateCacheLease 0
+  ${If} $0 == 0
+    !insertmacro CandidateReject 33 "无法释放安装缓存锁，已停止安装。"
+  ${EndIf}
+  ClearErrors
+  Delete "$LOCALAPPDATA\${LP_CACHE_DIR}\${LP_CACHE_LEASE}"
+  ${If} ${Errors}
+    !insertmacro CandidateReject 33 "无法清除安装缓存锁文件，已停止安装。"
   ${EndIf}
   ; Unknown files and sibling commits are preserved. Never recurse.
   RMDir "$LOCALAPPDATA\${LP_CACHE_DIR}"

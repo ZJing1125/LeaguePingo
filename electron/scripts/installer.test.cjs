@@ -50,10 +50,11 @@ test('installer audit binds bytes, source receipt, source commit, compiler and p
   const setup=write(root,'installer/leaguepingo-candidate-setup.exe','synthetic PE bytes');
   const receipt={schemaVersion:1,kind:'electron-nsis-candidate',commit:source.commit,version:source.version,guid,
     sourceReceiptSha256:fingerprint(path.join(root,'CANDIDATE.json')).sha256,nsisArchiveSha256:archiveHash,compressorArchiveSha256:compressorHash,
-    perUser:true,forceClose:false,supportsUpgrade:false,automaticUpdate:false,installerCache:'verified-copy-removed',signed:false,defaultDelivery:false,
+    perUser:true,forceClose:false,supportsUpgrade:false,automaticUpdate:false,installerCache:'verified-copy-removed',cacheProtocol:2,signed:false,defaultDelivery:false,
     realClientAcceptance:'pending',file:{name:'leaguepingo-candidate-setup.exe',...fingerprint(setup)}};
   function save(value){write(root,'installer/INSTALLER.json',JSON.stringify(value));}
   save(receipt);assert.deepEqual(auditInstaller(root,source),receipt);
+  save({...receipt,cacheProtocol:1});assert.throws(()=>auditInstaller(root,source),/cache protocol/);
   for(const change of [{commit:'d'.repeat(40)},{supportsUpgrade:true},{signed:true},{defaultDelivery:true},{forceClose:true},{automaticUpdate:true},{installerCache:'retain'},{realClientAcceptance:'passed'},{nsisArchiveSha256:'x'},{compressorArchiveSha256:'x'},{sourceReceiptSha256:'x'},{file:{...receipt.file,name:'../other.exe'}}]) {
     save({...receipt,...change});assert.throws(()=>auditInstaller(root,source));
   }
@@ -112,7 +113,7 @@ test('installer cache namespace is bound to exact commit and rejects unsafe iden
   for(const commit of ['../x','a'.repeat(39),'A'.repeat(40),'$INSTDIR'])assert.throws(()=>cacheDirectory(commit),/commit/);
   for(const identity of ['a"b','a$b','a\nb'])assert.throws(()=>cachePolicy(source.commit,identity),/identity/);
   const text=policy(source);
-  assert.ok(!/@(?:CACHE|OWNER|COMMIT|APP_ID)/.test(text));
+  assert.ok(!/@(?:CACHE|OWNER|LEASE|PROTOCOL|COMMIT|APP_ID)/.test(text));
   assert.ok(!text.includes(legacyCacheRoot),'Legacy updater cache must not be rewritten or deleted');
   assert.match(text,/CreateDirectoryW/);assert.match(text,/StdUtils.HashFile/);
   assert.match(text,/!undef APP_INSTALLER_STORE_FILE/);assert.ok(!/RMDir \/r/.test(text));
@@ -123,4 +124,12 @@ test('locked upstream cache-copy hook still uses the overridden destination',()=
   const policyText=policy(source);
   assert.match(policyText,/candidate_no_handle:\n    !insertmacro CandidateCacheBegin/);
   assert.match(policyText,/!macro customInstall[\s\S]*!insertmacro CandidateCacheFinish/);
+});
+test('explicit cache recovery requires one full commit and an apply flag only for clean',()=>{
+  const {argumentsFor,manage}=require('./cache-maintenance.cjs');
+  assert.deepEqual(argumentsFor(['inspect',source.commit]),{commit:source.commit,apply:false});
+  assert.deepEqual(argumentsFor(['clean',source.commit,'--apply']),{commit:source.commit,apply:true});
+  for(const args of [[],['clean',source.commit],['inspect',source.commit,'--apply'],['clean',source.commit,'--force'],['inspect','../x'],['inspect','A'.repeat(40)],['inspect',source.commit,'--root','elsewhere'],['clean',source.commit,'--apply','--all']])assert.throws(()=>argumentsFor(args));
+  assert.throws(()=>manage({commit:source.commit,apply:'yes'}),/action/);
+  if(process.platform!=='win32')assert.throws(()=>manage({commit:source.commit}),/Windows amd64/);
 });

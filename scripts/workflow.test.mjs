@@ -64,6 +64,9 @@ test('policy regression mutations are rejected', () => {
     ['electron/scripts/installer-policy.cjs', 'forceClose!==false', 'forceClose!==true'],
     ['electron/scripts/installer-policy.cjs', '!insertmacro CandidateCacheBegin', '; skipped cache reservation'],
     ['electron/scripts/installer-cache.nsh', 'kernel32::CreateDirectoryW', 'kernel32::GetFileAttributesW'],
+    ['electron/scripts/installer-cache.nsh', 'kernel32::CreateFileW', 'kernel32::GetFileAttributesW'],
+    ['electron/scripts/cache-maintenance.ps1', '[IO.FileShare]::None', '[IO.FileShare]::ReadWrite'],
+    ['electron/scripts/nsis-probe.cjs', 'await verifyRecovery(', 'await skippedRecovery('],
 
     ['electron/scripts/nsis-tools.cjs', '56997fdefe25e7928a1a68b4583d08b240b66cf660234053b20131a74cc082f4', 'unverified'],
     ['AGENTS.md', 'node scripts/artifacts.mjs audit', 'skip audit'],

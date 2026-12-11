@@ -30,6 +30,8 @@ Section
   ${AndIf} $probeMode != "badowner"
   ${AndIf} $probeMode != "missingcopy"
   ${AndIf} $probeMode != "extrafile"
+  ${AndIf} $probeMode != "abandon"
+  ${AndIf} $probeMode != "hold"
     SetErrorLevel 34
     Quit
   ${EndIf}
@@ -48,6 +50,24 @@ Section
     FileOpen $R0 "$LOCALAPPDATA\${LP_CACHE_DIR}\keep.txt" w
     FileWrite $R0 "preserve cache note"
     FileClose $R0
+  ${EndIf}
+  ${If} $probeMode == "abandon"
+    SetErrorLevel 35
+    Quit
+  ${EndIf}
+  ${If} $probeMode == "hold"
+    FileOpen $R0 "$INSTDIR\active.txt" w
+    FileWrite $R0 "lease held by native installer"
+    FileClose $R0
+    StrCpy $R2 600
+    candidate_wait_release:
+      IfFileExists "$INSTDIR\release.txt" candidate_release
+      Sleep 50
+      IntOp $R2 $R2 - 1
+      IntCmp $R2 0 candidate_release candidate_release candidate_wait_release
+    candidate_release:
+    SetErrorLevel 35
+    Quit
   ${EndIf}
   !insertmacro customInstall
   FileOpen $R0 "$INSTDIR\completed.txt" w

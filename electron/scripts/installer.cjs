@@ -5,6 +5,7 @@ const {fingerprint,auditCandidate}=require('./package-files.cjs');
 const {readTools,readCompressor,archiveHash,compressorHash}=require('./nsis-tools.cjs');
 const {guid,policy,installerConfig,auditInstaller}=require('./installer-policy.cjs');
 const {fail}=require('./package.cjs');
+const {cacheProtocol}=require('./installer-cache.cjs');
 const root=path.resolve(__dirname,'../..');
 const git=args=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
 async function main() {
@@ -36,7 +37,7 @@ async function main() {
   const name='leaguepingo-candidate-setup.exe';
   const result={schemaVersion:1,kind:'electron-nsis-candidate',commit,version:receipt.version,
     guid,sourceReceiptSha256:sourceHash,nsisArchiveSha256:archiveHash,compressorArchiveSha256:compressorHash,
-    perUser:true,forceClose:false,supportsUpgrade:false,automaticUpdate:false,installerCache:'verified-copy-removed',signed:false,defaultDelivery:false,
+    perUser:true,forceClose:false,supportsUpgrade:false,automaticUpdate:false,installerCache:'verified-copy-removed',cacheProtocol,signed:false,defaultDelivery:false,
     realClientAcceptance:'pending',file:{name,...fingerprint(path.join(output,name))}};
   fs.writeFileSync(path.join(output,'INSTALLER.json'),JSON.stringify(result,null,2)+'\n',{flag:'wx'});
   auditInstaller(candidate,receipt);

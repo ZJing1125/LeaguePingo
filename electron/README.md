@@ -49,3 +49,5 @@ OP.GG 攻略来源链接是唯一外链例外：仅 HTTPS 固定主机的攻略�
 进度与独立决定见 [交接文档](../collab/ELECTRON_PROGRESS.md)。
 
 BUG-0180：主EXE已接正式C款ICO及候选版本资源，目录/安装审计核对实际PE十帧字节、元数据与asInvoker；原生包内及安装后烟测独立读取Windows FileVersionInfo，再启动双入口与Sidecar。资源编辑仅在构建阶段使用已锁定resedit，不下载编辑工具、不发现证书、不签名。真实任务栏/多屏DPI外观与G1–G4仍待测；默认交付保持Wails。详见[打包边界](../docs/ELECTRON_PACKAGING.md)。
+
+BUG-0181：仅Windows amd64开发维护可运行`npm --prefix electron run cache:manage -- inspect <完整提交>`或`clean <完整提交> --apply`，只处理协议2下已停止且归属/哈希匹配的单提交安装缓存。共享安装期独占锁，忙、旧协议、链接和未知/额外数据保留，不扫用户配置、不回滚安装、不在产品后台自动运行。完整候选目录轮转仍待完成，详见[回收边界](../docs/ELECTRON_PACKAGING.md)。

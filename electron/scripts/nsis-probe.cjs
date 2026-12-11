@@ -6,7 +6,9 @@ const assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
 const {readTools}=require('./nsis-tools.cjs');
 const {policy,guid}=require('./installer-policy.cjs');
-const {cacheRoot,cacheDirectory,ownerFile}=require('./installer-cache.cjs');
+const {cacheRoot,legacyCacheRoot,cacheDirectory,ownerFile,leaseFile}=require('./installer-cache.cjs');
+const {manage}=require('./cache-maintenance.cjs');
+const {verifyRecovery}=require('./cache-probe.cjs');
 const {fingerprint}=require('./package-files.cjs');
 async function main() {
   if(process.platform!=='win32' || process.arch!=='x64' || process.argv.length!==2)throw new Error('NSIS policy probe requires Windows amd64; no flags');
@@ -15,6 +17,8 @@ async function main() {
   assert.ok(path.isAbsolute(local));
   const cacheBase=path.join(local,cacheRoot),leaf=path.join(local,cacheDirectory('0'.repeat(40)));
   assert.equal(fs.lstatSync(cacheBase,{throwIfNoEntry:false}),undefined,'Existing cache namespace; not ours to test');
+  const legacyCache=path.join(local,legacyCacheRoot);
+  assert.equal(fs.lstatSync(legacyCache,{throwIfNoEntry:false}),undefined,'Existing legacy cache; not ours to test');
   const target=path.join(directory,'empty target'),old=path.join(directory,'old target');
   fs.mkdirSync(target);fs.mkdirSync(old);fs.writeFileSync(path.join(old,'existing.txt'),'preserve');
   const include=path.join(directory,'policy.nsh'),source=path.join(directory,'probe.nsi'),binary=path.join(directory,'probe.exe');
@@ -49,6 +53,7 @@ async function main() {
   const outside=fingerprint(path.join(external,'keep.txt'));
   fs.symlinkSync(external,cacheBase,'junction');
   assert.equal(run(target,'policy rejects linked cache parent'),33);
+  assert.equal(manage({commit:'0'.repeat(40)}).reason,'reparse-point');
   assert.deepEqual(fingerprint(path.join(external,'keep.txt')),outside);
   fs.unlinkSync(cacheBase);fs.mkdirSync(cacheBase);
   const sibling=path.join(cacheBase,'keep.txt');fs.writeFileSync(sibling,'preserve sibling');const siblingHash=fingerprint(sibling);
@@ -58,6 +63,7 @@ async function main() {
   assert.deepEqual(fingerprint(path.join(leaf,'installer.exe')),unknown);clearLeaf(['installer.exe']);
   fs.symlinkSync(external,leaf,'junction');
   assert.equal(run(target,'policy rejects linked cache leaf'),33);
+  assert.equal(manage({commit:'0'.repeat(40)}).reason,'reparse-point');
   assert.deepEqual(fingerprint(path.join(external,'keep.txt')),outside);fs.unlinkSync(leaf);
   for(const [folder,label]of [[target,'empty directory'],[path.join(directory,'missing target'),'missing directory']]) {
     assert.equal(run(folder,'policy allows '+label),0);
@@ -71,11 +77,12 @@ async function main() {
     assert.equal(fs.existsSync(path.join(folder,'completed.txt')),false);
     if(mode==='corrupt')assert.equal(fs.readFileSync(path.join(leaf,'installer.exe'),'utf8'),'tampered fixture');
     if(mode==='badowner')assert.deepEqual(fingerprint(path.join(leaf,'installer.exe')),fingerprint(binary));
-    clearLeaf(mode==='missingcopy'?[ownerFile]:[ownerFile,'installer.exe']);
+    clearLeaf(mode==='missingcopy'?[ownerFile,leaseFile]:[ownerFile,leaseFile,'installer.exe']);
   }
   assert.equal(run(path.join(directory,'extra file'),'policy preserves extra cache files','extrafile'),0);
   assert.deepEqual(fs.readdirSync(leaf),['keep.txt']);
   assert.equal(fs.readFileSync(path.join(leaf,'keep.txt'),'utf8'),'preserve cache note');clearLeaf(['keep.txt']);
+  await verifyRecovery({run,leaf,directory,binary,clearLeaf,legacyCache});
   assert.deepEqual(fingerprint(sibling),siblingHash);fs.unlinkSync(sibling);fs.rmdirSync(cacheBase);
   assert.deepEqual(fingerprint(path.join(external,'keep.txt')),outside);
   fs.rmSync(directory,{recursive:true,force:true});

@@ -25,6 +25,7 @@
 | `node electron/scripts/nsis-probe.cjs` | 已准备固定工具的Windows原生策略/缓存10场景，合成载荷，不启动产品或游戏；拒绝已有测试缓存命名空间 |
 | `npm --prefix electron run package:installer` | 同提交目录候选转独立当前用户NSIS，要求已显式准备固定哈希工具，不下载/发布/覆盖升级 |
 | `npm --prefix electron run test:installer` | Windows实际安装后启动，运行中/旧目录/重复/重解析点与缓存拒绝、成功后核验清除副本及精确卸载；旧缓存/配置/额外文件保留，先拒绝已有测试命名空间，不代替交互及游戏验收 |
+| `npm --prefix electron run cache:manage -- inspect <完整提交>` / `clean <完整提交> --apply` | Windows当前用户单提交缓存检查/显式回收，原生互斥/哈希/归属保护；不回滚安装、不清未知数据 |
 | `node --test scripts/ci-download.test.mjs` | 临时夹具核验下载包内容、提交/哈希、脏或篡改产物拒绝，不代表真实EXE运行 |
 
 CI 位于 `.github/workflows/ci.yml`：按portable→quality→Windows顺序执行；quality强制运行Windows目标staticcheck/govulncheck及npm audit，每项实际结果独立记录，失败阻止Windows统一构建。具体结果核对提交号和 [Actions](https://github.com/ZJing1125/LeaguePingo/actions)，不能把另一个提交的成功套用到当前改动。静态分析范围和工具链更新见 [DEPENDENCIES.md](DEPENDENCIES.md)。

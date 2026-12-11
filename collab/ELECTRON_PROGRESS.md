@@ -349,3 +349,12 @@ G1–G4、WeGame真实拓扑/输入和P99/1% Low、交互安装/Windows10/杀软
 3. **局内交互态热键被游戏吞掉修复**：实测桌面/大厅 `Ctrl+Shift+K` 可呼出关闭，但游戏前台时 Windows `RegisterHotKey`（Electron `globalShortcut`）被 `League of Legends.exe` 吞掉，而 Go `WH_KEYBOARD_LL` 完全畅通。已在 `internal/hold/state.go` 严格沿用无锁原子位与非阻塞信号接入 `Ctrl+Shift+<A-Z>` 边沿触发（满足 `callback_contract_test`），经 WS `window.toggle` 触发 `DesktopController.triggerToggle()`（250ms 去重），局内呼出/关闭与退出后**第一下右键走位直接生效**均实机通过。
 4. **快览居中、半透明与待重构 UI 记录**：修复 `application.ts` 将默认 `{x:0,y:0}` 误判为已保存坐标导致的左上角固定问题，`.hold-mode` 改为纯 `rgba` 半透明深色底（无 `backdrop-filter: blur()`）；同时实机确认现有竖排旧卡片在收紧窗口后容易裁切下方玩家数据，默认高度暂保持 `960×640` 居中，待后续「专项 · 局内 HUD 视觉布局」彻底重构。
 - **仍待完成**：G2 切分辨率/多屏高 DPI 缩放、G3 关助手 vs HUD 常驻 P99 / 1% Low FPS 对照与主动 UAC 重启入口、G4 龙魂/远古龙与娱乐模式、P4 候选轮转/显式配置迁移/blockmap 及 HUD 视觉重构。
+
+
+## 2026-12-11 续批 · 同步实机基线与缓存恢复（BUG-0181，在途）
+
+本地dev已从5a33818无冲突快进到daa9309，原19个未提交文件内容哈希保持；本轮在该基线上继续。已校正看板顶部旧版本/G1–G4全未测的过期口径：以12月8日实机分项记录为准，不把训练营/管理员/100%DPI放大为真实团战、全部权限和多屏性能验收。
+
+协议2增加安装期独占.install.lock，显式cache:manage仅处理当前用户固定命名空间的一个完整提交；inspect不删，clean需--apply，持同一锁后核验协议/归属/哈希/路径与精确文件集合。旧/未知/变化/活动缓存、额外配置和重解析点保留，不扫描旧updater、不终止用户程序、不做失败安装回滚。回执绑定cacheProtocol=2；新增11个实际NSIS产生/持有缓存的恢复夹具，原10个策略和10个完整安装场景继续保留。
+
+12月11日本机Linux portable已通过，49项Electron/Sidecar Node测试、78项前端及内部Go test/vet、双入口构建和37份工作流约束通过。当前未将Linux结果记为Windows原生成功，原生与完整CI需以本批提交另记。候选完整轮转、迁移与更新仍未实现，不因恢复工具完成而整体关闭P4。

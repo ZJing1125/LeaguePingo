@@ -15,7 +15,8 @@
     "start": "electron .",
     "package:candidate": "node scripts/package.cjs",
     "package:installer": "node scripts/installer.cjs",
-    "test:installer": "node scripts/installer-smoke.cjs"
+    "test:installer": "node scripts/installer-smoke.cjs",
+    "cache:manage": "node scripts/cache-maintenance.cjs"
   },
   "dependencies": {
     "ws": "8.23.1"
