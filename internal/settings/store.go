@@ -63,9 +63,23 @@ func Open(path string) (*Store, error) {
 	if json.Unmarshal(b, &c) != nil || c.Schema != 1 {
 		return s, apperrors.New(apperrors.SettingsReadFailed)
 	}
+	c, err = Normalize(c)
+	if err != nil {
+		return s, err
+	}
+
+	s.config = c
+	return s, nil
+}
+
+// Normalize applies the same validation to loaded and explicitly migrated v1 settings.
+func Normalize(c Config) (Config, error) {
+	if c.Schema != 1 {
+		return Config{}, apperrors.New(apperrors.SettingsReadFailed)
+	}
 	key, err := NormalizeShortcut(c.Shortcut)
 	if err != nil {
-		return s, apperrors.New(apperrors.SettingsReadFailed)
+		return Config{}, apperrors.New(apperrors.SettingsReadFailed)
 	}
 	if !ValidAutoAcceptDelay(c.AutoAcceptDelay) {
 		c.AutoAcceptDelay = 1
@@ -85,8 +99,7 @@ func Open(path string) (*Store, error) {
 		c.HoldKey = "Backquote"
 		c.HoldEnabled = false
 	}
-	s.config = c
-	return s, nil
+	return c, nil
 }
 func (s *Store) Snapshot() Config { s.mu.Lock(); defer s.mu.Unlock(); return s.config }
 func (s *Store) SetBounds(main bool, r Rect) {

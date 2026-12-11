@@ -38,6 +38,8 @@ test('policy regression mutations are rejected', () => {
     ['.github/workflows/ci.yml', 'run: npm --prefix electron run test:native', 'run: echo skipped native desktop'],
     ['.github/workflows/ci.yml', 'run: npm --prefix electron run package:candidate', 'run: echo skipped candidate'],
     ['.github/workflows/ci.yml', 'run: node electron/scripts/smoke.cjs --packaged', 'run: echo skipped packaged smoke'],
+    ['cmd/sidecar/main.go','profilelease.Acquire(dir)','skippedProfileLease(dir)'],
+    ['internal/settingsmigration/migrate.go','os.Link(name, filepath.Join(dir, "settings.json"))','os.Rename(name, filepath.Join(dir, "settings.json"))'],
     ['electron/scripts/package.cjs', 'manager(root).audit().current', 'null'],
     ['electron/scripts/package.cjs', 'auditCandidate(output,receipt)', 'console.log(receipt)'],
     ['electron/scripts/package.cjs', 'signExecutable:false', 'signExecutable:true'],

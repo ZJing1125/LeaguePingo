@@ -95,3 +95,6 @@ LCU客户端窗口绑定：`go test -race ./internal/lcu ./internal/engine ./int
 BUG-0159针对性回归包含core/horse_analysis_test.go、engine/brief_deadline_test.go及scouting_parallel_test.go、teambrief/controller_test.go。TestFiveSecondCoverage使用真实五秒合成计时，缓存等效5/5、冷启动等效3/5分别记录；引擎另验证账号/名单阻塞不延后截止。companion-browser验证v2跨窗口、280宽完整画像和本局静音，旧规则归档继续兼容。国服接口/参数校准仍见PLAYER_RATINGS.md。
 
 候选宿主诊断：`go test -race ./internal/appcore ./internal/rpc`验证新鲜度/上下文/鉴权与导出；frontend单测验证闭合字段和旧宿主不调用。双入口浏览器覆盖诊断区、浅深主题与880宽、休眠/关闭停止五秒刷新；可选`HOST_DIAGNOSTICS_SCREENSHOT`为本机合成截图前缀，图片不提交。原生离线验证主窗可读inactive未知值、辅助页拒绝HostStatus，不进行实际UAC或游戏输入。
+
+
+设置显式迁移：Windows开发维护见[SETTINGS_MIGRATION](SETTINGS_MIGRATION.md)，`go run ./cmd/migrate-settings inspect`及哈希绑定apply；自动化只使用临时配置目录，不读取当前用户真实设置。portable增加两个开发命令测试/vet，Windows完整./...覆盖原生租约/junction/NTFS发布。

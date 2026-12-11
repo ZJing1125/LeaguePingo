@@ -10,7 +10,7 @@ export const policyFiles = ['AGENTS.md', 'Taskfile.yml', 'build/windows/Taskfile
   'scripts/package-windows.sh', 'scripts/sign-windows.sh', 'scripts/verify-installer.sh', 'scripts/version.mjs',
   'frontend/package.json', 'frontend/preview/package.json', 'frontend/preview/histoire.config.ts',
   '.github/workflows/ci.yml', '.github/workflows/website.yml', '.github/dependabot.yml', 'go.mod',
-  'electron/package.json', 'electron/scripts/package.cjs', 'electron/scripts/branding.cjs', 'electron/scripts/branding-native.ps1', 'electron/scripts/smoke.cjs', 'electron/scripts/package-files.cjs', 'electron/scripts/installer.cjs', 'electron/scripts/installer-policy.cjs', 'electron/scripts/nsis-tools.cjs', 'electron/scripts/installer-cache.cjs', 'electron/scripts/installer-cache.nsh', 'electron/scripts/cache-maintenance.cjs', 'electron/scripts/cache-maintenance.ps1', 'electron/scripts/nsis-probe.cjs', 'electron/scripts/cache-probe.cjs', 'electron/scripts/candidate-workspace.cjs', 'electron/scripts/candidate-tree.cjs', 'electron/scripts/candidate-retention.cjs', 'electron/scripts/candidates.cjs', 'electron/scripts/installer-smoke.cjs'];
+  'electron/package.json', 'electron/scripts/package.cjs', 'electron/scripts/branding.cjs', 'electron/scripts/branding-native.ps1', 'electron/scripts/smoke.cjs', 'electron/scripts/package-files.cjs', 'electron/scripts/installer.cjs', 'electron/scripts/installer-policy.cjs', 'electron/scripts/nsis-tools.cjs', 'electron/scripts/installer-cache.cjs', 'electron/scripts/installer-cache.nsh', 'electron/scripts/cache-maintenance.cjs', 'electron/scripts/cache-maintenance.ps1', 'electron/scripts/nsis-probe.cjs', 'electron/scripts/cache-probe.cjs', 'electron/scripts/candidate-workspace.cjs', 'electron/scripts/candidate-tree.cjs', 'electron/scripts/candidate-retention.cjs', 'electron/scripts/candidates.cjs', 'electron/scripts/installer-smoke.cjs', 'cmd/migrate-settings/main.go', 'cmd/sidecar/main.go', 'electron/src/application.ts', 'internal/settingsmigration/migrate.go'];
 
 // A deliberately restricted policy check, not a general YAML parser. Keep
 // entry tasks simple and also test their expansion with the real Wails runner.
@@ -191,6 +191,13 @@ export function checkWorkflow(read) {
   requireText('.github/workflows/ci.yml', 'run: node electron/scripts/nsis-probe.cjs');
   requireText('.github/workflows/ci.yml', 'run: npm --prefix electron run package:installer');
   requireText('.github/workflows/ci.yml', 'run: npm --prefix electron run test:installer');
+  requireText('cmd/sidecar/main.go','profilelease.Acquire(dir)');
+  if(contents['cmd/sidecar/main.go'].indexOf('profilelease.Acquire(dir)')>contents['cmd/sidecar/main.go'].indexOf('appcore.Open('))throw new Error('Profile lease must precede settings load');
+  requireText('cmd/migrate-settings/main.go','"--source-sha256"');
+  requireText('cmd/migrate-settings/main.go','"leaguepingo-desktop", "core"');
+  requireText('internal/settingsmigration/migrate.go','profilelease.Acquire(targetDir)');
+  requireText('internal/settingsmigration/migrate.go','os.Link(name, filepath.Join(dir, "settings.json"))');
+  requireText('electron/src/application.ts',"app.getPath('appData'),'leaguepingo-desktop'");
   requireText('electron/scripts/installer.cjs', "prepackaged:path.join(candidate,'win-unpacked')");
   requireText('electron/scripts/installer.cjs', 'auditCandidate(candidate,receipt)');
   requireText('electron/scripts/installer.cjs', 'auditInstaller(candidate,receipt)');

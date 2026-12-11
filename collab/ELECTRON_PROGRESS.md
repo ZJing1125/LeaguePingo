@@ -380,3 +380,10 @@ BUG-0182本机复核：Go1.26.12官方归档大小/SHA-256已核验，原工具�
 
 
 BUG-0183首轮171a8dc / CI48861515983在Linux夹具阶段失败，Windows未执行：ASAR内容偶发未写完即被复制。锁定asar3.4.1的writeFilesystem只等待out.end调用，没有等待finish；旧夹具直接await createPackage仍可能过早读取。夹具改为独立Node写入进程正常退出后才复制/计算哈希，不加sleep/重试、不放宽审计；生产builder完成后审计路径不变。修复后完整CI另记。
+
+
+## 2026-12-11 · 设置显式迁移（BUG-0184，待Windows验证）
+
+开发命令migrate-settings在当前用户KnownFolder固定v1源/候选目标间执行inspect/apply哈希绑定，只读源、拒绝已有目标，关闭所有客户端自动动作及按住快览，重置旧窗口坐标，导入明确普通偏好。严格有界JSON/重复未知键拒绝，Store.Normalize复用。Sidecar读设置前持profile租约，与apply互斥；Windows祖先目录防改名，完整同步临时文件后hard-link仅新建发布，不用rename覆盖并发目标。源码/包内profile名固定，离线烟测独立隔离。
+
+本机Linux逻辑/互斥/源变化/已有及并发目标保护通过，Windows目标编译与Staticcheck通过，portable结果另记。Windows NTFS实际发布、租约/junction和三种原生启动需本批CI；未接首启导入UI、已有目标合并或迁移WebView主题/缓存，不报告完整迁移体验。更新与覆盖/回滚继续后置。

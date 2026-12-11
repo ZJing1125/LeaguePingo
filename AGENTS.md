@@ -34,6 +34,9 @@
 
 ## 产品与架构边界
 
+- BUG-0184：显式migrate-settings仅当前用户固定KnownFolder的设置v1，inspect不写，apply绑定源SHA-256且仅新建候选目标；保留源和已有目标，不拷缓存/身份/未知字段或旧窗口坐标。使用当前Normalize，所有客户端自动动作/按住快览关闭。Sidecar与迁移共用.profile.lock全生命周期互斥，Windows目录防改名/链接拒绝；完整同步临时文件后以hard-link仅新建发布，不回退覆盖rename。开发工具不进ASAR、不自动导入，已有目标合并和首启UI仍待完成，见docs/SETTINGS_MIGRATION.md。
+
+
 - BUG-0183：候选包装、安装验证和轮转共用.package-lock；新目录独占写WORKSPACE-OWNER，实际安装/卸载通过后才封存WORKSPACE清单。只清理登记后集合/哈希完整且非当前/回退的候选；旧/未知/改动/在用目录保留，内部pin不代表游戏验收。原生Go工具固定当前仓库artifacts命名空间，持目录防改名/文件读写句柄，全部预检后按已核验句柄删除，封存记录最后删除；不递归、不杀进程。inspect/clean --apply/pin仅开发维护，不进入ASAR或更新入口；失败保留证据。见docs/CANDIDATE_RETENTION.md。
 
 - BUG-0181：候选缓存协议2持有独占.install.lock到安装完成，进程退出才释放失败锁。显式cache:manage仅处理当前用户固定目录/一个完整提交，inspect不删，clean必须--apply；获取同一锁后核验协议/appId/提交/哈希，无副本仅清已证明的标记。锁忙、旧协议、链接、未知/改动/额外文件保留，不遍历旧updater或配置；文件句柄阻止并发写入/执行，不自动提权或杀进程。11个原生回收场景已在c1642f7真实NSIS持锁CI验证；完整候选目录轮转由BUG-0183另记。见docs/ELECTRON_PACKAGING.md。

@@ -16,6 +16,7 @@ import (
 	"leaguepingo/internal/appcore"
 	"leaguepingo/internal/engine"
 	"leaguepingo/internal/lifecycle"
+	"leaguepingo/internal/profilelease"
 	"leaguepingo/internal/rpc"
 	"leaguepingo/internal/source"
 )
@@ -57,6 +58,11 @@ func run() error {
 		}
 		dir = override
 	}
+	lease, err := profilelease.Acquire(dir)
+	if err != nil {
+		return err
+	}
+	defer lease.Close()
 	hub := &rpc.Hub{}
 	var discover engine.Discoverer
 	if os.Getenv("LEAGUEPINGO_OFFLINE_SMOKE") == "1" {

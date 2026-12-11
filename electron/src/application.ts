@@ -14,6 +14,11 @@ if (process.env.LEAGUEPINGO_OFFLINE_SMOKE === '1' && process.env.LP_TEST_DESKTOP
   if (!path.isAbsolute(process.env.LP_TEST_DESKTOP_DIR)) throw new Error('Invalid isolated desktop directory');
   mkdirSync(process.env.LP_TEST_DESKTOP_DIR,{recursive:true});
   app.setPath('userData',process.env.LP_TEST_DESKTOP_DIR);
+} else {
+  // Keep source/package profiles aligned with the explicit migration tool.
+  const profile = path.join(app.getPath('appData'),'leaguepingo-desktop');
+  mkdirSync(profile,{recursive:true});
+  app.setPath('userData',profile);
 }
 const requests = new Requests();
 let mainWindow: BrowserWindow;
