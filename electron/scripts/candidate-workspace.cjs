@@ -118,7 +118,8 @@ function plan(token) {
   const previous=entries.findLast(e=>e.valid && e.state.commit!==current)?.state.commit;
   const keep=new Set([current,pinned,previous].filter(Boolean));
   // A pinned older rollback replaces the ordinary previous comparison slot.
-  if(pinned && pinned!==current && previous!==pinned)keep.delete(previous);
+  const pinnedValid=entries.some(e=>e.valid && e.state.commit===pinned);
+  if(pinnedValid && pinned!==current && previous!==pinned)keep.delete(previous);
   return {current,unknown,entries:entries.map(entry=>({...entry,retain:keep.has(entry.state.commit)}))};
 }
 function retentionChoice(base) {

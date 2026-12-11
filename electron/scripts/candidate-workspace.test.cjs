@@ -37,6 +37,18 @@ test('unknown legacy directories and modified inventories are preserved, with va
     assert.equal(fs.readFileSync(path.join(second.output,'settings.json'),'utf8'),'User configuration must never enter inventory');
   });
 });
+test('a modified pinned workspace cannot displace the last valid rollback',async t=>{
+  const first=await ready(t,'1'.repeat(40));await ready(t,'2'.repeat(40),first.project);await ready(t,'3'.repeat(40),first.project);
+  await withLock(first.project,token=>pin(token,'1'.repeat(40)));
+  fs.appendFileSync(path.join(first.output,'leaguepingo-core.exe'),'changed after pin');
+  await withLock(first.project,token=>{
+    const p=plan(token);
+    assert.deepEqual(p.entries.filter(e=>e.valid && e.retain).map(e=>e.state.commit),['2'.repeat(40),'3'.repeat(40)]);
+    assert.equal(p.entries[0].valid,false);assert.equal(p.entries[0].retain,true);
+    const result=sweep(token,()=>assert.fail('No valid rollback may be removed for a damaged pin'));
+    assert.deepEqual(result.results,[]);
+  });
+});
 test('unknown pin metadata, changed managed bytes and redirected directories cannot become cleanup authority',async t=>{
   const f=await ready(t,'1'.repeat(40));
   write(location(f.project),'.retention.json','{"unknown":"preserve"}');
