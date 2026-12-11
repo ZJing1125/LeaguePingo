@@ -44,7 +44,7 @@ LeaguePingo 是面向《英雄联盟》腾讯国服的本地桌面助手，帮�
 
 ## 构建
 
-想参与开发，先读 [AGENTS.md](AGENTS.md) 与[当前主机约定](docs/ENVIRONMENTS.md)，再按[安装说明](docs/INSTALLATION.md)配置环境。Windows 完整构建需要 Go 1.26.11+、Node 22+ 与锁定的 Wails CLI：
+想参与开发，先读 [AGENTS.md](AGENTS.md) 与[当前主机约定](docs/ENVIRONMENTS.md)，再按[安装说明](docs/INSTALLATION.md)配置环境。Windows 完整构建需要 Go 1.26.12+、Node 22+ 与锁定的 Wails CLI：
 
 ```bash
 # Windows amd64：完整验证、构建及本机产物审计

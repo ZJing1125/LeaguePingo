@@ -66,10 +66,9 @@ license-checker 把 `frontend/README.md` 当作该包的许可证文件读取，
 ## 5. 复核命令
 
 ```bash
-# Go（工具链 ~/workspace/go1.26.11，go-licenses 在 ~/go/bin/go-licenses）
-export PATH=$HOME/workspace/go1.26.11/bin:$PATH:$HOME/go/bin GOTOOLCHAIN=local
-go-licenses report ./...
-GOOS=windows go-licenses report ./...
+# 已显式准备Go 1.26.12+与go-licenses，并通过当前PATH提供
+GOTOOLCHAIN=local go-licenses report ./...
+GOOS=windows GOTOOLCHAIN=local go-licenses report ./...
 
 # npm（需先 npm ci）
 npx -y license-checker --json --out /tmp/lc-frontend.json   # 在 frontend/
