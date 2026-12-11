@@ -34,6 +34,9 @@
 
 ## 产品与架构边界
 
+- BUG-0185：Electron候选NSIS开启锁定builder普通differentialPackage:true/7z，生成blockmap-v2；INSTALLER协议2绑定map，独立逐块BLAKE2b-144核验全覆盖，内部CANDIDATE-UPDATE绑定两回执和SHA256/SHA512。不含公共URL，不上传、不执行。updates:inspect仅比较已封存候选，核对git祖先方向和版本无降级后计算复用/抓取范围；不代表实际节流或自动更新。安装器仍拒绝覆盖，四个产品更新入口保持不可用，签名/可靠替换回滚/公开通道后置。见docs/ELECTRON_UPDATES.md。
+
+
 - BUG-0184：显式migrate-settings仅当前用户固定KnownFolder的设置v1，inspect不写，apply绑定源SHA-256且仅新建候选目标；保留源和已有目标，不拷缓存/身份/未知字段或旧窗口坐标。使用当前Normalize，所有客户端自动动作/按住快览关闭。Sidecar与迁移共用.profile.lock全生命周期互斥，Windows目录防改名/链接拒绝；完整同步临时文件后以hard-link仅新建发布，不回退覆盖rename。开发工具不进ASAR、不自动导入，已有目标合并和首启UI仍待完成，见docs/SETTINGS_MIGRATION.md。
 
 

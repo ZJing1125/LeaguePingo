@@ -37,12 +37,14 @@ async function main() {
   auditCandidate(candidate,receipt); // NSIS must not mutate the audited runtime.
   if(sourceHash!==fingerprint(sourceReceipt).sha256 || git(['rev-parse','HEAD'])!==commit || git(['status','--porcelain']))throw new Error('Installer input changed');
   const name='leaguepingo-candidate-setup.exe';
-  const result={schemaVersion:1,kind:'electron-nsis-candidate',commit,version:receipt.version,
+  const result={schemaVersion:2,differentialPackage:true,kind:'electron-nsis-candidate',commit,version:receipt.version,
     guid,sourceReceiptSha256:sourceHash,nsisArchiveSha256:archiveHash,compressorArchiveSha256:compressorHash,
     perUser:true,forceClose:false,supportsUpgrade:false,automaticUpdate:false,installerCache:'verified-copy-removed',cacheProtocol,signed:false,defaultDelivery:false,
-    realClientAcceptance:'pending',file:{name,...fingerprint(path.join(output,name))}};
+    realClientAcceptance:'pending',file:{name,...fingerprint(path.join(output,name))},blockmap:{name:name+'.blockmap',...fingerprint(path.join(output,name+'.blockmap'))}};
   fs.writeFileSync(path.join(output,'INSTALLER.json'),JSON.stringify(result,null,2)+'\n',{flag:'wx'});
   auditInstaller(candidate,receipt);
+  require('./candidate-update.cjs').writeUpdate(candidate);
+  console.log('PASS: internal Electron update manifest and independent blockmap chunk verification; no publishing or execution.');
   console.log('PASS: audited per-user candidate NSIS; no publishing, in-place upgrades, automatic updates or signing.');
   });
 }

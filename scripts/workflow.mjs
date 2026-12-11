@@ -10,7 +10,7 @@ export const policyFiles = ['AGENTS.md', 'Taskfile.yml', 'build/windows/Taskfile
   'scripts/package-windows.sh', 'scripts/sign-windows.sh', 'scripts/verify-installer.sh', 'scripts/version.mjs',
   'frontend/package.json', 'frontend/preview/package.json', 'frontend/preview/histoire.config.ts',
   '.github/workflows/ci.yml', '.github/workflows/website.yml', '.github/dependabot.yml', 'go.mod',
-  'electron/package.json', 'electron/scripts/package.cjs', 'electron/scripts/branding.cjs', 'electron/scripts/branding-native.ps1', 'electron/scripts/smoke.cjs', 'electron/scripts/package-files.cjs', 'electron/scripts/installer.cjs', 'electron/scripts/installer-policy.cjs', 'electron/scripts/nsis-tools.cjs', 'electron/scripts/installer-cache.cjs', 'electron/scripts/installer-cache.nsh', 'electron/scripts/cache-maintenance.cjs', 'electron/scripts/cache-maintenance.ps1', 'electron/scripts/nsis-probe.cjs', 'electron/scripts/cache-probe.cjs', 'electron/scripts/candidate-workspace.cjs', 'electron/scripts/candidate-tree.cjs', 'electron/scripts/candidate-retention.cjs', 'electron/scripts/candidates.cjs', 'electron/scripts/installer-smoke.cjs', 'cmd/migrate-settings/main.go', 'cmd/sidecar/main.go', 'electron/src/application.ts', 'internal/settingsmigration/migrate.go'];
+  'electron/package.json', 'electron/scripts/package.cjs', 'electron/scripts/branding.cjs', 'electron/scripts/branding-native.ps1', 'electron/scripts/smoke.cjs', 'electron/scripts/package-files.cjs', 'electron/scripts/installer.cjs', 'electron/scripts/installer-policy.cjs', 'electron/scripts/nsis-tools.cjs', 'electron/scripts/installer-cache.cjs', 'electron/scripts/installer-cache.nsh', 'electron/scripts/cache-maintenance.cjs', 'electron/scripts/cache-maintenance.ps1', 'electron/scripts/nsis-probe.cjs', 'electron/scripts/cache-probe.cjs', 'electron/scripts/candidate-workspace.cjs', 'electron/scripts/candidate-tree.cjs', 'electron/scripts/candidate-retention.cjs', 'electron/scripts/candidates.cjs', 'electron/scripts/installer-smoke.cjs', 'cmd/migrate-settings/main.go', 'cmd/sidecar/main.go', 'electron/src/application.ts', 'internal/settingsmigration/migrate.go', 'electron/scripts/candidate-update.cjs', 'electron/scripts/blockmap.cjs', 'electron/scripts/updates.cjs'];
 
 // A deliberately restricted policy check, not a general YAML parser. Keep
 // entry tasks simple and also test their expansion with the real Wails runner.
@@ -201,6 +201,14 @@ export function checkWorkflow(read) {
   requireText('electron/scripts/installer.cjs', "prepackaged:path.join(candidate,'win-unpacked')");
   requireText('electron/scripts/installer.cjs', 'auditCandidate(candidate,receipt)');
   requireText('electron/scripts/installer.cjs', 'auditInstaller(candidate,receipt)');
+  requireText('electron/scripts/installer-policy.cjs','differentialPackage:true');
+  requireText('electron/scripts/installer-policy.cjs',"require('./blockmap.cjs').verifyBlockmap(");
+  requireText('electron/scripts/installer.cjs',"require('./candidate-update.cjs').writeUpdate(candidate)");
+  requireText('electron/scripts/candidate-update.cjs',"kind:'electron-internal-update-candidate'");
+  requireText('electron/scripts/candidate-update.cjs',"supportsUpgrade:false,automaticUpdate:false,signed:false,defaultDelivery:false");
+  requireText('electron/scripts/updates.cjs',"['merge-base','--is-ancestor',from,to]");
+  requireText('electron/scripts/blockmap.cjs',"blake2b(bytes,{dkLen:18})");
+  if(JSON.parse(contents['electron/package.json']).scripts['updates:inspect']!=='node scripts/updates.cjs')throw new Error('Internal updates must use scoped inspect entry');
   requireText('electron/scripts/installer-policy.cjs', 'forceClose!==false');
   requireText('electron/scripts/installer-policy.cjs', "value.installerCache!=='verified-copy-removed'");
   requireText('electron/scripts/installer-policy.cjs', 'cachePolicy(receipt.commit,appId)');

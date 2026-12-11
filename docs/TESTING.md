@@ -98,3 +98,6 @@ BUG-0159针对性回归包含core/horse_analysis_test.go、engine/brief_deadline
 
 
 设置显式迁移：Windows开发维护见[SETTINGS_MIGRATION](SETTINGS_MIGRATION.md)，`go run ./cmd/migrate-settings inspect`及哈希绑定apply；自动化只使用临时配置目录，不读取当前用户真实设置。portable增加两个开发命令测试/vet，Windows完整./...覆盖原生租约/junction/NTFS发布。
+
+
+内部更新预检：`npm --prefix electron run updates:inspect -- --from <完整旧提交> --to <完整新提交>`；见[ELECTRON_UPDATES](ELECTRON_UPDATES.md)。Node回归实际生成blockmap并重建目标核对字节与双哈希，Windows CI必须继续通过真实NSIS安装/卸载，不能只凭块图生成成功放行。

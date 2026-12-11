@@ -1,29 +1,10 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const {fixture,write}=require('./package-fixture.cjs');
+const {ready,write}=require('./package-fixture.cjs');
 const {files,fingerprint}=require('./package-files.cjs');
-const {archiveHash,compressorHash}=require('./nsis-tools.cjs');
-const {guid,policy}=require('./installer-policy.cjs');
 const {ownerName,stateName,location,withLock,create,seal,plan,pin}=require('./candidate-workspace.cjs');
 const {sweep}=require('./candidate-retention.cjs');
 const {argumentsFor}=require('./candidates.cjs');
-async function ready(t,commit,project) {
-  const f=await fixture(t);project??=f.root;
-  let output,state;
-  await withLock(project,token=>{
-    output=create(token,commit);fs.cpSync(f.stage,path.join(output,'app'),{recursive:true});
-    fs.cpSync(f.unpacked,path.join(output,'win-unpacked'),{recursive:true});
-    fs.copyFileSync(path.join(f.unpacked,'resources/leaguepingo-core.exe'),path.join(output,'leaguepingo-core.exe'));
-    const receipt={...f.receipt,commit};write(output,'CANDIDATE.json',JSON.stringify(receipt));
-    write(output,'installer/candidate-policy.nsh','\ufeff'+policy(receipt));
-    write(output,'installer/leaguepingo-candidate-setup.exe','Synthetic fixture; never execute');
-    const installer={schemaVersion:1,kind:'electron-nsis-candidate',commit,version:receipt.version,guid,
-      sourceReceiptSha256:fingerprint(path.join(output,'CANDIDATE.json')).sha256,nsisArchiveSha256:archiveHash,compressorArchiveSha256:compressorHash,
-      perUser:true,forceClose:false,supportsUpgrade:false,automaticUpdate:false,installerCache:'verified-copy-removed',cacheProtocol:2,signed:false,defaultDelivery:false,realClientAcceptance:'pending',
-      file:{name:'leaguepingo-candidate-setup.exe',...fingerprint(path.join(output,'installer/leaguepingo-candidate-setup.exe'))}};
-    write(output,'installer/INSTALLER.json',JSON.stringify(installer));state=seal(token,commit);
-  });return {project,output,state};
-}
 test('workspace owner and complete inventory bind actual PE, ASAR, staged files, core and NSIS bytes',async t=>{
   const f=await ready(t,'1'.repeat(40));
   assert.equal(f.state.sequence,1);assert.equal(f.state.realClientAcceptance,'pending');

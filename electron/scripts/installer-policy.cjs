@@ -166,7 +166,7 @@ function installerConfig(root,output,include) {
     win:{signAndEditExecutable:false,signExecutable:false},
     nsis:{guid,oneClick:true,perMachine:false,allowElevation:false,runAfterFinish:false,
       createDesktopShortcut:false,createStartMenuShortcut:true,shortcutName:'LeaguePingo Candidate',
-      deleteAppDataOnUninstall:false,packElevateHelper:false,differentialPackage:false,useZip:false,
+      deleteAppDataOnUninstall:false,packElevateHelper:false,differentialPackage:true,useZip:false,
       installerIcon:icon,uninstallerIcon:icon,include},
   };
 }
@@ -174,10 +174,14 @@ function auditInstaller(candidate,receipt) {
   const file=path.join(candidate,'installer/INSTALLER.json');
   const value=JSON.parse(fs.readFileSync(file));
   if(value.cacheProtocol!==cacheProtocol)throw new Error('Invalid installer cache protocol');
-  if(value.schemaVersion!==1 || value.kind!=='electron-nsis-candidate' || value.commit!==receipt.commit || value.version!==receipt.version || value.guid!==guid || value.perUser!==true || value.forceClose!==false || value.supportsUpgrade!==false || value.automaticUpdate!==false || value.installerCache!=='verified-copy-removed' || value.signed!==false || value.defaultDelivery!==false || value.realClientAcceptance!=='pending')throw new Error('Invalid candidate installer receipt');
+  if(value.schemaVersion!==2 || value.differentialPackage!==true || value.kind!=='electron-nsis-candidate' || value.commit!==receipt.commit || value.version!==receipt.version || value.guid!==guid || value.perUser!==true || value.forceClose!==false || value.supportsUpgrade!==false || value.automaticUpdate!==false || value.installerCache!=='verified-copy-removed' || value.signed!==false || value.defaultDelivery!==false || value.realClientAcceptance!=='pending')throw new Error('Invalid candidate installer receipt');
   if(value.sourceReceiptSha256!==fingerprint(path.join(candidate,'CANDIDATE.json')).sha256 || value.nsisArchiveSha256!==require('./nsis-tools.cjs').archiveHash || value.compressorArchiveSha256!==require('./nsis-tools.cjs').compressorHash || value.file?.name!=='leaguepingo-candidate-setup.exe')throw new Error('Installer input identity mismatch');
   const info=fingerprint(path.join(candidate,'installer',value.file.name));
   if(info.sha256!==value.file.sha256 || info.bytes!==value.file.bytes)throw new Error('Installer integrity failed');
+  if(value.blockmap?.name!==value.file.name+'.blockmap')throw new Error('Invalid installer blockmap name');
+  const map=fingerprint(path.join(candidate,'installer',value.blockmap.name));
+  if(map.bytes<1 || map.bytes>4194304 || map.bytes!==value.blockmap.bytes || map.sha256!==value.blockmap.sha256)throw new Error('Installer blockmap integrity failed');
+  require('./blockmap.cjs').verifyBlockmap(path.join(candidate,'installer',value.file.name),path.join(candidate,'installer',value.blockmap.name));
   return value;
 }
 module.exports={appId,guid,marker,uninstaller,nsisName,policy,installerConfig,auditInstaller};

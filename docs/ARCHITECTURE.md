@@ -21,7 +21,7 @@ desktopApplication ── 主窗 / 托盘 / companion 辅助窗口
 
 Electron 迁移候选使用 `cmd/sidecar` 与 `electron/`。`internal/appcore` 为 Wails 和 Sidecar 复用服务，`internal/rpc` 提供鉴权 HTTP 与单订阅事件流，`internal/lifecycle` 处理父进程和 stdin 退出。53 个前端签名经 apiClient 分派：44 个 Go HTTP 方法、5 个 Electron 窗口方法、4 个暂未迁移的更新入口（返回 unavailable/Unsupported，禁止运行旧 Wails 替换器）。默认桌面交付仍使用 Wails。
 
-Electron目录候选已加入独立受管构建入口：同提交完整Windows构建后，将生产宿主/双Vue入口/ws装入ASAR，外置带精确版本/提交的Sidecar，并逐文件审计及实际包内离线启动。不进入现有Wails保留清单/Release/COS；独立当前用户候选NSIS及清单卸载已接自动验收，拒绝运行中/已有安装/非空目录且不删除配置；覆盖升级、更新和配置迁移尚未实现，见[ELECTRON_PACKAGING.md](ELECTRON_PACKAGING.md)。
+Electron目录候选已加入独立受管构建入口：同提交完整Windows构建后，将生产宿主/双Vue入口/ws装入ASAR，外置带精确版本/提交的Sidecar，并逐文件审计及实际包内离线启动。不进入现有Wails保留清单/Release/COS；独立当前用户候选NSIS及清单卸载已接自动验收，拒绝运行中/已有安装/非空目录且不删除配置；候选工作区归属/封存和保留已实现；设置v1显式迁移与Sidecar共享profile租约，源只读/已有目标拒绝，不自动恢复动作。内部NSIS blockmap和独立清单已接，仍无可靠覆盖/回滚、实际差分下载或公开Electron更新通道，见[ELECTRON_PACKAGING.md](ELECTRON_PACKAGING.md)。
 
 `cmd/liveprobe` 与 `internal/liveprobe` 是隔离的 G4 开发工具：固定回环只读采样、白名单投影和有界匿名报告，不被产品运行时导入，也不启用生产规则。入口仅装配参数、输出和退出；投影/记录属于独立功能包。见 [LIVEGAME_PROBE.md](LIVEGAME_PROBE.md)。
 
@@ -29,7 +29,7 @@ Electron候选设置的宿主诊断通过主窗私有HostStatus读取鉴权GET /
 
 Sidecar 资源诊断在 Go 的独立 worker 中统计实际启动父进程及可读后代，以覆盖 Electron/渲染器/GPU与Go；创建身份固定、错误不缩小范围，只在已连接 InProgress 每五秒运行，导出只有聚合值。源码启动器的树不当作正式 Electron 实测，见 [HOST_RESOURCES.md](HOST_RESOURCES.md)。
 
-客户端侧栏由LCU私有身份验证Ux进程树；每个Runtime的GameBinding复用该根核验游戏目标，按住键工作任务与私有交互/焦点接口共用目标。Frame和hold事件只携带连接/对局及状态版本，bootstrap和Electron拒绝旧上下文；原生身份不出Go。连接编号本身不是归属证明，真实WeGame覆盖仍待核验。见 [HOST_CLIENT_BINDING.md](HOST_CLIENT_BINDING.md)、[HOST_GAME_BINDING.md](HOST_GAME_BINDING.md)。
+客户端侧栏由LCU私有身份验证Ux进程树；每个Runtime的GameBinding复用该根核验游戏目标，按住键工作任务与私有交互/焦点接口共用目标。Frame和hold事件只携带连接/对局及状态版本，bootstrap和Electron拒绝旧上下文；原生身份不出Go。连接编号本身不是归属证明；12月8日管理员训练营已核验Ux/游戏同级归属，其他拓扑及实机条件仍待补测。见 [HOST_CLIENT_BINDING.md](HOST_CLIENT_BINDING.md)、[HOST_GAME_BINDING.md](HOST_GAME_BINDING.md)。
 
 Vue 产品组件只依赖 apiClient/desktop 适配器。Electron 通过隔离 preload 调用，读取取消按窗口 ID 传到 Go context；旧 Wails 通过单一懒加载 legacyDesktop 兼容，生成绑定未手改。Electron 主窗和 hud.html 分别装载现有 App/AuxiliaryApp，独立输出 dist-electron 并使用禁止直接联网的 CSP；HUD 专项视觉仍未定稿。
 

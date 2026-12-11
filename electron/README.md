@@ -2,7 +2,7 @@
 
 当前候选已接入 Vue 主界面、独立辅助页、托盘、侧栏、按住快览和交互快捷键。Windows 受管目录候选及 ASAR 审计见 [打包说明](../docs/ELECTRON_PACKAGING.md)；另有独立当前用户候选NSIS及安装后离线验收，尚无覆盖升级、差异更新或签名交付，默认产品仍为 Wails。
 
-原型通过 LP_DATA_DIR 使用 Electron 自己的 core 配置目录，避免测试时恢复旧助手保存的自动化开关或改写旧设置。旧配置迁移留待 P4 单独实现。
+原型通过 LP_DATA_DIR 使用 Electron 自己的 core 配置目录，避免测试时恢复旧助手保存的自动化开关或改写旧设置。设置v1可通过显式开发入口预览/导入，自动动作关闭，已有目标拒绝；首启UI和合并仍待完成。
 
 Node 22+ 和仓库锁定 Go 工具链就绪后执行：
 
@@ -32,7 +32,7 @@ go build -o artifacts/electron-dev/leaguepingo-core.exe ./cmd/sidecar
 LP_CORE_PATH="$(node -p "require('path').resolve('artifacts/electron-dev/leaguepingo-core.exe')")" npm --prefix electron start
 ```
 
-LP_CORE_PATH 仅用于开发，必须是绝对路径。目录候选已从 extraResources 直接执行 leaguepingo-core.exe；候选安装器见打包说明，blockmap 与覆盖升级尚未实现。collab 不进入 dist 或产品资源。
+LP_CORE_PATH 仅用于开发，必须是绝对路径。目录候选已从 extraResources 直接执行 leaguepingo-core.exe；候选安装器见打包说明，内部blockmap已接入，覆盖升级尚未实现。collab 不进入 dist 或产品资源。
 
 Token 只存在主进程和 Go 环境，preload 不返回端口或 Token。业务调用映射到固定 RPC 路径；主进程校验来源 webContents 和顶层 frame，窗口禁止导航与新窗口。HTTP 使用 node:http 固定回环地址，规避环境代理；WS 同样使用固定回环地址。两端均有消息大小限制。
 
@@ -44,15 +44,18 @@ OP.GG 攻略来源链接是唯一外链例外：仅 HTTPS 固定主机的攻略�
 
 加载/对局隐藏主窗，隐藏窗口合并状态并暂停动效，最多保留 64 份不同玩家的最新补资料事件，显示时补发。HUD 可见时关闭 Chromium 后台节流。未宣称已卸载全部 DOM 或取得 FPS/内存收益。
 
-按住/预览只读、不可聚焦、纯穿透，绝不使用 forward:true；显式快捷键开启交互。Go 归还游戏焦点前核验当前前台仍为本 HUD，Alt+Tab 后不抢回焦点。位置由 Go 保存，跨屏/DPI 变化重新夹取工作区。只读权限/窗口诊断已接主窗设置与后端脱敏导出，辅助页拒绝HostStatus；主动UAC、显示模式、Win11 Snap 与 G1–G4 仍待完成，不能宣称支持独占全屏。
+按住/预览只读、不可聚焦、纯穿透，绝不使用 forward:true；显式快捷键开启交互。Go 归还游戏焦点前核验当前前台仍为本 HUD，Alt+Tab 后不抢回焦点。位置由 Go 保存，跨屏/DPI 变化重新夹取工作区。只读权限/窗口诊断已接主窗设置与后端脱敏导出，辅助页拒绝HostStatus；主动UAC、显示模式、Win11 Snap 与真实团战/多屏/性能等G1–G4缺口仍待完成，不能宣称支持独占全屏。
 
 进度与独立决定见 [交接文档](../collab/ELECTRON_PROGRESS.md)。
 
-BUG-0180：主EXE已接正式C款ICO及候选版本资源，目录/安装审计核对实际PE十帧字节、元数据与asInvoker；原生包内及安装后烟测独立读取Windows FileVersionInfo，再启动双入口与Sidecar。资源编辑仅在构建阶段使用已锁定resedit，不下载编辑工具、不发现证书、不签名。真实任务栏/多屏DPI外观与G1–G4仍待测；默认交付保持Wails。详见[打包边界](../docs/ELECTRON_PACKAGING.md)。
+BUG-0180：主EXE已接正式C款ICO及候选版本资源，目录/安装审计核对实际PE十帧字节、元数据与asInvoker；原生包内及安装后烟测独立读取Windows FileVersionInfo，再启动双入口与Sidecar。资源编辑仅在构建阶段使用已锁定resedit，不下载编辑工具、不发现证书、不签名。真实任务栏/多屏DPI外观和G1–G4剩余条件仍待测；默认交付保持Wails。详见[打包边界](../docs/ELECTRON_PACKAGING.md)。
 
-BUG-0181：仅Windows amd64开发维护可运行`npm --prefix electron run cache:manage -- inspect <完整提交>`或`clean <完整提交> --apply`，只处理协议2下已停止且归属/哈希匹配的单提交安装缓存。共享安装期独占锁，忙、旧协议、链接和未知/额外数据保留，不扫用户配置、不回滚安装、不在产品后台自动运行。完整候选目录轮转仍待完成，详见[回收边界](../docs/ELECTRON_PACKAGING.md)。
+BUG-0181：仅Windows amd64开发维护可运行`npm --prefix electron run cache:manage -- inspect <完整提交>`或`clean <完整提交> --apply`，只处理协议2下已停止且归属/哈希匹配的单提交安装缓存。共享安装期独占锁，忙、旧协议、链接和未知/额外数据保留，不扫用户配置、不回滚安装、不在产品后台自动运行。完整候选目录轮转另见BUG-0183，详见[回收边界](../docs/ELECTRON_PACKAGING.md)。
 
 BUG-0183：包装、安装验证与轮转共用操作锁，完整原生安装/卸载通过后才封存工作区。`candidates:manage -- inspect`检查状态，Windows可显式clean --apply或pin完整提交；当前/回退与在用/未知/改动目录保留。原生Go辅助先获取文件/目录保护句柄并流式核验全部哈希，不递归、不杀用户进程。详见[开发候选保留](../docs/CANDIDATE_RETENTION.md)，本批Windows实际结果按CI另记。
 
 
 配置迁移使用仓库根目录的显式Go开发命令，见[设置迁移](../docs/SETTINGS_MIGRATION.md)。Sidecar读配置前持独占profile租约，退出释放；不自动恢复旧Wails动作，不覆盖已有候选配置。此命令不进入ASAR或安装器，不代表首启UI已完成。
+
+
+内部更新链路见[更新范围](../docs/ELECTRON_UPDATES.md)：普通NSIS blockmap和独立internal清单已接入包装；updates:inspect只比较两份已封存本机候选的版本/源码方向和复用量，不下载、不执行，不改变四个更新入口降级。

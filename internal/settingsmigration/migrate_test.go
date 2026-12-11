@@ -177,3 +177,13 @@ func TestReportContainsOnlyDigestsAndFieldNames(t *testing.T) {
 		t.Fatal(report)
 	}
 }
+
+func TestAbsentPreferenceFieldsAreNotReportedAsCopied(t *testing.T) {
+	_, report, err := prepare([]byte(`{"schema":1}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Imported) != 0 {
+		t.Fatal("absent defaults reported as copied")
+	}
+}

@@ -24,15 +24,15 @@ function source(root) {
   write(root,'collab/README.md','not for distribution');
   write(root,'AGENTS.local.md','private');
 }
-async function fixture(t,mutate=()=>{}) {
+async function fixture(t,mutate=()=>{},version='0.2.0-dev') {
   const root = temporary(t);source(root);
   const stage=path.join(root,'app');
-  const application=stageApplication(root,stage,'0.2.0-dev');
+  const application=stageApplication(root,stage,version);
   mutate(stage);
   const output=path.join(root,'candidate');
   const unpacked=path.join(output,'win-unpacked');
   const executable=path.join(unpacked,'LeaguePingoCandidate.exe');
-  const brand=branding('0.2.0-dev');
+  const brand=branding(version);
   const pe=NtExecutable.createEmpty(false,false),resource=NtExecutableResource.from(pe);
   Resource.VersionInfo.create({lang:1033,fixedInfo:{},strings:[{lang:1033,codepage:1200,values:{FileVersion:'45.5.0',ProductName:'Electron'}}]}).outputToResourceEntries(resource.entries);
   const manifest=Buffer.from('<assembly><requestedExecutionLevel level="asInvoker" uiAccess="false"/></assembly>');
@@ -45,9 +45,31 @@ async function fixture(t,mutate=()=>{}) {
   // A separate writer must exit normally before bytes are copied/fingerprinted.
   execFileSync(process.execPath,['-e',"require(process.argv[1]).createPackage(process.argv[2],process.argv[3]).catch(()=>{process.exitCode=1})",
     require.resolve('@electron/asar'),stage,path.join(unpacked,'resources/app.asar')],{timeout:30000,stdio:'pipe'});
-  const receipt={schemaVersion:1,kind:'electron-directory-candidate',platform:'windows-amd64',commit:'b'.repeat(40),version:'0.2.0-dev',realClientAcceptance:'pending',defaultDelivery:false,branding:brand,application,
+  const receipt={schemaVersion:1,kind:'electron-directory-candidate',platform:'windows-amd64',commit:'b'.repeat(40),version,realClientAcceptance:'pending',defaultDelivery:false,branding:brand,application,
     files:files(unpacked).map(name=>({name,...fingerprint(path.join(unpacked,name))})),
   };
   return {root,stage,output,unpacked,receipt};
 }
-module.exports={temporary,write,source,fixture};
+const {archiveHash,compressorHash}=require('./nsis-tools.cjs');
+const {guid,policy}=require('./installer-policy.cjs');
+const {withLock,create,seal}=require('./candidate-workspace.cjs');
+async function ready(t,commit,project,options={}) {
+  const f=await fixture(t,()=>{},options.version);project??=f.root;
+  let output,state;
+  await withLock(project,async token=>{
+    output=create(token,commit);fs.cpSync(f.stage,path.join(output,'app'),{recursive:true});
+    fs.cpSync(f.unpacked,path.join(output,'win-unpacked'),{recursive:true});
+    fs.copyFileSync(path.join(f.unpacked,'resources/leaguepingo-core.exe'),path.join(output,'leaguepingo-core.exe'));
+    const receipt={...f.receipt,commit};write(output,'CANDIDATE.json',JSON.stringify(receipt));
+    write(output,'installer/candidate-policy.nsh','\ufeff'+policy(receipt));
+    write(output,'installer/leaguepingo-candidate-setup.exe',options.setupBytes??'Synthetic fixture; never execute');
+    await require('app-builder-lib/out/targets/blockmap/blockmap').buildBlockMap(path.join(output,'installer/leaguepingo-candidate-setup.exe'),'gzip',path.join(output,'installer/leaguepingo-candidate-setup.exe.blockmap'));
+    const installer={schemaVersion:2,differentialPackage:true,kind:'electron-nsis-candidate',commit,version:receipt.version,guid,
+      sourceReceiptSha256:fingerprint(path.join(output,'CANDIDATE.json')).sha256,nsisArchiveSha256:archiveHash,compressorArchiveSha256:compressorHash,
+      perUser:true,forceClose:false,supportsUpgrade:false,automaticUpdate:false,installerCache:'verified-copy-removed',cacheProtocol:2,signed:false,defaultDelivery:false,realClientAcceptance:'pending',
+      file:{name:'leaguepingo-candidate-setup.exe',...fingerprint(path.join(output,'installer/leaguepingo-candidate-setup.exe'))},
+      blockmap:{name:'leaguepingo-candidate-setup.exe.blockmap',...fingerprint(path.join(output,'installer/leaguepingo-candidate-setup.exe.blockmap'))}};
+    write(output,'installer/INSTALLER.json',JSON.stringify(installer));require('./candidate-update.cjs').writeUpdate(output);state=seal(token,commit);
+  });return {project,output,state};
+}
+module.exports={temporary,write,source,fixture,ready};

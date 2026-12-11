@@ -18,8 +18,8 @@ function write(root,name,value='fixture') {
 const source={commit:'c'.repeat(40),version:'0.2.0-dev',files:[{name:'LeaguePingoCandidate.exe'},{name:'resources/leaguepingo-core.exe'},{name:'resources/app.asar'}]};
 test('candidate NSIS uses audited prepackaged inputs without signing, elevation or default switching',t=>{
   const root=temporary(t),config=installerConfig(root,'output','policy');
-  assert.equal(config.nsis.guid,guid);assert.equal(config.nsis.oneClick,true);assert.equal(config.nsis.useZip,false);
-  for(const flag of ['perMachine','allowElevation','runAfterFinish','createDesktopShortcut','deleteAppDataOnUninstall','packElevateHelper','differentialPackage'])assert.equal(config.nsis[flag],false,flag);
+  assert.equal(config.nsis.differentialPackage,true);assert.equal(config.nsis.guid,guid);assert.equal(config.nsis.oneClick,true);assert.equal(config.nsis.useZip,false);
+  for(const flag of ['perMachine','allowElevation','runAfterFinish','createDesktopShortcut','deleteAppDataOnUninstall','packElevateHelper'])assert.equal(config.nsis[flag],false,flag);
   assert.equal(config.win.signExecutable,false);assert.equal(config.win.signAndEditExecutable,false);
   const entry=fs.readFileSync(path.join(__dirname,'installer.cjs'),'utf8');
   assert.match(entry,/prepackaged:path.join\(candidate,'win-unpacked'\)/);
@@ -45,17 +45,18 @@ test('generated removal policy contains exact managed paths and rejects overwrit
   const uninstall=fs.readFileSync(require.resolve('app-builder-lib/templates/nsis/uninstaller.nsh'),'utf8');
   assert.match(uninstall,/!ifmacrodef customRemoveFiles[\s\S]*!insertmacro customRemoveFiles/);
 });
-test('installer audit binds bytes, source receipt, source commit, compiler and pending acceptance',t=>{
+test('installer audit binds bytes, source receipt, source commit, compiler and pending acceptance',async t=>{
   const root=temporary(t);write(root,'CANDIDATE.json',JSON.stringify(source));
   const setup=write(root,'installer/leaguepingo-candidate-setup.exe','synthetic PE bytes');
-  const receipt={schemaVersion:1,kind:'electron-nsis-candidate',commit:source.commit,version:source.version,guid,
+  await require('app-builder-lib/out/targets/blockmap/blockmap').buildBlockMap(setup,'gzip',setup+'.blockmap');
+  const receipt={schemaVersion:2,differentialPackage:true,kind:'electron-nsis-candidate',commit:source.commit,version:source.version,guid,
     sourceReceiptSha256:fingerprint(path.join(root,'CANDIDATE.json')).sha256,nsisArchiveSha256:archiveHash,compressorArchiveSha256:compressorHash,
     perUser:true,forceClose:false,supportsUpgrade:false,automaticUpdate:false,installerCache:'verified-copy-removed',cacheProtocol:2,signed:false,defaultDelivery:false,
-    realClientAcceptance:'pending',file:{name:'leaguepingo-candidate-setup.exe',...fingerprint(setup)}};
+    realClientAcceptance:'pending',file:{name:'leaguepingo-candidate-setup.exe',...fingerprint(setup)},blockmap:{name:'leaguepingo-candidate-setup.exe.blockmap',...fingerprint(setup+'.blockmap')}};
   function save(value){write(root,'installer/INSTALLER.json',JSON.stringify(value));}
   save(receipt);assert.deepEqual(auditInstaller(root,source),receipt);
   save({...receipt,cacheProtocol:1});assert.throws(()=>auditInstaller(root,source),/cache protocol/);
-  for(const change of [{commit:'d'.repeat(40)},{supportsUpgrade:true},{signed:true},{defaultDelivery:true},{forceClose:true},{automaticUpdate:true},{installerCache:'retain'},{realClientAcceptance:'passed'},{nsisArchiveSha256:'x'},{compressorArchiveSha256:'x'},{sourceReceiptSha256:'x'},{file:{...receipt.file,name:'../other.exe'}}]) {
+  for(const change of [{schemaVersion:1},{differentialPackage:false},{blockmap:{...receipt.blockmap,name:'../map'}},{commit:'d'.repeat(40)},{supportsUpgrade:true},{signed:true},{defaultDelivery:true},{forceClose:true},{automaticUpdate:true},{installerCache:'retain'},{realClientAcceptance:'passed'},{nsisArchiveSha256:'x'},{compressorArchiveSha256:'x'},{sourceReceiptSha256:'x'},{file:{...receipt.file,name:'../other.exe'}}]) {
     save({...receipt,...change});assert.throws(()=>auditInstaller(root,source));
   }
   save(receipt);fs.appendFileSync(setup,'tampered');assert.throws(()=>auditInstaller(root,source),/integrity/);

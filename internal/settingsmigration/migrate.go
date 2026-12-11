@@ -132,6 +132,13 @@ func prepare(data []byte) (settings.Config, Report, error) {
 	out = Report{SourceSHA256: hex.EncodeToString(hash[:]), SourceSchema: 1,
 		Imported: []string{"analysisAudience", "analysisIncludeSelf", "autoQueueDelay", "autoAcceptDelay", "shortcut", "pinned", "holdKey", "sidebarEnabled", "previewEnabled", "sidebarWidth", "guidesEnabled"},
 		Disabled: []string{"autoAnalysisBrief", "autoSkipHonor", "autoReturnEnabled", "autoQueueEnabled", "autoAcceptEnabled", "holdEnabled"}, Reset: []string{"main", "overlay"}}
+	kept := make([]string, 0, len(out.Imported))
+	for _, name := range out.Imported {
+		if _, ok := fields[name]; ok {
+			kept = append(kept, name)
+		}
+	}
+	out.Imported = kept
 	return c, out, nil
 }
 func targetState(dir string) (string, error) {

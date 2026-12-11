@@ -68,6 +68,9 @@ function verify(base,state) {
 function expectedFiles(output,receipt,installer) {
   const expected=new Map(receipt.application.map(row=>['app/'+row.name,{bytes:row.bytes,sha256:row.sha256}]));
   for(const row of receipt.files)expected.set('win-unpacked/'+row.name,{bytes:row.bytes,sha256:row.sha256});
+  const update=require('./candidate-update.cjs').auditUpdate(output);
+  expected.set('installer/'+update.blockmap.name,{bytes:update.blockmap.bytes,sha256:update.blockmap.sha256});
+  expected.set('installer/CANDIDATE-UPDATE.json',fingerprint(path.join(output,'installer/CANDIDATE-UPDATE.json')));
   const core=receipt.files.find(f=>f.name==='resources/leaguepingo-core.exe');
   expected.set('leaguepingo-core.exe',{bytes:core.bytes,sha256:core.sha256});
   for(const name of [ownerName,'CANDIDATE.json','installer/INSTALLER.json'])expected.set(name,fingerprint(path.join(output,name)));

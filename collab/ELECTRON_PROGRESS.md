@@ -387,3 +387,10 @@ BUG-0183首轮171a8dc / CI48861515983在Linux夹具阶段失败，Windows未执�
 开发命令migrate-settings在当前用户KnownFolder固定v1源/候选目标间执行inspect/apply哈希绑定，只读源、拒绝已有目标，关闭所有客户端自动动作及按住快览，重置旧窗口坐标，导入明确普通偏好。严格有界JSON/重复未知键拒绝，Store.Normalize复用。Sidecar读设置前持profile租约，与apply互斥；Windows祖先目录防改名，完整同步临时文件后hard-link仅新建发布，不用rename覆盖并发目标。源码/包内profile名固定，离线烟测独立隔离。
 
 本机Linux逻辑/互斥/源变化/已有及并发目标保护通过，Windows目标编译与Staticcheck通过，portable结果另记。Windows NTFS实际发布、租约/junction和三种原生启动需本批CI；未接首启导入UI、已有目标合并或迁移WebView主题/缓存，不报告完整迁移体验。更新与覆盖/回滚继续后置。
+
+
+## 2026-12-11 · 内部更新清单与blockmap（BUG-0185，待Windows验证）
+
+NSIS采用锁定builder普通differentialPackage:true/7z，生成blockmap-v2；安装回执协议2绑定map，独立逐块BLAKE2b-144覆盖核验，内部清单绑定两个回执及平台/提交/版本、SHA256/SHA512，无公共URL和升级乐观标记。成功安装/卸载后的完整封存收录新增已知输出。updates:inspect只比较已封存本机候选，真实Git祖先方向和版本不降级后统计块复用/合并抓取范围，不网络下载、不执行安装。
+
+本机新增5项Node回归：实际builder分块与完整重建双哈希、坏图/预算/伪造块、真实Git方向、清单串型/公共URL及版本降级保护；原7项轮转与10项安装策略继续通过。NSIS新压缩的原生安装/卸载、迁移/profile锁和完整CI另记。产品四个更新入口仍不可用；下载来源/预算、真实差分重建安装、可靠覆盖/中断回滚、签名和公开通道尚未实现。
