@@ -397,3 +397,10 @@ NSIS采用锁定builder普通differentialPackage:true/7z，生成blockmap-v2；�
 
 
 BUG-0183补强集成验收：Windows Node将三份完整PE/ASAR/NSIS封存夹具通过真实Go辅助标准输入协议轮转，必须由工具实际删除旧份并再次核验当前/回退清单，禁止仅用模拟removed报告放行。该新场景随BUG-0185续批CI运行；1294e1c的既有Windows实际删除/运行文件/竞态与原生封存已成功，完整发布记录另记。
+
+
+### BUG-0183 首批完整验证与公开分发
+
+实现171a8dc，夹具写入屏障修复1294e1c198849b33d92939a8fe1ef932f80d91d0；[CI48862293249](https://github.com/ZJing1125/LeaguePingo/actions/runs/48862293249)全部6任务成功，Windows job150257776339。Go candidatefiles实际删除/未知内容/运行EXE/junction/改名写入保护在普通与竞态均通过；56项Node（Windows54过/2跳过）、78项前端、11缓存恢复/原10策略及10安装场景通过。实际NSIS安装/卸载后封存成功，共享锁及轮转审计通过（该干净CI仅一份，removed=0；多份真实命令轮转补强另随续批执行）。
+
+默认Wails官网/Release为v0.2.0-dev.g1294e1c1，完整1294e1c1，sourceCommits首项相同共270项。独立核对六附件集合、GitHub资产digest/清单SHA256及大小、匿名COS HEAD200与首页两个按钮相同。未重下大文件、未测大陆速度/SSH同步内部状态；Electron候选继续不发布。迁移和内部更新已本机验证（续批portable61项Node、78前端；新加Windows命令桥接为Linux跳过项），待新提交完整CI，不能套用本轮Windows结论。
