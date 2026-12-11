@@ -6,6 +6,7 @@ const { execFileSync } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { files,fingerprint,stageApplication,removeRuntimeBootstrap,auditCandidate } = require('./package-files.cjs');
 const {branding}=require('./branding.cjs');
+const {withLock,create}=require('./candidate-workspace.cjs');
 const root = path.resolve(__dirname,'../..');
 function run(exe,args,options={}) {
   return execFileSync(exe,args,{cwd:root,stdio:'inherit',...options});
@@ -22,14 +23,8 @@ async function main() {
   const {manager} = await import(pathToFileURL(path.join(root,'scripts/artifacts.mjs')).href);
   const verified = manager(root).audit().current;
   if (!verified || !/^[a-f0-9]{7,40}$/.test(verified.commit) || !commit.startsWith(verified.commit)) throw new Error('Run the managed full Windows build for this commit first');
-  const base = path.join(root,'artifacts/electron-candidate');
-  fs.mkdirSync(base,{recursive:true});
-  if (fs.realpathSync(base) !== base) throw new Error('Candidate output symlink refused');
-  const output = path.join(base,commit);
-  fs.mkdirSync(output); // Existing/failed candidates are preserved for inspection.
-  const lock = path.join(base,'.package-lock');
-  fs.mkdirSync(lock);
-  try {
+  await withLock(root,async token=>{
+    const output=create(token,commit);
     // Use only the already installed locked runtime; builder must not fetch one.
     const electronRoot = path.join(root,'electron/node_modules/electron');
     const pkg = JSON.parse(fs.readFileSync(path.join(root,'electron/package.json')));
@@ -69,7 +64,7 @@ async function main() {
     if (text('git',['rev-parse','HEAD']) !== commit || text('git',['status','--porcelain'])) throw new Error('Source changed during candidate packaging');
     fs.writeFileSync(path.join(output,'CANDIDATE.json'),JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
     console.log('PASS: audited Electron directory candidate; installer, update, signing and real-game acceptance remain pending.');
-  } finally { fs.rmdirSync(lock); }
+  });
 }
 function fail(error) {
   console.error(error.message);process.exitCode=1;

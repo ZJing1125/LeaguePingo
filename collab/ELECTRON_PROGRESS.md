@@ -364,3 +364,16 @@ BUG-0181首轮0de6b4f / CI48852687258：Linux portable成功，quality被Go1.26.
 
 
 BUG-0182本机复核：Go1.26.12官方归档大小/SHA-256已核验，原工具链保留；portable（49项Node、78前端）及锁定Staticcheck通过。Govulncheck针对Windows amd64的根包/internal/cmd为0可达漏洞，另报告一项未调用的required-module公告；不宣称所有依赖零漏洞。保留本机历史证据，因此本机扫描显式限定上述受管路径，干净CI仍跑./...完整目标。修复后CI及缓存原生结果另记。
+
+
+## 2026-12-11 · 缓存回收与Go安全补丁最终证据（BUG-0181/0182）
+
+实现0de6b4f、修复c1642f72f6957c86f5be2a2c091a66a413f8aa66；[CI48854564713](https://github.com/ZJing1125/LeaguePingo/actions/runs/48854564713)的Linux、quality、Windows、Release与官网两项共6任务全部成功。Windows job150231298699实际执行11个NSIS失败缓存恢复场景、原10个策略/缓存及10个完整安装场景；源码/目录/安装后三种Electron/Go启动、两次Windows版本资源读取、49项Node（47通过/2平台跳过）、78项前端与完整Go/竞态/浏览器/默认安装门禁均通过。第一次quality失败不是Windows恢复失败，修复未放宽门禁。
+
+默认Wails Release/官网为v0.2.0-dev.gc1642f72，preview/Release target/sourceCommits首项均为完整c1642f72，共268项源码证明。六附件集合、GitHub资产digest与公开清单SHA-256/字节数、匿名COS HEAD200及安装/便携按钮均一致。未重下大文件、未测大陆速度、未SSH核对同步服务内部状态；Electron候选及collab继续不发布。
+
+## 2026-12-11 · 候选轮转编码（BUG-0183，待Windows验证）
+
+包装/安装/安装验证共用.package-lock；新工作区独占归属，实际安装/卸载后才封存完整白名单清单与本机单调序号。默认保留当前与一个有效回退，允许显式pin替换回退；旧/未知/改动目录保留。原生Go工具在固定开发命名空间先持所有目录防改名、所有文件独占读写/删除句柄，集合/哈希/归属通过后才删；运行文件、并发改名/写入、junction均应拒绝，物理部分失败独立报告。inspect/clean/pin不进产品/ASAR，不读取配置、不杀进程、不登记游戏验收。
+
+本机Linux portable成功：56项Node/Sidecar、78项前端与Go/vet/双入口构建；Windows目标编译成功，原生实际删除/运行文件保护和真实安装后的封存仍待本批CI。实现边界见docs/CANDIDATE_RETENTION.md与plans/03-candidate-lifecycle.md。配置迁移、覆盖升级/回滚、blockmap/独立上传、P1/P2缺口和真实游戏硬门槛仍未结项。

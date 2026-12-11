@@ -16,7 +16,8 @@
     "package:candidate": "node scripts/package.cjs",
     "package:installer": "node scripts/installer.cjs",
     "test:installer": "node scripts/installer-smoke.cjs",
-    "cache:manage": "node scripts/cache-maintenance.cjs"
+    "cache:manage": "node scripts/cache-maintenance.cjs",
+    "candidates:manage": "node scripts/candidates.cjs"
   },
   "dependencies": {
     "ws": "8.23.1"

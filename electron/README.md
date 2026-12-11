@@ -51,3 +51,5 @@ OP.GG 攻略来源链接是唯一外链例外：仅 HTTPS 固定主机的攻略�
 BUG-0180：主EXE已接正式C款ICO及候选版本资源，目录/安装审计核对实际PE十帧字节、元数据与asInvoker；原生包内及安装后烟测独立读取Windows FileVersionInfo，再启动双入口与Sidecar。资源编辑仅在构建阶段使用已锁定resedit，不下载编辑工具、不发现证书、不签名。真实任务栏/多屏DPI外观与G1–G4仍待测；默认交付保持Wails。详见[打包边界](../docs/ELECTRON_PACKAGING.md)。
 
 BUG-0181：仅Windows amd64开发维护可运行`npm --prefix electron run cache:manage -- inspect <完整提交>`或`clean <完整提交> --apply`，只处理协议2下已停止且归属/哈希匹配的单提交安装缓存。共享安装期独占锁，忙、旧协议、链接和未知/额外数据保留，不扫用户配置、不回滚安装、不在产品后台自动运行。完整候选目录轮转仍待完成，详见[回收边界](../docs/ELECTRON_PACKAGING.md)。
+
+BUG-0183：包装、安装验证与轮转共用操作锁，完整原生安装/卸载通过后才封存工作区。`candidates:manage -- inspect`检查状态，Windows可显式clean --apply或pin完整提交；当前/回退与在用/未知/改动目录保留。原生Go辅助先获取文件/目录保护句柄并流式核验全部哈希，不递归、不杀用户进程。详见[开发候选保留](../docs/CANDIDATE_RETENTION.md)，本批Windows实际结果按CI另记。

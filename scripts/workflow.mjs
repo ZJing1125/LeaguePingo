@@ -10,7 +10,7 @@ export const policyFiles = ['AGENTS.md', 'Taskfile.yml', 'build/windows/Taskfile
   'scripts/package-windows.sh', 'scripts/sign-windows.sh', 'scripts/verify-installer.sh', 'scripts/version.mjs',
   'frontend/package.json', 'frontend/preview/package.json', 'frontend/preview/histoire.config.ts',
   '.github/workflows/ci.yml', '.github/workflows/website.yml', '.github/dependabot.yml', 'go.mod',
-  'electron/package.json', 'electron/scripts/package.cjs', 'electron/scripts/branding.cjs', 'electron/scripts/branding-native.ps1', 'electron/scripts/smoke.cjs', 'electron/scripts/package-files.cjs', 'electron/scripts/installer.cjs', 'electron/scripts/installer-policy.cjs', 'electron/scripts/nsis-tools.cjs', 'electron/scripts/installer-cache.cjs', 'electron/scripts/installer-cache.nsh', 'electron/scripts/cache-maintenance.cjs', 'electron/scripts/cache-maintenance.ps1', 'electron/scripts/nsis-probe.cjs', 'electron/scripts/cache-probe.cjs'];
+  'electron/package.json', 'electron/scripts/package.cjs', 'electron/scripts/branding.cjs', 'electron/scripts/branding-native.ps1', 'electron/scripts/smoke.cjs', 'electron/scripts/package-files.cjs', 'electron/scripts/installer.cjs', 'electron/scripts/installer-policy.cjs', 'electron/scripts/nsis-tools.cjs', 'electron/scripts/installer-cache.cjs', 'electron/scripts/installer-cache.nsh', 'electron/scripts/cache-maintenance.cjs', 'electron/scripts/cache-maintenance.ps1', 'electron/scripts/nsis-probe.cjs', 'electron/scripts/cache-probe.cjs', 'electron/scripts/candidate-workspace.cjs', 'electron/scripts/candidate-tree.cjs', 'electron/scripts/candidate-retention.cjs', 'electron/scripts/candidates.cjs', 'electron/scripts/installer-smoke.cjs'];
 
 // A deliberately restricted policy check, not a general YAML parser. Keep
 // entry tasks simple and also test their expansion with the real Wails runner.
@@ -216,6 +216,12 @@ export function checkWorkflow(read) {
   requireText('electron/scripts/package.cjs', 'manager(root).audit().current');
   requireText('electron/scripts/package.cjs', "Platform.WINDOWS.createTarget(['dir'],Arch.x64)");
   requireText('electron/scripts/package.cjs', 'auditCandidate(output,receipt)');
+  for(const name of ['package.cjs','installer.cjs','installer-smoke.cjs'])requireText('electron/scripts/'+name,'await withLock(root,');
+  requireText('electron/scripts/installer-smoke.cjs','seal(token,commit)');
+  requireText('electron/scripts/installer-smoke.cjs','sweep(token)');
+  requireText('electron/scripts/candidate-workspace.cjs',"validation:'native-install-uninstall-offline'");
+  requireText('electron/scripts/candidate-retention.cjs',"['run','./cmd/candidateclean']");
+  if(JSON.parse(contents['electron/package.json']).scripts['candidates:manage']!=='node scripts/candidates.cjs')throw new Error('Candidate retention must use the managed entry');
   requireText('electron/scripts/package.cjs', 'signExecutable:false');
   if(contents['electron/scripts/package.cjs'].includes('signAndEditExecutable:false'))throw new Error('Candidate EXE branding must not be skipped');
   requireText('electron/scripts/package-files.cjs', 'auditBrand(');

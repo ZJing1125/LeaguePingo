@@ -6,10 +6,12 @@ const {readTools,readCompressor,archiveHash,compressorHash}=require('./nsis-tool
 const {guid,policy,installerConfig,auditInstaller}=require('./installer-policy.cjs');
 const {fail}=require('./package.cjs');
 const {cacheProtocol}=require('./installer-cache.cjs');
+const {withLock}=require('./candidate-workspace.cjs');
 const root=path.resolve(__dirname,'../..');
 const git=args=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
 async function main() {
   if(process.platform!=='win32' || process.arch!=='x64' || process.argv.length!==2)throw new Error('Candidate installer requires Windows amd64; no flags');
+  await withLock(root,async()=>{
   execFileSync(process.execPath,['scripts/workflow.mjs','environment'],{cwd:root,stdio:'inherit'});
   const commit=git(['rev-parse','HEAD']);
   if(git(['status','--porcelain']))throw new Error('Installer requires clean committed source');
@@ -42,5 +44,6 @@ async function main() {
   fs.writeFileSync(path.join(output,'INSTALLER.json'),JSON.stringify(result,null,2)+'\n',{flag:'wx'});
   auditInstaller(candidate,receipt);
   console.log('PASS: audited per-user candidate NSIS; no publishing, in-place upgrades, automatic updates or signing.');
+  });
 }
 if(require.main===module)main().catch(fail);

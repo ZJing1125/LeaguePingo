@@ -8,6 +8,8 @@ const {execFileSync}=require('node:child_process');
 const {auditCandidate,auditInstalled,fingerprint}=require('./package-files.cjs');
 const {guid,marker,uninstaller,auditInstaller}=require('./installer-policy.cjs');
 const {run}=require('./smoke.cjs');
+const {withLock,seal}=require('./candidate-workspace.cjs');
+const {sweep}=require('./candidate-retention.cjs');
 const {cacheRoot,legacyCacheRoot,cacheDirectory}=require('./installer-cache.cjs');
 const root=path.resolve(__dirname,'../..');
 const installKey=`Software\\${guid}`;
@@ -28,6 +30,7 @@ function runFile(file,args,label) {
 function preserved(file,before) {assert.deepEqual(fingerprint(file),before,`Changed preserved file: ${path.basename(file)}`);}
 async function main() {
   if(process.platform!=='win32' || process.arch!=='x64' || process.argv.length!==2)throw new Error('Installer smoke requires Windows amd64; no flags');
+  await withLock(root,async token=>{
   const commit=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
   const candidate=path.join(root,'artifacts/electron-candidate',commit);
   const receipt=auditCandidate(candidate,JSON.parse(fs.readFileSync(path.join(candidate,'CANDIDATE.json'))));
@@ -128,5 +131,10 @@ async function main() {
       console.error('Installer test failed; isolated installation evidence retained:',owned);
     }
   }
+  seal(token,commit);
+  console.log('PASS: successful native installer workspace sealed; no game acceptance or publishing.');
+  const retained=sweep(token);
+  console.log('PASS: managed candidate retention; removed='+retained.results.filter(r=>r.state==='removed').length+', preserved='+retained.results.filter(r=>r.state==='preserved').length+', unknown='+retained.before.unknown);
+  });
 }
 if(require.main===module)main().catch(require('./package.cjs').fail);
