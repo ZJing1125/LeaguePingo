@@ -5,6 +5,11 @@ const { join, resolve } = require('node:path');
 
 const directory = mkdtempSync(join(tmpdir(), 'leaguepingo-core-test-'));
 try {
+  // Verify the profile prerequisite before launching a child whose stderr is
+  // deliberately private. Full/race checks still run later via verify.sh.
+  execFileSync('go',['test','./internal/profilelease','./internal/settingsmigration'],{
+    cwd:resolve(__dirname,'..','..'),stdio:'inherit',
+  });
   const binary = join(directory, process.platform === 'win32' ? 'core.exe' : 'core');
   execFileSync('go', ['build', '-o', binary, './cmd/sidecar'], {
     cwd: resolve(__dirname, '..', '..'), stdio: 'inherit',

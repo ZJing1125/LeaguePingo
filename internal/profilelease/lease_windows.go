@@ -3,8 +3,11 @@
 package profilelease
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"os"
+	"syscall"
 
 	"golang.org/x/sys/windows"
 )
@@ -36,7 +39,7 @@ func open(name string, directory, create bool) (*os.File, error) {
 	}
 	h, err := windows.CreateFile(p, access, share, nil, mode, flags, 0)
 	if err != nil {
-		return nil, ErrUnavailable
+		return nil, unavailable(err)
 	}
 	var info windows.ByHandleFileInformation
 	if windows.GetFileInformationByHandle(h, &info) != nil || info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 || (info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY != 0) != directory {
@@ -45,6 +48,15 @@ func open(name string, directory, create bool) (*os.File, error) {
 	}
 	return os.NewFile(uintptr(h), "profile-file"), nil
 }
+
+// Only a numeric Win32 code is exposed, never PathError paths or raw settings.
+func unavailable(err error) error {
+	var code syscall.Errno
+	if errors.As(err, &code) {
+		return fmt.Errorf("%w (win32=%d)", ErrUnavailable, uint32(code))
+	}
+	return ErrUnavailable
+}
 func directories(dir string, create bool) (*Lease, error) {
 	paths, err := chain(dir)
 	if err != nil {
@@ -52,19 +64,23 @@ func directories(dir string, create bool) (*Lease, error) {
 	}
 	l := &Lease{}
 	for _, at := range paths {
-		if create {
-			if err := os.Mkdir(at, 0700); err != nil && !os.IsExist(err) {
-				_ = l.Close()
-				return nil, ErrUnavailable
-			}
-		}
+		// Opening first avoids CreateDirectory on existing drive roots/8.3 aliases.
+		// Every existing parent remains pinned before a missing child is created.
 		f, err := open(at, true, false)
+		if err != nil && create {
+			if made := os.Mkdir(at, 0700); made != nil && !os.IsExist(made) {
+				_ = l.Close()
+				return nil, unavailable(made)
+			}
+			f, err = open(at, true, false)
+		}
 		if err != nil {
 			_ = l.Close()
 			return nil, err
 		}
 		l.handles = append(l.handles, f)
 	}
+
 	return l, nil
 }
 func Acquire(dir string) (*Lease, error) {

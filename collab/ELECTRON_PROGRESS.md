@@ -404,3 +404,6 @@ BUG-0183补强集成验收：Windows Node将三份完整PE/ASAR/NSIS封存夹具
 实现171a8dc，夹具写入屏障修复1294e1c198849b33d92939a8fe1ef932f80d91d0；[CI48862293249](https://github.com/ZJing1125/LeaguePingo/actions/runs/48862293249)全部6任务成功，Windows job150257776339。Go candidatefiles实际删除/未知内容/运行EXE/junction/改名写入保护在普通与竞态均通过；56项Node（Windows54过/2跳过）、78项前端、11缓存恢复/原10策略及10安装场景通过。实际NSIS安装/卸载后封存成功，共享锁及轮转审计通过（该干净CI仅一份，removed=0；多份真实命令轮转补强另随续批执行）。
 
 默认Wails官网/Release为v0.2.0-dev.g1294e1c1，完整1294e1c1，sourceCommits首项相同共270项。独立核对六附件集合、GitHub资产digest/清单SHA256及大小、匿名COS HEAD200与首页两个按钮相同。未重下大文件、未测大陆速度/SSH同步内部状态；Electron候选继续不发布。迁移和内部更新已本机验证（续批portable61项Node、78前端；新加Windows命令桥接为Linux跳过项），待新提交完整CI，不能套用本轮Windows结论。
+
+
+BUG-0184/0185首轮9980859 / CI48865576923：Linux/quality成功，Windows的62项Node中真实Sidecar握手前退出；三份候选经真实Go命令轮转已通过。阶段尚未执行Go全包/竞态或实际新版NSIS，不能记录完整Windows通过。新增配置锁是本次早退的变化点；目录准备改为先打开已有目录、只在缺失时创建，避免对卷根/8.3别名重复CreateDirectory。配置租约/迁移Go测试前置于隐去stderr的子进程启动，以固定错误和纯数字Win32码定位，不转发路径/原始日志；修复后CI另记，不放宽握手断言。

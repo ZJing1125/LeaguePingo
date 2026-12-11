@@ -101,3 +101,6 @@ BUG-0159针对性回归包含core/horse_analysis_test.go、engine/brief_deadline
 
 
 内部更新预检：`npm --prefix electron run updates:inspect -- --from <完整旧提交> --to <完整新提交>`；见[ELECTRON_UPDATES](ELECTRON_UPDATES.md)。Node回归实际生成blockmap并重建目标核对字节与双哈希，Windows CI必须继续通过真实NSIS安装/卸载，不能只凭块图生成成功放行。
+
+
+配置租约/迁移Go单测在Electron Node入口先执行；真实Sidecar的stderr继续私有，原生错误仅允许固定分类/纯数字Win32码，不将用户路径或原始进程日志输出前端。完整Windows ./...及竞态门禁仍保留。
