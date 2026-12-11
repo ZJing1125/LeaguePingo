@@ -1,8 +1,19 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestOnlyExplicitActionsWithoutAlternatePaths(t *testing.T) {
+	hash := strings.Repeat("a", 64)
+	if value, err := arguments([]string{"apply", "--source-sha256", hash}); err != nil || value != hash {
+		t.Fatal("explicit apply rejected", err)
+	}
+	if _, err := arguments([]string{"apply", "--source-sha256", strings.Repeat("A", 64)}); err == nil {
+		t.Fatal("noncanonical digest accepted")
+	}
+
 	if value, err := arguments([]string{"inspect"}); err != nil || value != "" {
 		t.Fatal(err)
 	}
