@@ -28,7 +28,7 @@ func (d *Dataset) Add(detail, history io.Reader) error {
 	var m match
 	var t timeline
 	if decode(detail, &m) != nil {
-		return invalid
+		return errInvalidInput
 	}
 	patch, err := m.validate()
 	if err != nil {
@@ -39,7 +39,7 @@ func (d *Dataset) Add(detail, history io.Reader) error {
 		return errors.New("duplicate_match")
 	}
 	if decode(history, &t) != nil || t.Metadata != m.Metadata {
-		return invalid
+		return errInvalidInput
 	}
 	end, err := t.endTime()
 	if err != nil {

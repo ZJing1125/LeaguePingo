@@ -19,7 +19,7 @@ func KayleLevels(r io.Reader) ([4]int, error) {
 	}
 	var levels [4]int
 	if decode(r, &spells) != nil {
-		return levels, invalid
+		return levels, errInvalidInput
 	}
 	for i := range levels {
 		for _, v := range spells.Passive.Spell.DataValues {
@@ -27,17 +27,17 @@ func KayleLevels(r io.Reader) ([4]int, error) {
 				continue
 			}
 			if levels[i] != 0 || len(v.Values) == 0 {
-				return [4]int{}, invalid
+				return [4]int{}, errInvalidInput
 			}
 			for _, n := range v.Values {
 				if n < 1 || n > 18 || float64(int(n)) != n || n != v.Values[0] {
-					return [4]int{}, invalid
+					return [4]int{}, errInvalidInput
 				}
 			}
 			levels[i] = int(v.Values[0])
 		}
 		if levels[i] == 0 || i > 0 && levels[i] <= levels[i-1] {
-			return [4]int{}, invalid
+			return [4]int{}, errInvalidInput
 		}
 	}
 	return levels, nil

@@ -10,8 +10,8 @@ import (
 )
 
 var (
-	invalid      = errors.New("invalid_input")
-	patchPattern = regexp.MustCompile(`^([1-9][0-9]?\.[1-9][0-9]?)(\.[0-9]+){0,2}$`)
+	errInvalidInput = errors.New("invalid_input")
+	patchPattern    = regexp.MustCompile(`^([1-9][0-9]?\.[1-9][0-9]?)(\.[0-9]+){0,2}$`)
 )
 
 type metadata struct{ MatchID string }
@@ -55,7 +55,7 @@ func decode(r io.Reader, dest any) error {
 	const limit = 32 << 20
 	data, err := io.ReadAll(io.LimitReader(r, limit+1))
 	if err != nil || len(data) > limit || json.Unmarshal(data, dest) != nil {
-		return invalid
+		return errInvalidInput
 	}
 	return nil
 }
@@ -65,7 +65,7 @@ func (m match) validate() (string, error) {
 	patch := patchPattern.FindStringSubmatch(i.GameVersion)
 	if i.PlatformID != "KR" || i.GameID <= 0 || m.Metadata.MatchID != "KR_"+strconv.FormatInt(i.GameID, 10) ||
 		i.GameMode != "CLASSIC" || i.MapID != 11 || (i.QueueID != 420 && i.QueueID != 440) || len(patch) == 0 || len(i.Participants) != 10 {
-		return "", invalid
+		return "", errInvalidInput
 	}
 	ids, champs := map[int]bool{}, map[int]bool{}
 	roles := map[int]map[string]bool{100: {}, 200: {}}
@@ -73,12 +73,12 @@ func (m match) validate() (string, error) {
 		switch p.TeamPosition {
 		case "TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY":
 		default:
-			return "", invalid
+			return "", errInvalidInput
 		}
 		team := roles[p.TeamID]
 		if team == nil || team[p.TeamPosition] || p.ParticipantID < 1 || p.ParticipantID > 10 || ids[p.ParticipantID] ||
 			p.ChampionID <= 0 || champs[p.ChampionID] || p.GameEndedInEarlySurrender == nil || *p.GameEndedInEarlySurrender {
-			return "", invalid
+			return "", errInvalidInput
 		}
 		team[p.TeamPosition], ids[p.ParticipantID], champs[p.ChampionID] = true, true, true
 	}
@@ -104,25 +104,25 @@ func (e event) valid(at int) bool {
 func (t timeline) endTime() (int, error) {
 	frames := t.Info.Frames
 	if t.Info.FrameInterval != 60000 || len(frames) < 2 {
-		return 0, invalid
+		return 0, errInvalidInput
 	}
 	prev, end := -1, 0
 	for n, f := range frames {
 		if f.Timestamp == nil || *f.Timestamp <= prev || (n == 0 && *f.Timestamp != 0) {
-			return 0, invalid
+			return 0, errInvalidInput
 		}
 		for key, s := range f.ParticipantFrames {
 			if s.ParticipantID < 1 || s.ParticipantID > 10 || key != strconv.Itoa(s.ParticipantID) {
-				return 0, invalid
+				return 0, errInvalidInput
 			}
 		}
 		for _, e := range f.Events {
 			if !e.valid(*f.Timestamp) {
-				return 0, invalid
+				return 0, errInvalidInput
 			}
 			if e.Type == "GAME_END" {
 				if end != 0 || n != len(frames)-1 || e.Timestamp == nil || *e.Timestamp <= prev || *e.Timestamp > *f.Timestamp {
-					return 0, invalid
+					return 0, errInvalidInput
 				}
 				end = *e.Timestamp
 			}
@@ -130,7 +130,7 @@ func (t timeline) endTime() (int, error) {
 		prev = *f.Timestamp
 	}
 	if end == 0 {
-		return 0, invalid
+		return 0, errInvalidInput
 	}
 	return end, nil
 }

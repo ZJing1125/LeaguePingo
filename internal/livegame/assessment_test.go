@@ -1,6 +1,7 @@
 package livegame
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -101,5 +102,23 @@ func TestEndpointLevelIsIndependentOfInterval(t *testing.T) {
 		if s.EndLevelKnown != (want != 0) || s.EndLevel != want || s.LevelsKnown != (i == 4) {
 			t.Fatalf("seat %d: %+v", i, s)
 		}
+	}
+}
+
+// The current timer input deliberately discards identities. Revisit this
+// counterexample if anonymous team attribution becomes available.
+func TestObjectiveTimerCannotIdentifyWinningTeam(t *testing.T) {
+	eventFor := func(killer string) Event {
+		body := strings.Replace(tenRows(false), `"gameData":`, `"events":{"Events":[{"EventID":7,"EventName":"DragonKill","EventTime":340,"KillerName":"`+killer+`"}]},"gameData":`, 1)
+		body = strings.Replace(body, `"gameTime":1`, `"gameTime":350`, 1)
+		raw := readTen(t, body)
+		if len(raw.Events.Events) != 1 {
+			t.Fatal("expected one objective event")
+		}
+		return raw.Events.Events[0]
+	}
+	a, b := eventFor("private0#X"), eventFor("private5#X")
+	if a != b || a.Name != "DragonKill" || a.Time != 340 {
+		t.Fatal("recheck objective attribution before using events as evidence")
 	}
 }
