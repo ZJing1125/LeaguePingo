@@ -21,6 +21,8 @@
 
 ## 2. 下一步行动（Next Action）
 
+- R1 首批已落实 LCU 请求边界、HUD 权限和 IPC 回复外层校验，见 TECH_DEBT。后续补事件与 bootstrap 类型检查、依赖复核，再接通局内 HUD。P4 事务计划保留。
+
 - **治理入口** 先读[根规则](../AGENTS.md)与对应领域规范。按[技术债与产品能力矩阵](TECH_DEBT.md)查缺口，按[工程索引](../docs/ENGINEERING.md)追溯旧规则。此次仅变更治理和验证入口，原 P4 计划及默认产品状态保持不变。
 
 - **当前已验证基线**：产品提交 `8bbee178e2be3a03e374cb9dda578657150c6ef5`，全部6个[CI任务48947678913](https://github.com/ZJing1125/LeaguePingo/actions/runs/48947678913)成功。默认Wails预发布/官网为`v0.2.0-dev.g8bbee178`；2026-12-12已独立核对六附件集合、清单哈希/大小、匿名HEAD200、源码首项和首页按钮。Electron仍是内部候选，P4未整体完成。

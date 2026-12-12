@@ -32,3 +32,26 @@ export class Requests {
     this.pending.delete(owner);
   }
 }
+
+// Only actions used by the auxiliary page, including opt-out controls.
+const hudReads = new Set(['Snapshot','OverlayStatus','GuideStatus','AutoAcceptStatus','PostGameStatus']);
+const hudActions = new Set(['AuxiliaryReady','HideOverlay','MuteAnalysisBrief','CancelPostGame','SkipAutoAccept']);
+
+export function allowedHUDCall(method: string, args: unknown[]): boolean {
+  if (hudReads.has(method) || hudActions.has(method)) return args.length === 0;
+  const [first, second, third] = args;
+  switch (method) {
+    case 'SetSidebarCollapsed':
+    case 'SetOverlayPinned':
+      return args.length === 1 && typeof first === 'boolean';
+    case 'SetScoutQueue':
+      return args.length === 1 && Number.isSafeInteger(first);
+    case 'SelectGuide':
+      return args.length === 3 && typeof first === 'string' && Number.isSafeInteger(second) && typeof third === 'boolean';
+    case 'RecordUIResponse':
+    case 'AcknowledgeResponse':
+      return args.length === 2 && (method === 'RecordUIResponse' ? typeof first === 'string' : Number.isSafeInteger(first)) && Number.isFinite(second);
+    default:
+      return false;
+  }
+}

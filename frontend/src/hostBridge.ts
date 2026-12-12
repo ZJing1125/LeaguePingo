@@ -1,5 +1,14 @@
 export interface HostEvent { name: string; data: unknown; sender?: string }
-export interface Reply { ok: boolean; value?: unknown; error?: { code: string; retryAt?: string } }
+export type Reply = { ok: true; value?: unknown } | { ok: false; error: { code: string; retryAt?: string } };
+
+export function validReply(input: unknown): input is Reply {
+  if (!input || typeof input !== 'object' || !('ok' in input)) return false;
+  if (input.ok === true) return !('error' in input);
+  if (input.ok !== false || 'value' in input || !('error' in input)) return false;
+  const error = input.error;
+  return !!error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+    && (!('retryAt' in error) || error.retryAt === undefined || typeof error.retryAt === 'string');
+}
 export interface HostBridge {
   call(method: string, args: unknown[], id: string): Promise<Reply>;
   cancel(id: string): void;

@@ -70,3 +70,10 @@ it('desktop adapter filters subscriptions and forwards native window controls',a
   expect(receive).toHaveBeenCalledOnce();stop();expect(unsubscribe).toHaveBeenCalledOnce();
   await Window.ToggleMaximise();expect(host.control).toHaveBeenCalledWith('ToggleMaximise');
 });
+
+it('rejects malformed host responses before exposing data or retry metadata',async()=>{
+  for (const reply of [null,{ok:'true'},{ok:true,error:{}},{ok:false,error:{code:'RateLimited',retryAt:42}}]) {
+    bridge(async()=>reply as unknown as Reply);
+    expect(errorMessage(await Client.Snapshot().catch(e=>e))).toBe(codedError('InvalidResponse').message);
+  }
+});

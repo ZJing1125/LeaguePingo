@@ -451,3 +451,5 @@ BUG-0184/0185首轮9980859 / CI48865576923：Linux/quality成功，Windows的62�
 默认Wails Release/官网v0.2.0-dev.g8bbee178，preview/Release target/sourceCommits首项均为完整8bbee178，共280项源码证明。独立复核六附件集合、GitHub资产digest/清单SHA256与大小、匿名COS HEAD200及首页两个按钮一致；未重下大文件、未测大陆速度或SSH同步内部状态。Electron目录/NSIS、块图、开发探针、临时下载与collab继续不发布，默认交付及main不切换。
 
 本批结项为内部下载/重建模块及自动化，不是自动更新结项。可信公共清单/来源配置与产品接入、实际CDN/已发布跨版本、完整安装回执/独立载荷准备、可靠覆盖/健康检查/中断回滚、首启迁移UI和签名仍缺代码或验收。已读取现有NSIS策略，确认INI只有AppId/Commit；后续必须先补安装目录精确回执，不能仅据标记自动接管。施工顺序及故障矩阵记入plans/04-upgrade-transaction.md（规划非实现）。P1/P2/HUD与G1–G4剩余条件保持；当前无需新的人为决定，本次仅回写collab证据避免重复构建。
+
+2026-12-12 · R1 第一批 BUG-0188。LCU 回环、HUD 白名单、前端回复边界和构建 CSP 模板检查。仍需验证 Windows 原生、事件与 bootstrap 结构，依赖升级单列。

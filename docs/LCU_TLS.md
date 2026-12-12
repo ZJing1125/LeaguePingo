@@ -32,3 +32,5 @@ LEAGUEPINGO_LIVE_TLS_TEST=1 go test ./internal/lcu -run '^TestLiveLCUTLSCandidat
 ## 后续接入条件
 
 待真实客户端证明候选链可用，再决定生产RootCAs接入并复验HTTP/WSS、重连和不同国服版本。如果候选失败，先在用户电脑核对实际链与可信发布来源，不能把未验证的网络叶证书当信任锚。生产切换仍需独立小批、现有LCU竞态/来源回归及Windows验证；S9当前为准备就绪，尚未满足“不再使用InsecureSkipVerify且客户端可用”的最终验收。
+
+普通 LCU HTTP 请求在首个重定向响应停止，响应正文最多 8 MiB，多读一字节检测超限并拒绝返回截断内容。回环 TLS 测试覆盖 307 与边界值。此改动不改变国服自签名证书的信任策略。

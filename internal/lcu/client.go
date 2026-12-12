@@ -130,7 +130,8 @@ func ParseConnectionArgs(args []string) (Credentials, error) {
 
 func NewClient(cred Credentials) *Client {
 	return &Client{Cred: cred, process: pinClientProcess(cred.pid, processstats.ReadIdentity), HTTP: &http.Client{
-		Timeout: httpTimeout,
+		Timeout:       httpTimeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		Transport: &http.Transport{
 			Proxy:             nil,
 			TLSClientConfig:   &tls.Config{InsecureSkipVerify: true}, // LCU uses a local self-signed certificate.
@@ -184,7 +185,11 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte) 
 	if response.StatusCode != http.StatusOK && !acceptedChat && !(method == http.MethodPost && (path == readyCheckPath+"/accept" || path == playAgainPath || path == startSearchPath || path == submitHonorBallotPath || path == continuePostGamePath) && response.StatusCode == http.StatusNoContent) {
 		return nil, apperrors.HTTP(apperrors.LocalClient, response.StatusCode)
 	}
-	data, err = io.ReadAll(io.LimitReader(response.Body, 8<<20))
+	const limit = 8 << 20
+	data, err = io.ReadAll(io.LimitReader(response.Body, limit+1))
+	if len(data) > limit {
+		return nil, apperrors.New(apperrors.InvalidResponse)
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			err = ctx.Err()

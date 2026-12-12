@@ -62,3 +62,5 @@ BUG-0183：包装、安装验证与轮转共用操作锁，完整原生安装/�
 
 
 BUG-0186：`npm --prefix electron run test:update-download`在干净Windows当前候选上启动Go回环TLS探针，实际NSIS全量/差分/Range回退必须通过后再验安装，原文件保持。新Go模块未接产品，不接受公共源/安装参数，不执行下载结果；来源、暂存与验证边界见[候选下载](../docs/CANDIDATE_DOWNLOAD.md)。
+
+辅助窗 RPC 白名单位于 src/requests.ts，仅开放展示、侧栏、攻略、固定测量及取消类动作。宿主独占 bootstrap。新辅助操作同时验证参数、拒绝路径和实际窗口。Vue 校验成功与错误响应的外层结构，业务数据仍由各领域解析。两个入口的 CSP 在 Vite 构建后注入，模板异常时构建失败。

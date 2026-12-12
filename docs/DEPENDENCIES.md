@@ -44,3 +44,5 @@ PR #3只增加50行`.github/dependabot.yml`，文件SHA-256为`002d0f39cb34192be
 4. 更新PR必须通过dev的portable、quality及Windows完整CI后再人工审阅；不自动合并或发版。没有待更新版本时保留“无更新”，以任务成功记录证明已执行，不凭空补出PR。
 
 只有配置生效且实际更新任务成功后才能登记S10服务验收；若有更新PR，再分别记录其完整CI结果。2026-11-05核验：main配置blob为af4cf235a33b6413ee5f456db00464e75c1c0688，与dev一致；API尚无Dependabot更新PR/dynamic任务，依赖图返回0个manifest。Dependabot安全更新状态API对当前集成返回403，GraphQL报告告警未启用；二者不能证明版本更新服务被禁用。官方[版本更新说明](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-version-updates)以配置文件启用版本更新，[依赖图说明](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/enable-dependency-graph)提供仓库设置入口。当时无可调用的已连接浏览器工具，公开API也未提供本任务可用的版本更新立即执行入口；保留服务核验，不为消除待办擅开安全更新、改配置频率或伪造运行记录。当时下一次计划检查为2026-11-09上海10:00，也可在更新页面查看/执行Check for updates；这是外部执行核验，不是剩余产品代码。
+
+2026-12-12 · 本机 npm 11.9.0 不识别 minimum-release-age，已移除 frontend/.npmrc 中无效设置。npm ci 复现锁文件，未强制七天冷却。更新依赖时审查发布日期、锁文件与生产和开发依赖各自的 audit 结果。历史更新频率以对应时期为准，dev 的自动更新计划见 .github/dependabot.yml。

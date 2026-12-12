@@ -2,7 +2,7 @@ import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen,
 import path from 'node:path';
 import { mkdirSync } from 'node:fs';
 import { Sidecar } from './sidecar';
-import { Requests } from './requests';
+import { Requests, allowedHUDCall } from './requests';
 import { DesktopController } from './desktopController';
 import { dock, panel, fit } from './placement';
 import { RendererMessages } from './rendererMessages';
@@ -115,14 +115,17 @@ function verify(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent) {
 
 function installIPC() {
   ipcMain.handle('core:call',(event,method: unknown,args: unknown,id: unknown) => {
-    verify(event);
+    const caller = verify(event);
     if (typeof method !== 'string' || !Array.isArray(args) || args.length > 8) return { ok:false,error:{code:'InvalidResponse'} };
+    if (caller === hud && !allowedHUDCall(method,args) || caller === mainWindow && method === 'AuxiliaryReady') {
+      return {ok:false,error:{code:'Unsupported'}};
+    }
     return requests.run(event.sender.id,id,signal => controller.call(method,args,signal));
   });
   ipcMain.on('core:cancel',(event,id) => { try { verify(event);requests.cancel(event.sender.id,id); } catch { /* Ignore foreign frames. */ } });
-  ipcMain.handle('core:bootstrap',event => { verify(event); return core.bootstrap(); });
   ipcMain.handle('window:control',(event,action: unknown) => {
     const window = verify(event);
+    if (window === hud && action !== 'IsFocused' && action !== 'IsMaximised') throw new Error('Forbidden caller');
     switch (action) {
       case 'IsMaximised': return window.isMaximized();
       case 'IsFocused': return window.isFocused();

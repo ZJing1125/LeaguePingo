@@ -1,5 +1,5 @@
 import type * as Generated from '../bindings/leaguepingo/appservice';
-import { hostBridge } from './hostBridge';
+import { hostBridge, validReply } from './hostBridge';
 import { cancellable, type Request } from './apiRequest';
 import { codedError } from './errors';
 import messages from '../../internal/apperrors/messages.json';
@@ -19,6 +19,7 @@ function invoke<T>(name: keyof typeof Generated, args: unknown[]): Request<T> {
       if (bridge) {
         const reply = await bridge.call(name, args, id);
         if (cancelled) return;
+        if (!validReply(reply)) throw codedError('InvalidResponse');
         if (!reply.ok) {
           const candidate = reply.error?.code;
           const code = candidate && Object.hasOwn(messages, candidate) ? candidate as keyof typeof messages : 'Unexpected';
