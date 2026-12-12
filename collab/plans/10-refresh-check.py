@@ -3,9 +3,10 @@ import unittest
 
 
 class Replay:
-    def __init__(self, require_new_evidence=False, allow_stable=False):
-        self.require_new_evidence = require_new_evidence
-        self.allow_stable = allow_stable
+    def __init__(self, policy="C"):
+        if policy not in ("A", "B", "C"):
+            raise ValueError("unknown policy")
+        self.policy = policy
         self.generation = 0
         self.reset()
 
@@ -44,9 +45,10 @@ class Replay:
         if self.grade is None or grade == self.grade:
             self.grade, self.pending = grade, None
         elif grade == self.pending:
-            fresh_evidence = revision is not None and revision != self.pending_revision
-            stable = self.allow_stable and second - self.pending_since >= 30
-            if self.require_new_evidence and not (fresh_evidence or stable):
+            fresh_evidence = (self.pending_revision is not None and revision is not None
+                              and revision > self.pending_revision)
+            stable = self.policy == "C" and second - self.pending_since >= 30
+            if self.policy != "A" and not (fresh_evidence or stable):
                 return
             self.grade, self.pending = grade, None
         else:
@@ -69,14 +71,16 @@ class RefreshCases(unittest.TestCase):
         self.r.frame(1, 60, "ahead")
         self.assertEqual(self.r.grade, "ahead")
 
-    def test_event_does_not_shift_schedule(self):
+    def test_baseline_A_does_not_shift_schedule(self):
+        self.r = Replay("A")
+        self.r.frame(1, 0, "even")
         self.r.frame(1, 29, "behind", events=(1,))
         self.r.frame(1, 30, "behind", events=(1,))
         self.assertEqual(self.r.runs, [0, 29, 30])
         self.assertEqual(self.r.grade, "behind")
 
     def test_repeat_evidence_does_not_confirm_in_alternative(self):
-        r = Replay(require_new_evidence=True)
+        r = Replay("B")
         r.frame(1, 0, "even", revision=1)
         r.frame(1, 29, "behind", events=(1,), revision=2)
         r.frame(1, 30, "behind", events=(1,), revision=2)
@@ -85,7 +89,7 @@ class RefreshCases(unittest.TestCase):
         self.assertEqual(r.grade, "behind")
 
     def test_unchanged_evidence_can_stall_the_alternative(self):
-        r = Replay(require_new_evidence=True)
+        r = Replay("B")
         r.frame(1, 0, "even", revision=1)
         for second in range(1, 181):
             r.frame(1, second, "behind", revision=2)
@@ -93,7 +97,7 @@ class RefreshCases(unittest.TestCase):
 
     def test_new_evidence_or_full_period(self):
         for revision, expected in [(2, 60), (3, 31)]:
-            r = Replay(require_new_evidence=True, allow_stable=True)
+            r = Replay()
             r.frame(1, 0, "even", revision=1)
             for second in range(1, 61):
                 events = (1,) if second == 29 else (2,) if second == 31 else ()
@@ -102,6 +106,30 @@ class RefreshCases(unittest.TestCase):
                 if r.grade == "behind":
                     break
             self.assertEqual((r.grade, second), ("behind", expected))
+
+    def test_stale_or_missing_evidence_cannot_accelerate_confirmation(self):
+        for original, later in [(8, 7), (8, None), (None, 9), (8, 8)]:
+            r = Replay()
+            r.frame(1, 0, "even")
+            r.frame(1, 20, "ahead", events=(1,), revision=original)
+            r.frame(1, 21, "ahead", events=(2,), revision=later)
+            self.assertEqual((r.grade, r.pending), ("even", "ahead"))
+
+    def test_major_event_updates_reasons_without_bypassing_grade(self):
+        self.r.frame(1, 10, "behind", events=(1,), reasons=("fight",), revision=1)
+        self.assertEqual((self.r.grade, self.r.reasons), ("even", ("fight",)))
+        self.r.frame(1, 11, "behind", events=(2,), reasons=("fight",), revision=1)
+        self.assertEqual(self.r.grade, "even")
+        self.r.frame(1, 12, "behind", events=(3,), reasons=("fight", "objective"), revision=2)
+        self.assertEqual(self.r.grade, "behind")
+
+    def test_reversal_restarts_stability_period(self):
+        self.r.frame(1, 1, "ahead", events=(1,))
+        self.r.frame(1, 29, "behind", events=(2,))
+        self.r.frame(1, 31, "behind", events=(3,))
+        self.assertEqual(self.r.grade, "even")
+        self.r.frame(1, 59, "behind", events=(4,))
+        self.assertEqual(self.r.grade, "behind")
 
     def test_transient_change_and_opposing_results(self):
         for second, grade in [(30, "ahead"), (60, "even"), (90, "ahead"), (120, "behind")]:
