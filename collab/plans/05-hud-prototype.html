@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LeaguePingo · 对局快览设计评审</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f4f0;color:#282831;font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header,nav,.row,.line,.controls,footer,.teams h3{display:flex;align-items:center;gap:12px}
+header{padding:14px 4%;border-bottom:1px solid #deddd8;background:#fff}
+header img{width:30px}
+header b{font-size:18px;letter-spacing:-.5px}
+header small{margin-left:auto;color:#706b66}
+main{max-width:1196px;margin:auto;padding:22px 24px}
+nav,.controls,footer{flex-wrap:wrap}
+nav{justify-content:space-between;margin-bottom:18px}
+button,select{font:inherit;border:1px solid #d7d6d2;background:white;padding:7px 13px;border-radius:7px;cursor:pointer;color:inherit;transition:background .14s}
+button:hover,select:hover{background:#f3e8de}
+button:focus-visible,select:focus-visible{outline:3px solid #fd8c53;outline-offset:2px}
+nav button{background:none;border:none;border-radius:0;color:#696768;padding:9px 3px;border-bottom:3px solid transparent}
+nav button[aria-pressed=true]{border-color:#e25d25;color:#24232a;font-weight:700}
+nav .row{gap:22px}
+.controls{padding:12px;background:white;border:1px solid #deddd8;border-radius:10px}
+.controls button[aria-pressed=true]{background:#302f38;color:white}
+.controls .row{gap:4px}
+#hold{margin-left:auto;touch-action:none;user-select:none}
+#stage{position:relative;isolation:isolate;overflow:hidden;background:#101722;border-radius:12px;margin:14px 0;color:#fafaff;display:grid;place-items:center;min-height:clamp(480px,60vh,640px);padding:24px}
+#stage:before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#07101ee6,#09112850),url(../../frontend/src/assets/game/splashes/103.jpg) center 32% / cover;z-index:-1;opacity:.8}
+#stage.fun:before{background-image:linear-gradient(110deg,#221336de,#17325355),url(../../frontend/src/assets/game/splashes/222.jpg)}
+#hud{width:100%;max-width:1100px;container-type:inline-size;--tint:#bfabff;--gold:#ffda89;--muted:#c0c6d7}
+.fun #hud{--tint:#80eee2;--gold:#ffbcdf}
+#hud.narrow{max-width:400px}
+.panel{background:#101523f7;border:1px solid #495066;border-radius:12px;overflow:hidden;box-shadow:0 16px 54px #03081575;animation:show .14s ease-out}
+@keyframes show{from{opacity:.6;transform:translateY(3px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.line{padding:13px 18px;flex-wrap:wrap;background:linear-gradient(108deg,#302849,#171d30);border-bottom:1px solid #ffffff18}
+.fun .line{background:linear-gradient(108deg,#153d43,#241c3b)}
+.line.old{background:#1b3131;border-left:3px solid #83d6b9;padding:6px 10px;font-size:12px;gap:8px}
+.line strong{color:var(--gold);font-size:18px}
+.old strong{font-size:14px}
+.line time,.teams h3{color:var(--tint)}
+.line time{font-weight:700}
+.line small{color:var(--muted)}
+.end{margin-left:auto}
+.teams{display:grid;grid-template-columns:1fr 1fr}
+.teams section{padding:12px 18px}
+.teams section+section{border-left:1px solid #303646}
+.teams section+section h3{color:#ffac9c}
+.teams h3{margin:0 0 6px;font-size:13px}
+.player{display:grid;grid-template-columns:34px 3em 1fr auto;align-items:center;gap:12px;padding:6px 0;border-top:1px solid #ffffff10}
+.player img,.face{display:block;width:34px;height:34px;border-radius:8px}
+.face img{object-fit:cover;object-position:50% 23%}
+.face{background:#333a4b;text-align:center;line-height:34px}
+.player span,.text{color:var(--muted);font-size:13px}
+.player.me b{color:var(--gold)}
+.player i{font-style:normal;letter-spacing:.5px}
+.detail{padding:14px 18px;background:#ffffff06;border-bottom:1px solid #ffffff15}
+.detail .row{flex-wrap:wrap}
+.detail p{margin:6px 0 0}
+.money{height:5px;background:#42465b;border-radius:5px;overflow:hidden;margin-top:12px}
+.money div{height:100%;background:var(--gold)}
+.story{max-width:530px;padding:28px;background:#0c1424ed;border-left:3px solid var(--tint);border-radius:4px}
+.story h1{margin:8px 0;font-size:27px}
+.story b{color:var(--tint)}
+.story p{line-height:1.8}
+#stage:has(.story){justify-items:start}
+footer{color:#615f64;font-size:13px}
+footer label{display:flex;align-items:center;gap:7px}
+input{accent-color:#dc5c24;max-width:120px}
+[hidden]{display:none!important}
+@container(max-width:650px){
+ .line{gap:4px 9px;padding:9px 11px;font-size:13px}
+ .line .end{width:100%;margin:0}
+ .line strong{font-size:15px}
+ .teams section{padding:9px}
+ .player{grid-template-columns:24px 1fr auto;gap:5px;font-size:12px}
+ .player img,.face{width:24px;height:24px;line-height:24px;border-radius:5px}
+ .player span,.teams h3 span{display:none}
+ .detail{font-size:13px;padding:10px}
+ .story{padding:16px}
+}
+@container(max-width:350px){.face{display:none}.player{grid-template-columns:1fr auto}}
+@media(max-width:700px){main{padding:12px}#stage{padding:5px;min-height:505px}nav .row{gap:14px}header small{font-size:11px}.controls{gap:6px}button,select{padding:6px 8px;font-size:13px}#hold{margin:0}}
+</style>
+<header><img src="../../frontend/public/brand/icon-40.png" alt=""><b>LeaguePingo</b><small>M2 交互评审　 /　合成数据</small></header>
+<main>
+<nav><div class="row" id="phases"><button>大厅</button><button>选人</button><button>对局中</button><button>赛后</button></div>
+<select id="mode" aria-label="游戏模式"><option>召唤师峡谷</option><option>海克斯大乱斗</option></select></nav>
+<div class="controls">
+<div class="row" id="views"><button>R2 近似版</button><button>精简快览</button><button>展开依据</button></div>
+<select id="size" aria-label="窗口宽度"><option>最大 1100 px</option><option>最大 400 px</option></select>
+<select id="signal" aria-label="数据状态"><option>正常采样</option><option>采样过期</option><option>金币未知</option><option>模式冲突</option></select>
+<button id="hold">按住此处展开</button>
+</div>
+<div id="stage"><div id="hud"></div></div>
+<footer>
+<small>页面空白处按住空格快览 · Esc 收起</small>
+<label id="route">目标<select id="item"><option>灭世者的死亡之帽</option><option>中娅沙漏</option></select></label>
+<label id="styleChoice">玩法<select id="styleMode"><option>拉扯</option><option>爆发</option></select></label>
+<label id="funds">持有金币<input id="gold" type="range" min="0" max="3500" step="25" value="875"><output id="total"></output></label>
+<label id="timing"><input type="checkbox" id="timer">模拟资源计时</label>
+<button id="reset" class="end">重置场景</button>
+</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const portrait=id=>'../../frontend/src/assets/game/portraits/'+id+'.jpg'
+const players=[
+ [86,'盖伦','3/2/4'],[64,'李青','4/1/6'],[103,'阿狸','5/2/3'],[222,'金克丝','2/3/4'],[117,'璐璐','0/2/9'],
+ [24,'贾克斯','2/3/2'],[254,'蔚','2/4/5'],[238,'劫','3/2/1'],[81,'伊泽','3/2/2'],[89,'蕾欧娜','0/3/7']
+]
+let phase=2,view=1,holding=false,rest=false
+function mark(group,index){
+ Array.from($(group).children).forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
+}
+function roster(fun){
+ return '<div class="teams">'+['我方','对方'].map((team,t)=>
+  '<section><h3>'+team+'<span>5 人</span><small class="end">K / D / A</small></h3>'+
+  players.slice(t*5,t*5+5).map(([id,name,kda],i)=>{
+   const role=fun?'':['上路','打野','中路','下路','辅助'][i]
+   return '<div class="player '+(id===103?'me':'')+'"><div class="face"><img alt="" src="'+portrait(id)+'" onerror="this.parentElement.textContent=\''+name[0]+'\'"></div><span>'+role+'</span><b>'+name+'</b><i>'+kda+'</i></div>'
+  }).join('')+'</section>').join('')+'</div>'
+}
+function render(){
+ const fun=$('mode').selectedIndex===1,live=phase===2,state=$('signal').selectedIndex
+ const style=$('styleMode').value,burst=style==='爆发'
+ $('styleChoice').hidden=!fun||phase===3
+ const alt=$('item').selectedIndex===1,cost=alt?3250:3600,credit=alt?1250:2500
+ const target=$('item').value,gold=Number($('gold').value),due=cost-credit,diff=due-gold
+ const gap=diff>0?'还差 '+diff+' 金':'金币已足'
+ const hud=$('hud')
+ mark('phases',phase)
+ mark('views',view)
+ $('stage').classList.toggle('fun',fun)
+ hud.classList.toggle('narrow',$('size').selectedIndex===1)
+ $('total').value=gold
+ $('views').hidden=$('hold').hidden=$('signal').hidden=!live
+ $('route').hidden=fun||phase===3
+ $('funds').hidden=$('timing').hidden=fun||!live
+ $('signal').options[2].disabled=!!fun
+ $('hold').textContent=holding?'松开收起':rest?'按住此处快览':'按住此处展开'
+ if(!live){
+  const pages=fun?[
+   ['今晚试试哪种玩法？','反复拉扯，还是打一轮爆发？先看看两种强化思路，进场后再选。'],
+   ['阿狸 · '+(burst?'首轮爆发':'多次进场')+'','偏爱拉扯可关注技能急速与移速。偏爱爆发可比较法强与技能增伤。'],
+   null,['本局记忆 · 8 次参与击杀','你选了'+style+'路线。下次试试把第二次位移留给撤退。']
+  ]:[
+   ['阿狸 · 中路','在下方选择出装目标。局内快览只跟踪你选的这一件装备。'],
+   ['阿狸 对 劫','对线备忘　留住魅惑，观察影子落点。当前目标为'+target+'。'],
+   null,['阿狸 · 5 / 2 / 3','14:32 时的目标为'+target+'。回看当时的背包与金币，再决定下局是否沿用。']
+  ]
+  hud.innerHTML='<section class="story"><b>'+ $('mode').value+'　 /　'+$('phases').children[phase].textContent+'</b><h1>'+pages[phase][0]+'</h1><p>'+pages[phase][1]+'</p></section>'
+  return
+ }
+ if(rest&&!holding){hud.innerHTML='';return}
+ const detail=view===2||holding
+ let line='',extra=''
+ if(state===1||state===3){
+  hud.innerHTML='<div class="panel"><div class="line">'+(state===1?'采样已过期，等待更新':'模式不一致，等待重新同步')+'</div></div>'
+  return
+ }
+ if(fun){
+  line=view===0&&!holding?'本模式暂无峡谷出装提示':'<b>阿狸 · '+style+'流</b><strong>'+(burst?'法强 × 增伤':'急速 × 移速')+'</strong><small class="end">玩法示例 · 手动选择</small>'
+  if(detail)extra=burst?'<b>首轮爆发</b><p class="text">法强和技能增伤侧重第一套技能的伤害。换成急速与移速，更方便反复进场。</p>':'<b>二次进场</b><p class="text">急速缩短技能间隔，移速方便拉开身位。另一种玩法是叠加法强与增伤，换取首轮爆发。</p>'
+ }else{
+  const known=state!==2
+  line='<b>'+target+'</b><strong>'+(known?gap:'金币未知')+'</strong>'
+  if(view===0&&!holding)line='<small>持有 '+(known?gold:'—')+' 金　 抵扣 '+credit+' 金　 核心装备</small>'+line+'<small>合成需 '+due+' 金</small>'
+  else line+='<small>按背包抵扣 '+credit+' 金</small>'
+  if($('timer').checked)line+='<b class="end">小龙　00:48 · 模拟</b>'
+  if(detail)extra='<div class="row"><b>总价 '+cost+' − 组件 '+credit+' = 合成需 '+due+' 金</b><span class="end">'+(known?'持有 '+gold+' 金':'等待金币数据')+'</span></div>'+
+   (known?'<div class="money"><div style="width:'+Math.min(100,gold/due*100)+'%"></div></div>':'')+
+   '<p class="text">示例配方 · '+(alt?'抵扣一根大棒。沙漏提供主动自保，放缓法强成型。':'抵扣两根大棒。帽子侧重法强，缺少沙漏的主动自保。')+'</p>'
+ }
+ hud.innerHTML='<div class="panel"><div class="line '+(view===0&&!holding?'old':'')+'"><time>14:32</time>'+line+'</div>'+
+  (extra?'<div class="detail">'+extra+'</div>':'')+roster(fun)+'</div>'
+}
+function change(){rest=holding=false;render()}
+for(const group of ['phases','views']){
+ Array.from($(group).children).forEach((b,i)=>b.onclick=()=>{
+  if(group==='phases')phase=i
+  else view=i
+  change()
+ })
+}
+$('mode').onchange=()=>{$('signal').selectedIndex=0;change()}
+for(const id of ['size','item','timer','signal','styleMode'])$(id).onchange=change
+$('gold').oninput=change
+function peek(active){
+ if(phase!==2||active===holding)return
+ holding=active;rest=!active;render()
+}
+$('hold').onpointerdown=e=>{$('hold').setPointerCapture(e.pointerId);peek(true)}
+$('hold').onlostpointercapture=()=>peek(false)
+window.onkeydown=e=>{
+ if(e.key==='Escape'&&phase===2){rest=true;holding=false;render()}
+ if(e.code==='Space'&&!e.repeat&&(!e.target.matches('input,select,button')||e.target===$('hold'))){e.preventDefault();peek(true)}
+}
+window.onkeyup=e=>{if(e.code==='Space')peek(false)}
+window.onblur=()=>peek(false)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)peek(false)})
+$('reset').onclick=()=>{
+ for(const id of ['mode','item','size','signal','styleMode'])$(id).selectedIndex=0
+ $('timer').checked=false;$('gold').value=875;phase=2;view=1;change()
+}
+render()
+</script>
+</html>

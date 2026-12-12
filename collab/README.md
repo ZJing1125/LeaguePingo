@@ -21,6 +21,8 @@
 
 ## 2. 下一步行动（Next Action）
 
+- **M2 设计评审** 基于 1d828aa 制作[离线原型](plans/05-hud-prototype.html)和[评审方案](plans/05-product-design.md)。Linux Chromium 36 组合成布局通过。下一批用 Vue 真实十人组件复测长名、窄窗和异常帧。默认产品、线上计时与 G1–G4 状态不变。
+
 - R1 首批已落实 LCU 请求边界、HUD 权限和 IPC 回复外层校验，见 TECH_DEBT。147319e / CI 48959555628 六项通过。R1 第二批补充事件和 bootstrap 校验、依赖复核及 Dependabot 策略，R2 已接通候选快览，见 BUG-0190。P4 事务计划保留。
 
 - **治理入口** 先读[根规则](../AGENTS.md)与对应领域规范。按[技术债与产品能力矩阵](TECH_DEBT.md)查缺口，按[工程索引](../docs/ENGINEERING.md)追溯旧规则。此次仅变更治理和验证入口，原 P4 计划及默认产品状态保持不变。
@@ -53,7 +55,7 @@
 | **P2 · Electron 双窗壳** | 双窗、侧栏、托盘、纯穿透/显式交互、休眠合并、位置恢复、权限三态、资源诊断、LCU客户端Ux与游戏/热键/授权/焦点共用归属、只读诊断面板/新鲜度及导出 | 进行中 | 8bbee17完整WindowsCI、64项Node/Go（62过/2平台跳过）、78前端、源码/包内/安装后原生及主窗诊断/辅助页拒绝通过 | G1–G3 部分实测 | WeGame Ux/游戏同级与管理员拓扑已有12月8日记录；客户端切换、主动UAC/显示模式、Snap和可选Job Object仍有缺口；资源实际占用未测 |
 | **P3 · 前端接入与双入口** | apiClient/desktop、取消/固定错误码、独立 index/hud 输出、已有 Vue 页面与局内快览信息条 | 进行中 | 78 前端单测、原浏览器回归及双入口诊断/休眠/迟到隔离通过 | 待实机 | 旧 Wails 入口集中兼容、DTO 仍保留生成绑定；彻底移除待 P4 |
 | **P4 · 验收与 CI 切换** | 受管目录/ASAR/品牌、当前用户NSIS/原生启动/精确卸载、缓存恢复/候选轮转、显式迁移、内部blockmap与Go受限下载/重建；后续可靠更新/公开通道、移除旧壳与默认切换 | 进行中 | 8bbee17完整CI：Go下载/重建普通/竞态、实际NSIS回环三路径、原缓存11/策略10/安装10、真实命令轮转/配置租约、3种原生启动与默认安装通过 | 训练营部分条件已有证据，真实团战/多屏/性能待补 | 目录/NSIS候选不发布；首启迁移UI、产品下载/公开通道、跨版本升级/回滚与签名仍缺，四项硬门槛后方可切默认及合并 `main` |
-| **专项 · HUD 视觉布局** | Vue 3 局内计时条、动态出装卡片、海克斯大乱斗等娱乐模式具体排版与样式 | 暂缓定稿 | — | — | 留待后续专项方案，不阻塞 P0–P3 通道落地 |
+| **专项 · HUD 视觉布局** | Vue 3 局内计时条、动态出装卡片、海克斯大乱斗等娱乐模式具体排版与样式 | 原型待评审 | 2026-12-12 | 1d828aa 基线 | M2 已比较三种合成布局，待真实组件与游戏验证 |
 
 ### P4 团战一票否决硬门槛（实机验收清单）
 
@@ -99,6 +101,7 @@
 
 - [01-stack-refactor-and-livegame.html](plans/01-stack-refactor-and-livegame.html) — 技术栈重构定型、双进程通信/Watchdog、仓库去留清单与 `internal/livegame/` 2999 局内引擎详案
 - [02-electron-overlay-and-migration.html](plans/02-electron-overlay-and-migration.html) — Electron 主进程规划、双窗口穿透与焦点归还实现、HUD UI 暂缓约定、五阶段迁移与 CI 切换详案
+- [05-product-design.md](plans/05-product-design.md) — M2 对局快览与娱乐模式交互方案、评审步骤和放行条件
 - [04-upgrade-transaction.md](plans/04-upgrade-transaction.md) — 下一批安装回执/升级载荷/目录事务/健康检查及中断恢复施工约束（未实现）
 - [PITFALLS.md](PITFALLS.md) — 已踩过的坑与架构硬红线清单
 - [REVIEW_PRINCIPLES.md](REVIEW_PRINCIPLES.md) — 软件工程与项目架构审查的第一性原理方法
