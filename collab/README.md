@@ -20,6 +20,7 @@
 ---
 
 ## 2. 下一步行动（Next Action）
+- [D4 数据源核查](plans/09-d4-sources.md) 公开韩服时间线可验证字段，当前排位样本不合格。建议先验证离线同阶段基准，未确定公式或 UI。
 - D3 基于 7294199 实现[十人区间指标](../docs/LIVEGAME.md)，Linux 合成与竞态通过。尚未接入界面或自动提醒。下一步共同讨论 D4 的判断依据与反例，国服连续性仍待验。
 
 - D1/D2 基于 a01ce63 加入[匿名窗口](../docs/LIVEGAME.md)与[探针 schema 2](../docs/LIVEGAME_PROBE.md)。Linux 合成与竞态通过，国服 KDA 覆盖、十人连续性和 Windows 帧时间待测。尚未启用评分或 UI。
