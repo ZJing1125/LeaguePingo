@@ -57,6 +57,41 @@ class Replay:
             self.pending_since = second
 
 
+class MajorCases(unittest.TestCase):
+    """An episode represents independently verified evidence, not a raw event ID."""
+
+    def setUp(self):
+        self.r = Replay()
+        self.r.frame(1, 0, "even", revision=0)
+        self.episodes = set()
+
+    def observe(self, second, grade, records):
+        # Each fixture supplies (record ID, episode, verified and relevant).
+        accepted = [(key, episode) for key, episode, verified in records if verified and episode]
+        self.episodes.update(episode for _, episode in accepted)
+        self.r.frame(1, second, grade, events=[key for key, _ in accepted],
+                     revision=len(self.episodes))
+
+    def test_unknown_ownership_cannot_confirm_fight(self):
+        self.observe(10, "ahead", [(1, "fight", True)])
+        self.observe(11, "ahead", [(2, "fight", True)])
+        self.observe(12, "ahead", [(3, "baron", False)])
+        self.assertEqual((self.r.grade, self.r.pending), ("even", "ahead"))
+        self.assertEqual(self.r.runs, [0, 10, 11])
+        self.observe(25, "ahead", [(3, "baron", True)])
+        self.assertEqual((self.r.grade, self.r.pending), ("ahead", None))
+
+    def test_simultaneous_facts_still_require_second_evaluation(self):
+        self.observe(10, "ahead", [(1, "fight", True), (2, "baron", True)])
+        self.observe(12, "ahead", [(3, "fight", True), (4, "baron", True)])
+        self.assertEqual((self.r.grade, self.r.pending), ("even", "ahead"))
+
+    def test_opposing_result_replaces_candidate(self):
+        self.observe(10, "ahead", [(1, "fight", True)])
+        self.observe(15, "behind", [(2, "opposing-objective", True)])
+        self.assertEqual((self.r.grade, self.r.pending), ("even", "behind"))
+
+
 class RefreshCases(unittest.TestCase):
     def setUp(self):
         self.r = Replay()
