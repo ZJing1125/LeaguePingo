@@ -107,3 +107,7 @@ BUG-0159针对性回归包含core/horse_analysis_test.go、engine/brief_deadline
 
 
 BUG-0186：通用`go test ./internal/candidateupdate ./internal/releaseversion ./internal/updatecheck`需已有锁定Node/builder；使用自有TLS服务、真实块图、暂存目录，不访问公开通道。Windows `npm --prefix electron run test:update-download`读取当前审计NSIS，经回环TLS验证全量/差分/Range回退，必须先于安装验收通过。见[CANDIDATE_DOWNLOAD](CANDIDATE_DOWNLOAD.md)，派生基线不是已发布跨版本验收。
+
+## 工程规则检查
+
+运行 `node scripts/workflow.mjs check` 和 `node --test scripts/workflow.test.mjs scripts/environment.test.mjs scripts/artifacts.test.mjs`。两种 verify 范围都包含这些检查。规则入口与相对路径、脚本调用顺序、受管回退保护分别验证。新增领域及旧规则追溯见[工程索引](ENGINEERING.md)。

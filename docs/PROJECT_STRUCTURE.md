@@ -2,6 +2,8 @@
 
 更新时间：2026-10-18。产品先完成 Windows，macOS 待 Windows 成熟后适配。本文记录当前工程结构；前端组件预览及迭代约定见 [FRONTEND_GUIDE.md](FRONTEND_GUIDE.md)，不等同于实机验收。
 
+工程规则按路径加载，详见[治理索引](ENGINEERING.md)与[架构决策](decisions/README.md)。下方目录树为概览，当前宿主迁移状态见[根规则](../AGENTS.md)。
+
 ## 目录与职责
 
 ```text

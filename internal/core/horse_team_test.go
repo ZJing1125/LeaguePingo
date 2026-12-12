@@ -9,8 +9,7 @@ import (
 
 func rankedHorsePlayers() []Participant {
 	out := []Participant{}
-	// Raw per-game scores; rescale (x2.8 around 60) maps them to
-	// 65.6 / 100 / 46.0 / 76.8 / 65.6 -> base tiers 中等马 / 千里马 / 下等马 / 上等马 / 中等马.
+	// Two players start in the same tier so the fixture exercises overflow and tie-breaking.
 	for cell, score := range []float64{62, 85, 55, 66, 62} {
 		a := BuildPlayerAnalysis(horseHistory(20, 420, score), 420, time.Now(), true)
 		seat := cell

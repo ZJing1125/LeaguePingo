@@ -81,13 +81,20 @@ test('policy regression mutations are rejected', () => {
     ['electron/scripts/nsis-probe.cjs', 'await verifyRecovery(', 'await skippedRecovery('],
 
     ['electron/scripts/nsis-tools.cjs', '56997fdefe25e7928a1a68b4583d08b240b66cf660234053b20131a74cc082f4', 'unverified'],
-    ['AGENTS.md', 'node scripts/artifacts.mjs audit', 'skip audit'],
+    ['AGENTS.md', '(frontend/AGENTS.md)', '(internal/AGENTS.md)'],
+    ['internal/livegame/AGENTS.md', '../../docs/LIVEGAME.md', '../../docs/missing.md'],
+    ['scripts/AGENTS.md', '../AGENTS.md', '../../AGENTS.md'],
     ['docs/ci/verify.yml.example', 'bash scripts/build.sh bin/leaguepingo-ci.exe', 'go build .'],
   ]) {
     assert.ok(files[file].includes(before), file);
     const changed = files[file].replace(before, after);
     assert.throws(() => checkWorkflow(f => f === file ? changed : files[f]), undefined, file);
   }
+});
+test('guide wording can change independently of executable build and retention checks', () => {
+  const edited = '# Alternate wording\n' + files['AGENTS.md'].split('\n').filter(line => line.includes('](')).join('\n');
+  assert.equal(checkWorkflow(f => f === 'AGENTS.md' ? edited : files[f]).ok, true);
+  assert.throws(() => checkWorkflow(f => f === 'electron/AGENTS.md' ? '# Title' : files[f]), /Empty guide/);
 });
 test('historical artifact reconciliation cannot move outside the build lock', () => {
   const command = 'node scripts/artifacts.mjs reconcile --apply\n';

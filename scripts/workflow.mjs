@@ -4,7 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { manager, runningExecutables } from './artifacts.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const policyFiles = ['AGENTS.md', 'Taskfile.yml', 'build/windows/Taskfile.yml',
+const domainGuides = ['frontend', 'electron', 'internal', 'internal/livegame', 'internal/candidateupdate', 'scripts']
+  .map(dir => dir + '/AGENTS.md');
+const guides = ['AGENTS.md', ...domainGuides, 'docs/ENGINEERING.md', 'docs/decisions/README.md'];
+export const policyFiles = [...guides, 'Taskfile.yml', 'build/windows/Taskfile.yml',
   'build/Taskfile.yml', 'build/config.yml', 'scripts/build.sh', 'scripts/run.sh',
   'scripts/dev.sh', 'scripts/verify.sh', 'scripts/audit-player-data.sh', 'docs/ci/verify.yml.example',
   'scripts/package-windows.sh', 'scripts/sign-windows.sh', 'scripts/verify-installer.sh', 'scripts/version.mjs',
@@ -117,6 +120,28 @@ function releasePolicy(ci) {
   }
 }
 
+// Only repository-relative inline links. POSIX paths keep the same meaning on Windows.
+function checkGuides(contents) {
+  const indexed = new Set();
+  for (const file of guides) {
+    const body = contents[file];
+    if (!/^# .+/m.test(body) || !body.replace(/^#.*$/gm, '').trim()) throw new Error('Empty guide: ' + file);
+    for (const [, href] of body.matchAll(/\[[^\]\n]*\]\(([^)\n]+)\)/g)) {
+      if (/^(https?:|#)/i.test(href)) continue;
+      const link = href.split('#')[0];
+      const dest = path.posix.join(path.posix.dirname(file), link);
+      if (/[:\\]/.test(link) || link.startsWith('/') || dest.startsWith('../') ||
+          !fs.statSync(path.join(root, dest), { throwIfNoEntry: false })?.isFile()) {
+        throw new Error('Invalid guide link in ' + file + ': ' + href);
+      }
+      if (file === 'AGENTS.md') indexed.add(dest);
+    }
+  }
+  for (const file of guides.slice(1)) {
+    if (!indexed.has(file)) throw new Error('Missing root guide link: ' + file);
+  }
+}
+
 export function checkWorkflow(read) {
   const contents = Object.fromEntries(policyFiles.map(f => [f, read(f).replaceAll('\r', '')]));
   function requireText(file, text) {
@@ -159,7 +184,7 @@ export function checkWorkflow(read) {
   requireText('build/config.yml', 'cmd: wails3 task windows:dev:build');
   requireText('build/config.yml', 'cmd: wails3 task windows:dev:run');
   if (/cmd: wails3 (?:build|task run)/.test(contents['build/config.yml'])) throw new Error('Hot reload routes through delivery');
-  for (const text of ['bash scripts/build.sh', 'node scripts/artifacts.mjs audit', '最近已验收', '用户明确验收']) requireText('AGENTS.md', text);
+  checkGuides(contents);
   for (const text of ['node scripts/workflow.mjs environment', 'node scripts/workflow.mjs check',
     'node scripts/artifacts.mjs reconcile --apply', 'node scripts/artifacts.mjs audit --allow-empty', 'bash scripts/verify.sh',
     'node scripts/artifacts.mjs register', 'node scripts/artifacts.mjs clean --apply',
