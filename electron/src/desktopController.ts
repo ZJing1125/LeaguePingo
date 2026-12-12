@@ -1,4 +1,5 @@
 import type { BrowserWindow, Rectangle } from 'electron';
+import { fields, preferences, type Initial } from './contracts';
 import { RpcFailure } from './sidecar';
 
 export interface OverlayState {
@@ -8,10 +9,10 @@ export interface OverlayState {
   sidebarEnabled: boolean; previewEnabled: boolean; sidebarWidth: number;
   sidebarSide: string; collapsed: boolean;
 }
-interface Snapshot { connected: boolean; phase: string; region: string; gameId: number; connectionId?: number; generation?: number; updatedAt?: string; participants?: unknown[] }
+export interface Snapshot { connected: boolean; phase: string; region: string; gameId: number; connectionId?: number; generation?: number; updatedAt?: string; participants?: unknown[] | null }
 type Elevation = 'unknown' | 'standard' | 'elevated';
 export interface HostAccess { self: Elevation; client: Elevation; game: Elevation; elevationMismatch: boolean }
-interface Frame { supported: boolean; clientActive: boolean; gameActive: boolean; gameId?: number; gameAvailable?: boolean; gameRevision?: number; client: Rectangle; connectionId?: number; access?: HostAccess }
+export interface Frame { supported: boolean; clientActive: boolean; gameActive: boolean; gameId?: number; gameAvailable?: boolean; gameRevision?: number; client: Rectangle; connectionId?: number; access?: HostAccess }
 export interface Ports {
   main: BrowserWindow; hud: BrowserWindow;
   call(method: string, args: unknown[], signal?: AbortSignal): Promise<unknown>;
@@ -50,7 +51,7 @@ export class DesktopController {
 
   constructor(private ports: Ports) {}
 
-  initialise(data: any) {
+  initialise(data: Initial) {
     const cfg = data.settings;
     this.applyConfig(cfg);
     this.state.pinned = cfg.pinned;
@@ -229,7 +230,8 @@ export class DesktopController {
 
   private publish() { this.state.revision++; this.ports.emit('leaguepingo:overlay', this.getStatus()); }
 
-  private applyConfig(info: any) {
+  private applyConfig(info: unknown) {
+    if (!preferences(info)) throw new RpcFailure('InvalidResponse');
     this.state.shortcut = info.shortcut;
     this.state.holdEnabled = info.holdEnabled;
     this.state.holdKey = info.holdKey;
@@ -260,7 +262,10 @@ export class DesktopController {
         else if (inGame.has(this.snapshot.phase)) return this.openGame(signal);
         else this.show('persistent');
         return Promise.resolve(this.state.visible);
-      case 'UpdateStatus': case 'CheckForUpdates': case 'CancelUpdate': return this.ports.call('Info', [], signal).then((info: any) => ({ status: 'unavailable', currentVersion: info.version, currentCommit: info.commit }));
+      case 'UpdateStatus': case 'CheckForUpdates': case 'CancelUpdate': return this.ports.call('Info', [], signal).then(info => {
+        if (!fields(info) || typeof info.version !== 'string' || typeof info.commit !== 'string') throw new RpcFailure('InvalidResponse');
+        return {status:'unavailable',currentVersion:info.version,currentCommit:info.commit};
+      });
       case 'InstallUpdate': return Promise.reject(new RpcFailure('Unsupported'));
       default: return this.ports.call(name, args, signal);
     }
@@ -278,6 +283,7 @@ export class DesktopController {
         // Once dispatched, a settings mutation completes as a transaction even
         // if its UI requester leaves. Cancel only while it is still queued.
         const info = await this.ports.call(name, [key]);
+        if (!preferences(info) || info.shortcut !== key) throw new RpcFailure('InvalidResponse');
         if (old && old !== key) this.ports.unregister(old);
         this.registered = key; this.state.shortcutAvailable = true; this.state.warning = ''; this.applyConfig(info); this.publish();
         return info;

@@ -2,6 +2,7 @@ import { spawn, ChildProcessWithoutNullStreams } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { request as httpRequest } from 'node:http';
+import { readEvent } from './contracts';
 import { WebSocket } from 'ws';
 
 export class RpcFailure extends Error {
@@ -131,8 +132,7 @@ export class Sidecar extends EventEmitter {
     socket.on('message', data => {
       if (socket !== this.socket || this.stopping) return;
       try {
-        const event = JSON.parse(data.toString());
-        if (!Number.isSafeInteger(event.seq) || event.seq < 0 || typeof event.topic !== 'string') throw new Error();
+        const event = readEvent(JSON.parse(data.toString()));
         if (sequence === undefined ? event.topic !== 'transport.ready' : event.seq !== sequence+1 || event.topic === 'transport.ready') throw new Error();
         sequence = event.seq;
         this.emit('snapshot', event);

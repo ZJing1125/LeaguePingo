@@ -24,6 +24,8 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
+    cooldown:
+      default-days: 7
     directory: "/frontend"
     patterns: ["*"]
     multi-ecosystem-group: desktop
@@ -34,6 +36,8 @@ updates:
 
   # The Vite 7 preview tool has its own lockfile and is not a product runtime.
   - package-ecosystem: npm
+    cooldown:
+      default-days: 7
     directory: "/frontend/preview"
     target-branch: dev
     schedule:
@@ -48,6 +52,8 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
+    cooldown:
+      default-days: 7
     directory: "/website"
     target-branch: dev
     schedule:
@@ -56,6 +62,22 @@ updates:
       timezone: Asia/Shanghai
     groups:
       website:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    cooldown:
+      default-days: 7
+    directory: "/electron"
+    target-branch: dev
+    schedule:
+      interval: monthly
+      time: "10:00"
+      timezone: Asia/Shanghai
+    groups:
+      electron:
         patterns: ["*"]
     ignore:
       - dependency-name: "*"

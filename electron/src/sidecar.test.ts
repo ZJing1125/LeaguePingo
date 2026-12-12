@@ -1,3 +1,4 @@
+import { readBootstrap, readEvent } from './contracts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sidecar, rpcPath, RpcFailure } from './sidecar';
@@ -69,7 +70,7 @@ test('HTTP errors retain code/retry metadata and canceled calls release their tr
 
 test('a websocket sequence gap requires resynchronization and never reaches the renderer',async()=>{
   const core=new Sidecar();
-  const websocket=`new (require(${JSON.stringify(require.resolve('ws'))}).WebSocketServer)({server}).on('connection',socket=>{socket.send(JSON.stringify({seq:0,topic:'transport.ready'}));socket.send(JSON.stringify({seq:2,topic:'engine.snapshot',payload:{}}));});`;
+  const websocket=`new (require(${JSON.stringify(require.resolve('ws'))}).WebSocketServer)({server}).on('connection',socket=>{socket.send(JSON.stringify({seq:0,topic:'transport.ready',payload:null}));socket.send(JSON.stringify({seq:2,topic:'window.toggle',payload:{}}));});`;
   try {
     await core.start(process.execPath,['-e',fake.replace('server.listen(',websocket+'server.listen(')]);
     const snapshots:string[]=[];core.on('snapshot',event=>snapshots.push(event.topic));
@@ -91,9 +92,20 @@ test('real Go sidecar handshake, snapshot stream and shutdown', { skip: !process
     core.connect();
     const [event] = await message;
     assert.equal(event.topic, 'transport.ready');
-    const data = await core.bootstrap() as { snapshot: { connected: boolean }, live: { rulesStatus: string } };
+    const data = readBootstrap(await core.bootstrap());
     assert.equal(typeof data.snapshot.connected, 'boolean');
     assert.equal(data.live.rulesStatus, 'unverified');
+    for (const [topic,payload] of Object.entries({
+      'engine.snapshot':data.snapshot, 'live.snapshot':data.live,
+      'window.frame':data.host.frame, 'guide.state':data.guides,
+    })) assert.equal(readEvent({seq:1,topic,payload}).payload,payload);
+    for (const invalid of [
+      {snapshot:{...data.snapshot,connected:'true'}},
+      {settings:{...data.settings,overlay:{x:1}}},
+      {host:{...data.host,holdVisible:1}},
+      {live:{...data.live,timers:[{}]}},
+      {guides:{...data.guides,query:null}},
+    ]) assert.throws(()=>readBootstrap({...data,...invalid}),/Invalid bootstrap/);
     const closed = once(core, 'closed', { signal: AbortSignal.timeout(3000) });
     await core.stop();
     await closed;
@@ -104,4 +116,14 @@ test('real Go sidecar handshake, snapshot stream and shutdown', { skip: !process
     }
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('unexpected and malformed event payloads are rejected before replay',()=>{
+  for (const topic of ['constructor','__proto__','unknown','window.frame','hold.state','engine.snapshot',
+    'player.updated','guide.state','automation.accept','automation.postgame','live.snapshot']) {
+    assert.throws(()=>readEvent({seq:1,topic,payload:{}}),/Invalid event/);
+  }
+  assert.throws(()=>readEvent({seq:1,topic:'window.toggle',payload:{extra:1}}));
+  assert.throws(()=>readEvent({seq:-1,topic:'window.toggle',payload:{}}));
+  assert.throws(()=>readEvent({seq:0,topic:'transport.ready',payload:[]}));
 });

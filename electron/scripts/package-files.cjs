@@ -7,7 +7,7 @@ const asar = require('@electron/asar');
 const {branding,auditBrand}=require('./branding.cjs');
 
 const hostFiles = ['application.js','preload.js','sidecar.js','requests.js',
-  'desktopController.js','placement.js','rendererMessages.js','externalURL.js'];
+  'desktopController.js','placement.js','rendererMessages.js','externalURL.js','contracts.js'];
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const fingerprint = file => ({ bytes:fs.statSync(file).size, sha256:sha256(fs.readFileSync(file)) });
 function safeName(name) {

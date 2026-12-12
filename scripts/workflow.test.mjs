@@ -143,6 +143,8 @@ test('dependency updates stay coupled on dev and CI actions stay pinned', () => 
   const config = '.github/dependabot.yml';
   for (const [before, after] of [
     ['target-branch: dev', 'target-branch: main'],
+    ['default-days: 7', 'default-days: 0'],
+    ['directory: "/electron"', 'directory: "/frontend"'],
     ['multi-ecosystem-group: desktop', 'multi-ecosystem-group: separated'],
     ['directory: "/frontend/preview"', 'directory: "/frontend"'],
     ['multi-ecosystem-groups:', 'disabled-groups:'],

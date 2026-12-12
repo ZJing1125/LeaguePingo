@@ -333,7 +333,16 @@ export function checkWorkflow(read) {
   // must not set target-branch themselves (Dependabot rejects it), while
   // ungrouped updates still must target dev entry by entry.
   const desktopGroup = /multi-ecosystem-groups:\n  desktop:\n    target-branch: dev\n/.test(dependencies);
-  if (updates.length !== 5 || !desktopGroup ||
+  const npmUpdates = updates.filter(block => block.startsWith(' npm\n'));
+  const roots = ['/frontend', '/frontend/preview', '/website', '/electron'];
+  if (npmUpdates.length !== roots.length || roots.some(dir => !npmUpdates.some(block =>
+      block.includes('    directory: "' + dir + '"\n') &&
+      /^    cooldown:\n      default-days: 7$/m.test(block) &&
+      block.includes('update-types: ["version-update:semver-major"]') &&
+      /^    multi-ecosystem-group: desktop$/m.test(block) === (dir === '/frontend')))) {
+    throw new Error('Missing npm review boundary or seven-day version update cooldown');
+  }
+  if (updates.length !== 6 || !desktopGroup ||
       updates.some(block => {
         const grouped = /^    multi-ecosystem-group: desktop$/m.test(block);
         const hasTarget = /^    target-branch: dev$/m.test(block);

@@ -1,0 +1,108 @@
+import type { Rectangle } from 'electron';
+import type { Snapshot, Frame } from './desktopController';
+
+type Fields = Record<string, unknown>;
+export function fields(v: unknown): v is Fields {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+const text = (v: unknown) => typeof v === 'string';
+const flag = (v: unknown) => typeof v === 'boolean';
+const count = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+const rect = (v: unknown) => fields(v) && Number.isSafeInteger(v.x) && Number.isSafeInteger(v.y)
+  && count(v.width) && count(v.height);
+
+export interface Preferences {
+  shortcut: string; holdKey: string; holdEnabled: boolean;
+  sidebarEnabled: boolean; previewEnabled: boolean; sidebarWidth: number;
+}
+export function preferences(v: unknown): v is Preferences {
+  return fields(v) && text(v.shortcut) && text(v.holdKey) && flag(v.holdEnabled)
+    && flag(v.sidebarEnabled) && flag(v.previewEnabled) && count(v.sidebarWidth);
+}
+
+function player(v: unknown) {
+  return fields(v) && text(v.key) && count(v.connectionId);
+}
+function snapshot(v: unknown): v is Snapshot {
+  return fields(v) && flag(v.connected) && text(v.phase) && text(v.region)
+    && count(v.gameId) && count(v.connectionId) && count(v.generation)
+    && typeof v.updatedAt === 'string' && Number.isFinite(Date.parse(v.updatedAt))
+    && (v.participants === null || Array.isArray(v.participants) && v.participants.every(player));
+}
+function scoped(v: Fields) {
+  return count(v.connectionId) && count(v.gameId) && count(v.gameRevision);
+}
+function frame(v: unknown): v is Frame {
+  if (!fields(v) || !scoped(v) || !rect(v.client) || !flag(v.supported)
+    || !flag(v.clientActive) || !flag(v.gameActive) || !flag(v.gameAvailable)) return false;
+  const a = v.access;
+  return fields(a) && flag(a.elevationMismatch) && [a.self,a.client,a.game].every(
+    e => e === 'unknown' || e === 'standard' || e === 'elevated');
+}
+function state(v: unknown): v is Fields {
+  return fields(v) && count(v.revision) && text(v.status);
+}
+function timer(v: unknown) {
+  return fields(v) && text(v.key) && text(v.label) && text(v.state) && count(v.remainingSec) && flag(v.urgent);
+}
+function item(v: unknown) {
+  return fields(v) && count(v.itemId) && text(v.name) && text(v.reason)
+    && count(v.totalGold) && count(v.ownedCredit) && count(v.remainingGold)
+    && (v.affordable === undefined || flag(v.affordable));
+}
+function live(v: unknown) {
+  return fields(v) && count(v.seq) && text(v.status) && text(v.modeKind) && count(v.gameTimeSec)
+    && text(v.rulesStatus) && Array.isArray(v.timers) && v.timers.every(timer)
+    && (v.playerGold === undefined || count(v.playerGold))
+    && fields(v.buildAdvice) && text(v.buildAdvice.status) && Array.isArray(v.buildAdvice.suggestions)
+    && flag(v.buildAdvice.reference) && v.buildAdvice.suggestions.every(item);
+}
+
+function guide(v: unknown) {
+  return state(v) && text(v.scope) && fields(v.query);
+}
+
+export interface Initial {
+  settings: Preferences & { pinned:boolean; main?:Rectangle; overlay?:Rectangle };
+  snapshot: Snapshot;
+  host: { holdAvailable:boolean; holdWarning?:string; holdVisible?:boolean; frame?:Frame;
+    holdConnectionId?:number; holdGameId?:number; holdGameRevision?:number };
+}
+export type Bootstrap = Initial & { live:Fields; guides:Fields };
+function isBootstrap(v: unknown): v is Bootstrap {
+  if (fields(v) && fields(v.settings) && fields(v.host)) {
+    const c = v.settings, h = v.host;
+    if (snapshot(v.snapshot) && guide(v.guides) && live(v.live) && flag(v.settingsWarning)
+      && preferences(c) && flag(c.pinned) && rect(c.main) && rect(c.overlay)
+      && frame(h.frame) && flag(h.holdAvailable) && flag(h.holdVisible) && text(h.holdWarning)
+      && count(h.holdConnectionId) && count(h.holdGameId) && count(h.holdGameRevision)) {
+      return true;
+    }
+  }
+  return false;
+}
+export function readBootstrap(v: unknown): Bootstrap {
+  if (!isBootstrap(v)) throw new Error('Invalid bootstrap');
+  return v;
+}
+
+type Hold = {visible:boolean; available:boolean; warning:string; connectionId:number; gameId:number; gameRevision:number};
+type Payloads = {
+  'transport.ready':null; 'engine.snapshot':Snapshot; 'window.frame':Frame; 'hold.state':Hold;
+  'window.toggle':Fields; 'player.updated':Fields; 'guide.state':Fields;
+  'automation.accept':Fields; 'automation.postgame':Fields; 'live.snapshot':Fields;
+};
+export type HostEvent = {[K in keyof Payloads]:{seq:number;topic:K;payload:Payloads[K]}}[keyof Payloads];
+const validators: Record<keyof Payloads,(v:unknown)=>boolean> = {
+  'transport.ready': v => v === null,
+  'engine.snapshot':snapshot, 'window.frame':frame,
+  'hold.state': v => fields(v) && scoped(v) && flag(v.visible) && flag(v.available) && text(v.warning),
+  'window.toggle':v => fields(v) && Object.keys(v).length === 0,
+  'player.updated':player, 'guide.state':guide, 'automation.accept':v => state(v) && flag(v.enabled),
+  'automation.postgame':v => state(v) && flag(v.returnEnabled) && flag(v.queueEnabled) && flag(v.skipHonor), 'live.snapshot':live,
+};
+export function readEvent(v: unknown): HostEvent {
+  if (!fields(v) || !count(v.seq) || typeof v.topic !== 'string' || !Object.hasOwn(validators,v.topic)
+      || !validators[v.topic as keyof Payloads](v.payload)) throw new Error('Invalid event');
+  return v as HostEvent;
+}

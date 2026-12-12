@@ -21,7 +21,7 @@
 
 ## 2. 下一步行动（Next Action）
 
-- R1 首批已落实 LCU 请求边界、HUD 权限和 IPC 回复外层校验，见 TECH_DEBT。后续补事件与 bootstrap 类型检查、依赖复核，再接通局内 HUD。P4 事务计划保留。
+- R1 首批已落实 LCU 请求边界、HUD 权限和 IPC 回复外层校验，见 TECH_DEBT。147319e / CI 48959555628 六项通过。R1 第二批补充事件和 bootstrap 校验、依赖复核及 Dependabot 策略，后续接通局内 HUD。P4 事务计划保留。
 
 - **治理入口** 先读[根规则](../AGENTS.md)与对应领域规范。按[技术债与产品能力矩阵](TECH_DEBT.md)查缺口，按[工程索引](../docs/ENGINEERING.md)追溯旧规则。此次仅变更治理和验证入口，原 P4 计划及默认产品状态保持不变。
 

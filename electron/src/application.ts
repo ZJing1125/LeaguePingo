@@ -1,6 +1,7 @@
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen, shell, Tray } from 'electron';
 import path from 'node:path';
 import { mkdirSync } from 'node:fs';
+import { readBootstrap, type HostEvent } from './contracts';
 import { Sidecar } from './sidecar';
 import { Requests, allowedHUDCall } from './requests';
 import { DesktopController } from './desktopController';
@@ -31,7 +32,7 @@ let initialised = false;
 let reconnects = 0;
 let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 const mainMessages = new RendererMessages(), hudMessages = new RendererMessages();
-let replay: any[] = [];
+let replay: HostEvent[] = [];
 let syncVersion = 0;
 let panelBounds: Electron.Rectangle | undefined;
 const geometryTimers = new Map<BrowserWindow,ReturnType<typeof setTimeout>>();
@@ -61,7 +62,7 @@ function showMain() {
   send('leaguepingo:sleep',false);
 }
 
-function apply(event: any) {
+function apply(event: HostEvent) {
   if (event.topic === 'engine.snapshot') controller.observe(event.payload);
   if (event.topic === 'hold.state') controller.holdChanged(event.payload);
   if (event.topic === 'window.frame') controller.frameChanged(event.payload);
@@ -75,7 +76,7 @@ async function resynchronize() {
   syncing = true;
   replay = [];
   try {
-    const data = await core.bootstrap() as any;
+    const data = readBootstrap(await core.bootstrap());
     if (quitting || version !== syncVersion) return;
     if (!initialised) {
       const savedOverlay = data.settings.overlay;
@@ -216,7 +217,7 @@ async function start() {
   ]));
   tray.on('click',showMain);
   await Promise.all([mainWindow.loadFile(path.join(root,'index.html')),hud.loadFile(path.join(root,'hud.html'),{query:{view:'companion'}})]);
-  core.on('snapshot',event => {
+  core.on('snapshot',(event: HostEvent) => {
     if (event.topic === 'transport.ready') { void resynchronize(); return; }
     if (syncing) { if (replay.length < 64) replay.push(event); else disconnected(); }
     else apply(event);
