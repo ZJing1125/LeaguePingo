@@ -25,7 +25,8 @@ func TestLevelGainDoesNotIdentifyCurrentLevel(t *testing.T) {
 			}
 		})
 		s := m.Recent.Seats[0]
-		if !s.LevelsKnown || s.Levels != 1 {
+		prev := m.Previous.Seats[0]
+		if !prev.EndLevelKnown || prev.EndLevel != int(level) || !s.EndLevelKnown || s.EndLevel != int(level)+1 || !s.LevelsKnown || s.Levels != 1 {
 			t.Fatalf("starting level %d: %+v", level, s)
 		}
 	}
@@ -72,6 +73,33 @@ func TestSameParticipationCanHideDifferentPairs(t *testing.T) {
 			if !s.ParticipationKnown || s.Participation != .5 || s.Assists != 2 {
 				t.Fatal(together, s)
 			}
+		}
+	}
+}
+
+func TestEndpointLevelIsIndependentOfInterval(t *testing.T) {
+	m := assessmentPeriods(t, func(i int, r *roster) {
+		switch i {
+		case 280:
+			r[0].level = 0 // shared boundary
+		case 281:
+			r[0].level = 12
+		case 330:
+			r[1].level = 0
+		case 331:
+			r[1].level = 13
+		case 400:
+			r[2].level = 0
+			r[3].level = 10 // regression, still an observation
+		}
+	})
+	if m.Previous.End != 280 || m.Recent.End != 400 || m.Previous.Seats[0].EndLevelKnown {
+		t.Fatal("missing boundary inherited a level")
+	}
+	for i, want := range []int{11, 12, 0, 9, 10} {
+		s := m.Recent.Seats[i]
+		if s.EndLevelKnown != (want != 0) || s.EndLevel != want || s.LevelsKnown != (i == 4) {
+			t.Fatalf("seat %d: %+v", i, s)
 		}
 	}
 }
