@@ -21,7 +21,9 @@
 
 ## 2. 下一步行动（Next Action）
 
-- **M2 设计评审** 基于 1d828aa 制作[离线原型](plans/05-hud-prototype.html)和[评审方案](plans/05-product-design.md)。Linux Chromium 36 组合成布局通过。下一批用 Vue 真实十人组件复测长名、窄窗和异常帧。默认产品、线上计时与 G1–G4 状态不变。
+- [产品能力复核](plans/06-capability-review.md) 已完成源码盘点。05 为探索草稿，下一步建议先核对匿名局内趋势证据与海克斯识别可行性，界面待讨论。
+
+- **M2 设计评审** 基于 1d828aa 制作[离线原型](plans/05-hud-prototype.html)和[评审方案](plans/05-product-design.md)。Linux Chromium 36 组合成布局通过。布局确认后再用 Vue 真实十人组件复测长名、窄窗和异常帧。默认产品、线上计时与 G1–G4 状态不变。
 
 - R1 首批已落实 LCU 请求边界、HUD 权限和 IPC 回复外层校验，见 TECH_DEBT。147319e / CI 48959555628 六项通过。R1 第二批补充事件和 bootstrap 校验、依赖复核及 Dependabot 策略，R2 已接通候选快览，见 BUG-0190。P4 事务计划保留。
 
