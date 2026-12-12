@@ -33,6 +33,58 @@ def explain(facts):
     return reasons, conflicts
 
 
+def reason_layers(facts, priority, trend):
+    """Trial projection of one snapshot. Priorities and trend are fixture inputs."""
+    details, conflicts = explain(facts)
+    # Keys only break display-order ties, never select the primary reason.
+    ranked = sorted(details, key=lambda key: (-priority.get(key, 0), key))
+    primary = None
+    if ranked:
+        first = ranked[0]
+        unique = len(ranked) == 1 or priority.get(first, 0) > priority.get(ranked[1], 0)
+        if unique and first[1] == trend and priority.get(first, 0) > 0:
+            primary = first
+    return primary, ranked[:3], details, conflicts
+
+
+class LayerCases(unittest.TestCase):
+    fight = Fact("fight", "performance", 1)
+    growth = Fact("growth", "growth", -1)
+    dragon = Fact("dragon", "objective", 1)
+    loss = Fact("loss", "performance", -1)
+    priority = {("performance", 1): 4, ("growth", -1): 3,
+                ("objective", 1): 2, ("performance", -1): 1}
+
+    def test_one_three_all_and_stable_order(self):
+        for facts in permutations([self.fight, self.growth, self.dragon, self.loss]):
+            main, quick, detail, _ = reason_layers(facts, self.priority, 1)
+            self.assertEqual(main, ("performance", 1))
+            self.assertEqual(quick, list(self.priority)[:3])
+            self.assertEqual(set(detail), set(self.priority))
+
+    def test_equal_priority_does_not_force_a_winner(self):
+        priority = {("performance", 1): 1, ("objective", 1): 1}
+        main, quick, _, _ = reason_layers([self.fight, self.dragon], priority, 1)
+        self.assertIsNone(main)
+        self.assertEqual(len(quick), 2)
+
+    def test_unresolved_or_opposite_trend_keeps_observations(self):
+        for trend in (None, 0, -1):
+            main, quick, _, _ = reason_layers([self.fight, self.growth], self.priority, trend)
+            self.assertIsNone(main)
+            self.assertEqual(len(quick), 2)
+
+    def test_expired_fact_disappears_everywhere(self):
+        before = reason_layers([self.fight], self.priority, 1)
+        self.assertIsNotNone(before[0])
+        after = reason_layers([replace(self.fight, verified=False)], self.priority, 1)
+        self.assertEqual(after, (None, [], {}, set()))
+
+    def test_disputed_objective_is_not_a_reason(self):
+        facts = [self.dragon, replace(self.dragon, direction=-1)]
+        self.assertEqual(reason_layers(facts, self.priority, 1), (None, [], {}, {"dragon"}))
+
+
 class AttributionCases(unittest.TestCase):
     fight = Fact("fight-1", "performance", 1)
     growth = Fact("confirmed-breakpoint", "growth", -1)
