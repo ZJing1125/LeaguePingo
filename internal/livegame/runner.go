@@ -141,7 +141,7 @@ func (r *Runner) SnapshotFor(current core.Snapshot) Snapshot {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	active := current.Connected && current.GameID > 0 && (current.Phase == "GameStart" || current.Phase == "InProgress")
-	if !active || r.owner != owner(current) || r.queue != current.QueueID || r.gamePatch != patch(current.GameVersion) || r.champion != selfChampion(current) {
+	if !active || !r.matchesLocked(current) {
 		status := "idle"
 		if active {
 			status = "loading"

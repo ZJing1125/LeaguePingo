@@ -20,6 +20,7 @@
 ---
 
 ## 2. 下一步行动（Next Action）
+- D3 基于 7294199 实现[十人区间指标](../docs/LIVEGAME.md)，Linux 合成与竞态通过。尚未接入界面或自动提醒。下一步共同讨论 D4 的判断依据与反例，国服连续性仍待验。
 
 - D1/D2 基于 a01ce63 加入[匿名窗口](../docs/LIVEGAME.md)与[探针 schema 2](../docs/LIVEGAME_PROBE.md)。Linux 合成与竞态通过，国服 KDA 覆盖、十人连续性和 Windows 帧时间待测。尚未启用评分或 UI。
 - V1 已将内嵌表和图集更新到 16.24.1，见 BUG-0191 和[检查入口](../docs/LIVEGAME.md)。旧试跑记录只描述升级前基线。下一步验证十人归属与 KDA 覆盖。

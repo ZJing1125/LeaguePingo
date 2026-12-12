@@ -183,8 +183,10 @@ func (h *timeline) observe(raw Raw, s Snapshot, champion, gamePatch string, now 
 
 // Reject incomplete intervals per seat. A missing score never becomes zero.
 type interval struct {
-	start, end moment
-	valid      [10]bool
+	start, end                     moment
+	valid                          [10]bool
+	levelOK, csOK, gearOK, killsOK [10]bool
+	samples                        int
 }
 
 func (h *timeline) window(seconds int, now time.Time) (interval, bool) {
@@ -192,17 +194,35 @@ func (h *timeline) window(seconds int, now time.Time) (interval, bool) {
 	if n < 2 || seconds <= 0 || now.Before(h.last) || now.Sub(h.last) >= 4*time.Second {
 		return interval{}, false
 	}
+	return h.endingAt(seconds, 1)
+}
+
+// offset is one-based from newest. Adjacent intervals share one boundary.
+func (h *timeline) endingAt(seconds, offset int) (interval, bool) {
+	n := len(h.frames)
 	var w interval
-	w.end = h.frames[(h.next+n-1)%n]
+	w.end = h.frames[(h.next+n-offset)%n]
 	for i, p := range w.end.seats {
 		w.valid[i] = p.complete()
+		w.levelOK[i] = p.level != 0
+		w.csOK[i] = p.scores.CreepScore != 0
+		w.killsOK[i] = p.scores.Kills != 0
+		w.gearOK[i] = p.gearKnown
 	}
-	for i := 2; i <= n; i++ {
+	later := &w.end
+	for i := offset + 1; i <= n; i++ {
 		start := &h.frames[(h.next+n-i)%n]
 		for j, p := range start.seats {
+			q := later.seats[j]
 			w.valid[j] = w.valid[j] && p.complete()
+			w.levelOK[j] = w.levelOK[j] && p.level != 0 && p.level <= q.level
+			w.csOK[j] = w.csOK[j] && p.scores.CreepScore != 0 && p.scores.CreepScore <= q.scores.CreepScore
+			w.killsOK[j] = w.killsOK[j] && p.scores.Kills != 0 && p.scores.Kills <= q.scores.Kills
+			w.gearOK[j] = w.gearOK[j] && p.gearKnown
 		}
+		later = start
 		if w.end.at-start.at >= seconds {
+			w.samples = i - offset + 1
 			w.start = *start
 			return w, true
 		}
