@@ -1,0 +1,211 @@
+package livegame
+
+import (
+	"bytes"
+	"encoding/json"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// These optional fields must never invalidate the existing clock/inventory path.
+// Zero encoding means unavailable, one represents a measured zero.
+type counter uint32
+
+func (c *counter) UnmarshalJSON(b []byte) error {
+	*c = 0
+	if n, err := strconv.ParseUint(string(b), 10, 32); err == nil && n <= 1_000_000 {
+		*c = counter(n + 1)
+	}
+	return nil
+}
+
+type optionalTeam uint8
+
+func (v *optionalTeam) UnmarshalJSON(b []byte) error {
+	*v = 0
+	switch string(b) {
+	case `"ORDER"`:
+		*v = 1
+	case `"CHAOS"`:
+		*v = 2
+	}
+	return nil
+}
+
+type scoreFields struct{ Kills, Deaths, Assists, CreepScore counter }
+
+func (s *scoreFields) UnmarshalJSON(b []byte) error {
+	type fields scoreFields
+	*s = scoreFields{}
+	if bytes.HasPrefix(b, []byte("{")) {
+		return json.Unmarshal(b, (*fields)(s))
+	}
+	return nil
+}
+
+var championIDs = func() map[string]int {
+	ids := make(map[string]int)
+	for id, name := range bundledItems.Champions {
+		ids[name] = id
+	}
+	return ids
+}()
+
+type seat struct {
+	champion  int
+	team      optionalTeam
+	self      bool
+	level     counter
+	scores    scoreFields
+	gear      [7]int32 // zero is an empty slot only when gearKnown
+	gearKnown bool
+}
+type roster [10]seat
+
+func projectRoster(rows []wirePlayer, self *wirePlayer) *roster {
+	if len(rows) != 10 {
+		return nil
+	}
+	var out roster
+	order := 0
+	for i := range rows {
+		p := &rows[i]
+		name, ok := strings.CutPrefix(p.Champion, "game_character_displayname_")
+		id := championIDs[name]
+		if !ok || id == 0 || p.Team == 0 {
+			return nil
+		}
+		if p.Team == 1 {
+			order++
+		}
+		s := seat{champion: id, team: p.Team, self: p == self, level: p.Level, scores: p.Scores}
+		if s.level <= 1 || s.level > 101 {
+			s.level = 0
+		}
+		if p.Items != nil && len(*p.Items) <= 7 {
+			s.gearKnown = true
+			for _, item := range *p.Items {
+				if item.ID == nil || *item.ID <= 0 || *item.ID > 1e7 || item.Slot == nil || *item.Slot < 0 || *item.Slot >= 7 || s.gear[*item.Slot] != 0 || item.Count == nil || *item.Count < 1 || *item.Count > 100 {
+					s.gearKnown = false
+					s.gear = [7]int32{}
+					break
+				}
+				s.gear[*item.Slot] = int32(*item.ID)
+			}
+		}
+		out[i] = s
+	}
+	if order != 5 {
+		return nil
+	}
+	slices.SortFunc(out[:], func(a, b seat) int {
+		if a.team != b.team {
+			return int(a.team) - int(b.team)
+		}
+		return a.champion - b.champion
+	})
+	for i := 1; i < len(out); i++ {
+		if out[i].team == out[i-1].team && out[i].champion == out[i-1].champion {
+			return nil
+		}
+	}
+	return &out
+}
+
+type moment struct {
+	at    int
+	seats roster
+}
+
+const capacityFrames = 301
+
+// Runner owns this ring under its mutex. Never sent over IPC or persisted.
+type timeline struct {
+	frames []moment
+	next   int
+	last   time.Time
+	mode   string
+}
+
+func (p seat) complete() bool {
+	return p.scores.Kills != 0 && p.scores.Deaths != 0 && p.scores.Assists != 0
+}
+
+func continuous(prev, cur *roster) bool {
+	for i, p := range prev {
+		c := cur[i]
+		if p.champion != c.champion || p.team != c.team || p.self != c.self {
+			return false
+		}
+		if c.complete() && p.complete() && (c.scores.Kills < p.scores.Kills || c.scores.Deaths < p.scores.Deaths || c.scores.Assists < p.scores.Assists) {
+			return false
+		}
+	}
+	return true
+}
+
+func (h *timeline) observe(raw Raw, s Snapshot, champion, gamePatch string, now time.Time) {
+	if raw.roster == nil || s.Status != "active" || s.Mode == "other" || gamePatch == "" || champion == "" {
+		*h = timeline{}
+		return
+	}
+	for _, p := range raw.roster {
+		if p.self && bundledItems.Champions[p.champion] != champion {
+			*h = timeline{}
+			return
+		}
+	}
+	at := s.GameTime
+	if len(h.frames) > 0 {
+		last := h.frames[(h.next+len(h.frames)-1)%len(h.frames)]
+		switch {
+		case now.Sub(h.last) >= 4*time.Second || h.mode != s.Mode || at < last.at || at-last.at >= 4 || !continuous(&last.seats, raw.roster):
+			*h = timeline{}
+		case at == last.at:
+			return
+		}
+	}
+	if h.frames == nil {
+		h.frames = make([]moment, 0, capacityFrames)
+	}
+	frame := moment{at, *raw.roster}
+	if len(h.frames) < capacityFrames {
+		h.frames = append(h.frames, frame)
+	} else {
+		h.frames[h.next] = frame
+	}
+	h.next = (h.next + 1) % capacityFrames
+	h.last = now
+	h.mode = s.Mode
+}
+
+// Reject incomplete intervals per seat. A missing score never becomes zero.
+type interval struct {
+	start, end moment
+	valid      [10]bool
+}
+
+func (h *timeline) window(seconds int, now time.Time) (interval, bool) {
+	n := len(h.frames)
+	if n < 2 || seconds <= 0 || now.Before(h.last) || now.Sub(h.last) >= 4*time.Second {
+		return interval{}, false
+	}
+	var w interval
+	w.end = h.frames[(h.next+n-1)%n]
+	for i, p := range w.end.seats {
+		w.valid[i] = p.complete()
+	}
+	for i := 2; i <= n; i++ {
+		start := &h.frames[(h.next+n-i)%n]
+		for j, p := range start.seats {
+			w.valid[j] = w.valid[j] && p.complete()
+		}
+		if w.end.at-start.at >= seconds {
+			w.start = *start
+			return w, true
+		}
+	}
+	return interval{}, false
+}

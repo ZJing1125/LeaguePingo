@@ -31,6 +31,7 @@ type Runner struct {
 	seq           uint64
 	last          string
 	latest        Snapshot
+	history       timeline
 	workers       sync.WaitGroup
 	closed        bool
 }
@@ -58,6 +59,7 @@ func (r *Runner) Observe(s core.Snapshot) {
 		r.cancel = nil
 	}
 	r.generation++
+	r.history = timeline{}
 	r.last = ""
 	r.baseline = baseline{}
 	r.guideRevision = 0
@@ -91,6 +93,7 @@ func (r *Runner) run(ctx context.Context, generation uint64, queue int) {
 		if err == nil {
 			s.Builds = bundledItems.advise(raw, s, r.gamePatch, r.baseline)
 		}
+		r.history.observe(raw, s, r.champion, r.gamePatch, time.Now())
 		r.publishLocked(s)
 		r.mu.Unlock()
 		delay := time.Second
@@ -178,6 +181,7 @@ func (r *Runner) Close() {
 		r.cancel()
 	}
 	r.generation++
+	r.history = timeline{}
 	r.mu.Unlock()
 	r.workers.Wait()
 }

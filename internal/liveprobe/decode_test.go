@@ -82,3 +82,20 @@ func TestInvalidCollectionsAndInventory(t *testing.T) {
 		t.Fatal("unknown mode escaped")
 	}
 }
+
+func TestAnonymousKDACoverage(t *testing.T) {
+	body := strings.Replace(fixture, `"creepScore":120`, `"creepScore":120,"kills":0,"deaths":null,"assists":"PRIVATE"`, 1)
+	o, err := Decode([]byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := o.Players[0]
+	if p.Kills.Value == nil || *p.Kills.Value != 0 || p.Deaths.Status != Null || p.Assists.Status != Invalid || o.Players[1].Kills.Status != Missing {
+		t.Fatal("score states")
+	}
+	r := newRecorder(nil)
+	r.cover(o)
+	if r.summary.Seats != 3 || r.summary.CompleteKDA != 0 || r.summary.Coverage["self.kills"][Present] != 1 || r.summary.Coverage["player.kills"][Missing] != 2 {
+		t.Fatal("score denominators")
+	}
+}

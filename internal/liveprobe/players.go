@@ -8,7 +8,8 @@ type wirePlayer struct {
 	Team   string          `json:"team"`
 	Level  json.RawMessage `json:"level"`
 	Scores struct {
-		CS json.RawMessage `json:"creepScore"`
+		Kills, Deaths, Assists json.RawMessage
+		CS                     json.RawMessage `json:"creepScore"`
 	} `json:"scores"`
 	Items json.RawMessage `json:"items"`
 }
@@ -39,7 +40,9 @@ func players(raw json.RawMessage, activeID, activeName string) ([]Slot, Status) 
 				relation = "enemy"
 			}
 		}
-		result = append(result, Slot{Index: i, Team: team, Relation: relation, Level: number(p.Level, 100, true), CreepScore: number(p.Scores.CS, 1e6, true), ItemsStatus: itemStatus, Items: items})
+		result = append(result, Slot{Index: i, Team: team, Relation: relation, Level: number(p.Level, 100, true),
+			Kills: number(p.Scores.Kills, 1e6, true), Deaths: number(p.Scores.Deaths, 1e6, true), Assists: number(p.Scores.Assists, 1e6, true),
+			CreepScore: number(p.Scores.CS, 1e6, true), ItemsStatus: itemStatus, Items: items})
 	}
 	return result, Present
 }

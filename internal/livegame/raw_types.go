@@ -3,6 +3,7 @@ package livegame
 // Identity is used only inside UnmarshalJSON to join the active inventory, then
 // discarded. It is never retained in Raw or in a HUD snapshot.
 type Raw struct {
+	roster    *roster
 	inventory *inventory
 	Active    rawActive `json:"activePlayer"`
 	Events    rawEvents `json:"events"`

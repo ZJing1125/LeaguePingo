@@ -51,3 +51,7 @@ JSONL 第一行为 header，随后是 sample/failure，最后为 summary。heade
 ## 自动化范围
 
 `go test -race ./internal/liveprobe ./cmd/liveprobe` 覆盖合成身份/未知字符串不泄露、数值与空缺分类、身份唯一性、无代理/重定向、尺寸边界、事件去重、会话停止、取消、输出失败及拒绝覆盖。portable 和 Windows CI 包含这些离线测试；默认测试不访问 2999。没有在云机运行真实游戏采样。
+
+### Schema 2（D1）
+
+每席增加 kills、deaths、assists，沿用四种字段状态及 self/ally/enemy/unknown 汇总。summary.completeKDA / summary.observedSeats 仅表示成功解码的槽位观察中三项均有效的比例。分母为零时不可计算。缺席、重复采样与失败帧须结合 allPlayers、attempts、successes 另行核对。不能当作十人连续关联成功率。旧 schema 1 缺这些字段，不能按零补齐。报告不含跨帧身份，不能按数组下标拼接。

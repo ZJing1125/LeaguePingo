@@ -29,6 +29,9 @@ type Slot struct {
 	Team        string `json:"team"`
 	Relation    string `json:"relation"`
 	Level       Number `json:"level"`
+	Kills       Number `json:"kills"`
+	Deaths      Number `json:"deaths"`
+	Assists     Number `json:"assists"`
 	CreepScore  Number `json:"creepScore"`
 	ItemsStatus Status `json:"itemsStatus"`
 	Items       []Item `json:"items,omitempty"`

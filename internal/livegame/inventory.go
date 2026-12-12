@@ -17,6 +17,10 @@ type wireItem struct {
 }
 
 type wirePlayer struct {
+	Team   optionalTeam `json:"team"`
+	Level  counter      `json:"level"`
+	Scores scoreFields  `json:"scores"`
+
 	RiotID   string      `json:"riotId"`
 	Name     string      `json:"summonerName"`
 	Champion string      `json:"rawChampionName"`
@@ -55,6 +59,7 @@ func (r *Raw) UnmarshalJSON(data []byte) error {
 	}
 	if self != nil {
 		r.inventory = parseInventory(*self)
+		r.roster = projectRoster(wire.Players, self)
 	}
 	return nil
 }

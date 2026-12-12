@@ -24,11 +24,13 @@ func (o Options) Valid() bool {
 }
 
 type Summary struct {
-	Type      string                    `json:"type"`
-	Reason    string                    `json:"reason"`
-	Attempts  int                       `json:"attempts"`
-	Successes int                       `json:"successes"`
-	Coverage  map[string]map[Status]int `json:"coverage"`
+	Seats       int                       `json:"observedSeats"`
+	CompleteKDA int                       `json:"completeKDA"`
+	Type        string                    `json:"type"`
+	Reason      string                    `json:"reason"`
+	Attempts    int                       `json:"attempts"`
+	Successes   int                       `json:"successes"`
+	Coverage    map[string]map[Status]int `json:"coverage"`
 }
 
 type recorder struct {
@@ -53,7 +55,7 @@ func Record(ctx context.Context, out io.Writer, reader Reader, opts Options) (Su
 		DurationMS    int64  `json:"durationMs"`
 		DeclaredPatch string `json:"declaredPatch,omitempty"`
 		DeclaredQueue int    `json:"declaredQueue"`
-	}{"header", 1, "unverified-observation", opts.Duration.Milliseconds(), opts.Patch, opts.Queue}
+	}{"header", 2, "unverified-observation", opts.Duration.Milliseconds(), opts.Patch, opts.Queue}
 	if r.encoder.Encode(header) != nil {
 		return r.summary, errors.New("probe write failed")
 	}
@@ -160,6 +162,14 @@ func (r *recorder) cover(o Observation) {
 	r.count("allPlayers", o.PlayersStatus)
 	r.count("events", o.EventsStatus)
 	for _, p := range o.Players {
+		for key, v := range map[string]Number{"kills": p.Kills, "deaths": p.Deaths, "assists": p.Assists} {
+			r.count("player."+key, v.Status)
+			r.count(p.Relation+"."+key, v.Status)
+		}
+		if p.Kills.Status == Present && p.Deaths.Status == Present && p.Assists.Status == Present {
+			r.summary.CompleteKDA++
+		}
+		r.summary.Seats++
 		r.count("player.level", p.Level.Status)
 		r.count("player.creepScore", p.CreepScore.Status)
 		r.count("player.items", p.ItemsStatus)
