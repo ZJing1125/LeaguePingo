@@ -251,6 +251,10 @@ jobs:
         timeout-minutes: 5
         run: npm --prefix electron run package:installer
 
+      - name: Verify audited NSIS HTTPS download and reconstruction (loopback only)
+        timeout-minutes: 3
+        run: npm --prefix electron run test:update-download
+
       - name: Verify candidate install, protection and exact uninstall (isolated offline)
         timeout-minutes: 5
         run: npm --prefix electron run test:installer

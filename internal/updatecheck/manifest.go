@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"leaguepingo/internal/releaseversion"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -90,7 +91,7 @@ func validateReleasePageURL(raw string) bool {
 }
 
 func validateReleaseEntry(entry *releaseEntry) *releaseEntry {
-	if entry == nil || !tagPattern.MatchString(entry.Tag) || parseVersion(entry.Version) == nil ||
+	if entry == nil || !tagPattern.MatchString(entry.Tag) || !releaseversion.Valid(entry.Version) ||
 		!validateReleasePageURL(entry.URL) {
 		return nil
 	}
@@ -208,7 +209,7 @@ func parseGitHubReleases(items []githubReleaseItem) (downloadsDocument, error) {
 
 func releaseFromGitHubItem(item githubReleaseItem) *releaseEntry {
 	ver, commit := versionAndCommitFromTag(item.TagName, item.TargetCommitish)
-	if parseVersion(ver) == nil {
+	if !releaseversion.Valid(ver) {
 		return nil
 	}
 	files := make(map[string]assetSpec, 2)

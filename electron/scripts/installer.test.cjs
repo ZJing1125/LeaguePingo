@@ -86,7 +86,7 @@ test('pinned cache refuses modified, missing or redirected compiler and plugin f
   assert.throws(()=>readTools(root),/link/);
 });
 test('unsupported installer commands refuse before writing or downloading',{skip:process.platform==='win32'},()=>{
-  for(const name of ['installer.cjs','nsis-tools.cjs','installer-smoke.cjs','nsis-probe.cjs']) {
+  for(const name of ['installer.cjs','nsis-tools.cjs','installer-smoke.cjs','nsis-probe.cjs','download-probe.cjs']) {
     const result=spawnSync(process.execPath,[path.join(__dirname,name)],{encoding:'utf8'});
     assert.equal(result.status,1,name);assert.match(result.stderr,/Windows amd64/);
   }
@@ -133,4 +133,9 @@ test('explicit cache recovery requires one full commit and an apply flag only fo
   for(const args of [[],['clean',source.commit],['inspect',source.commit,'--apply'],['clean',source.commit,'--force'],['inspect','../x'],['inspect','A'.repeat(40)],['inspect',source.commit,'--root','elsewhere'],['clean',source.commit,'--apply','--all']])assert.throws(()=>argumentsFor(args));
   assert.throws(()=>manage({commit:source.commit,apply:'yes'}),/action/);
   if(process.platform!=='win32')assert.throws(()=>manage({commit:source.commit}),/Windows amd64/);
+});
+
+test('NSIS download probe refuses flags before opening a workspace',()=>{
+  const result=spawnSync(process.execPath,[path.join(__dirname,'download-probe.cjs'),'--force'],{encoding:'utf8'});
+  assert.equal(result.status,1);assert.match(result.stderr,/no flags/);
 });

@@ -34,6 +34,9 @@
 
 ## 产品与架构边界
 
+- BUG-0186：独立candidateupdate Go模块只下载已固定internal清单，来源由可信主机显式配置（无默认/清单URL），HTTPS验证、禁重定向/鉴权、精确Range/共享字节与请求预算，最多一次第二来源。基线/块图/最终文件双SHA，坏基线整包、Range200一次回退；仅新随机工作区/os.Root/hard-link新建，失败不执行/不覆盖配置或安装。CI真实NSIS回环HTTPS三路径探针必须在安装验收前执行，派生旧基线不冒称跨版本升级。纯版本比较抽取复用不调用旧Wails替换器，无公开通道/产品接入/签名或回滚，见docs/CANDIDATE_DOWNLOAD.md。
+
+
 - BUG-0185：Electron候选NSIS开启锁定builder普通differentialPackage:true/7z，生成blockmap-v2；INSTALLER协议2绑定map，独立逐块BLAKE2b-144核验全覆盖，内部CANDIDATE-UPDATE绑定两回执和SHA256/SHA512。不含公共URL，不上传、不执行。updates:inspect仅比较已封存候选，核对git祖先方向和版本无降级后计算复用/抓取范围；不代表实际节流或自动更新。安装器仍拒绝覆盖，四个产品更新入口保持不可用，签名/可靠替换回滚/公开通道后置。见docs/ELECTRON_UPDATES.md。
 
 

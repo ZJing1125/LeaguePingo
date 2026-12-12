@@ -104,3 +104,6 @@ BUG-0159针对性回归包含core/horse_analysis_test.go、engine/brief_deadline
 
 
 配置租约/迁移Go单测在Electron Node入口先执行；真实Sidecar的stderr继续私有，原生错误仅允许固定分类/纯数字Win32码，不将用户路径或原始进程日志输出前端。完整Windows ./...及竞态门禁仍保留。
+
+
+BUG-0186：通用`go test ./internal/candidateupdate ./internal/releaseversion ./internal/updatecheck`需已有锁定Node/builder；使用自有TLS服务、真实块图、暂存目录，不访问公开通道。Windows `npm --prefix electron run test:update-download`读取当前审计NSIS，经回环TLS验证全量/差分/Range回退，必须先于安装验收通过。见[CANDIDATE_DOWNLOAD](CANDIDATE_DOWNLOAD.md)，派生基线不是已发布跨版本验收。

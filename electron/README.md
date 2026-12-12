@@ -59,3 +59,6 @@ BUG-0183：包装、安装验证与轮转共用操作锁，完整原生安装/�
 
 
 内部更新链路见[更新范围](../docs/ELECTRON_UPDATES.md)：普通NSIS blockmap和独立internal清单已接入包装；updates:inspect只比较两份已封存本机候选的版本/源码方向和复用量，不下载、不执行，不改变四个更新入口降级。
+
+
+BUG-0186：`npm --prefix electron run test:update-download`在干净Windows当前候选上启动Go回环TLS探针，实际NSIS全量/差分/Range回退必须通过后再验安装，原文件保持。新Go模块未接产品，不接受公共源/安装参数，不执行下载结果；来源、暂存与验证边界见[候选下载](../docs/CANDIDATE_DOWNLOAD.md)。

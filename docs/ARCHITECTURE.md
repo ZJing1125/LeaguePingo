@@ -21,7 +21,7 @@ desktopApplication ── 主窗 / 托盘 / companion 辅助窗口
 
 Electron 迁移候选使用 `cmd/sidecar` 与 `electron/`。`internal/appcore` 为 Wails 和 Sidecar 复用服务，`internal/rpc` 提供鉴权 HTTP 与单订阅事件流，`internal/lifecycle` 处理父进程和 stdin 退出。53 个前端签名经 apiClient 分派：44 个 Go HTTP 方法、5 个 Electron 窗口方法、4 个暂未迁移的更新入口（返回 unavailable/Unsupported，禁止运行旧 Wails 替换器）。默认桌面交付仍使用 Wails。
 
-Electron目录候选已加入独立受管构建入口：同提交完整Windows构建后，将生产宿主/双Vue入口/ws装入ASAR，外置带精确版本/提交的Sidecar，并逐文件审计及实际包内离线启动。不进入现有Wails保留清单/Release/COS；独立当前用户候选NSIS及清单卸载已接自动验收，拒绝运行中/已有安装/非空目录且不删除配置；候选工作区归属/封存和保留已实现；设置v1显式迁移与Sidecar共享profile租约，源只读/已有目标拒绝，不自动恢复动作。内部NSIS blockmap和独立清单已接，仍无可靠覆盖/回滚、实际差分下载或公开Electron更新通道，见[ELECTRON_PACKAGING.md](ELECTRON_PACKAGING.md)。
+Electron目录候选已加入独立受管构建入口：同提交完整Windows构建后，将生产宿主/双Vue入口/ws装入ASAR，外置带精确版本/提交的Sidecar，并逐文件审计及实际包内离线启动。不进入现有Wails保留清单/Release/COS；独立当前用户候选NSIS及清单卸载已接自动验收，拒绝运行中/已有安装/非空目录且不删除配置；候选工作区归属/封存和保留已实现；设置v1显式迁移与Sidecar共享profile租约，源只读/已有目标拒绝，不自动恢复动作。内部NSIS blockmap和独立清单已接，独立Go候选下载/重建模块已编码（回环TLS验证、尚未接产品/公共来源），仍无可靠覆盖/回滚或公开Electron更新通道，见[ELECTRON_PACKAGING.md](ELECTRON_PACKAGING.md)。
 
 `cmd/liveprobe` 与 `internal/liveprobe` 是隔离的 G4 开发工具：固定回环只读采样、白名单投影和有界匿名报告，不被产品运行时导入，也不启用生产规则。入口仅装配参数、输出和退出；投影/记录属于独立功能包。见 [LIVEGAME_PROBE.md](LIVEGAME_PROBE.md)。
 
