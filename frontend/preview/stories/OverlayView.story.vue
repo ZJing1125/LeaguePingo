@@ -26,6 +26,17 @@ const partial = makeSnapshot({
     ),
   ),
 });
+const demo = ref({
+  connectionId:1, gameId:42, queueId:420, seq:1, capturedAtMs:0, status:'active',
+  modeKind:'rift', gameTimeSec:872, playerGold:875, rulesStatus:'configured',
+  timers:[
+    {key:'dragon', label:'小龙', state:'respawning', remainingSec:32, urgent:true},
+    {key:'baron', label:'大龙', state:'upcoming', remainingSec:328, urgent:false},
+  ],
+  buildAdvice:{status:'ready',reference:false,suggestions:[
+    {itemId:3089,name:'灭世者的死亡之帽',remainingGold:1100,ownedCredit:2500},
+  ]},
+});
 </script>
 <template>
   <Story title="对局 / 快览">
@@ -88,5 +99,19 @@ const partial = makeSnapshot({
           error=""
         /></div
     ></Variant>
+    <Variant title="局内模拟 · 差价与资源">
+      <div style="width:1100px;height:640px">
+        <OverlayView :snapshot="ready" :state="state" :live="demo" status="对局中" :busy="false" error="" />
+      </div>
+      <template #controls>
+        <HstNumber v-model="demo.playerGold" title="当前金币" />
+        <HstNumber v-model="demo.timers[0].remainingSec" title="小龙剩余秒数" />
+      </template>
+    </Variant>
+    <Variant title="局内模拟 · 最小尺寸">
+      <div style="width:400px;height:360px">
+        <OverlayView :snapshot="ready" :state="state" :live="{...demo,playerGold:1230}" status="对局中" :busy="false" error="" />
+      </div>
+    </Variant>
   </Story>
 </template>

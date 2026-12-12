@@ -89,6 +89,12 @@ async function main() {
                 ? ".player-profile"
                 : '[role="tablist"]';
         await page.locator(selector).waitFor({ timeout: 20000 });
+        if (variant.title.startsWith("局内模拟")) {
+          const bar = page.locator(".live-bar");
+          assert.match(await bar.innerText(), minimum ? /金币足够/ : /还差 225 金/);
+          assert.match(await bar.innerText(), /00:32/);
+          assert.ok(await bar.evaluate(el => el.scrollWidth <= el.clientWidth));
+        }
         if (overlay) {
           assert.equal(await page.locator(".overlay-player").count(), 10);
           assert.equal(
@@ -158,7 +164,7 @@ async function main() {
         await page.close();
       }
     }
-    assert.equal(checked, 23);
+    assert.equal(checked, 25);
     assert.deepEqual(failures, []);
     assert.deepEqual(
       external,

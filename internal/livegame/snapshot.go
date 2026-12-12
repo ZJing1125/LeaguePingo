@@ -3,14 +3,18 @@ package livegame
 import "math"
 
 type Snapshot struct {
-	Seq         uint64          `json:"seq"`
-	Status      string          `json:"status"`
-	Mode        string          `json:"modeKind"`
-	GameTime    int             `json:"gameTimeSec"`
-	Gold        *int            `json:"playerGold,omitempty"`
-	Timers      []ObjectiveCard `json:"timers"`
-	RulesStatus string          `json:"rulesStatus"`
-	Builds      BuildAdvice     `json:"buildAdvice"`
+	ConnectionID uint64          `json:"connectionId"`
+	GameID       int64           `json:"gameId"`
+	QueueID      int             `json:"queueId"`
+	CapturedAt   int64           `json:"capturedAtMs"`
+	Seq          uint64          `json:"seq"`
+	Status       string          `json:"status"`
+	Mode         string          `json:"modeKind"`
+	GameTime     int             `json:"gameTimeSec"`
+	Gold         *int            `json:"playerGold,omitempty"`
+	Timers       []ObjectiveCard `json:"timers"`
+	RulesStatus  string          `json:"rulesStatus"`
+	Builds       BuildAdvice     `json:"buildAdvice"`
 }
 
 func normalize(raw Raw, queue int, rules []ObjectiveRule) Snapshot {

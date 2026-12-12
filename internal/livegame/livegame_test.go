@@ -79,6 +79,9 @@ func TestLeavingGameRejectsLateLiveData(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("collector did not start")
 	}
+	if got := r.Snapshot(); got.ConnectionID != 1 || got.GameID != 10 || got.QueueID != 420 || got.CapturedAt <= 0 {
+		t.Fatal("loading snapshot missing current scope or timestamp")
+	}
 	r.Observe(core.Snapshot{Connected: true, ConnectionID: 1, Phase: "Lobby"})
 	r.Observe(core.Snapshot{Connected: true, ConnectionID: 1, Phase: "Lobby"})
 	close(d.release)
@@ -86,7 +89,7 @@ func TestLeavingGameRejectsLateLiveData(t *testing.T) {
 	if len(updates) != 2 || (<-updates).Status != "loading" || (<-updates).Status != "idle" {
 		t.Fatal("late data replaced idle state or idle events repeated")
 	}
-	if r.Snapshot().Status != "idle" {
+	if got := r.Snapshot(); got.Status != "idle" || got.GameID != 0 || got.ConnectionID != 0 || got.QueueID != 0 {
 		t.Fatal("stale bootstrap")
 	}
 }

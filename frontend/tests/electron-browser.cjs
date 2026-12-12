@@ -96,6 +96,26 @@ async function run() {
         assert.equal(await page.locator('.overlay-head').evaluate(el=>getComputedStyle(el).getPropertyValue('--wails-draggable').trim()),'drag');
         assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
         assert.ok(calls.some(value=>value.method==='AuxiliaryReady'));
+        const playing={...snapshot,connected:true,gameId:42,connectionId:3,generation:2,phase:'InProgress',stage:'in-game',queueId:420};
+        const live={status:'active',seq:2,modeKind:'rift',gameTimeSec:800,gameId:42,connectionId:3,queueId:420,
+          playerGold:750,rulesStatus:'unverified',timers:[{key:'d',label:'小龙',state:'respawning',remainingSec:26,urgent:true}],
+          buildAdvice:{status:'ready',reference:false,suggestions:[{itemId:3089,name:'灭世者的死亡之帽',remainingGold:1100,ownedCredit:2500}]}};
+        const push=frame=>page.evaluate(data=>window.testEmit('leaguepingo:live',{...data,capturedAtMs:Date.now()}),frame);
+        await push(live);
+        await page.evaluate(s=>{window.testEmit('leaguepingo:snapshot',s);window.testEmit('leaguepingo:sleep',false);},playing);
+        const bar=page.locator('.live-bar');
+        await bar.waitFor({timeout:3000});
+        assert.match(await bar.innerText(),/还差 350 金/);
+        assert.doesNotMatch(await bar.innerText(),/小龙/);
+        await push({...live,seq:3,playerGold:1200,rulesStatus:'configured'});
+        assert.match(await bar.innerText(),/金币足够/);
+        assert.match(await bar.innerText(),/00:26/);
+        await push({...live,seq:4,playerGold:undefined});
+        assert.doesNotMatch(await bar.innerText(),/金币足够|还差|持有/);
+        await push({...live,seq:5,modeKind:'hextech_aram',rulesStatus:'configured'});
+        assert.doesNotMatch(await bar.innerText(),/小龙|死亡之帽/);
+        await page.evaluate(s=>window.testEmit('leaguepingo:snapshot',{...s,generation:3}),snapshot);
+        await bar.waitFor({state:'detached',timeout:1000});
         await page.evaluate(state=>window.testEmit('leaguepingo:overlay',{...state,revision:2,mode:'sidebar'}),overlay);
         await page.waitForSelector('.client-sidebar');
       }

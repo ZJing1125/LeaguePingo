@@ -51,7 +51,8 @@ function item(v: unknown) {
     && (v.affordable === undefined || flag(v.affordable));
 }
 function live(v: unknown) {
-  return fields(v) && count(v.seq) && text(v.status) && text(v.modeKind) && count(v.gameTimeSec)
+  return fields(v) && count(v.seq) && count(v.connectionId) && count(v.gameId)
+    && Number.isSafeInteger(v.queueId) && count(v.capturedAtMs) && text(v.status) && text(v.modeKind) && count(v.gameTimeSec)
     && text(v.rulesStatus) && Array.isArray(v.timers) && v.timers.every(timer)
     && (v.playerGold === undefined || count(v.playerGold))
     && fields(v.buildAdvice) && text(v.buildAdvice.status) && Array.isArray(v.buildAdvice.suggestions)

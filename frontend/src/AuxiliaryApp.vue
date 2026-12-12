@@ -10,9 +10,11 @@ import { useTheme } from './composables/useTheme';
 import { errorMessage } from './presentation';
 import OverlayView from './components/OverlayView.vue';
 import ClientSidebar from './components/ClientSidebar.vue';
+import { useLiveGame } from './composables/useLiveGame';
 useTheme();
 const { snapshot,acceptSnapshot,status }=useLeagueSnapshot();
 const {overlay,overlayBusy,overlayError,acceptOverlay,hideOverlay,pinOverlay}=useOverlayControls();
+const live = useLiveGame(snapshot);
 const sidebar=computed(()=>['sidebar','rail'].includes(overlay.value?.mode || ''));
 let alive=true; const stops:(()=>void)[]=[];
 function onKey(e:KeyboardEvent){if(e.key==='Escape') void hideOverlay();}
@@ -35,5 +37,5 @@ async function queue(value:number){try{acceptSnapshot(await Service.SetScoutQueu
 </script>
 <template>
   <ClientSidebar v-if="sidebar" :snapshot="snapshot" :state="overlay" :status="status" :error="overlayError" @collapse="collapse" @queue="queue" />
-  <OverlayView v-else :snapshot="snapshot" :state="overlay" :status="status" :busy="overlayBusy" :error="overlayError" @hide="hideOverlay" @pin="pinOverlay" />
+  <OverlayView v-else :live="live" :snapshot="snapshot" :state="overlay" :status="status" :busy="overlayBusy" :error="overlayError" @hide="hideOverlay" @pin="pinOverlay" />
 </template>

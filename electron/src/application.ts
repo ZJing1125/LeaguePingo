@@ -101,6 +101,7 @@ async function resynchronize() {
 function disconnected() {
   if (quitting || reconnectTimer) return;
   syncVersion++;syncing = false;replay = [];
+  send('leaguepingo:live',null);
   core.disconnect();controller?.suspend();
   // Never leave a stale HUD or restart a core with ambiguous write outcomes.
   if (reconnects >= 3) { process.stderr.write('Desktop event transport unavailable\n');app.quit();return; }

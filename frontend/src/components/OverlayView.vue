@@ -16,7 +16,10 @@ import RosterProgress from "./RosterProgress.vue";
 import MatchupSummary from "./MatchupSummary.vue";
 import ExperimentalBadge from "./ExperimentalBadge.vue";
 import { buildMatchupComparison } from "../matchupComparison";
+import LiveGameBar from './LiveGameBar.vue';
+import type { LiveSnapshot } from '../composables/useLiveGame';
 const props = defineProps<{
+  live?: LiveSnapshot | null;
   snapshot: Snapshot | null;
   state: OverlayState | null;
   status: string;
@@ -78,6 +81,7 @@ defineEmits<{ hide: []; pin: [] }>();
     </header>
  <AnalysisBriefNotice :snapshot="snapshot"/>
     <div class="overlay-content">
+      <LiveGameBar v-if="live && !displayGuide" :live="live" />
       <div class="overlay-status">
         <span
           class="connection-light"

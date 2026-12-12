@@ -118,6 +118,10 @@ func (r *Runner) publishLocked(s Snapshot) {
 	r.last = string(data)
 	r.seq++
 	s.Seq = r.seq
+	if r.game > 0 {
+		s.ConnectionID, s.GameID, s.QueueID = r.connection, r.game, r.queue
+	}
+	s.CapturedAt = time.Now().UnixMilli()
 	r.latest = s
 	r.emit("live.snapshot", s)
 }

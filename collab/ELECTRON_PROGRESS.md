@@ -455,3 +455,5 @@ BUG-0184/0185首轮9980859 / CI48865576923：Linux/quality成功，Windows的62�
 2026-12-12 · R1 第一批 BUG-0188。LCU 回环、HUD 白名单、前端回复边界和构建 CSP 模板检查。仍需验证 Windows 原生、事件与 bootstrap 结构，依赖升级单列。
 
 2026-12-12 · 147319e / CI 48959555628 六项通过。BUG-0189 增加宿主输入契约、真实离线 bootstrap 及畸形数据测试、ASAR 清单与依赖更新边界。Electron 生产依赖审计 0，开发链仍有 glob 中危。Dependabot 配置须经默认分支另审后才会生效。Windows 结果按新提交另记。
+
+2026-12-12 · R2 首批 BUG-0190。局内信息条复用辅助窗，不改变窗口触发条件。Linux portable、Go livegame 竞态、编译后 Chromium 桥接和 25 项组件预览通过。真实资源计时、敌方威胁克制、娱乐推荐、Windows 多局与帧时间仍待验证或实现。默认 Wails 不切换。

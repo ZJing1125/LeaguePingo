@@ -4,6 +4,13 @@ import { toDisplayString } from "vue";
 // Native template formatters preserve JS interpolation; text formatters preserve Vue display semantics.
 // Compatibility fragments (lookup tokens, role keys, selectors) must change together with their consumers.
 export const uiText = {
+  liveHUD: {
+    title: "局内动态", core: "下一件", reference: "排位参考", alive: "已刷新",
+    complete: "核心装备已齐", mismatch: "装备版本不匹配", enough: "金币足够",
+    time: "对局时间", balance: (n:number) => `持有 ${n} 金`,
+    gap: (n:number) => `还差 ${n} 金`, cost: (n:number) => `合成需 ${n} 金`,
+    credit: (n:number) => `已抵扣 ${n} 金`,
+  },
   automationState: {
     loading: "正在读取设置…",
     unavailable: "设置暂未读取",
