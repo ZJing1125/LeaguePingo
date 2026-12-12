@@ -12,12 +12,18 @@ import (
 	"leaguepingo/internal/guides"
 )
 
+var fixturePatch = patch(bundledItems.Version)
+
 func TestBundledItemProvenanceAndRecipeQuotes(t *testing.T) {
 	c := bundledItems
-	if c.Version != "16.23.1" || c.Source != "https://ddragon.leagueoflegends.com/cdn/16.23.1/data/zh_CN/item.json" || len(c.SourceSHA256) != 64 || len(c.Items) < 800 {
+	base := "https://ddragon.leagueoflegends.com/cdn/" + c.Version + "/data/"
+	if c.Version != "16.24.1" || c.Source != base+"zh_CN/item.json" ||
+		c.SourceSHA256 != "aa5ee972edc2e097fd6457ebfdffaba5bb82d407fc9339f53362b3386dec5f7a" || len(c.Items) < 800 {
 		t.Fatal("missing public item provenance")
 	}
-	if c.Champions[62] != "MonkeyKing" || c.Champions[20] != "Nunu" || c.Champions[31] != "Chogath" || len(c.ChampionSourceSHA256) != 64 {
+	if c.Champions[62] != "MonkeyKing" || c.Champions[20] != "Nunu" || c.Champions[31] != "Chogath" ||
+		c.ChampionSource != base+"en_US/champion.json" ||
+		c.ChampionSourceSHA256 != "c47e02b044da40345fe32c66333c1784fc0c6a7ac95e114a70ef732f3ee9f540" {
 		t.Fatal("OP.GG slug confused with Riot champion key")
 	}
 	for _, tc := range []struct {
@@ -77,9 +83,9 @@ func TestSpecialTransformsAndAlternateRecipes(t *testing.T) {
 	}
 	_, s := guideFixture()
 	s.Base.Builds[0].Options[0].IDs = []int{3004, 3031}
-	b := baselineFrom(s, 420, "16.23", "Ahri")
+	b := baselineFrom(s, 420, fixturePatch, "Ahri")
 	raw := Raw{inventory: &inventory{champion: "Ahri", items: []int{3042, 1038}}}
-	advice := bundledItems.advise(raw, Snapshot{Mode: "rift"}, "16.23", b)
+	advice := bundledItems.advise(raw, Snapshot{Mode: "rift"}, fixturePatch, b)
 	if advice.Status != "ready" || advice.Suggestions[0].ID != 3031 {
 		t.Fatal("suggested already transformed Manamune", advice)
 	}
@@ -92,15 +98,15 @@ func TestSpecialTransformsAndAlternateRecipes(t *testing.T) {
 }
 
 func guideFixture() (core.Snapshot, guides.State) {
-	s := core.Snapshot{Connected: true, ConnectionID: 1, SelfKey: "synthetic-self", GameID: 10, QueueID: 420, Phase: "InProgress", GameVersion: "16.23.999.1", Participants: []core.Participant{{Key: "synthetic-self", ChampionID: 103, ChampionState: "selected"}}}
-	q := guides.Query{Mode: "ranked", Champion: 103, Position: "mid", Patch: "16.23"}
-	g := &guides.Guide{Query: q, Version: "16.23", FetchedAt: time.Now(), Builds: []guides.BuildSection{{Label: "核心装备", Options: []guides.Build{{IDs: []int{3006, 3031}}}}}}
+	s := core.Snapshot{Connected: true, ConnectionID: 1, SelfKey: "synthetic-self", GameID: 10, QueueID: 420, Phase: "InProgress", GameVersion: fixturePatch + ".999.1", Participants: []core.Participant{{Key: "synthetic-self", ChampionID: 103, ChampionState: "selected"}}}
+	q := guides.Query{Mode: "ranked", Champion: 103, Position: "mid", Patch: fixturePatch}
+	g := &guides.Guide{Query: q, Version: fixturePatch, FetchedAt: time.Now(), Builds: []guides.BuildSection{{Label: "核心装备", Options: []guides.Build{{IDs: []int{3006, 3031}}}}}}
 	return s, guides.State{Scope: owner(s), Revision: 2, Status: "ready", Query: q, Base: g}
 }
 
 func TestBaselineRejectsWrongChampionModePatchAndOldData(t *testing.T) {
 	_, state := guideFixture()
-	if b := baselineFrom(state, 420, "16.23", "Ahri"); !reflect.DeepEqual(b.ids, []int{3006, 3031}) {
+	if b := baselineFrom(state, 420, fixturePatch, "Ahri"); !reflect.DeepEqual(b.ids, []int{3006, 3031}) {
 		t.Fatal("valid guide rejected")
 	}
 	for _, change := range []func(*guides.State){
@@ -109,15 +115,17 @@ func TestBaselineRejectsWrongChampionModePatchAndOldData(t *testing.T) {
 		func(s *guides.State) { s.Query.Champion = 1 }, func(s *guides.State) { s.Base.Version = "16.22" },
 		func(s *guides.State) { s.Base.Query.Patch = "16.22" }, func(s *guides.State) { s.Base.Query.Position = "top" },
 		func(s *guides.State) { s.Base.Query.Opponent = 1 }, func(s *guides.State) { s.Base.FetchedAt = time.Now().Add(-7 * time.Hour) },
-		func(s *guides.State) { s.Base.BuildsStatus = &guides.GuidePart{State: "pending", Version: "16.23"} },
+		func(s *guides.State) {
+			s.Base.BuildsStatus = &guides.GuidePart{State: "pending", Version: fixturePatch}
+		},
 	} {
 		_, s := guideFixture()
 		change(&s)
-		if len(baselineFrom(s, 420, "16.23", "Ahri").ids) > 0 {
+		if len(baselineFrom(s, 420, fixturePatch, "Ahri").ids) > 0 {
 			t.Fatal("accepted stale or foreign baseline")
 		}
 	}
-	b := baselineFrom(state, 420, "16.23", "Ahri")
+	b := baselineFrom(state, 420, fixturePatch, "Ahri")
 	state.Base.Builds[0].Options[0].IDs[0] = 999
 	if b.ids[0] != 3006 {
 		t.Fatal("baseline aliases mutable guide")
@@ -126,52 +134,52 @@ func TestBaselineRejectsWrongChampionModePatchAndOldData(t *testing.T) {
 
 func TestBuildAdviceOwnedUpgradeGoldAndModeIsolation(t *testing.T) {
 	_, state := guideFixture()
-	b := baselineFrom(state, 420, "16.23", "Ahri")
+	b := baselineFrom(state, 420, fixturePatch, "Ahri")
 	raw := Raw{inventory: &inventory{champion: "Ahri", items: []int{3172, 1038}}} // Upgraded berserker boots.
 	gold := 2200
 	s := Snapshot{Mode: "rift", Gold: &gold}
-	a := bundledItems.advise(raw, s, "16.23", b)
+	a := bundledItems.advise(raw, s, fixturePatch, b)
 	if a.Status != "ready" || len(a.Suggestions) != 1 || a.Suggestions[0].ID != 3031 || a.Suggestions[0].Remaining != 2200 || a.Suggestions[0].Affordable == nil || !*a.Suggestions[0].Affordable {
 		t.Fatalf("bad advice %+v", a)
 	}
 	s.Gold = nil
-	if bundledItems.advise(raw, s, "16.23", b).Suggestions[0].Affordable != nil {
+	if bundledItems.advise(raw, s, fixturePatch, b).Suggestions[0].Affordable != nil {
 		t.Fatal("missing gold treated as zero")
 	}
 	for _, mode := range []string{"aram", "hextech_aram", "other"} {
 		s.Mode = mode
-		if a := bundledItems.advise(raw, s, "16.23", b); a.Status != "unsupported" || len(a.Suggestions) > 0 {
+		if a := bundledItems.advise(raw, s, fixturePatch, b); a.Status != "unsupported" || len(a.Suggestions) > 0 {
 			t.Fatal("rift quote escaped into entertainment mode")
 		}
 	}
 	s.Mode = "rift"
-	if a := bundledItems.advise(raw, s, "16.24", b); a.Status != "version-mismatch" || len(a.Suggestions) > 0 {
+	if a := bundledItems.advise(raw, s, "16.23", b); a.Status != "version-mismatch" || len(a.Suggestions) > 0 {
 		t.Fatal("future patch quoted with old catalog")
 	}
 	raw.inventory = nil
-	if a := bundledItems.advise(raw, s, "16.23", b); a.Status != "inventory-unavailable" {
+	if a := bundledItems.advise(raw, s, fixturePatch, b); a.Status != "inventory-unavailable" {
 		t.Fatal(a)
 	}
 }
 
 func TestBuildAdviceCompleteUnknownAndExpired(t *testing.T) {
 	_, state := guideFixture()
-	b := baselineFrom(state, 420, "16.23", "Ahri")
+	b := baselineFrom(state, 420, fixturePatch, "Ahri")
 	raw := Raw{inventory: &inventory{champion: "Ahri", items: []int{3172, 3031}}}
 	s := Snapshot{Mode: "rift"}
-	if a := bundledItems.advise(raw, s, "16.23", b); a.Status != "complete" || len(a.Suggestions) != 0 {
+	if a := bundledItems.advise(raw, s, fixturePatch, b); a.Status != "complete" || len(a.Suggestions) != 0 {
 		t.Fatal(a)
 	}
 	raw.inventory.items = []int{999999}
-	if a := bundledItems.advise(raw, s, "16.23", b); a.Status != "recipe-unavailable" || len(a.Suggestions) != 0 {
+	if a := bundledItems.advise(raw, s, fixturePatch, b); a.Status != "recipe-unavailable" || len(a.Suggestions) != 0 {
 		t.Fatal(a)
 	}
 	raw.inventory.champion = "Annie"
-	if a := bundledItems.advise(raw, s, "16.23", b); a.Status != "inventory-unavailable" {
+	if a := bundledItems.advise(raw, s, fixturePatch, b); a.Status != "inventory-unavailable" {
 		t.Fatal(a)
 	}
 	b.expires = time.Now().Add(-time.Second)
-	if a := bundledItems.advise(raw, s, "16.23", b); a.Status != "baseline-unavailable" {
+	if a := bundledItems.advise(raw, s, fixturePatch, b); a.Status != "baseline-unavailable" {
 		t.Fatal(a)
 	}
 }
@@ -229,7 +237,7 @@ func TestRunnerUsesNewestGuideAndClearsAcrossAccounts(t *testing.T) {
 		func(s *core.Snapshot) { s.SelfKey = "synthetic-new" },
 		func(s *core.Snapshot) { s.GameID++ },
 		func(s *core.Snapshot) { s.ConnectionID++ },
-		func(s *core.Snapshot) { s.GameVersion = "16.24.1" },
+		func(s *core.Snapshot) { s.GameVersion = "16.23.1" },
 		func(s *core.Snapshot) { s.QueueID = 450 },
 		func(s *core.Snapshot) { s.Phase = "EndOfGame" },
 	} {
@@ -280,13 +288,13 @@ func TestLegacyInventoryAndMissingArrayAreDistinct(t *testing.T) {
 
 func BenchmarkBuildAdvice(b *testing.B) {
 	_, s := guideFixture()
-	base := baselineFrom(s, 420, "16.23", "Ahri")
+	base := baselineFrom(s, 420, fixturePatch, "Ahri")
 	raw := Raw{inventory: &inventory{champion: "Ahri", items: []int{1001, 1042, 1042, 3364, 2003}}}
 	gold := 900
 	snap := Snapshot{Mode: "rift", Gold: &gold}
 	b.ReportAllocs()
 	for b.Loop() {
-		bundledItems.advise(raw, snap, "16.23", base)
+		bundledItems.advise(raw, snap, fixturePatch, base)
 	}
 }
 

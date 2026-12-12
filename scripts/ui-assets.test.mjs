@@ -1,3 +1,4 @@
+import { catalogChanges } from './catalog-changes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -56,4 +57,36 @@ test('stat shard icons preserve official source bytes', async () => {
   assert.equal(bytes.length, source.bytes);
   assert.equal(createHash('sha256').update(bytes).digest('hex'), source.sha256);
  }
+});
+
+test('game catalogs agree on patch, rune names and sprite bounds', async () => {
+  const root = new URL('../frontend/src/assets/game/', import.meta.url);
+  const load = async path => JSON.parse(await readFile(new URL(path, root), 'utf8'));
+  const catalog = await load('catalog.json');
+  const runes = await load('rune-names.json');
+  const live = await load('../../../../internal/livegame/items.json');
+  assert.equal(live.version, catalog.version);
+  assert.equal(runes.version, catalog.version);
+  for (const tree of await load('analysis/runes.json')) {
+    for (const rune of [tree, ...tree.slots.flatMap(slot => slot.runes)]) {
+      assert.equal(runes.names[rune.id], rune.name);
+    }
+  }
+  for (const group of ['items', 'champions', 'spells']) {
+    for (const [id, entry] of Object.entries(catalog[group])) {
+      const sheet = catalog.sheets[entry.sprite];
+      const {x, y, w, h} = entry;
+      assert(sheet && x >= 0 && y >= 0 && w > 0 && h > 0 &&
+        x + w <= sheet.width && y + h <= sheet.height, group + '/' + id);
+    }
+  }
+});
+
+test('raw differences retain mechanism text, additions, removals and stats', () => {
+  assert.deepEqual(catalogChanges('zh_CN/item',
+    {6662:{description:'15'},2:{},3:{total:100}}, {6662:{description:'20'},4:{},3:{total:100}}),
+    {6662:['description'],2:['removed'],4:['added']});
+  assert.deepEqual(catalogChanges('en_US/champion',
+    {A:{version:'old'},B:{stats:{hp:1}}}, {A:{version:'new'},B:{stats:{hp:2}}}),
+    {B:['stats']});
 });

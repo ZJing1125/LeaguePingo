@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import retiredItems from "../assets/game/retired-items.json";
 import { uiText } from "../uiText";
 import { computed } from "vue";
 import { gameAsset, iconStyle, type AssetKind } from "../gameAssets";
@@ -10,6 +11,7 @@ const entry = computed(() => gameAsset(props.kind, props.id));
 const label = computed(
   () =>
     entry.value?.name ??
+    (props.kind === "items" && props.id ? (retiredItems as Record<number, string>)[props.id] : undefined) ??
     (props.id === 0 ? uiText.gameIcon.empty : props.id ? uiText.gameIcon.unknownResource(props.id) : uiText.common.unknown),
 );
 </script>

@@ -1,6 +1,6 @@
 {
-  "version": "16.20.1",
-  "source": "https://ddragon.leagueoflegends.com/cdn/16.20.1/data/zh_CN/runesReforged.json",
+  "version": "16.24.1",
+  "source": "https://ddragon.leagueoflegends.com/cdn/16.24.1/data/zh_CN/runesReforged.json",
   "images": {
     "8100": {
       "url": "https://ddragon.leagueoflegends.com/cdn/img/perk-images/Styles/7200_Domination.png",
@@ -338,7 +338,7 @@
       "sha256": "71c085cb595b6d1f0dc86852cfcbc0d0f75df8f4ea497d502044fb1346a0b939"
     },
     "map11": {
-      "url": "https://ddragon.leagueoflegends.com/cdn/16.20.1/img/map/map11.png",
+      "url": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/map/map11.png",
       "bytes": 70985,
       "sha256": "5b446777c3e8491c1ab1860bc8fd448ad58f46cf3630d909f74dd3dc3dda8cd1"
     }

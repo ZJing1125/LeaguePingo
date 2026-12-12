@@ -25,12 +25,12 @@
 
 ## 公共元数据维护
 
-装备价格/配方与英雄映射独立于前端旧版图集。当前 `internal/livegame/items.json` 来源为 Riot Data Dragon **16.23.1** 的 zh_CN/item.json 和 en_US/champion.json，文件记录来源 URL 与原响应 SHA-256。863 个装备条目均为公共资料，非玩家数据；不嵌入原始接口响应。
+装备配方和英雄映射独立于前端图集生成，按同一批准版本校验。当前 `internal/livegame/items.json` 来源为 Riot Data Dragon **16.24.1** 的 zh_CN/item.json 和 en_US/champion.json，文件记录来源 URL 与原响应 SHA-256。863 个装备条目均为公共资料，非玩家数据；不嵌入原始接口响应。
 
 显式刷新命令：
 
 ```bash
-node scripts/live-item-catalog.mjs 16.23.1
+node scripts/live-item-catalog.mjs 16.24.1
 go test ./internal/livegame
 ```
 
@@ -53,3 +53,9 @@ Go 仅在发布时附加 connectionId、gameId、queueId 和 capturedAtMs，复�
 采样成功间隔约一秒，首版采用 4 秒显示有效期，过期或时间戳在未来时隐藏。倒计时按游戏返回时间展示，不在本地继续推演。峡谷仅展示已核验价格的下一件装备。合成需是组件抵扣后的余款，还差是余款减当前金币。金币未知时不展示余额或是否足够。娱乐模式只显示可用的时钟与金币。
 
 仅在峡谷且 rulesStatus 为 configured 时显示未退场的资源。当前生产采集依然无计时规则。运行 npm --prefix frontend/preview run dev，在「对局 / 快览」中选择局内模拟。标准和最小窗采用合成装备与资源，标准场景可调金币和小龙时间。预览工具独立于产品。
+
+## V1 维护检查
+
+运行 node scripts/game-data-diff.mjs 只读比较内嵌表来源与 Data Dragon 最新版，也可追加明确的候选版本。校验旧源摘要，按 ID 列出物品原文和英雄字段差异。退出码 0 表示同版，2 表示版本不同待评审，1 表示检查失败。该操作不修改资源，不在客户端、构建或对局中联网执行。全球最新版不能代替国服补丁证据。
+
+批准后在隔离副本运行上述装备生成命令和 node scripts/sync-game-assets.mjs 16.24.1，再运行 python3 scripts/sync-analysis-assets.py 并应用 node scripts/sync-rune-metadata.mjs 输出的补丁。对照英雄列表与图像摘要更新 portrait、splash 清单，检查退役 ID 的历史名称。独立核验两份原始 SHA-256 和批准版本后更新 builds_test.go 的来源断言。执行 portable 验证及局内引擎竞态测试。攻略、海克斯机制、资源计时与在线分发仍需独立审核。
