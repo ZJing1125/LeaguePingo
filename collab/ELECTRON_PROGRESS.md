@@ -432,3 +432,22 @@ BUG-0184/0185首轮9980859 / CI48865576923：Linux/quality成功，Windows的62�
 新增Go candidateupdate模块：可信主机HTTPS来源配置（无默认/清单URL）、禁重定向/凭据、固定提交/文件、internal类型/方向/双SHA验证；精确单Range、共享128请求和响应体预算、取消、有限第二源及一次200整包回退。基线坏则整包且保留原文件，最终双SHA失败不晋升。新随机工作区/os.Root/hard-link仅新建，未接安装执行/产品入口。原Wails版本顺序等价抽为releaseversion纯逻辑复用，没有新第三方依赖。
 
 通用本地HTTPS与锁定builder真实块图回归覆盖全量/差分/Range回退、证书/重定向/429、坏图/错范围、传输中断/第二源、预算、取消、不覆盖；CI新增实际NSIS回环TLS探针，在安装验收前验证三路径和原字节不变。派生旧基线仅为自建夹具，不声称已发布跨版本升级或CDN性能。当前Windows/完整CI仍待本批验证，默认Wails、候选不公开及四更新入口降级保持；可靠覆盖/回滚、首启UI、公共通道/签名及P1/P2/HUD缺口未结项。
+
+
+## 2026-12-12 · BUG-0186完整验证与公开分发
+
+产品实现8bbee178e2be3a03e374cb9dda578657150c6ef5；[CI48947678913](https://github.com/ZJing1125/LeaguePingo/actions/runs/48947678913)全部6任务success，Windows job150548367798。本机Linux portable、候选下载/纯版本/旧更新器竞态、Windows目标Staticcheck及新增模块govulncheck通过（针对上述模块No vulnerabilities found，不扩大为全部依赖零漏洞）；CI保留完整quality扫描。Windows64项Node为62过/2平台跳过、78项前端、完整Go/vet/竞态/绑定/浏览器及默认安装通过；candidateupdate普通3.631s/竞态5.283s、releaseversion普通/竞态通过，旧updatecheck回归保留。
+
+实际NSIS回环HTTPS探针必须且已执行（非SKIP），原件174609366字节：
+
+| 路径 | 复用字节 | 读取响应体字节（含块图） | 请求数 |
+| --- | ---: | ---: | ---: |
+| 整包 | 0 | 174792707 | 2 |
+| 差分重建 | 174580559 | 212148 | 2 |
+| Range200整包回退 | 0 | 174792707 | 3 |
+
+旧基线是当前NSIS复制改一字节后用锁定builder生成真块图的自有夹具；上述数字仅证明选择/传输/双SHA/发布链路，不代表真实已发布跨版本、CDN兼容性、大陆速度或节省率。下载产物没有执行；原NSIS保持SHA不变，随后原件实际安装/启动/保护/缓存清除/精确卸载通过，最终工作区封存与保留审计通过。原11恢复/10策略/10安装及三种原生启动保护没有降级。
+
+默认Wails Release/官网v0.2.0-dev.g8bbee178，preview/Release target/sourceCommits首项均为完整8bbee178，共280项源码证明。独立复核六附件集合、GitHub资产digest/清单SHA256与大小、匿名COS HEAD200及首页两个按钮一致；未重下大文件、未测大陆速度或SSH同步内部状态。Electron目录/NSIS、块图、开发探针、临时下载与collab继续不发布，默认交付及main不切换。
+
+本批结项为内部下载/重建模块及自动化，不是自动更新结项。可信公共清单/来源配置与产品接入、实际CDN/已发布跨版本、完整安装回执/独立载荷准备、可靠覆盖/健康检查/中断回滚、首启迁移UI和签名仍缺代码或验收。已读取现有NSIS策略，确认INI只有AppId/Commit；后续必须先补安装目录精确回执，不能仅据标记自动接管。施工顺序及故障矩阵记入plans/04-upgrade-transaction.md（规划非实现）。P1/P2/HUD与G1–G4剩余条件保持；当前无需新的人为决定，本次仅回写collab证据避免重复构建。
