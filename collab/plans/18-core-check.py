@@ -1,5 +1,7 @@
 """Trial handoff from V5 history to independent, synthetic live observations."""
 import json
+import math
+from itertools import combinations_with_replacement, permutations
 from dataclasses import dataclass, replace
 from pathlib import Path
 import unittest
@@ -17,12 +19,80 @@ class Rating:
     ready: bool = True
 
 
+@dataclass(frozen=True)
+class Prediction:
+    candidates: frozenset[str]
+    coverage: int
+    status: str
+
+
+def predict(rows, queue, *, gap=10, span=8):
+    """Trial only. Use the top cluster, not a fixed number or team slot."""
+    rows = list(rows)
+    if len(rows) > 5 or len({r.seat for r in rows}) != len(rows):
+        return Prediction(frozenset(), 0, "invalid")
+    eligible = sorted((r for r in rows if r.visible and r.ready and r.queue == queue
+                       and RULES["minimumGames"] <= r.games <= RULES["maximumGames"]
+                       and r.score is not None and math.isfinite(r.score) and 0 <= r.score <= 100),
+                      key=lambda r: -r.score)
+    n = len(eligible)
+    if n < 3:
+        return Prediction(frozenset(), n, "insufficient")
+    floor = RULES["tiers"][1]
+    for i, row in enumerate(eligible[:-1]):
+        if row.score < floor or eligible[0].score - row.score > span:
+            break
+        if row.score - eligible[i+1].score >= gap:
+            return Prediction(frozenset(r.seat for r in eligible[:i+1]), n,
+                              "full" if n == 5 else "partial")
+    return Prediction(frozenset(), n, "no-clear-leader")
+
+
 def opening(rows, queue):
-    eligible = [r for r in rows if r.visible and r.ready and r.queue == queue
-                and RULES["minimumGames"] <= r.games <= RULES["maximumGames"]
-                and 0 <= r.score <= 100]
-    best = max((r.score for r in eligible), default=None)
-    return {r.seat for r in eligible if r.score == best}
+    return predict(rows, queue).candidates
+
+
+def roster(scores):
+    return [Rating(chr(65+i), score) for i, score in enumerate(scores)]
+
+
+class OpeningCases(unittest.TestCase):
+    def test_reference_examples(self):
+        for scores, expected in [([92,71,65,58,50], "A"), ([92,89,68,61,55], "AB"),
+                                 ([85,83,81,63,55], "ABC"), ([61,60,59,58,57], "")]:
+            for rows in permutations(roster(scores)):
+                self.assertEqual(opening(rows, 420), set(expected))
+
+    def test_bunched_high_and_low_outlier(self):
+        for scores in ([92,91,90,89,88], [91,85,79,73,30], [65,40,38,37,36]):
+            self.assertEqual(predict(roster(scores), 420).status, "no-clear-leader")
+
+    def test_partial_coverage_not_full_roster(self):
+        rows = roster([95,90,76,62,58])
+        rows[0] = replace(rows[0], visible=False)
+        rows[1] = replace(rows[1], ready=False)
+        self.assertEqual(predict(rows, 420), Prediction(frozenset("C"), 3, "partial"))
+        rows[2] = replace(rows[2], games=4)
+        self.assertEqual(predict(rows, 420), Prediction(frozenset(), 2, "insufficient"))
+
+    def test_boundaries(self):
+        self.assertEqual(opening(roster([76,68,58,50,42]), 420), set("AB"))
+        for scores in ([76,68,58.1,50,42], [76.1,68,58,50,42], [76,67.9,57,50,42]):
+            self.assertFalse(opening(roster(scores), 420))
+
+    def test_duplicate_seat(self):
+        rows = roster([90,72,65,60])
+        self.assertEqual(predict(rows + rows[:1], 420).status, "invalid")
+
+
+def sensitivity():
+    cases = changed = 0
+    for scores in combinations_with_replacement(range(40, 101, 2), 5):
+        rows = roster(reversed(scores))
+        options = [predict(rows, 420, gap=g).candidates for g in (8, 10, 12)]
+        cases += 1
+        changed += len(set(options)) > 1
+    print("Gap-sensitive synthetic rosters:", changed, "/", cases)
 
 
 class Team:
@@ -103,4 +173,5 @@ class CoreCases(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    sensitivity()
     unittest.main()
