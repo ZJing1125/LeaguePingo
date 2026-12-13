@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LeaguePingo · HUD 布局实验</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101119;color:#f1f2fb;font:14px system-ui,sans-serif}
+header,footer{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:16px 22px}
+header b{font-size:18px;letter-spacing:-.5px;margin-right:auto}
+em{color:#bca6ff;font-style:normal}
+label{display:flex;align-items:center;gap:8px}
+select,button{font:inherit;background:#242635;color:inherit;border:1px solid #515269;border-radius:7px;padding:7px 11px}
+input{accent-color:#bca6ff;width:100px}
+output{width:44px;font-variant-numeric:tabular-nums}
+#lock{background:#c5b2ff;color:#161325;font-weight:700}
+:focus-visible{outline:2px solid #fce79e;outline-offset:2px}
+#field{position:relative;margin:0 12px;height:max(280px,calc(100dvh - 155px));overflow:hidden;border-radius:12px;background:linear-gradient(36deg,transparent 43%,#133642 48% 52%,transparent 57%),radial-gradient(ellipse at center,#204440,#10252b 72%);isolation:isolate}
+#field:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,#ffffff09 0 1px,transparent 1px 48px),repeating-linear-gradient(90deg,#ffffff09 0 1px,transparent 1px 48px)}
+.mark{position:absolute;display:grid;place-items:center;color:#acc1c8;border:1px dashed #638387;border-radius:8px;background:#101a22a6;pointer-events:none}
+.map{right:1%;bottom:2%;width:17%;aspect-ratio:1}
+.skills{bottom:2%;left:34%;width:32%;height:11%}
+.score{right:1%;top:2%;width:20%;height:7%}
+#field button{position:absolute;display:flex;align-items:center;justify-content:space-between;height:36px;background:#101421;color:#eff2ff;border-color:#5e657c;touch-action:none;user-select:none;white-space:nowrap;overflow:hidden;transform-origin:top left;cursor:grab;font-variant-numeric:tabular-nums}
+#field button:focus-visible{outline-offset:-3px}
+#field button:disabled{pointer-events:none;opacity:1}
+#field button strong{color:#86efd2}
+#field button span{color:#ffc87d}
+footer{color:#bdc1d1}
+footer small{margin-left:auto}
+</style>
+<header>
+<b>League<em>Pingo</em>　布局实验</b>
+<label>预设<select id="preset"><option>分散贴靠</option><option>顶部集中</option><option>左侧排列</option></select></label>
+<label>缩放<input id="zoom" type="range" min="80" max="130" step="5" value="100"><output id="percent">100%</output></label>
+<button id="reset">恢复预设</button><button id="lock">编辑布局</button>
+</header>
+<main id="field">
+<div class="mark map">小地图</div><div class="mark skills">技能栏</div><div class="mark score">计分栏</div>
+<button style="width:188px"><strong>小幅优势</strong><em>↘ 正在收窄</em></button>
+<button style="width:133px">小龙 <span>00:48</span></button>
+<button style="width:174px">中娅沙漏 <span>差 225 金</span></button>
+</main>
+<footer><span id="help" role="status"></span><small>模拟数据 · 仅本页有效</small></footer>
+<script>
+const get=id=>document.getElementById(id)
+const field=get('field'), zoom=get('zoom'), preset=get('preset')
+const cards=[...field.querySelectorAll('button')]
+let locked=true, drag=null, positions=[]
+const clamp=n=>Math.min(1,Math.max(0,n))
+function limits(el){
+ const scale=zoom.valueAsNumber/100
+ return [field.clientWidth-el.offsetWidth*scale,field.clientHeight-el.offsetHeight*scale]
+}
+function paint(){
+ get('percent').value=zoom.value+'%'
+ cards.forEach((el,i)=>{
+  const [w,h]=limits(el)
+  el.style.transform='scale('+zoom.valueAsNumber/100+')'
+  el.style.left=Math.floor(positions[i][0]*Math.max(0,w))+'px'
+  el.style.top=Math.floor(positions[i][1]*Math.max(0,h))+'px'
+  el.style.visibility=w<0||h<0?'hidden':'visible'
+ })
+}
+function restore(){
+ const layouts=[[[.5,.03],[.99,.34],[.5,.81]],[[.5,.03],[.5,.22],[.5,.41]],[[.015,.2],[.015,.4],[.015,.6]]]
+ positions=layouts[preset.selectedIndex]
+ paint()
+}
+function edit(value){
+ drag=null
+ locked=value
+ for(const el of cards) el.disabled=locked
+ for(const el of [preset,zoom,get('reset')]) el.disabled=locked
+ get('lock').textContent=locked?'编辑布局':'锁定布局'
+ get('help').textContent=locked?'布局已锁定，模拟组件不接收鼠标点击。':'拖动组件或聚焦后用方向键微调。按 Esc 锁定。'
+}
+function move(el,x,y){
+ if(locked)return
+ const [w,h]=limits(el)
+ positions[cards.indexOf(el)]=[clamp(x/Math.max(1,w)),clamp(y/Math.max(1,h))]
+ paint()
+}
+for(const el of cards){
+ el.onpointerdown=e=>{
+  if(locked||e.button!==0||drag)return
+  el.setPointerCapture(e.pointerId)
+  drag={el,id:e.pointerId,x:e.clientX-el.offsetLeft,y:e.clientY-el.offsetTop}
+ }
+ el.onpointermove=e=>{
+  if(drag?.el===el&&drag.id===e.pointerId)move(el,e.clientX-drag.x,e.clientY-drag.y)
+ }
+ el.onlostpointercapture=()=>{drag=null}
+ el.onkeydown=e=>{
+  const delta={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key]
+  if(!delta)return
+  e.preventDefault()
+  move(el,el.offsetLeft+delta[0],el.offsetTop+delta[1])
+ }
+}
+get('lock').onclick=()=>edit(!locked)
+get('reset').onclick=()=>{zoom.value=100;restore()}
+preset.onchange=restore
+zoom.oninput=paint
+window.onkeydown=e=>{if(e.key==='Escape')edit(true)}
+window.onblur=()=>edit(true)
+document.onvisibilitychange=()=>{if(document.hidden)edit(true)}
+new ResizeObserver(()=>{drag=null;paint()}).observe(field)
+restore()
+edit(true)
+</script>
+</html>
