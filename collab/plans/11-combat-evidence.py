@@ -49,7 +49,7 @@ def silence_check():
                 raise AssertionError("expected naive policy to accept " + scenario)
             frame = hud["Frame"](1, seconds, "unknown")
             hint = hud["Hint"](frame, "major", seconds + 2)
-            if hud["present"](frame, hint, seconds + 0.2) is not None:
+            if hud["present"](frame, hint, seconds + 0.2, reserved=True) is not None:
                 raise AssertionError("unexpected automatic card during " + scenario)
         print(f"{seconds}s: naive timeout accepts all 4 scenarios, unknown state blocks all 4")
 
