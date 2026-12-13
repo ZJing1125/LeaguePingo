@@ -28,12 +28,17 @@ output{width:44px;font-variant-numeric:tabular-nums}
 #field button span{color:#ffc87d}
 footer{color:#bdc1d1}
 footer small{margin-left:auto}
+#warning{color:#ffce85}
+#field button.risk{border-color:#ffb853;box-shadow:inset 0 0 0 1px #ffb853}
+#field button:focus{z-index:1}
+#field button[hidden]{display:none}
 </style>
 <header>
 <b>League<em>Pingo</em>　布局实验</b>
+<select aria-label="游戏模式" id="mode"><option value="rift">召唤师峡谷</option><option value="hex">海克斯大乱斗</option></select>
 <label>预设<select id="preset"><option>分散贴靠</option><option>顶部集中</option><option>左侧排列</option></select></label>
 <label>缩放<input id="zoom" type="range" min="80" max="130" step="5" value="100"><output id="percent">100%</output></label>
-<button id="reset">恢复预设</button><button id="lock">编辑布局</button>
+<button id="reset">恢复预设</button><button id="lock">编辑布局</button><button id="game">模拟进入对局</button>
 </header>
 <main id="field">
 <div class="mark map">小地图</div><div class="mark skills">技能栏</div><div class="mark score">计分栏</div>
@@ -41,12 +46,66 @@ footer small{margin-left:auto}
 <button style="width:133px">小龙 <span>00:48</span></button>
 <button style="width:174px">中娅沙漏 <span>差 225 金</span></button>
 </main>
-<footer><span id="help" role="status"></span><small>模拟数据 · 仅本页有效</small></footer>
+<footer><span id="help" role="status"></span><span id="warning" role="status"></span><small id="storage">模拟数据 · 锁定时按模式保存</small></footer>
 <script>
 const get=id=>document.getElementById(id)
 const field=get('field'), zoom=get('zoom'), preset=get('preset')
 const cards=[...field.querySelectorAll('button')]
 let locked=true, drag=null, positions=[]
+let mode='rift',playing=false
+const cache=new Map()
+const key=()=> 'leaguepingo.layout-demo.v1.'+mode
+function save(){
+ const data=JSON.stringify({positions,scale:zoom.valueAsNumber,preset:preset.selectedIndex})
+ cache.set(mode,data)
+ try{
+  localStorage.setItem(key(),data)
+  get('storage').textContent='模拟数据 · 已保存至此浏览器'
+ }catch{
+  get('storage').textContent='存储不可用 · 仅本页有效'
+ }
+}
+function load(){
+ cards[1].hidden=mode==='hex'
+ cards[2].firstChild.textContent=mode==='hex'?'强化方向 ':'中娅沙漏 '
+ cards[2].lastElementChild.textContent=mode==='hex'?'按键查看':'差 225 金'
+ preset.selectedIndex=0
+ zoom.value=100
+ try{
+  const data=JSON.parse(cache.get(mode)??localStorage.getItem(key()))
+  if(data&&Number.isInteger(data.preset)&&preset.options[data.preset]&&
+     Number.isInteger(data.scale)&&data.scale>=80&&data.scale<=130&&data.scale%5===0&&
+     Array.isArray(data.positions)&&data.positions.length===cards.length&&
+     data.positions.every(pair=>Array.isArray(pair)&&pair.length===2&&
+       pair.every(v=>Number.isFinite(v)&&v>=0&&v<=1))){
+   positions=data.positions
+   preset.selectedIndex=data.preset
+   zoom.value=data.scale
+   paint()
+   return
+  }
+ }catch{get('storage').textContent='无法读取布局 · 已使用默认预设'}
+ restore()
+}
+function warn(){
+ const hits=new Set()
+ const marks=[...field.querySelectorAll('.mark')]
+ for(const el of cards){
+  const a=el.getBoundingClientRect()
+  let risk=false
+  if(!locked&&a.width)for(const other of [...cards,...marks]){
+   if(other===el)continue
+   const b=other.getBoundingClientRect()
+   if(b.width&&a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top){
+    risk=true
+    hits.add(cards.includes(other)?'组件重叠':'遮挡'+other.textContent)
+   }
+  }
+  el.classList.toggle('risk',risk)
+ }
+ const text=[...hits].join(' · ')
+ if(get('warning').textContent!==text)get('warning').textContent=text
+}
 const clamp=n=>Math.min(1,Math.max(0,n))
 function limits(el){
  const scale=zoom.valueAsNumber/100
@@ -61,6 +120,7 @@ function paint(){
   el.style.top=Math.floor(positions[i][1]*Math.max(0,h))+'px'
   el.style.visibility=w<0||h<0?'hidden':'visible'
  })
+ warn()
 }
 function restore(){
  const layouts=[[[.5,.03],[.99,.34],[.5,.81]],[[.5,.03],[.5,.22],[.5,.41]],[[.015,.2],[.015,.4],[.015,.6]]]
@@ -68,8 +128,11 @@ function restore(){
  paint()
 }
 function edit(value){
+ if(playing&&!value)return
+ if(!locked&&value)save()
  drag=null
  locked=value
+ warn()
  for(const el of cards) el.disabled=locked
  for(const el of [preset,zoom,get('reset')]) el.disabled=locked
  get('lock').textContent=locked?'编辑布局':'锁定布局'
@@ -98,6 +161,18 @@ for(const el of cards){
   move(el,el.offsetLeft+delta[0],el.offsetTop+delta[1])
  }
 }
+get('mode').onchange=()=>{
+ edit(true)
+ mode=get('mode').value
+ load()
+}
+get('game').onclick=()=>{
+ edit(true)
+ playing=!playing
+ get('mode').disabled=get('lock').disabled=playing
+ get('game').textContent=playing?'退出模拟对局':'模拟进入对局'
+}
+window.onpagehide=()=>edit(true)
 get('lock').onclick=()=>edit(!locked)
 get('reset').onclick=()=>{zoom.value=100;restore()}
 preset.onchange=restore
@@ -106,7 +181,7 @@ window.onkeydown=e=>{if(e.key==='Escape')edit(true)}
 window.onblur=()=>edit(true)
 document.onvisibilitychange=()=>{if(document.hidden)edit(true)}
 new ResizeObserver(()=>{drag=null;paint()}).observe(field)
-restore()
+load()
 edit(true)
 </script>
 </html>
