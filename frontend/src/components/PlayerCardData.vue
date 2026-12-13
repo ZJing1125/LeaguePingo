@@ -129,7 +129,7 @@ const arenaTitle = (p: ReturnType<typeof scoutStats>["periods"][number]) => `${u
 :where(.rich-state.scout-state):is(.scout-card .rich-state.scout-state) :deep(small) { font-size: 11px; line-height: 16px; }
 :where(.rich-state.scout-state.failed):is(.scout-card .rich-state.scout-state.failed) :deep(>b) { color: var(--scout-warning); }
 :where(.scout-headline):is(.overlay-shell .scout-headline) { height: 70px; min-height: 70px; }
-:where(.scout-champion):is(.overlay-shell .scout-champion) { padding: 4px; gap: 3px; }
+:where(.scout-champion):is(.overlay-shell .scout-champion) { padding: 3px 4px; gap: 1px; line-height: 13px; }
 :where(.card-pick):is(.overlay-shell .scout-champion .card-pick) { gap: 4px; }
 :where(.card-pick):is(.overlay-shell .scout-champion .card-pick) :deep(strong) { font-size: 12px; }
 :where(.scout-rank):is(.overlay-shell .scout-rank) { padding-block: 2px; }

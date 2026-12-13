@@ -114,9 +114,10 @@ async function run() {
         assert.doesNotMatch(await bar.innerText(),/金币足够|还差|持有/);
         await push({...live,seq:5,modeKind:'hextech_aram',rulesStatus:'configured'});
         assert.doesNotMatch(await bar.innerText(),/小龙|死亡之帽/);
-        await page.evaluate(s=>window.testEmit('leaguepingo:snapshot',{...s,generation:3}),snapshot);
+        const last=await require('./hud-layout.cjs')(page,playing,overlay,live,push);
+        await page.evaluate(s=>window.testEmit('leaguepingo:snapshot',s),{...snapshot,generation:last.generation+1});
         await bar.waitFor({state:'detached',timeout:1000});
-        await page.evaluate(state=>window.testEmit('leaguepingo:overlay',{...state,revision:2,mode:'sidebar'}),overlay);
+        await page.evaluate(state=>window.testEmit('leaguepingo:overlay',state),{...overlay,revision:last.revision+1,mode:'sidebar'});
         await page.waitForSelector('.client-sidebar');
       }
       assert.deepEqual(errors,[]);assert.ok(urls.length>1);await context.close();

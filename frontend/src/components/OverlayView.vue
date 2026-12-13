@@ -54,7 +54,8 @@ defineEmits<{ hide: []; pin: [] }>();
 </script>
 <template>
   <main class="overlay-shell" :class="{ 'hold-mode': ['hold','preview'].includes(state?.mode || ''), 'preview-mode':state?.mode==='preview' }">
-    <header class="overlay-head">
+    <!-- The live bar takes the title row in pass-through mode, where scrolling is unavailable. -->
+    <header v-if="!holdOrPreview || !live" class="overlay-head">
       <div class="overlay-title">
         <BrandIcon />
         <div><h1>LeaguePingo</h1><small>{{ uiText.overlayView.title }}</small></div>
@@ -569,5 +570,22 @@ defineEmits<{ hide: []; pin: [] }>();
 :where(.preview-timer):is(.preview-timer) :deep(i) {display:block;height:100%;background:var(--ally);transform-origin:left;animation:preview-countdown 6s linear forwards;}
 @keyframes preview-countdown {to {transform:scaleX(0)}}
 @media(prefers-reduced-motion:reduce){:where(.preview-timer):is(.preview-timer) :deep(i){animation:none;}}
+/* Two 257px team rows with an 8px gap. Only compact non-interactive
+   cards when the live bar or a warning actually reduces the available space. */
+@media (min-width: 681px) {
+  .hold-mode .error-banner {
+    margin-block: 0;
+    padding-block: 3px;
+    line-height: 16px;
+  }
+  .hold-mode .overlay-groups {
+    container: quick-roster / size;
+  }
+  @container quick-roster (height < 522px) {
+    .overlay-groups > section {
+      zoom: clamp(0.85, calc((100cqh - 14px) / 514px), 1);
+    }
+  }
+}
 </style>
 <style scoped>.overlay-controls .guide-switch{width:auto;min-width:76px;font-size:12px;white-space:nowrap;}</style>
