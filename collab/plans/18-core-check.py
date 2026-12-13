@@ -101,23 +101,31 @@ class Team:
         self.session = session
         self.initial = opening(ratings, queue)
         self.current = set()
+        self.pending = set(self.initial)
+        self.previous_hold = set()
         self.previous = None
         self.last = -1
 
-    def observe(self, session, window, supported):
+    def observe(self, session, window, supported, *, steady=()):
         # Complete comparable snapshots only. None denotes lost continuity.
         if session != self.session or window <= self.last:
             return
-        if window != self.last + 1 or supported is None:
+        if (self.last >= 0 and window != self.last + 1) or supported is None:
+            self.pending.clear()
             self.previous = None
             self.current.clear()
         self.last = window
         if supported is None:
             return
+        # A stable contribution can sustain an existing core, but cannot promote one.
+        hold = set(supported) | set(steady)
         if self.previous is not None:
+            self.current |= self.pending & self.previous_hold & hold
+            self.pending.clear()
             self.current |= supported & self.previous
-            self.current &= supported | self.previous
+            self.current &= hold | self.previous_hold
         self.previous = set(supported)
+        self.previous_hold = hold
 
 
 class CoreCases(unittest.TestCase):
@@ -153,6 +161,31 @@ class CoreCases(unittest.TestCase):
         self.assertEqual(team.current, {"A", "B"})
         team.observe(1, 4, {"B", "C"})
         self.assertEqual(team.current, {"B", "C"})
+
+    def test_stable_mid_and_rising_bot(self):
+        team = Team(1, self.rows)
+        for i in (1, 2):
+            team.observe(1, i, {"B"}, steady={"A", "C"})
+        self.assertEqual(team.current, {"A", "B"})
+        team.observe(1, 3, {"B"})
+        self.assertEqual(team.current, {"A", "B"})
+        team.observe(1, 4, {"B"})
+        self.assertEqual(team.current, {"B"})
+        for i in (5, 6):
+            team.observe(1, i, {"B"}, steady={"A"})
+        self.assertEqual(team.current, {"B"})
+
+    def test_single_fight_does_not_promote(self):
+        team = Team(1, self.rows)
+        for i in (1, 1, 2):
+            team.observe(1, i, {"B"} if i == 1 else set(), steady={"A"})
+        self.assertEqual(team.current, {"A"})
+
+    def test_discontinuity_expires_opening_claim(self):
+        team = Team(1, self.rows)
+        for i in (1, 3, 4):
+            team.observe(1, i, {"B"}, steady={"A"})
+        self.assertEqual(team.current, {"B"})
 
     def test_no_history_needed_for_live_evidence(self):
         team = Team(2, [])
