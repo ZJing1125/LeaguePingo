@@ -16,10 +16,29 @@ class Cue:
     category: str
     event: int
     expires: int
+    game: tuple[str, int] = ("rift", 420)
 
 
-def route(cue, rules, *, session=1, now=10, state="unknown", muted=False,
+# Example lines only. Gameplay context is separate from playback mode.
+LINES = {
+    "ranked": {"narrowing": "我方优势收窄。", "assists": "本次团战，四次助攻。",
+               "dragon": "小龙还有三十秒刷新。"},
+    "hex": {"narrowing": "咱们还领先，差距变小了。", "assists": "这波四个助攻，漂亮！"},
+}
+
+
+def style(game):
+    if game in (("rift", 420), ("rift", 440)):
+        return "ranked"
+    if game == ("hextech_aram", 2400):
+        return "hex"
+    return None
+
+
+def route(cue, rules, *, game=("rift", 420), session=1, now=10, state="unknown", muted=False,
           clip="verified", local_voice=True, started=False, mode="pack"):
+    if cue.game != game or style(game) is None:
+        return None
     if mode not in ("pack", "system"):
         return None
     if muted or started or cue.session != session or now >= cue.expires:
@@ -34,6 +53,58 @@ def route(cue, rules, *, session=1, now=10, state="unknown", muted=False,
     if mode == "pack" and clip == "verified":
         return "pack"
     return "local-tts" if local_voice else None
+
+
+def announcement(cue, rules, game, fact, *, clip_style=None, **options):
+    if cue.category != {"narrowing": "trend", "assists": "positive", "dragon": "timer"}.get(fact):
+        return None
+    template = style(game)
+    text = LINES.get(template, {}).get(fact)
+    if not text:
+        return None
+    clip = "verified" if template == clip_style else "missing"
+    source = route(cue, rules, game=game, clip=clip, **options)
+    return (source, text) if source else None
+
+
+class StyleCases(unittest.TestCase):
+    rules = {"trend": Rule(True, True, True)}
+    cue = Cue(1, "trend", 42, 12)
+    hex_game = ("hextech_aram", 2400)
+
+    def test_same_trend_different_register(self):
+        for game in (("rift", 420), ("rift", 440), self.hex_game):
+            result = announcement(replace(self.cue, game=game), self.rules, game,
+                                  "narrowing", clip_style=style(game))
+            expected = "咱们还领先，差距变小了。" if game == self.hex_game else "我方优势收窄。"
+            self.assertEqual(result, ("pack", expected))
+
+    def test_queued_line_cannot_cross_context(self):
+        for game in (self.hex_game, ("rift", 440)):
+            self.assertIsNone(announcement(self.cue, self.rules, game, "narrowing"))
+        self.assertIsNone(announcement(self.cue, self.rules, self.cue.game, "narrowing", session=2))
+
+    def test_no_style_inferred_from_unverified_queue(self):
+        for game in (("aram", 450), ("rift", 2400), ("hextech_aram", 450), ("other", 0)):
+            self.assertIsNone(announcement(replace(self.cue, game=game), self.rules, game, "narrowing"))
+
+    def test_fun_tone_does_not_override_disabled_feedback(self):
+        cue = replace(self.cue, game=self.hex_game)
+        self.assertIsNone(announcement(cue, self.rules, self.hex_game, "assists"))
+        cue = replace(cue, category="positive")
+        rules = {"positive": Rule(False, True, True)}
+        self.assertIsNone(announcement(cue, rules, self.hex_game, "assists", clip_style="hex"))
+
+    def test_no_dragon_line_in_hex(self):
+        cue = replace(self.cue, game=self.hex_game, category="timer")
+        self.assertIsNone(announcement(cue, {"timer": Rule(True, True, True)}, self.hex_game, "dragon"))
+
+    def test_wrong_style_clip_uses_current_text_or_silence(self):
+        cue = replace(self.cue, game=self.hex_game)
+        for available in (True, False):
+            result = announcement(cue, self.rules, self.hex_game, "narrowing",
+                                  clip_style="ranked", local_voice=available)
+            self.assertEqual(result, ("local-tts", "咱们还领先，差距变小了。") if available else None)
 
 
 class FirstUse:
