@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LeaguePingo · 十人快览评审</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#08090c;color:#f1f2f5;font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(960px,calc(100vw - 32px));margin:24px auto}
+header,nav,.bar,.pair,.info,.stat,footer{display:flex;align-items:center}
+header,.bar,footer,.info{justify-content:space-between}
+header{gap:16px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:18px;margin:0}
+nav{gap:20px;flex-wrap:wrap}
+button,select{font:inherit;color:#c3c5cc;background:transparent;border:0;cursor:pointer}
+button{padding:9px 0;border-bottom:2px solid transparent}
+button[aria-pressed=true]{border-color:#c0a8ff;color:white}
+button:hover{color:white}
+select{background:#202127;padding:7px 10px;border-radius:5px}
+:focus-visible{outline:2px solid #b5a2ff;outline-offset:3px}
+#view{width:960px;height:640px;transform-origin:top left;background:#16171d;overflow:hidden}
+#view>img{width:100%;display:block}
+.stage{overflow:hidden}
+.bar{height:67px;padding:0 23px;background:#101115;font-size:15px}
+.bar b{font-size:20px;letter-spacing:-.5px}
+.bar b span,.self{color:#c7aeff}
+.bar small{margin-left:15px}
+small,.muted,footer,p{color:#b8bbc7;font-size:13px}
+time{font-size:22px;font-weight:650;margin-left:20px}
+.board{height:509px;padding:0 20px}
+.ally{--side:#70e0c8}
+.enemy{--side:#ff9e9b}
+.info{height:44px;color:var(--side);font-weight:650;gap:12px}
+.info small{font-weight:400}
+.pair{display:grid;grid-template-columns:1fr 66px 1fr;align-items:center;border-top:1px solid #33343b;height:87px}
+.role{text-align:center;font-size:13px;color:#c1c3cf}
+.row{display:flex;align-items:center;gap:14px;padding:6px 10px;height:76px}
+.row.enemy{flex-direction:row-reverse;text-align:right}
+.row.mine{background:#2c273b;border-left:3px solid #bf9eff;padding-left:7px}
+.row img{width:62px;height:62px;object-fit:cover;object-position:50% 15%;border-radius:4px}
+.row .name{flex:1}
+.name b{font-size:17px;display:block}
+.name small{display:block;margin-top:3px}
+.self{margin-left:8px;font-size:12px}
+.stat{gap:22px}
+.num{min-width:52px;text-align:right}
+.num strong{display:block;font-size:21px;font-weight:600}
+.num small{font-size:12px}
+.enemy .num{text-align:left}
+.row.enemy .stat{flex-direction:row-reverse}
+.details{height:30px;line-height:30px;text-align:center;color:#a9adbb;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+.tile{height:195px;overflow:hidden;position:relative;background:#0d0e13}
+.tile img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 14%}
+.tile .name{position:absolute;inset:0;padding:82px 12px 0;/* taste-skill-ignore: contrast mask over varying portraits */background:linear-gradient(transparent 18%,#0d0e1352 34%,#0d0e13ed 66%,#0d0e13 84%)}
+.tile .name small{margin:0}
+.tile .stat{position:absolute;bottom:9px;left:12px;right:12px;justify-content:space-between}
+.tile .num{text-align:left}
+.tile .num:last-child{text-align:right}
+.tile .num strong{font-size:18px}
+.tile.mine{outline:2px solid #c7aeff;outline-offset:-2px}
+footer{height:64px;border-top:1px solid #37383f;padding:0 23px;background:#101115}
+footer strong{font-size:16px;color:white}
+.gold{color:#f3ce83;font-size:16px}
+p{margin:14px 0}
+#note{font-size:15px;color:#dddfe6}
+@media(max-width:660px){nav{gap:12px}header{gap:6px}main{margin:12px auto}button{font-size:13px}}
+</style>
+<main>
+<header><h1>十人快览评审</h1>
+<nav aria-label="布局"><button data-id="0">A　现有快览</button><button data-id="1">B　双列对照</button><button data-id="2">C　英雄阵列</button></nav>
+<select aria-label="模式"><option>单双排</option><option>海克斯大乱斗</option></select>
+</header>
+<div class="stage"><div id="view"></div></div>
+<p id="note" aria-live="polite"></p>
+<p>离线模拟数据 · 960 × 640 · 按 A / B / C 切换布局。A 为当前 Vue 截图，B、C 为设计稿。统计均为历史样本。</p>
+<small>LeaguePingo was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</small>
+</main>
+<script>
+const fixture=/*FIXTURE*/null;
+const view=document.querySelector('#view'),mode=document.querySelector('select');
+let layout=1;
+function scale(){
+  const area=view.parentElement, ratio=area.clientWidth/960;
+  area.style.height=640*ratio+'px';
+  view.style.transform='scale('+ratio+')';
+}
+function player(i, style){
+  const p=fixture.data[i];
+  const number=(value,label)=>'<div class="num"><strong>'+value+'</strong><small>'+label+'</small></div>';
+  return '<div class="'+style+(i<5?' ally':' enemy')+(i===2?' mine':'')+'">'+
+    '<img alt="" src="'+p.image+'"><div class="name"><b>'+p.hero+(i===2?'<span class="self">我</span>':'')+
+    '</b><small>'+p.name+'</small></div><div class="stat">'+number(p.kda.toFixed(2),'KDA')+
+    number(p.wins*5+'%','胜率')+'</div></div>';
+}
+function render(){
+  const hex=mode.selectedIndex===1;
+  const indices=[0,1,2,3,4];
+  const roles=['上路','打野','中路','下路','辅助'];
+  const scope='近 30 天 · 每人 20 场';
+  const team=(side,name)=>'<span class="'+side+'" style="color:var(--side)">'+name+'</span>';
+  const head='<div class="bar"><div><b>League<span>Pingo</span></b><small>'+mode.value+'　/　双方快览</small></div><div>对局时间 <time>13:20</time></div></div>';
+  const foot='<footer><span>持有　<strong class="gold">750 金</strong></span>'+
+    (hex?'':'<span>下一件　<strong>灭世者的死亡之帽</strong>　　合成需 1,100 金　 <b class="gold">还差 350 金</b></span>')+
+    '<span>松开隐藏</span></footer>';
+  let board='';
+  if(layout===1){
+    board='<div class="info">'+team('ally','我方')+'<small>'+scope+'</small>'+team('enemy','对方')+'</div>'+
+      indices.map(i=>'<div class="pair">'+player(i,'row')+'<span class="role">'+(hex?'':roles[i])+'</span>'+player(i+5,'row')+'</div>').join('')+
+      '<div class="details">'+(hex?'按队伍顺序排列':'按模拟分路对齐')+'　·　胜率和 KDA 均为本模式历史数据</div>';
+  } else if(layout===2){
+    board=[0,5].map(k=>'<div class="info '+(k?'enemy':'ally')+'">'+(k?'对方':'我方')+'<small>'+scope+'</small></div><div class="grid">'+indices.map(i=>player(k+i,'tile')).join('')+'</div>').join('')+
+      '<div class="details">胜率和 KDA 均为本模式历史数据</div>';
+  }
+  view.innerHTML=layout===0?'<img alt="当前 Vue 快览" src="'+fixture.shots[mode.selectedIndex]+'">':head+'<div class="board">'+board+'</div>'+foot;
+  document.querySelector('#note').textContent=[
+    'A　观察十人完整资料时，能否快速找到自己和对方相应位置？',
+    hex?'B　两队各一列，保留原队序。左右同行不表示对位。':'B　以分路为中心，横向比较双方。只有分路可信时才这样对齐。',
+    'C　我方在上，对方在下。先认英雄，再看历史表现。'][layout];
+  document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.id)===layout));
+  scale();
+}
+if(fixture){
+  document.querySelectorAll('button').forEach(b=>b.onclick=()=>{layout=Number(b.dataset.id);render()});
+  mode.onchange=render;
+  window.onresize=scale;
+  document.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.altKey||e.metaKey)return;
+    const n=['a','b','c'].indexOf(e.key.toLowerCase());
+    if(n>=0){layout=n;render()}
+  });
+  render();
+}else document.querySelector('main').textContent='请先运行 24-hud-review.mjs 生成离线评审文件。';
+</script>
+</html>
