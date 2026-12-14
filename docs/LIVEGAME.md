@@ -77,6 +77,7 @@ Runner.MeasurementsFor(current, seconds) 在同一把锁内核对当前引擎会
 | 字段 | 口径和降级 |
 |---|---|
 | Self、Allied | 本人标记、是否在本人队伍，后者包含自己。仅在当前序列中用席位下标取数 |
+| KillsKnown | 单独检查击杀计数的完整性。死亡或助攻缺失时，连续有效的击杀增量仍可用于本队分母 |
 | KDAKnown | 区间内三项都有连续有效观测时给出各自增量，Takedowns 为击杀加助攻 |
 | ParticipationKnown | 当且仅当个人 KDA 可用、本队五席击杀计数连续、队伍击杀增量大于零且不小于个人参与数，返回参与数除以本队击杀增量。快照可能异步，不代表逐事件核实 |
 | EndLevelKnown | EndLevel 是 Period.End 这一游戏秒的观测等级。末帧缺失不沿用旧值。区间中途缺失或回退时仍可报告有效末帧，但不能据此确认升级过程或推断对位优势 |
@@ -85,3 +86,15 @@ Runner.MeasurementsFor(current, seconds) 在同一把锁内核对当前引擎会
 | Change(i) | 当前段每分钟参与击杀、死亡次数分别减前一段对应值，均用各自实际游戏秒数折算。缺段或任一段 KDA 不完整则不可用，不推断战力或动机 |
 
 先检查各 Known 标记再使用数值，缺失不按零处理。Linux amd64 在预填充 301 帧后对两个 120 秒区间执行 BenchmarkMeasurements，三次各 250ms 以上的中位数约 22.4 微秒（加入 EndLevel 后复测），0 次堆分配。仅覆盖内存计算，不含取数、锁竞争和渲染。
+
+## 本人变化与双方观察摘要（Go 内部）
+
+[Runner.SummaryFor(current, seconds)](../internal/livegame/summary.go) 复用区间测量，在一次加锁内核对会话、读取模式和相邻窗口。调用时只读内存，不追加轮询或缓存。当前没有产品调用方，也未改变 live.snapshot、IPC 或界面。后续若在发布锁内组装，应调用不重复加锁的内部方法，不能在该锁内调用 SummaryFor。
+
+- 返回值的 bool 表示能否取得近期区间。断线、离局、关闭、会话不符、历史不足或最后观测满四秒时返回空值及 false。结果为读取时的值副本，不会自动更新或自行失效。消费方不得跨局复用。
+- Recent、Previous 携带实际游戏秒边界和样本数。只有 HasPrevious 为真时可以引用前段。Self 复用该区间本人的 SeatChanges。SelfChangeKnown 为真时 SelfChange 表示按各自实际时长折算的每分钟参与击杀和死亡次数之差。即使全队零击杀，个人频次仍可能有效，此时参与比例不可用。
+- Allies 包含本人。双方的 Kills、LevelsGained 和 EndLevels 分别代表团队击杀增量、区间升级数之和、末帧等级之和。每项独立记录 Coverage，只有五席齐全时 Value() 才返回总数和 true。其余情况返回 0 和 false，禁止将占位零解释为实际零。中途缺等级可以保留有效末帧，不能补算升级过程。
+- Gear 每队五席，按阵营和英雄识别，不依赖输入行序或推断分路。Known 为真时可用 Added 和 Removed 中的非零 ID 描述净变化。不能据此推算消费金额、购买时点、视野或装备强度。
+- Mode 区分峡谷、普通大乱斗和海克斯大乱斗。共用基础观测，未套用位置权重或模式专属推荐。模式不匹配时历史已清空。评分、取胜归因、实时提醒及具体窗口长度均未在此处决定。
+
+复测用 `go test -race -count=1 ./internal/livegame`。基准用 `go test -run '^$' -bench 'Benchmark(SummaryFor|Measurements)$' -benchmem -benchtime=300ms -count=3 ./internal/livegame`。Linux amd64 预填 301 帧、两个 120 秒区间，三轮 SummaryFor 中位数 28.4 微秒，109 B、4 次堆分配每次读取。包含会话核对与无竞争锁，不含网络、序列化、渲染或游戏帧率测量。

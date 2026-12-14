@@ -91,16 +91,14 @@ func auditRun(t *testing.T, scenario string) (Snapshot, Measurements, bool) {
 	case "noPatch":
 		s.GameVersion = ""
 	}
-	// Accelerate only the interval clock. The last decoded sample is also
-	// independently passed through the real runner, publication and bootstrap.
+	// Accelerate only the first four observations. The real runner appends
+	// the final decoded sample and publishes the existing HUD payload.
 	now := time.Now()
 	var h timeline
-	var raw Raw
-	for sec := 0; sec <= 4; sec++ {
-		raw = auditInput(t, scenario, sec)
+	for sec := 0; sec < 4; sec++ {
+		raw := auditInput(t, scenario, sec)
 		h.observe(raw, normalize(raw, s.QueueID, nil), selfChampion(s), patch(s.GameVersion), now.Add(time.Duration(sec-4)*time.Second))
 	}
-	m, ok := h.measure(2, now)
 	input := auditReader{make(chan Raw, 1)}
 	emitted := make(chan Snapshot, 1)
 	r := NewRunner(context.Background(), input, func(topic string, v any) {
@@ -114,14 +112,25 @@ func auditRun(t *testing.T, scenario string) (Snapshot, Measurements, bool) {
 	if scenario != "noGuide" {
 		r.SetGuide(guide)
 	}
-	input.next <- raw
+	r.mu.Lock()
+	r.history = h
+	r.mu.Unlock()
+	input.next <- auditInput(t, scenario, 4)
 	select {
 	case snap := <-emitted:
 		if r.SnapshotFor(s).Seq != snap.Seq {
 			t.Fatal("bootstrap skew")
 		}
+		m, ok := r.MeasurementsFor(s, 2)
+		summary, available := r.SummaryFor(s, 2)
+		if available != ok || (ok && summary != m.summary(snap.Mode)) {
+			t.Fatal("summary diverged from the active timeline")
+		}
+		if available {
+			checkAuditSummary(t, scenario, summary)
+		}
 		s.GameID++
-		if r.SnapshotFor(s).Status != "loading" {
+		if _, stale := r.SummaryFor(s, 2); stale || r.SnapshotFor(s).Status != "loading" {
 			t.Fatal("stale scope")
 		}
 		if snap.RulesStatus != "unverified" || len(snap.Timers) != 0 {
@@ -133,6 +142,31 @@ func auditRun(t *testing.T, scenario string) (Snapshot, Measurements, bool) {
 		t.Fatal("no active publication")
 	}
 	return Snapshot{}, Measurements{}, false
+}
+
+func checkAuditSummary(t *testing.T, scenario string, summary Summary) {
+	t.Helper()
+	w := summary.Recent
+	if !summary.HasPrevious || !summary.SelfChangeKnown || !w.Self.Self || w.Start != 2 || w.End != 4 {
+		t.Fatal(scenario, "measurement boundary")
+	}
+	if scenario == "partial" {
+		checkTotal(t, w.Allies.Kills, 4, 0)
+	} else if scenario == "flat" {
+		checkTotal(t, w.Allies.Kills, 5, 0)
+	} else {
+		checkTotal(t, w.Allies.Kills, 5, 1)
+	}
+	checkTotal(t, w.Opponents.Kills, 5, 0)
+	changed := false
+	for _, g := range w.Allies.Gear {
+		if g.Known && g.Added[1] == 1058 && g.Removed[1] == 1001 {
+			changed = true
+		}
+	}
+	if changed != (scenario == "allyGear") {
+		t.Fatal(scenario, "unexpected ally equipment")
+	}
 }
 
 func TestAudit31(t *testing.T) {

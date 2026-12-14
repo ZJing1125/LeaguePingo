@@ -22,7 +22,7 @@ type SeatChanges struct {
 	ChampionID                        int
 	Self, Allied                      bool
 	Kills, Deaths, Assists, Takedowns int
-	KDAKnown                          bool
+	KillsKnown, KDAKnown              bool
 	// Participation is a fraction [0,1]. Zero team kills has no defined rate.
 	Participation        float64
 	ParticipationKnown   bool
@@ -44,6 +44,10 @@ func (r *Runner) matchesLocked(current core.Snapshot) bool {
 func (r *Runner) MeasurementsFor(current core.Snapshot, seconds int) (Measurements, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	return r.measurementsLocked(current, seconds)
+}
+
+func (r *Runner) measurementsLocked(current core.Snapshot, seconds int) (Measurements, bool) {
 	if r.closed || r.parent.Err() != nil || !current.Connected || current.GameID <= 0 ||
 		(current.Phase != "GameStart" && current.Phase != "InProgress") || !r.matchesLocked(current) {
 		return Measurements{}, false
@@ -74,7 +78,10 @@ func (w *interval) measure() Period {
 			selfTeam = p.team
 		}
 		if w.killsOK[i] {
-			teamKills[p.team] += int(p.scores.Kills - w.start.seats[i].scores.Kills)
+			v := &out.Seats[i]
+			v.KillsKnown = true
+			v.Kills = int(p.scores.Kills - w.start.seats[i].scores.Kills)
+			teamKills[p.team] += v.Kills
 			count[p.team]++
 		}
 	}
@@ -85,7 +92,6 @@ func (w *interval) measure() Period {
 		v.Self, v.Allied = p.self, p.team == selfTeam
 		if w.valid[i] {
 			v.KDAKnown = true
-			v.Kills = int(p.scores.Kills) - int(before.scores.Kills)
 			v.Deaths = int(p.scores.Deaths) - int(before.scores.Deaths)
 			v.Assists = int(p.scores.Assists) - int(before.scores.Assists)
 			v.Takedowns = v.Kills + v.Assists
