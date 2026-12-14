@@ -120,6 +120,7 @@ type moment struct {
 }
 
 const capacityFrames = 301
+const observationLifetime = 4 * time.Second
 
 // Runner owns this ring under its mutex. Never sent over IPC or persisted.
 type timeline struct {
@@ -146,25 +147,37 @@ func continuous(prev, cur *roster) bool {
 	return true
 }
 
-func (h *timeline) observe(raw Raw, s Snapshot, champion, gamePatch string, now time.Time) {
+// observe returns true only for a new or corrected observation.
+func (h *timeline) observe(raw Raw, s Snapshot, champion, gamePatch string, now time.Time) bool {
 	if raw.roster == nil || s.Status != "active" || s.Mode == "other" || gamePatch == "" || champion == "" {
 		*h = timeline{}
-		return
+		return false
 	}
 	for _, p := range raw.roster {
 		if p.self && bundledItems.Champions[p.champion] != champion {
 			*h = timeline{}
-			return
+			return false
 		}
 	}
 	at := s.GameTime
 	if len(h.frames) > 0 {
-		last := h.frames[(h.next+len(h.frames)-1)%len(h.frames)]
+		last := &h.frames[(h.next+len(h.frames)-1)%len(h.frames)]
 		switch {
-		case now.Sub(h.last) >= 4*time.Second || h.mode != s.Mode || at < last.at || at-last.at >= 4 || !continuous(&last.seats, raw.roster):
+		case !h.fresh(now) || h.mode != s.Mode || at < last.at || at-last.at >= 4 || !continuous(&last.seats, raw.roster):
 			*h = timeline{}
 		case at == last.at:
-			return
+			// Replace, never append or renew the freshness of a paused clock.
+			if last.seats == *raw.roster {
+				return false
+			}
+			// Revalidate the new adjacency. An incomplete last sample can
+			// conceal a rollback against the preceding game second.
+			if n := len(h.frames); n > 1 && !continuous(&h.frames[(h.next+n-2)%n].seats, raw.roster) {
+				*h = timeline{}
+				break
+			}
+			last.seats = *raw.roster
+			return true
 		}
 	}
 	if h.frames == nil {
@@ -179,6 +192,7 @@ func (h *timeline) observe(raw Raw, s Snapshot, champion, gamePatch string, now 
 	h.next = (h.next + 1) % capacityFrames
 	h.last = now
 	h.mode = s.Mode
+	return true
 }
 
 // Reject incomplete intervals per seat. A missing score never becomes zero.
@@ -189,9 +203,13 @@ type interval struct {
 	samples                        int
 }
 
+func (h *timeline) fresh(now time.Time) bool {
+	return !now.Before(h.last) && now.Sub(h.last) < observationLifetime
+}
+
 func (h *timeline) window(seconds int, now time.Time) (interval, bool) {
 	n := len(h.frames)
-	if n < 2 || seconds <= 0 || now.Before(h.last) || now.Sub(h.last) >= 4*time.Second {
+	if n < 2 || seconds <= 0 || !h.fresh(now) {
 		return interval{}, false
 	}
 	return h.endingAt(seconds, 1)

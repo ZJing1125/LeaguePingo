@@ -34,6 +34,9 @@ type Runner struct {
 	history       timeline
 	workers       sync.WaitGroup
 	closed        bool
+
+	prepared        Summary
+	summaryRevision uint64
 }
 
 func NewRunner(ctx context.Context, reader Reader, emit func(string, any)) *Runner {
@@ -60,6 +63,7 @@ func (r *Runner) Observe(s core.Snapshot) {
 	}
 	r.generation++
 	r.history = timeline{}
+	r.prepared = Summary{}
 	r.last = ""
 	r.baseline = baseline{}
 	r.guideRevision = 0
@@ -93,8 +97,7 @@ func (r *Runner) run(ctx context.Context, generation uint64, queue int) {
 		if err == nil {
 			s.Builds = bundledItems.advise(raw, s, r.gamePatch, r.baseline)
 		}
-		r.history.observe(raw, s, r.champion, r.gamePatch, time.Now())
-		r.publishLocked(s)
+		r.recordLocked(raw, s, time.Now())
 		r.mu.Unlock()
 		delay := time.Second
 		if err != nil {
@@ -108,6 +111,21 @@ func (r *Runner) run(ctx context.Context, generation uint64, queue int) {
 		case <-timer.C:
 		}
 	}
+}
+
+func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
+	changed := r.history.observe(raw, s, r.champion, r.gamePatch, now)
+	if changed || len(r.history.frames) == 0 {
+		var next Summary
+		if m, ok := r.history.measure(previewSeconds, now); ok {
+			next = m.summary(r.history.mode)
+		}
+		if next != r.prepared {
+			r.prepared = next
+			r.summaryRevision++
+		}
+	}
+	r.publishLocked(s)
 }
 
 func (r *Runner) publishLocked(s Snapshot) {
@@ -182,6 +200,7 @@ func (r *Runner) Close() {
 	}
 	r.generation++
 	r.history = timeline{}
+	r.prepared = Summary{}
 	r.mu.Unlock()
 	r.workers.Wait()
 }

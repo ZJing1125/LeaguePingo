@@ -1,6 +1,40 @@
 package livegame
 
-import "leaguepingo/internal/core"
+import (
+	"time"
+
+	"leaguepingo/internal/core"
+)
+
+// Internal replay interval only. No renderer setting or IPC contract.
+const previewSeconds = 120
+
+// PreparedFrame pairs the published HUD state with the summary prepared under
+// the same lock. Use (Live.Seq, SummaryRevision) for in-process deduplication.
+// Neither the summary nor its revision is carried by live.snapshot.
+type PreparedFrame struct {
+	Live            Snapshot
+	Summary         Summary
+	SummaryRevision uint64
+	ExpiresAt       time.Time // Monotonic in-process deadline, not extended by reads.
+}
+
+// PreparedFor never samples or scans history. During warm-up or after expiry
+// the existing HUD remains independent and there is no paired frame.
+func (r *Runner) PreparedFor(current core.Snapshot) (PreparedFrame, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.activeLocked(current) || r.prepared.Recent.Samples == 0 || !r.history.fresh(time.Now()) ||
+		r.latest.Status != "active" || r.latest.Mode != r.prepared.Mode || r.latest.GameTime != r.prepared.Recent.End {
+		return PreparedFrame{}, false
+	}
+	return PreparedFrame{
+		Live:            r.snapshotLocked(),
+		Summary:         r.prepared,
+		SummaryRevision: r.summaryRevision,
+		ExpiresAt:       r.history.last.Add(observationLifetime),
+	}, true
+}
 
 // Summary is a point-in-time, anonymous Go result. It is not a HUD payload.
 // A caller must read again after a session change, failure or expiry.

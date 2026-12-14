@@ -3,6 +3,7 @@ package livegame
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -80,7 +81,7 @@ func (a auditReader) Read(ctx context.Context) (Raw, error) {
 	}
 }
 
-func auditRun(t *testing.T, scenario string) (Snapshot, Measurements, bool) {
+func auditRun(t *testing.T, scenario string, offset int) (Snapshot, Measurements, bool) {
 	t.Helper()
 	s, guide := guideFixture()
 	switch scenario {
@@ -91,12 +92,16 @@ func auditRun(t *testing.T, scenario string) (Snapshot, Measurements, bool) {
 	case "noPatch":
 		s.GameVersion = ""
 	}
-	// Accelerate only the first four observations. The real runner appends
-	// the final decoded sample and publishes the existing HUD payload.
+	// Optionally prepend unchanged history to compare cold and prepared reads.
+	// The real runner appends the final decoded sample and publishes the HUD.
 	now := time.Now()
 	var h timeline
-	for sec := 0; sec < 4; sec++ {
-		raw := auditInput(t, scenario, sec)
+	raw := auditInput(t, scenario, 0)
+	for sec := -offset; sec < 4; sec++ {
+		if sec > 0 {
+			raw = auditInput(t, scenario, sec)
+		}
+		*raw.Game.Time = float64(offset + sec)
 		h.observe(raw, normalize(raw, s.QueueID, nil), selfChampion(s), patch(s.GameVersion), now.Add(time.Duration(sec-4)*time.Second))
 	}
 	input := auditReader{make(chan Raw, 1)}
@@ -115,7 +120,9 @@ func auditRun(t *testing.T, scenario string) (Snapshot, Measurements, bool) {
 	r.mu.Lock()
 	r.history = h
 	r.mu.Unlock()
-	input.next <- auditInput(t, scenario, 4)
+	raw = auditInput(t, scenario, 4)
+	*raw.Game.Time += float64(offset)
+	input.next <- raw
 	select {
 	case snap := <-emitted:
 		if r.SnapshotFor(s).Seq != snap.Seq {
@@ -127,9 +134,22 @@ func auditRun(t *testing.T, scenario string) (Snapshot, Measurements, bool) {
 			t.Fatal("summary diverged from the active timeline")
 		}
 		if available {
-			checkAuditSummary(t, scenario, summary)
+			checkAuditSummary(t, scenario, summary, offset)
+		}
+		pair, ready := r.PreparedFor(s)
+		if ready != (offset > 0 && available) {
+			t.Fatal(scenario, "wrong prepared readiness")
+		}
+		if ready {
+			want, valid := r.SummaryFor(s, previewSeconds)
+			if !valid || pair.Summary != want || !pair.Summary.HasPrevious || pair.Live.Seq != snap.Seq || pair.Live.GameTime != snap.GameTime {
+				t.Fatal(scenario, "prepared frame skew")
+			}
 		}
 		s.GameID++
+		if _, stale := r.PreparedFor(s); stale {
+			t.Fatal("stale prepared scope")
+		}
 		if _, stale := r.SummaryFor(s, 2); stale || r.SnapshotFor(s).Status != "loading" {
 			t.Fatal("stale scope")
 		}
@@ -144,10 +164,10 @@ func auditRun(t *testing.T, scenario string) (Snapshot, Measurements, bool) {
 	return Snapshot{}, Measurements{}, false
 }
 
-func checkAuditSummary(t *testing.T, scenario string, summary Summary) {
+func checkAuditSummary(t *testing.T, scenario string, summary Summary, offset int) {
 	t.Helper()
 	w := summary.Recent
-	if !summary.HasPrevious || !summary.SelfChangeKnown || !w.Self.Self || w.Start != 2 || w.End != 4 {
+	if !summary.HasPrevious || !summary.SelfChangeKnown || !w.Self.Self || w.Start != offset+2 || w.End != offset+4 {
 		t.Fatal(scenario, "measurement boundary")
 	}
 	if scenario == "partial" {
@@ -189,7 +209,12 @@ func TestAudit31(t *testing.T) {
 		{"wrongPatch", "rift", "version-mismatch", true}, {"noPatch", "rift", "version-mismatch", false},
 		{"noGuide", "rift", "baseline-unavailable", true},
 	} {
-		frame, m, ok := auditRun(t, tc.name)
+		frame, m, ok := auditRun(t, tc.name, 0)
+		warm, _, warmOK := auditRun(t, tc.name, 2*previewSeconds)
+		warm.GameTime -= 2 * previewSeconds
+		if ok != warmOK || !reflect.DeepEqual(frame, warm) {
+			t.Fatal(tc.name, "warmup changed HUD")
+		}
 		if frame.Mode != tc.mode || frame.Builds.Status != tc.build || ok != tc.measured || (ok && !m.HasPrevious) {
 			t.Fatalf("%s mode=%s build=%s measured=%v", tc.name, frame.Mode, frame.Builds.Status, ok)
 		}

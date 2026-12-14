@@ -89,7 +89,7 @@ Runner.MeasurementsFor(current, seconds) 在同一把锁内核对当前引擎会
 
 ## 本人变化与双方观察摘要（Go 内部）
 
-[Runner.SummaryFor(current, seconds)](../internal/livegame/summary.go) 复用区间测量，在一次加锁内核对会话、读取模式和相邻窗口。调用时只读内存，不追加轮询或缓存。当前没有产品调用方，也未改变 live.snapshot、IPC 或界面。后续若在发布锁内组装，应调用不重复加锁的内部方法，不能在该锁内调用 SummaryFor。
+[Runner.SummaryFor(current, seconds)](../internal/livegame/summary.go) 复用区间测量，在一次加锁内核对会话、读取模式和相邻窗口。该方法供指定窗口的按需复核。候选采样循环已直接在发布锁内组装一份摘要，不在锁内重新调用 SummaryFor。未改变 live.snapshot、IPC 或界面。
 
 - 返回值的 bool 表示能否取得近期区间。断线、离局、关闭、会话不符、历史不足或最后观测满四秒时返回空值及 false。结果为读取时的值副本，不会自动更新或自行失效。消费方不得跨局复用。
 - Recent、Previous 携带实际游戏秒边界和样本数。只有 HasPrevious 为真时可以引用前段。Self 复用该区间本人的 SeatChanges。SelfChangeKnown 为真时 SelfChange 表示按各自实际时长折算的每分钟参与击杀和死亡次数之差。即使全队零击杀，个人频次仍可能有效，此时参与比例不可用。
@@ -98,3 +98,16 @@ Runner.MeasurementsFor(current, seconds) 在同一把锁内核对当前引擎会
 - Mode 区分峡谷、普通大乱斗和海克斯大乱斗。共用基础观测，未套用位置权重或模式专属推荐。模式不匹配时历史已清空。评分、取胜归因、实时提醒及具体窗口长度均未在此处决定。
 
 复测用 `go test -race -count=1 ./internal/livegame`。基准用 `go test -run '^$' -bench 'Benchmark(SummaryFor|Measurements)$' -benchmem -benchtime=300ms -count=3 ./internal/livegame`。Linux amd64 预填 301 帧、两个 120 秒区间，三轮 SummaryFor 中位数 28.4 微秒，109 B、4 次堆分配每次读取。包含会话核对与无竞争锁，不含网络、序列化、渲染或游戏帧率测量。
+
+## 采样时预先组装（Go 内部）
+
+[Runner.recordLocked](../internal/livegame/runner.go) 在代次和取消检查之后更新历史、准备摘要，再走原有 HUD 发布。复用同一份解码结果、同一把锁和已有采样任务。暂用 120 秒作为内部验证窗口，按实际观测端点计算。连续历史不足一段时没有配对结果，足够一段时仅有近期事实，足够两段时才尝试比较。正式展示时间尺度待讨论。
+
+[Runner.PreparedFor(current)](../internal/livegame/summary.go) 在锁内确认会话、时效、模式和游戏秒，返回 Live 深复制、Summary 值副本、SummaryRevision 和 ExpiresAt。读取不扫描历史，不请求接口。空结果时不要用旧摘要补位。现有信息条仍可独立展示时间和金币。
+
+- 同一个游戏秒最多保留一个观测。相同阵容数据不重新计算。修正只替换末帧，不续期；同时检查修正后与前一秒是否连续。缺值恢复后若完整计数发生回退，则重新起段。
+- 以 Live.Seq 和 SummaryRevision 的组合区分更新。只有金币发生变化时可以沿用摘要；只有后台观测变化时不重复推送相同的 live.snapshot。摘要修订号不代表独立事件次数。
+- ExpiresAt 取观测时刻加四秒，适用于同一进程内比较。即使没有后续采样，满四秒也读不到配对结果。调用方应在截止时间前或会话变更时主动丢弃已取出的副本。没有额外过期推送。
+- 当前 IPC 不传 PreparedFrame。仍未接入真实按键、评分、播报或新界面。最终对外投影必须另行选择最少字段，避免直接发送完整十席装备、历史和内部时间对象。
+
+验证用 `go test -race -count=3 ./internal/livegame` 和 `go test -run '^$' -bench 'Benchmark(PreparedFor|SummaryFor)$' -benchmem -benchtime=300ms -count=3 ./internal/livegame`。Linux amd64 三轮中位数，预计算后读取 0.55 微秒，指定窗口重新计算 29.30 微秒。前者使用无装备建议和计时卡片的已预热快照，计算工作已在采样时完成。两者均为进程内、无锁竞争的读取测试，不能据此估算实际按键延迟。

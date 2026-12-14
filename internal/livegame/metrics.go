@@ -40,6 +40,11 @@ func (r *Runner) matchesLocked(current core.Snapshot) bool {
 	return r.owner == owner(current) && r.queue == current.QueueID && r.gamePatch == patch(current.GameVersion) && r.champion == selfChampion(current)
 }
 
+func (r *Runner) activeLocked(current core.Snapshot) bool {
+	return !r.closed && r.parent.Err() == nil && current.Connected && current.GameID > 0 &&
+		(current.Phase == "GameStart" || current.Phase == "InProgress") && r.matchesLocked(current)
+}
+
 // MeasurementsFor reads both intervals from one generation, without another poll.
 func (r *Runner) MeasurementsFor(current core.Snapshot, seconds int) (Measurements, bool) {
 	r.mu.Lock()
@@ -48,8 +53,7 @@ func (r *Runner) MeasurementsFor(current core.Snapshot, seconds int) (Measuremen
 }
 
 func (r *Runner) measurementsLocked(current core.Snapshot, seconds int) (Measurements, bool) {
-	if r.closed || r.parent.Err() != nil || !current.Connected || current.GameID <= 0 ||
-		(current.Phase != "GameStart" && current.Phase != "InProgress") || !r.matchesLocked(current) {
+	if !r.activeLocked(current) {
 		return Measurements{}, false
 	}
 	return r.history.measure(seconds, time.Now())
