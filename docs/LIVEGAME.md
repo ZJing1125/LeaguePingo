@@ -111,3 +111,12 @@ Runner.MeasurementsFor(current, seconds) 在同一把锁内核对当前引擎会
 - 当前 IPC 不传 PreparedFrame。仍未接入真实按键、评分、播报或新界面。最终对外投影必须另行选择最少字段，避免直接发送完整十席装备、历史和内部时间对象。
 
 验证用 `go test -race -count=3 ./internal/livegame` 和 `go test -run '^$' -bench 'Benchmark(PreparedFor|SummaryFor)$' -benchmem -benchtime=300ms -count=3 ./internal/livegame`。Linux amd64 三轮中位数，预计算后读取 0.55 微秒，指定窗口重新计算 29.30 微秒。前者使用无装备建议和计时卡片的已预热快照，计算工作已在采样时完成。两者均为进程内、无锁竞争的读取测试，不能据此估算实际按键延迟。
+
+## 快览首帧可用事实（Go 内部）
+
+[QuickFacts](../internal/livegame/quickfacts.go) 在摘要变化时同步生成。PreparedFor 返回的 Quick 与 Live、Summary 共享同一读取边界、修订信息和有效期限，不新增请求、定时器或前端事件。当前只筛选证据完整的字段，尚未做优先级排序或展示。后续接入按住态时需遵守首帧一次呈现、失效撤回、禁止按住期间补项的要求。
+
+- Recent 和 Previous 只保留实际时间范围、本人参与与死亡次数、参与占比、双方击杀与升级增量。HasPrevious 与 SelfChangeKnown 分别指示是否有前段和可比的个人频次。缺段不生成趋势。
+- TeamKills 与 LevelsGained 独立核对两侧五席。任一侧不全则该对比整体不可用。Known 为 true 的双零仍是有效观察。对方击杀缺失不影响以我方完整数据为分母的个人参与占比。我方击杀缺失或分母为零时撤回占比，独立可知的本人次数仍保留。
+- 不携带十席背包、玩家标识、粗粒度补刀、局势评级或推荐动作。装备报价仍来自 Live.Builds。没有可信局势依据前不自动将装备变动提升为换装理由。
+- [单测](../internal/livegame/quickfacts_test.go)覆盖双方各 0 至 5 席的 36 种组合、同秒纠正、失效与单窗口。PreparedFrame 的并发、过期及海克斯检查覆盖 Quick。当前验证不能证明 Windows 按键首帧或实战可用性。

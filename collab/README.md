@@ -21,7 +21,8 @@
 
 ## 2. 下一步行动（Next Action）
 
-- [U2 同帧摘要](../docs/LIVEGAME.md) 2026-12-14。Go 候选采样循环已预先计算，PreparedFor 可同时读取现有快照、摘要及到期时间。[13 组匿名输入](plans/31-capabilities.md)冷启动和预热均已复测。下一项验证快览首帧的最小事实选择、缺项与撤回，暂不改 IPC 或视觉稿。快览禁止渐进加载，不另设阶段面板。
+- [U2 设计决策与工程实现对照表](plans/32-decisions.md) 2026-12-14。继续设计前先核对已确认项，再查专题。按分路、阶段、个人处境与团队职责调度，两个槽可独立固定。ADC 对大龙的默认关注度低于中野辅，不重开方案选择。下一项验证锁定、去重、过期和战斗冻结，未确认的排序留作对照。
+- [同帧摘要与快览事实](../docs/LIVEGAME.md)已在 Go 候选采样循环预先生成。[13 组输入](plans/31-capabilities.md)复测通过，未接 IPC 和新界面。快览禁止渐进加载，不另设阶段面板。
 - U2 前序记录见[能力分工](plans/26-analysis-map.md)、[代码证据](plans/26-analysis-evidence.md)、[首轮回放](plans/27-analysis-replay.md)、[局势与本人风险](plans/28-situation.md)、[事件归因](plans/29-attribution.md)及[连续纠错](plans/30-corrections.md)。
 - [U1 产品盘点与九阶段旅程](plans/25-u1.md)及[53 个接口与验收基准](plans/25-u1-checks.md)已整理。U2 延续任务优先级与打断边界讨论。前端从头设计，[P3 三版快览](plans/24-hud-review.md)只保留历史行为与回归证据。
 - 2026-12-13 产品基线 8015fcd 的 [CI](https://github.com/ZJing1125/LeaguePingo/actions/runs/49097936415) 六项通过，官网预览清单指向 v0.2.0-dev.g8015fcd0。默认交付仍为 Wails。

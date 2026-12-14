@@ -141,6 +141,12 @@ func auditRun(t *testing.T, scenario string, offset int) (Snapshot, Measurements
 			t.Fatal(scenario, "wrong prepared readiness")
 		}
 		if ready {
+			facts := pair.Quick
+			if !facts.HasPrevious || !facts.SelfChangeKnown || facts.Recent.End != snap.GameTime ||
+				facts.Recent.TeamKills.Known != (scenario != "partial") ||
+				facts.Recent.Self.ParticipationKnown != (scenario != "partial" && scenario != "flat") {
+				t.Fatal(scenario, "wrong quick facts")
+			}
 			want, valid := r.SummaryFor(s, previewSeconds)
 			if !valid || pair.Summary != want || !pair.Summary.HasPrevious || pair.Live.Seq != snap.Seq || pair.Live.GameTime != snap.GameTime {
 				t.Fatal(scenario, "prepared frame skew")

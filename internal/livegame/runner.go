@@ -36,6 +36,7 @@ type Runner struct {
 	closed        bool
 
 	prepared        Summary
+	quick           QuickFacts
 	summaryRevision uint64
 }
 
@@ -64,6 +65,7 @@ func (r *Runner) Observe(s core.Snapshot) {
 	r.generation++
 	r.history = timeline{}
 	r.prepared = Summary{}
+	r.quick = QuickFacts{}
 	r.last = ""
 	r.baseline = baseline{}
 	r.guideRevision = 0
@@ -122,6 +124,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 		}
 		if next != r.prepared {
 			r.prepared = next
+			r.quick = next.quickFacts()
 			r.summaryRevision++
 		}
 	}
@@ -201,6 +204,7 @@ func (r *Runner) Close() {
 	r.generation++
 	r.history = timeline{}
 	r.prepared = Summary{}
+	r.quick = QuickFacts{}
 	r.mu.Unlock()
 	r.workers.Wait()
 }

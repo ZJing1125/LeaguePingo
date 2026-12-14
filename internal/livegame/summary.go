@@ -15,6 +15,7 @@ const previewSeconds = 120
 type PreparedFrame struct {
 	Live            Snapshot
 	Summary         Summary
+	Quick           QuickFacts
 	SummaryRevision uint64
 	ExpiresAt       time.Time // Monotonic in-process deadline, not extended by reads.
 }
@@ -31,6 +32,7 @@ func (r *Runner) PreparedFor(current core.Snapshot) (PreparedFrame, bool) {
 	return PreparedFrame{
 		Live:            r.snapshotLocked(),
 		Summary:         r.prepared,
+		Quick:           r.quick,
 		SummaryRevision: r.summaryRevision,
 		ExpiresAt:       r.history.last.Add(observationLifetime),
 	}, true

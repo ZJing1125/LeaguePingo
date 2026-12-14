@@ -11,7 +11,7 @@ import (
 func assertNoPair(t *testing.T, r *Runner, s core.Snapshot) {
 	t.Helper()
 	got, ok := r.PreparedFor(s)
-	if ok || got.Summary != (Summary{}) || got.Live.Status != "" || got.SummaryRevision != 0 || !got.ExpiresAt.IsZero() {
+	if ok || got.Quick != (QuickFacts{}) || got.Summary != (Summary{}) || got.Live.Status != "" || got.SummaryRevision != 0 || !got.ExpiresAt.IsZero() {
 		t.Fatal("unavailable pair retained content")
 	}
 }
@@ -179,7 +179,7 @@ func TestPreparedWarmup(t *testing.T) {
 			}
 		}
 		pair, ok := r.PreparedFor(s)
-		if !ok || pair.Live.Mode != pair.Summary.Mode || !pair.Summary.SelfChangeKnown {
+		if !ok || pair.Live.Mode != pair.Summary.Mode || !pair.Summary.SelfChangeKnown || !pair.Quick.SelfChangeKnown {
 			t.Fatal("pair")
 		}
 	}
@@ -226,7 +226,7 @@ func TestPreparedConcurrentReads(t *testing.T) {
 	defer func() { <-done }()
 	for i := 0; i < 100; i++ {
 		p, ok := r.PreparedFor(s)
-		if !ok || p.Live.GameTime != p.Summary.Recent.End || p.Live.Seq != p.SummaryRevision {
+		if !ok || p.Live.GameTime != p.Summary.Recent.End || p.Quick.Recent.End != p.Live.GameTime || p.Live.Seq != p.SummaryRevision {
 			t.Fatal("torn prepared read")
 		}
 	}
