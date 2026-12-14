@@ -21,7 +21,8 @@
 
 ## 2. 下一步行动（Next Action）
 
-- [U2 分析能力与展示分工](plans/26-analysis-map.md)、[代码证据](plans/26-analysis-evidence.md)、[首轮离线回放](plans/27-analysis-replay.md)、[局势与本人风险](plans/28-situation.md)、[事件归因](plans/29-attribution.md)及[连续纠错回放](plans/30-corrections.md) 2026-12-14。已验证合成批次的迟到、纠错与撤回。下一项复核现有 Go 输入可支撑的最小分析范围，暂停视觉稿。快览禁止渐进加载，不另设阶段面板。
+- [U2 工程能力核查](plans/31-capabilities.md) 2026-12-14。13 组匿名输入已核对 Go 解码、测量、候选快照与 Vue 信息条。下一项验证本人变化与双方观察的最小 Go 摘要，暂不改 IPC 或视觉稿。快览禁止渐进加载，不另设阶段面板。
+- U2 前序记录见[能力分工](plans/26-analysis-map.md)、[代码证据](plans/26-analysis-evidence.md)、[首轮回放](plans/27-analysis-replay.md)、[局势与本人风险](plans/28-situation.md)、[事件归因](plans/29-attribution.md)及[连续纠错](plans/30-corrections.md)。
 - [U1 产品盘点与九阶段旅程](plans/25-u1.md)及[53 个接口与验收基准](plans/25-u1-checks.md)已整理。U2 延续任务优先级与打断边界讨论。前端从头设计，[P3 三版快览](plans/24-hud-review.md)只保留历史行为与回归证据。
 - 2026-12-13 产品基线 8015fcd 的 [CI](https://github.com/ZJing1125/LeaguePingo/actions/runs/49097936415) 六项通过，官网预览清单指向 v0.2.0-dev.g8015fcd0。默认交付仍为 Wails。
 
