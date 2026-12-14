@@ -21,7 +21,8 @@
 
 ## 2. 下一步行动（Next Action）
 
-- [U1 产品盘点与九阶段旅程](plans/25-u1.md)及[53 个接口与验收基准](plans/25-u1-checks.md)已整理。下一步 U2 与用户讨论任务优先级、主动切换边界及信息架构。前端从头设计，[P3 三版快览](plans/24-hud-review.md)只保留历史行为与回归证据。
+- [U2 分析能力与展示分工](plans/26-analysis-map.md)及[代码证据与反例](plans/26-analysis-evidence.md) 2026-12-14。先验证同一批证据能否解释局势、人物与本人影响，暂停视觉稿。下一项为匿名离线回放及证据撤销验证；快览禁止渐进加载，不另设阶段面板。
+- [U1 产品盘点与九阶段旅程](plans/25-u1.md)及[53 个接口与验收基准](plans/25-u1-checks.md)已整理。U2 延续任务优先级与打断边界讨论。前端从头设计，[P3 三版快览](plans/24-hud-review.md)只保留历史行为与回归证据。
 - 2026-12-13 产品基线 8015fcd 的 [CI](https://github.com/ZJing1125/LeaguePingo/actions/runs/49097936415) 六项通过，官网预览清单指向 v0.2.0-dev.g8015fcd0。默认交付仍为 Wails。
 
 - **P3 首批 · BUG-0193** 已修复默认穿透快览末排裁切。[真实 Vue 回归](../frontend/tests/hud-layout.cjs)复用 Electron 模拟桥。960×600 多计时、960×640 多计时叠加长警告和交互回切通过。下一批复核极小只读窗口、系统 DPI 与焦点。整体视觉待评审。
