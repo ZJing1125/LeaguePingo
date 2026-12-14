@@ -21,7 +21,7 @@
 
 ## 2. 下一步行动（Next Action）
 
-- [U2 分析能力与展示分工](plans/26-analysis-map.md)及[代码证据与反例](plans/26-analysis-evidence.md) 2026-12-14。先验证同一批证据能否解释局势、人物与本人影响，暂停视觉稿。下一项为匿名离线回放及证据撤销验证；快览禁止渐进加载，不另设阶段面板。
+- [U2 分析能力与展示分工](plans/26-analysis-map.md)、[代码证据](plans/26-analysis-evidence.md)与[首轮离线回放](plans/27-analysis-replay.md) 2026-12-14。六组对照已跑通，含模拟上游输入。下一项验证双方局势反转、核心转移与本人风险能否分别解释，暂停视觉稿。快览禁止渐进加载，不另设阶段面板。
 - [U1 产品盘点与九阶段旅程](plans/25-u1.md)及[53 个接口与验收基准](plans/25-u1-checks.md)已整理。U2 延续任务优先级与打断边界讨论。前端从头设计，[P3 三版快览](plans/24-hud-review.md)只保留历史行为与回归证据。
 - 2026-12-13 产品基线 8015fcd 的 [CI](https://github.com/ZJing1125/LeaguePingo/actions/runs/49097936415) 六项通过，官网预览清单指向 v0.2.0-dev.g8015fcd0。默认交付仍为 Wails。
 
