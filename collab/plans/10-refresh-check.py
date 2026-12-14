@@ -25,6 +25,9 @@ class Replay:
         if generation != self.generation or second <= self.last_second:
             return
         self.last_second = second
+        # Contradictory observations break continuity even between evaluations.
+        if self.pending is not None and grade != self.pending:
+            self.pending = self.pending_revision = self.pending_since = None
         if grade is None:
             self.grade = self.pending = None
             self.reasons = ()
