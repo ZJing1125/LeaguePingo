@@ -119,7 +119,8 @@ class Preview:
         self.generation += 1
         self.sequence = -1
         self.available.clear()
-        self.held = {}
+        if self.held is not None:
+            self.held.clear()
 
 
 class Replay(unittest.TestCase):
