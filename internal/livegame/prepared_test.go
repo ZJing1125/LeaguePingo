@@ -51,6 +51,9 @@ func TestPreparedWorker(t *testing.T) {
 			!p.Summary.HasPrevious || p.Live.Builds.Status != "ready" || p.SummaryRevision == 0 {
 			t.Fatal("wrong sample")
 		}
+		if q := p.Quick.Build; q.ItemID != live.Builds.Suggestions[0].ID || !q.GoldKnown || q.Gold != 125 || q.ExpiresAt != p.ExpiresAt {
+			t.Fatalf("missing first-frame quote: %+v", q)
+		}
 		checkTotal(t, p.Summary.Recent.Allies.LevelsGained, 5, 1)
 		*p.Live.Gold = 0
 		p.Live.Builds.Suggestions[0].ID = 0

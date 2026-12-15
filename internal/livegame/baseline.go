@@ -2,6 +2,7 @@ package livegame
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,7 +35,13 @@ func (r *Runner) SetGuide(state guides.State) {
 		return
 	}
 	r.guideRevision = state.Revision
-	r.baseline = baselineFrom(state, r.queue, r.gamePatch, r.champion)
+	next := baselineFrom(state, r.queue, r.gamePatch, r.champion)
+	if r.quick.Build.ItemID != 0 && (next.version != r.baseline.version || next.reference != r.baseline.reference ||
+		!next.expires.Equal(r.baseline.expires) || !slices.Equal(next.ids, r.baseline.ids)) {
+		r.quick.Build = QuickBuild{}
+		r.frameRevision++
+	}
+	r.baseline = next
 }
 
 func baselineFrom(s guides.State, queue int, gamePatch, champion string) baseline {

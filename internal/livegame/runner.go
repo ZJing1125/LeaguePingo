@@ -38,6 +38,7 @@ type Runner struct {
 	prepared        Summary
 	quick           QuickFacts
 	summaryRevision uint64
+	frameRevision   uint64
 }
 
 func NewRunner(ctx context.Context, reader Reader, emit func(string, any)) *Runner {
@@ -127,6 +128,10 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 			r.quick = next.quickFacts()
 			r.summaryRevision++
 		}
+	}
+	r.frameRevision++
+	if r.prepared.Recent.Samples > 0 {
+		r.quick.Build = r.prepareBuild(s, now)
 	}
 	r.publishLocked(s)
 }

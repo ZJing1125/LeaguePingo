@@ -10,14 +10,15 @@ import (
 const previewSeconds = 120
 
 // PreparedFrame pairs the published HUD state with the summary prepared under
-// the same lock. Use (Live.Seq, SummaryRevision) for in-process deduplication.
+// the same lock. Slot batches use their own generation and frame revision.
 // Neither the summary nor its revision is carried by live.snapshot.
 type PreparedFrame struct {
-	Live            Snapshot
-	Summary         Summary
-	Quick           QuickFacts
-	SummaryRevision uint64
-	ExpiresAt       time.Time // Monotonic in-process deadline, not extended by reads.
+	generation, frameRevision uint64
+	Live                      Snapshot
+	Summary                   Summary
+	Quick                     QuickFacts
+	SummaryRevision           uint64
+	ExpiresAt                 time.Time // Monotonic in-process deadline, not extended by reads.
 }
 
 // PreparedFor never samples or scans history. During warm-up or after expiry
@@ -25,17 +26,33 @@ type PreparedFrame struct {
 func (r *Runner) PreparedFor(current core.Snapshot) (PreparedFrame, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if !r.activeLocked(current) || r.prepared.Recent.Samples == 0 || !r.history.fresh(time.Now()) ||
-		r.latest.Status != "active" || r.latest.Mode != r.prepared.Mode || r.latest.GameTime != r.prepared.Recent.End {
+	quick, expires, ok := r.quickLocked(current, time.Now())
+	if !ok {
 		return PreparedFrame{}, false
 	}
 	return PreparedFrame{
+		generation: r.generation, frameRevision: r.frameRevision,
 		Live:            r.snapshotLocked(),
 		Summary:         r.prepared,
-		Quick:           r.quick,
+		Quick:           quick,
 		SummaryRevision: r.summaryRevision,
-		ExpiresAt:       r.history.last.Add(observationLifetime),
+		ExpiresAt:       expires,
 	}, true
+}
+
+func (r *Runner) quickLocked(current core.Snapshot, now time.Time) (QuickFacts, time.Time, bool) {
+	if !r.activeLocked(current) || r.prepared.Recent.Samples == 0 || !r.history.fresh(now) ||
+		r.latest.Status != "active" || r.latest.Mode != r.prepared.Mode || r.latest.GameTime != r.prepared.Recent.End {
+		return QuickFacts{}, time.Time{}, false
+	}
+	expires := r.history.last.Add(observationLifetime)
+	quick := r.quick
+	if !now.Before(quick.Build.ExpiresAt) {
+		quick.Build = QuickBuild{}
+	} else if expires.Before(quick.Build.ExpiresAt) {
+		quick.Build.ExpiresAt = expires
+	}
+	return quick, expires, true
 }
 
 // Summary is a point-in-time, anonymous Go result. It is not a HUD payload.
