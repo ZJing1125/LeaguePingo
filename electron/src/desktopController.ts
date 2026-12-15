@@ -235,7 +235,10 @@ export class DesktopController {
     const ownedFocus = !hud.isDestroyed() && hud.isFocused();
     this.state.visible = false; this.state.mode = 'hidden';
     if (!hud.isDestroyed()) {
-      hud.setIgnoreMouseEvents(true); hud.setFocusable(false);
+      hud.setIgnoreMouseEvents(true);
+      // On Windows even a redundant setFocusable(false) deactivates a
+      // visible widget. A read-only HUD is already non-activating.
+      if (hud.isFocusable()) hud.setFocusable(false);
       // Request focus only while the game or our window is still foreground.
       if (restore && ownedFocus && inGame.has(this.snapshot.phase)) {
         const handle = hud.getNativeWindowHandle();

@@ -12,7 +12,9 @@ module.exports=async function quickSmoke(desktop,main,hud){
     const {readEvent}=load('./contracts.js');
     const find=name=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('/'+name+'.html'));
     const overlay=find('hud'), owner=find('index');
-    const events=[];
+    const events=[],focusTrace=[];
+    const trace=kind=>focusTrace.push([kind,events.length,overlay.isVisible(),owner.isFocused()]);
+    const lost=()=>trace('owner-blur'), gained=()=>trace('owner-focus'), hidden=()=>trace('hud-hide');
     const ready=(event,token)=>{
       if(event.sender===overlay.webContents) events.push([token,overlay.isVisible()]);
     };
@@ -52,6 +54,8 @@ module.exports=async function quickSmoke(desktop,main,hud){
           generation:900000,updatedAt:new Date().toISOString(),participants:[]});
         frame(true);
         owner.show();owner.focus();
+        owner.on('blur',lost).on('focus',gained);
+        overlay.on('hide',hidden);
       },
       press(press,ttl=3900){
         publish('hold.state',{...scope,visible:true,available:true,warning:'',
@@ -61,11 +65,12 @@ module.exports=async function quickSmoke(desktop,main,hud){
       release(){publish('hold.state',{...scope,visible:false,available:true,warning:''});},
       trim(){publish('hold.trim',{press:2,keys:['self']});},
       blur(){frame(false);},
-      status(){return {events,visible:overlay.isVisible(),focused:owner.isFocused()};},
+      status(){return {events,focusTrace,visible:overlay.isVisible(),focused:owner.isFocused()};},
       cleanup(){
         Sidecar.prototype.call=original;
         ipcMain.off('hud:ready',ready);
-        overlay.off('show',show).off('focus',focus);
+        owner.off('blur',lost).off('focus',gained);
+        overlay.off('hide',hidden).off('show',show).off('focus',focus);
       }
     };
   });
@@ -92,7 +97,7 @@ module.exports=async function quickSmoke(desktop,main,hud){
     const first=await shown(1);
     assert.deepEqual(first.events.slice(-2),[[2,false],'show']);
     for(const stale of first.events.slice(0,-2)) assert.deepEqual(stale,[1,false]);
-    assert.ok(first.focused);
+    assert.ok(first.focused,JSON.stringify(first));
     assert.ok(await probe.evaluate(p=>p.painted()),'Blank first HUD capture');
     const values=()=>hud.locator('.quick-frame dd').allTextContents();
     assert.deepEqual(await values(),['2 / 1','50%']);
@@ -109,7 +114,7 @@ module.exports=async function quickSmoke(desktop,main,hud){
     await shown(3);
     await probe.evaluate(p=>p.blur());
     const last=await until(s=>!s.visible);
-    assert.ok(last.focused);
+    assert.ok(last.focused,JSON.stringify(last));
     assert.deepEqual(last.events.filter(e=>typeof e==='string'),['show','show','show']);
     console.log('PASS: hidden Vue ACK before show, stale release, trim, expiry, focus and target loss.');
   } finally {

@@ -8,7 +8,7 @@ const cfg={shortcut:'Ctrl+Shift+P',pinned:true,holdEnabled:true,holdKey:'Backquo
 const snapshot={connected:true,connectionId:1,phase:'ChampSelect',region:'test',gameId:7,generation:1,updatedAt:'2026-12-02T00:00:00Z',participants:[{}]};
 function fixture(settings=cfg,autoReady=true) {
   const operations: string[]=[];
-  let focused=false;
+  let focused=false,focusable=false;
   let bounds={x:0,y:0,width:320,height:640};
   const window={
     isDestroyed:()=>false,isFocused:()=>focused,getBounds:()=>bounds,
@@ -16,7 +16,8 @@ function fixture(settings=cfg,autoReady=true) {
     setBounds:(value:typeof bounds)=>{bounds=value;operations.push('bounds');},
     setAlwaysOnTop:(value:boolean)=>operations.push('top:'+value),
     setIgnoreMouseEvents:(value:boolean,...extra:unknown[])=>{assert.equal(extra.length,0);operations.push('ignore:'+value);},
-    setFocusable:(value:boolean)=>operations.push('focusable:'+value),
+    isFocusable:()=>focusable,
+    setFocusable:(value:boolean)=>{focusable=value;operations.push('focusable:'+value);},
     showInactive:()=>operations.push('showInactive'),focus:()=>{focused=true;operations.push('focus');},
     getNativeWindowHandle:()=>Buffer.from([1,0,0,0,0,0,0,0]),
   } as unknown as BrowserWindow;
@@ -60,7 +61,9 @@ test('game entry sleeps main; hold is read-only; explicit close returns focus on
   assert.equal(f.controller.getStatus().mode,'hold');assert.equal(f.operations.includes('focus'),false);
   assert.deepEqual(f.operations.slice(-4),['ignore:true','focusable:false','prepare:hold','showInactive']);
   await f.controller.call('SetOverlayPinned',[false]);assert.equal(f.operations.at(-1),'top:true');
+  const releasing=f.operations.length;
   f.controller.holdChanged({visible:false,available:true,connectionId:1,gameId:7,gameRevision:1});
+  assert.deepEqual(f.operations.slice(releasing),['ignore:true','hide']);
   await f.controller.call('ToggleOverlay',[]);assert.equal(f.controller.getStatus().mode,'persistent');
   await f.controller.call('HideOverlay',[]);await Promise.resolve();
   assert.ok(f.operations.indexOf('ignore:true')<f.operations.indexOf('focusGame'));

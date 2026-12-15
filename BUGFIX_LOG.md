@@ -4,6 +4,10 @@
 
 历史条目描述当时行为；如后续需求调整，以较新条目为准。当前局内请求边界见 BUG-0043；BUG-0045 仅为临时按住快览恢复鼠标穿透，手动模式保持可交互。
 
+## BUG-0195 / Windows 快览收起后的焦点检查失败
+
+2026-12-15。[3b725ff 的 Windows 原生验证](https://github.com/ZJing1125/LeaguePingo/actions/runs/49540753466)首帧通过，最后一次模拟目标切出后主窗未保持焦点，目录包和安装后验收跳过。仅凭该断言无法确定失焦时刻。检查 [Electron 45.5.0 窗口实现](https://github.com/electron/electron/blob/v45.5.0/shell/browser/native_window_views.cc)发现 Windows 下重复设置不可聚焦也会调用 Focus(false)，可见窗口进入 Deactivate。收起前只在仍可聚焦时设置，保留原生焦点断言并补充匿名事件顺序。未新增强制抢回前台的行为。控制器测试及 Linux 原生回放通过，Windows 结果须独立复核。
+
 ## BUG-0194 / Electron 候选包遗漏快览依赖
 
 2026-12-15。宿主控制器和契约校验加载 `quickGate.js`，但 ASAR 的显式清单漏了该文件。源码测试直接读取 dist，旧包装夹具又按同一份清单构造，均无法发现缺项。新增测试从编译后的主入口与 preload 递归收集静态相对 require，修复前稳定报出该缺项，补齐后通过。Windows 包启动结果以同提交 CI 为准。
