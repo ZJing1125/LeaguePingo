@@ -21,7 +21,7 @@
 
 ## 2. 下一步行动（Next Action）
 
-- [U2 设计决策与工程实现对照表](plans/32-decisions.md) 2026-12-14。继续设计前先核对已确认项，再查专题。按分路、阶段、个人处境与团队职责调度，两个槽可独立固定。ADC 对大龙的默认关注度低于中野辅，不重开方案选择。[双槽调度](../internal/livegame/slots_test.go)已离线验证锁定、去重、过期与战斗冻结。下一项对照阶段、本人处境和团队职责冲突，核对可用信号。
+- [U2 设计决策与工程实现对照表](plans/32-decisions.md) 2026-12-14。继续设计前先核对已确认项，再查专题。按分路、阶段、个人处境与团队职责调度，两个槽可独立固定。ADC 对大龙的默认关注度低于中野辅，不重开方案选择。[双槽调度](../internal/livegame/slots_test.go)已离线验证锁定、去重、过期与战斗冻结。[三项冲突](plans/32-decisions.md#三项冲突对照)已完成独立模拟，Go 回归见对应 CI。下一项验证同一事实的相关依据分别失效时如何撤回，三项同级的取舍仍待讨论。
 - [同帧摘要与快览事实](../docs/LIVEGAME.md)已在 Go 候选采样循环预先生成。[13 组输入](plans/31-capabilities.md)复测通过，未接 IPC 和新界面。快览禁止渐进加载，不另设阶段面板。
 - U2 前序记录见[能力分工](plans/26-analysis-map.md)、[代码证据](plans/26-analysis-evidence.md)、[首轮回放](plans/27-analysis-replay.md)、[局势与本人风险](plans/28-situation.md)、[事件归因](plans/29-attribution.md)及[连续纠错](plans/30-corrections.md)。
 - [U1 产品盘点与九阶段旅程](plans/25-u1.md)及[53 个接口与验收基准](plans/25-u1-checks.md)已整理。U2 延续任务优先级与打断边界讨论。前端从头设计，[P3 三版快览](plans/24-hud-review.md)只保留历史行为与回归证据。
