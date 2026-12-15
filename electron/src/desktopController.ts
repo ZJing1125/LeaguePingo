@@ -22,6 +22,7 @@ export interface Ports {
   place(client: Rectangle, width: number, collapsed: boolean): { bounds: Rectangle; side: string; collapsed: boolean };
   focusGame(own: string, connection: number, game: number, revision: number, signal?: AbortSignal): Promise<unknown>;
   authorizeGame(own: string, connection: number, game: number, revision: number, signal?: AbortSignal): Promise<unknown>;
+  prepareHUD(): void;
   panel(): Rectangle;
   fit?(bounds: Rectangle, main: boolean): Rectangle;
 }
@@ -46,7 +47,6 @@ export class DesktopController {
   private userCollapsed = false;
   private transportPaused = false;
   private held = false;
-  private holdContext?: { connectionId?: number; gameId?: number; gameRevision?: number };
   private lastToggleAt = 0;
 
   constructor(private ports: Ports) {}
@@ -63,7 +63,8 @@ export class DesktopController {
     else this.state.warning = '快捷键不可用';
     this.observe(data.snapshot);
     if (data.host?.frame) this.frameChanged(data.host.frame);
-    if (data.host?.holdVisible) this.holdChanged({visible:true,available:this.state.holdAvailable,warning:this.state.holdWarning,connectionId:data.host.holdConnectionId,gameId:data.host.holdGameId,gameRevision:data.host.holdGameRevision});
+    // Bootstrap describes a level, never a new key-down edge.
+    this.held = data.host?.holdVisible === true;
   }
 
   triggerToggle() {
@@ -75,10 +76,14 @@ export class DesktopController {
 
   getStatus() { return { ...this.state }; }
 
-  suspend() { this.transportPaused = true; this.hide(false); }
+  suspend() {
+    this.transportPaused = true;
+    // Retain revision floors but never reuse foreground authority across a gap.
+    if (this.frame) this.frame = {...this.frame, gameActive:false, gameAvailable:false, clientActive:false};
+    this.hide(false);
+  }
   resume() {
     this.transportPaused = false;
-    if (this.held) this.holdChanged({visible:true,available:this.state.holdAvailable,warning:this.state.holdWarning,...this.holdContext});
     this.reconcile();
   }
 
@@ -98,7 +103,7 @@ export class DesktopController {
     const wasInGame = inGame.has(this.snapshot.phase);
     const previousGame = this.snapshot.gameId;
     const previousPhase = this.snapshot.phase;
-    if (this.snapshot.connectionId !== snapshot.connectionId || this.snapshot.gameId !== snapshot.gameId) { this.held = false; this.holdContext = undefined; this.hide(false); }
+    if (this.snapshot.connectionId !== snapshot.connectionId || this.snapshot.gameId !== snapshot.gameId) { this.hide(false); }
     this.snapshot = snapshot;
     const currentGame = snapshot.connected && inGame.has(snapshot.phase);
     if (!snapshot.connected || !currentGame && snapshot.phase !== 'Reconnect') {
@@ -126,6 +131,10 @@ export class DesktopController {
     if (frame.gameRevision !== undefined && this.frame?.gameRevision !== undefined && frame.gameRevision < this.frame.gameRevision) return;
     const changed = this.frame?.gameRevision !== frame.gameRevision;
     this.frame = frame;
+    if (this.state.mode === 'hold' && (changed || !this.holdTargetReady())) {
+      this.hide(false);
+      return;
+    }
     if (this.snapshot.connectionId !== frame.connectionId) {
       if (['sidebar','rail','preview'].includes(this.state.mode)) this.hide(false);
       return;
@@ -135,15 +144,25 @@ export class DesktopController {
     this.reconcile();
   }
 
+  private holdTargetReady() {
+    const frame = this.frame;
+    return this.ready && !this.disposed && !this.transportPaused && this.state.holdEnabled &&
+      this.state.holdAvailable && this.snapshot.connected && inGame.has(this.snapshot.phase) &&
+      this.snapshot.gameId > 0 && frame?.gameAvailable && frame.gameActive &&
+      frame.connectionId === this.snapshot.connectionId && frame.gameId === this.snapshot.gameId;
+  }
+
   holdChanged(value: { visible: boolean; available: boolean; warning?: string; connectionId?: number; gameId?: number; gameRevision?: number }) {
     if (value.connectionId !== this.snapshot.connectionId || value.gameId !== this.snapshot.gameId || value.gameRevision === undefined || this.frame?.gameRevision !== undefined && value.gameRevision < this.frame.gameRevision) return;
+    const pressed = value.visible && !this.held;
     this.held = value.visible;
-    this.holdContext = {connectionId:value.connectionId,gameId:value.gameId,gameRevision:value.gameRevision};
     this.state.holdAvailable = value.available;
     this.state.holdWarning = value.warning ?? '';
-    if (value.visible && this.snapshot.connected && inGame.has(this.snapshot.phase) && this.state.mode !== 'persistent') {
-      this.consumePreview(); this.show('hold');
-    } else if (!value.visible && this.state.mode === 'hold') this.hide(false);
+    const allowed = value.visible && this.holdTargetReady() && value.gameRevision === this.frame?.gameRevision;
+    if (pressed && allowed && this.state.mode !== 'persistent') {
+      this.consumePreview();
+      this.show('hold');
+    } else if (!allowed && this.state.mode === 'hold') this.hide(false);
     else this.publish();
   }
 
@@ -179,9 +198,12 @@ export class DesktopController {
     hud.setAlwaysOnTop(this.state.pinned || readonly, 'screen-saver');
     hud.setIgnoreMouseEvents(readonly);
     hud.setFocusable(!readonly);
+    // Queue the latest mode, cached data and wake signal before the native
+    // show. IPC dispatch alone does not guarantee a Chromium paint.
+    this.publish();
+    this.ports.prepareHUD();
     hud.showInactive();
     if (mode === 'persistent') hud.focus();
-    this.publish();
   }
 
   private hide(restore: boolean) {
@@ -232,12 +254,14 @@ export class DesktopController {
 
   private applyConfig(info: unknown) {
     if (!preferences(info)) throw new RpcFailure('InvalidResponse');
+    const revokeHold = this.state.mode === 'hold' && (!info.holdEnabled || info.holdKey !== this.state.holdKey);
     this.state.shortcut = info.shortcut;
     this.state.holdEnabled = info.holdEnabled;
     this.state.holdKey = info.holdKey;
     this.state.sidebarEnabled = info.sidebarEnabled;
     this.state.previewEnabled = info.previewEnabled;
     this.state.sidebarWidth = info.sidebarWidth;
+    if (revokeHold) this.hide(false);
   }
 
   call(name: string, args: unknown[], signal?: AbortSignal): Promise<unknown> {

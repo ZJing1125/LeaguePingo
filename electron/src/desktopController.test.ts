@@ -25,6 +25,7 @@ function fixture(settings=cfg) {
   const ports: Ports={main:{hide:()=>operations.push('main.hide'),getNativeWindowHandle:()=>Buffer.from([2,0,0,0,0,0,0,0])} as unknown as BrowserWindow,hud:window,
     call:async(name,args)=>name==='SetOverlayPinned'?args[0]:{...cfg,shortcut:args[0]},
     register:key=>{shortcuts.add(key);return true;},unregister:key=>{shortcuts.delete(key);},
+    prepareHUD:()=>operations.push('prepare:'+emitted.at(-1)?.data?.mode),
     emit:(name,data)=>emitted.push({name,data}),place:(_,width,collapsed)=>({bounds:{x:20,y:20,width:collapsed?28:width,height:640},side:'right',collapsed}),
     panel:()=>({x:100,y:100,width:1100,height:640}),authorizeGame:async()=>true,focusGame:async()=>{operations.push('focusGame');},
   };
@@ -56,7 +57,7 @@ test('game entry sleeps main; hold is read-only; explicit close returns focus on
   assert.ok(f.emitted.some(event=>event.name==='leaguepingo:sleep'&&event.data===true));
   f.controller.holdChanged({visible:true,available:true,connectionId:1,gameId:7,gameRevision:1});
   assert.equal(f.controller.getStatus().mode,'hold');assert.equal(f.operations.includes('focus'),false);
-  assert.deepEqual(f.operations.slice(-3),['ignore:true','focusable:false','showInactive']);
+  assert.deepEqual(f.operations.slice(-4),['ignore:true','focusable:false','prepare:hold','showInactive']);
   await f.controller.call('SetOverlayPinned',[false]);assert.equal(f.operations.at(-1),'top:true');
   f.controller.holdChanged({visible:false,available:true,connectionId:1,gameId:7,gameRevision:1});
   await f.controller.call('ToggleOverlay',[]);assert.equal(f.controller.getStatus().mode,'persistent');
@@ -93,14 +94,21 @@ test('shortcut registration and persisted configuration roll back on failure',as
   await assert.rejects(f.controller.call('ToggleOverlay',[]));
 });
 
-test('transport loss hides HUD and blocks reopening until a fresh bootstrap',async()=>{
-  const f=fixture();f.controller.observe({...snapshot,phase:'InProgress',generation:2});
+test('transport loss requires release even when bootstrap repeats a held key',async()=>{
+  const f=fixture();await f.controller.call('AuxiliaryReady',[]);f.controller.observe({...snapshot,phase:'InProgress',generation:2});
   f.controller.frameChanged({connectionId:1,gameId:7,gameAvailable:true,gameRevision:1,supported:true,clientActive:false,gameActive:true,client:{x:0,y:0,width:0,height:0}});
   f.controller.holdChanged({visible:true,available:true,connectionId:1,gameId:7,gameRevision:1});
   assert.equal(f.controller.getStatus().mode,'hold');
   f.controller.suspend();assert.equal(f.controller.getStatus().visible,false);
   await assert.rejects(f.controller.call('ToggleOverlay',[]));
-  f.controller.resume();assert.equal(f.controller.getStatus().mode,'hold');
+  f.controller.frameChanged(gameFrame);
+  f.controller.holdChanged(press);
+  f.controller.resume();
+  f.controller.holdChanged(press);
+  assert.equal(f.controller.getStatus().mode,'hidden');
+  f.controller.holdChanged({...press,visible:false});
+  f.controller.holdChanged(press);
+  assert.equal(f.controller.getStatus().mode,'hold');
   f.controller.close();
 });
 
@@ -211,4 +219,86 @@ test('reopening HUD aborts a pending native focus return',async()=>{
  assert.equal(signal?.aborted,false);
  await f.controller.call('ToggleOverlay',[]);assert.equal(signal?.aborted,true);
  finish();f.controller.close();
+});
+
+const press = {visible:true,available:true,connectionId:1,gameId:7,gameRevision:1};
+const gameFrame = {connectionId:1,gameId:7,gameRevision:1,gameAvailable:true,gameActive:true,
+  supported:true,clientActive:false,client:{x:0,y:0,width:0,height:0}};
+
+test('a press before renderer readiness cannot open later or through key repeat',async()=>{
+  const f=fixture();
+  f.controller.observe({...snapshot,phase:'InProgress',generation:2});
+  f.controller.frameChanged(gameFrame);
+  f.controller.holdChanged(press);
+  assert.equal(f.controller.getStatus().visible,false);
+  await f.controller.call('AuxiliaryReady',[]);
+  f.controller.holdChanged(press);
+  assert.equal(f.controller.getStatus().visible,false);
+  f.controller.holdChanged({...press,visible:false});
+  f.controller.holdChanged(press);
+  f.controller.holdChanged(press);
+  assert.equal(f.operations.filter(op=>op==='showInactive').length,1);
+  f.controller.close();
+});
+
+test('lost foreground and replaced native target revoke hold without restoring focus',async()=>{
+  for(const change of [{gameActive:false},{gameAvailable:false},{gameRevision:2},{connectionId:2},{gameId:8}]) {
+    const f=fixture();await f.controller.call('AuxiliaryReady',[]);
+    f.controller.observe({...snapshot,phase:'InProgress',generation:2});
+    f.controller.frameChanged(gameFrame);
+    f.controller.holdChanged(press);
+    assert.equal(f.controller.getStatus().mode,'hold');
+    f.controller.frameChanged({...gameFrame,...change});
+    assert.equal(f.controller.getStatus().visible,false,JSON.stringify(change));
+    f.controller.holdChanged(press);
+    assert.equal(f.controller.getStatus().visible,false);
+    assert.ok(!f.operations.includes('focusGame') && !f.operations.includes('focus'));
+    f.controller.close();
+  }
+});
+
+test('disabled or unavailable input and unmatched frames cannot authorize hold',async()=>{
+  for(const change of ['disabled','unavailable','missing','inactive','future']) {
+    const f=fixture({...cfg,holdEnabled:change!=='disabled'});
+    await f.controller.call('AuxiliaryReady',[]);
+    f.controller.observe({...snapshot,phase:'InProgress',generation:2});
+    if(change!=='missing') f.controller.frameChanged({...gameFrame,gameActive:change!=='inactive'});
+    f.controller.holdChanged({...press,available:change!=='unavailable',gameRevision:change==='future'?2:1});
+    assert.equal(f.controller.getStatus().visible,false,change);
+    f.controller.close();
+  }
+});
+
+test('bootstrap key level cannot open a hold and remapping revokes an active hold',async()=>{
+  const f=fixture();
+  await f.controller.call('AuxiliaryReady',[]);
+  f.controller.initialise({settings:cfg,snapshot:{...snapshot,phase:'InProgress',generation:2},
+    host:{frame:gameFrame,holdVisible:true,holdAvailable:true,holdConnectionId:1,holdGameId:7,holdGameRevision:1}});
+  assert.equal(f.controller.getStatus().visible,false);
+  f.controller.holdChanged(press);
+  assert.equal(f.controller.getStatus().visible,false);
+  f.controller.holdChanged({...press,visible:false});
+  f.controller.holdChanged(press);
+  assert.equal(f.controller.getStatus().mode,'hold');
+  f.ports.call=async()=>({...cfg,holdKey:'F9'});
+  await f.controller.call('ConfigureHold',[true,'F9']);
+  assert.equal(f.controller.getStatus().visible,false);
+  assert.ok(!f.operations.includes('focusGame'));
+  f.controller.close();
+});
+
+test('a fresh key cannot reuse the last foreground frame after transport loss',async()=>{
+  const f=fixture();await f.controller.call('AuxiliaryReady',[]);
+  f.controller.observe({...snapshot,phase:'InProgress',generation:2});
+  f.controller.frameChanged(gameFrame);
+  f.controller.suspend();
+  f.controller.resume();
+  f.controller.holdChanged(press);
+  assert.equal(f.controller.getStatus().visible,false);
+  f.controller.frameChanged(gameFrame);
+  assert.equal(f.controller.getStatus().visible,false);
+  f.controller.holdChanged({...press,visible:false});
+  f.controller.holdChanged(press);
+  assert.equal(f.controller.getStatus().mode,'hold');
+  f.controller.close();
 });

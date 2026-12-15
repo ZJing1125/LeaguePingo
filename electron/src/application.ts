@@ -150,6 +150,11 @@ function createWindows() {
   controller = new DesktopController({
     main:mainWindow,hud,call:(method,args,signal) => core.call(method,args,signal),
     register:(key,callback) => globalShortcut.register(key,callback),unregister:key => globalShortcut.unregister(key),
+    prepareHUD:() => {
+      if (hud.isVisible()) return;
+      hudMessages.flush(value => hud.webContents.send('core:event',value));
+      hud.webContents.send('core:event',{name:'leaguepingo:sleep',data:false});
+    },
     emit:send,place:(rect,width,collapsed) => dock(screen,rect,width,collapsed),panel:() => panelBounds ? fit(screen,panelBounds) : panel(screen),
     fit:(rect,main) => fit(screen,rect,main ? {width:880,height:640} : undefined),
     focusGame:(own,connection,game,revision,signal) => core.request('/api/v1/window/focus-game',[own,connection,game,revision],signal ? AbortSignal.any([signal,AbortSignal.timeout(800)]) : AbortSignal.timeout(800)),
@@ -181,10 +186,6 @@ function createWindows() {
     send('leaguepingo:sleep',false);
   });
   hud.on('hide',() => hud.webContents.send('core:event',{name:'leaguepingo:sleep',data:true}));
-  hud.on('show',() => {
-    hudMessages.flush(value => hud.webContents.send('core:event',value));
-    hud.webContents.send('core:event',{name:'leaguepingo:sleep',data:false});
-  });
   screen.on('display-metrics-changed',() => controller.refreshDisplays());
   screen.on('display-removed',() => controller.refreshDisplays());
 }
