@@ -32,9 +32,32 @@ type slotCandidate struct {
 	module slotModule
 	// Same fact across modules has the same nonzero key. Changing the
 	// subject or conclusion requires a new key, updating a number does not.
-	fact       uint64
-	expires    time.Time
-	contextual bool // explicit phase, personal or team relevance from caller
+	fact    uint64
+	expires time.Time // earliest deadline of all evidence required for the fact
+	reasons slotReasons
+}
+
+// Optional relevance signals never extend the fact. Each is independently
+// sufficient for the same priority tier; multiple reasons do not add weight.
+type slotReasons struct {
+	phase, personal, duty time.Time
+}
+
+func (r slotReasons) active(now time.Time) slotReasons {
+	if !now.Before(r.phase) {
+		r.phase = time.Time{}
+	}
+	if !now.Before(r.personal) {
+		r.personal = time.Time{}
+	}
+	if !now.Before(r.duty) {
+		r.duty = time.Time{}
+	}
+	return r
+}
+
+func (c slotCandidate) contextual() bool {
+	return c.reasons != (slotReasons{})
 }
 
 type slotBatch struct {
@@ -58,6 +81,8 @@ func (s *slotScheduler) visible(now time.Time) [2]slotCandidate {
 	for i, old := range s.shown {
 		if !now.Before(old.expires) {
 			s.shown[i] = slotCandidate{}
+		} else {
+			s.shown[i].reasons = old.reasons.active(now)
 		}
 	}
 	return s.shown
@@ -124,6 +149,7 @@ func (b slotBatch) pick(now time.Time, i int, old [2]slotCandidate, shown [2]slo
 		if frozen && !c.same(old[i]) {
 			continue
 		}
+		c.reasons = c.reasons.active(now)
 		if best.fact == 0 || b.prefer(c, best, old) {
 			best = c
 		}
@@ -135,10 +161,10 @@ func (b slotBatch) pick(now time.Time, i int, old [2]slotCandidate, shown [2]slo
 }
 
 func (b slotBatch) prefer(c, best slotCandidate, old [2]slotCandidate) bool {
-	if c.contextual != best.contextual {
-		return c.contextual
+	if c.contextual() != best.contextual() {
+		return c.contextual()
 	}
-	if !c.contextual && b.position == "BOTTOM" && (c.module == slotBaron) != (best.module == slotBaron) {
+	if !c.contextual() && b.position == "BOTTOM" && (c.module == slotBaron) != (best.module == slotBaron) {
 		return best.module == slotBaron
 	}
 	return (c.same(old[0]) || c.same(old[1])) && !best.same(old[0]) && !best.same(old[1])

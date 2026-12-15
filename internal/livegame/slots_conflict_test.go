@@ -3,8 +3,8 @@ package livegame
 import "testing"
 
 // Three independent synthetic reasons: team duty (Baron), personal danger
-// (threat), and phase (build breakpoint). The scheduler currently sees only
-// whether each fact is relevant, not the reason or its urgency.
+// (threat), and phase (build breakpoint). The scheduler tracks the reasons
+// independently but gives them the same priority.
 func TestSlotConflictMatrix(t *testing.T) {
 	orders := [][3]int{{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}}
 	for _, role := range []string{"TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"} {
@@ -16,7 +16,16 @@ func TestSlotConflictMatrix(t *testing.T) {
 				b.candidates = nil
 				for _, index := range order {
 					c := src[index]
-					c.contextual = mask&(1<<index) != 0
+					if mask&(1<<index) != 0 {
+						switch c.module {
+						case slotBaron:
+							c.reasons.duty = b.expires
+						case slotThreat:
+							c.reasons.personal = b.expires
+						case slotBuild:
+							c.reasons.phase = b.expires
+						}
+					}
 					b.candidates = append(b.candidates, c)
 				}
 				checkSlotConflict(t, b, mask, order)
@@ -55,7 +64,7 @@ func checkSlotConflict(t *testing.T, b slotBatch, mask int, order [3]int) {
 			t.Fatalf("%s mask=%d order=%v invalid pair %d %d", b.position, mask, order, a, z)
 		}
 		for _, c := range b.candidates {
-			if c.contextual && c.fact != a && c.fact != z {
+			if c.contextual() && c.fact != a && c.fact != z {
 				t.Fatalf("%s mask=%d order=%v lost relevant fact %d", b.position, mask, order, c.fact)
 			}
 		}

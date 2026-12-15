@@ -12,7 +12,7 @@ func slotFixture() slotBatch {
 	return slotBatch{
 		generation: 1, revision: 1, mode: "rift", confirmedQuiet: true, expires: end,
 		candidates: []slotCandidate{
-			{slotBaron, 1, end, false}, {slotThreat, 2, end, false}, {slotBuild, 3, end, false},
+			{slotBaron, 1, end, slotReasons{}}, {slotThreat, 2, end, slotReasons{}}, {slotBuild, 3, end, slotReasons{}},
 		},
 	}
 }
@@ -34,7 +34,7 @@ func TestSlotPositionAndContext(t *testing.T) {
 			if role == "BOTTOM" {
 				checkSlots(t, got, 2, 3)
 				b.revision++
-				b.candidates[0].contextual = true
+				b.candidates[0].reasons.duty = b.expires
 				b.confirmedQuiet = false
 				checkSlots(t, s.update(slotStart, b), 2, 3)
 				b.revision++
@@ -67,7 +67,7 @@ func TestSlotLocksAndDuplicates(t *testing.T) {
 	checkSlots(t, s.update(slotStart, b), 1, 0)
 	b.revision++
 	b.pins = [2]slotModule{}
-	b.candidates[1] = slotCandidate{slotBaron, 4, b.expires, false}
+	b.candidates[1] = slotCandidate{slotBaron, 4, b.expires, slotReasons{}}
 	checkSlots(t, s.update(slotStart, b), 1, 3)
 }
 
@@ -81,7 +81,7 @@ func TestSlotFreezeAndCorrections(t *testing.T) {
 	checkSlots(t, s.update(slotStart, b), 1, 2)
 	b.revision++
 	b.confirmedQuiet = false
-	b.candidates[2].contextual = true
+	b.candidates[2].reasons.phase = b.expires
 	b.candidates[0].fact = 4
 	b.candidates[1].expires = slotStart.Add(time.Second)
 	checkSlots(t, s.update(slotStart, b), 0, 2)
@@ -122,7 +122,7 @@ func TestSlotModeAndGeneration(t *testing.T) {
 	hex := slotFixture()
 	hex.generation++
 	hex.mode = "hextech_aram"
-	hex.candidates = append(hex.candidates, slotCandidate{slotAugment, 5, b.expires, false}, slotCandidate{slotSynergy, 6, b.expires, false})
+	hex.candidates = append(hex.candidates, slotCandidate{slotAugment, 5, b.expires, slotReasons{}}, slotCandidate{slotSynergy, 6, b.expires, slotReasons{}})
 	hex.confirmedQuiet = false
 	checkSlots(t, s.update(slotStart, hex), 0, 0)
 	hex.confirmedQuiet = true
@@ -150,7 +150,7 @@ func TestSlotDutyChangesOnlyWhenQuiet(t *testing.T) {
 			b.position = tc.position
 			b.candidates[2].module = tc.module
 			checkSlots(t, s.update(slotStart, b), 1, 2)
-			b.candidates[2].contextual = true
+			b.candidates[2].reasons.duty = b.expires
 			b.confirmedQuiet = false
 			b.revision++
 			checkSlots(t, s.update(slotStart, b), 1, 2)
