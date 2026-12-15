@@ -92,7 +92,16 @@ func (r *Runner) schedulePrepared(current core.Snapshot, s *slotScheduler, b slo
 			b.candidates[i].expires = q.ExpiresAt
 		}
 	}
-	if b.mode == "rift" && outgoing != 0 && outgoing == q.fact() && now.Before(q.ExpiresAt) {
+	// While down, the latest backend quote alone cannot prove visibility.
+	// A frozen view may have lost the gold gap or have a shorter lifetime.
+	covered := true
+	if r.hold.down {
+		r.hold.withdraw(now, quick)
+		held := r.hold.frame.Facts.Build
+		covered = held == q
+		quick = r.hold.frame.Facts
+	}
+	if covered && b.mode == "rift" && outgoing != 0 && outgoing == q.fact() && now.Before(q.ExpiresAt) {
 		b.window.quick = slotQuickEntry{b.generation, b.revision, slotBuild, outgoing, q.ExpiresAt}
 	}
 	return s.update(now, b), quick, true

@@ -38,6 +38,10 @@ func TestPreparedSlotCoverage(t *testing.T) {
 	}
 	checkSlots(t, got, 2, q.fact())
 
+	held, shown := r.QuickWhileHeld(current, true)
+	if !shown || held.Facts != first.Quick {
+		t.Fatal("missing original quote")
+	}
 	gold := 125
 	live.Gold = &gold
 	next := read()
@@ -51,6 +55,14 @@ func TestPreparedSlotCoverage(t *testing.T) {
 	b.candidates = append(b.candidates, slotCandidate{slotBaron, 1, b.expires, slotReasons{personal: b.expires}})
 	b.window = slotWindow{incoming: 1, start: time.Now(), end: b.expires, minGap: time.Second}
 	got, quick, ok := r.schedulePrepared(current, &s, b, q.fact())
+	if !ok || quick != held.Facts || !s.nextSwap.IsZero() {
+		t.Fatal("new gold leaked into held view or authorized a swap")
+	}
+	checkSlots(t, got, 2, q.fact())
+	r.QuickWhileHeld(current, false)
+	next = read()
+	b.revision = next.frameRevision
+	got, quick, ok = r.schedulePrepared(current, &s, b, q.fact())
 	if !ok || quick != next.Quick || !quick.Build.GoldKnown || quick.Build.Gold != gold || quick.Build.Gap != max(0, q.Remaining-gold) {
 		t.Fatalf("incomplete same-frame quick view: %+v", quick.Build)
 	}

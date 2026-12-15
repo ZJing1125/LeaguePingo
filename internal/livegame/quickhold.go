@@ -1,0 +1,105 @@
+package livegame
+
+import (
+	"time"
+
+	"leaguepingo/internal/core"
+)
+
+// HeldQuick is a value snapshot. The first deadline never moves forward.
+type HeldQuick struct {
+	Facts     QuickFacts
+	ExpiresAt time.Time
+}
+
+type quickHold struct {
+	down  bool
+	frame HeldQuick
+}
+
+// QuickWhileHeld accepts the current key state. A repeated down is a read,
+// never another press, even if the initial press had no usable data.
+func (r *Runner) QuickWhileHeld(current core.Snapshot, down bool) (HeldQuick, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !down {
+		r.hold = quickHold{}
+		return HeldQuick{}, false
+	}
+	now := time.Now()
+	quick, expires, ok := r.quickLocked(current, now)
+	if !r.hold.down {
+		r.hold.down = true
+		if ok {
+			r.hold.frame = HeldQuick{Facts: quick, ExpiresAt: expires}
+		}
+	}
+	if !ok {
+		r.hold.frame = HeldQuick{}
+	}
+	r.hold.withdraw(now, quick)
+	return r.hold.frame, !r.hold.frame.ExpiresAt.IsZero()
+}
+
+// Called for every observation, including corrections between two reads.
+// A rolling interval with a later end does not rewrite the historic interval
+// captured on press. Only the latest game second can be corrected in place.
+func (h *quickHold) withdraw(now time.Time, next QuickFacts) {
+	if !h.down || h.frame.ExpiresAt.IsZero() {
+		return
+	}
+	q := &h.frame.Facts
+	if !now.Before(h.frame.ExpiresAt) || next.Recent.End < q.Recent.End {
+		h.frame = HeldQuick{}
+		return
+	}
+	if next.Recent.End == q.Recent.End {
+		q.Recent.withdraw(next.Recent)
+		if q.HasPrevious {
+			if !next.HasPrevious {
+				q.HasPrevious = false
+				q.Previous = QuickWindow{}
+			} else {
+				q.Previous.withdraw(next.Previous)
+			}
+		}
+		if !q.HasPrevious || !next.SelfChangeKnown || q.SelfChange != next.SelfChange ||
+			!q.Previous.Self.Known || !q.Recent.Self.Known {
+			q.SelfChangeKnown = false
+			q.SelfChange = RateChange{}
+		}
+	}
+	if q.Build.ItemID != 0 {
+		if !now.Before(q.Build.ExpiresAt) || !q.Build.sameQuote(next.Build) {
+			q.Build = QuickBuild{}
+		} else if !next.Build.GoldKnown || q.Build.Gold != next.Build.Gold {
+			q.Build.GoldKnown = false
+			q.Build.Gold, q.Build.Gap = 0, 0
+		}
+	}
+}
+
+func (q QuickBuild) sameQuote(other QuickBuild) bool {
+	return q.ItemID == other.ItemID && q.Name == other.Name && q.Reference == other.Reference &&
+		q.Remaining == other.Remaining && q.OwnedCredit == other.OwnedCredit
+}
+
+func (w *QuickWindow) withdraw(next QuickWindow) {
+	if w.Start != next.Start || w.End != next.End {
+		*w = QuickWindow{}
+		return
+	}
+	if w.TeamKills != next.TeamKills {
+		w.TeamKills = TeamPair{}
+	}
+	if w.LevelsGained != next.LevelsGained {
+		w.LevelsGained = TeamPair{}
+	}
+	a, b := &w.Self, next.Self
+	if !b.Known || a.Takedowns != b.Takedowns || a.Deaths != b.Deaths {
+		*a = QuickActivity{}
+	} else if !b.ParticipationKnown || a.Participation != b.Participation {
+		a.ParticipationKnown = false
+		a.Participation = 0
+	}
+}
