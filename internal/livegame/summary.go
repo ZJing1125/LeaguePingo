@@ -70,6 +70,7 @@ type Summary struct {
 	HasPrevious      bool
 	SelfChange       RateChange
 	SelfChangeKnown  bool
+	RiftGaps         RiftGaps
 }
 
 type WindowSummary struct {
@@ -99,7 +100,7 @@ func (t *TeamTotal) add(value int, known bool) {
 }
 
 type TeamSummary struct {
-	Kills, LevelsGained, EndLevels TeamTotal
+	Kills, EndKills, LevelsGained, EndLevels TeamTotal
 	// Match by side and champion within this game only. No lane order implied.
 	Gear [5]GearObservation
 }
@@ -126,6 +127,11 @@ func (m *Measurements) summary(mode string) Summary {
 	out := Summary{Mode: mode, HasPrevious: m.HasPrevious}
 	var self int
 	out.Recent, self = m.Recent.summary()
+	if mode == "rift" && out.Recent.End > out.Recent.Start {
+		a, b := out.Recent.Allies, out.Recent.Opponents
+		out.RiftGaps.Kills = gapOver(compareTotals(a.EndKills, b.EndKills), compareTotals(a.Kills, b.Kills))
+		out.RiftGaps.Levels = gapOver(compareTotals(a.EndLevels, b.EndLevels), compareTotals(a.LevelsGained, b.LevelsGained))
+	}
 	if m.HasPrevious {
 		out.Previous, _ = m.Previous.summary()
 		out.SelfChange, out.SelfChangeKnown = m.Change(self)
@@ -157,6 +163,7 @@ func (p *Period) summary() (WindowSummary, int) {
 
 func (t *TeamSummary) observe(index int, v *SeatChanges) {
 	t.Kills.add(v.Kills, v.KillsKnown)
+	t.EndKills.add(v.EndKills, v.EndKillsKnown)
 	t.LevelsGained.add(v.Levels, v.LevelsKnown)
 	t.EndLevels.add(v.EndLevel, v.EndLevelKnown)
 	t.Gear[index] = GearObservation{ChampionID: v.ChampionID, Known: v.EquipmentKnown, Added: v.Added, Removed: v.Removed}

@@ -28,7 +28,9 @@ type SeatChanges struct {
 	ParticipationKnown   bool
 	Levels, ObservedCS   int
 	LevelsKnown, CSKnown bool
-	// EndLevel is the observation at Period.End, independent of interval continuity.
+	// Endpoint observations are independent of interval continuity.
+	EndKills      int
+	EndKillsKnown bool
 	EndLevel      int
 	EndLevelKnown bool
 	// Net item IDs only. No purchase, sale, price or item timing inference.
@@ -104,6 +106,9 @@ func (w *interval) measure() Period {
 				v.ParticipationKnown = true
 				v.Participation = float64(v.Takedowns) / float64(total)
 			}
+		}
+		if p.scores.Kills != 0 {
+			v.EndKills, v.EndKillsKnown = int(p.scores.Kills-1), true
 		}
 		if p.level > 1 {
 			v.EndLevel = int(p.level - 1)

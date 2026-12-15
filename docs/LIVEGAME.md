@@ -99,6 +99,14 @@ Runner.MeasurementsFor(current, seconds) 在同一把锁内核对当前引擎会
 
 复测用 `go test -race -count=1 ./internal/livegame`。基准用 `go test -run '^$' -bench 'Benchmark(SummaryFor|Measurements)$' -benchmem -benchtime=300ms -count=3 ./internal/livegame`。Linux amd64 预填 301 帧、两个 120 秒区间，三轮 SummaryFor 中位数 28.4 微秒，109 B、4 次堆分配每次读取。包含会话核对与无竞争锁，不含网络、序列化、渲染或游戏帧率测量。
 
+## 峡谷差距与局势比较（Go 内部）
+
+[差距变化](../internal/livegame/gaps.go)已接入同帧摘要。仅对峡谷计算双方累计击杀差、五人等级总和差，以本人一方减去对方。十席终点完整时可保留当前差距。还需十席区间计数连续，才能从终点减去增量，还原起点并区分持平不变、拉开、扩大、缩小、追平和两端领先方互换。区间中间可能多次变化，无法据此断言具体反超时刻。两项独立撤回，均不代表全局胜势。
+
+[五维比较](../internal/livegame/assessment.go)目前只接收回放提供的发育、战斗、资源、成长及团队结构对比。每项取 −2 到 +2，权重合计 100，调用方提供两条分档线。缺项按允许的上下界分别计算。能确认领先方但不能确认程度时只返回方向，冲突或依据不足单列。前后窗口须连续且同代，按前后两套权重分别重算两段，变化方向一致才报告趋势。两套都跨越均势才标记反转候选，仍需持续性验证。
+
+[同局回放](../internal/livegame/gaps_test.go)与[五维反例](../internal/livegame/situation_test.go)分开验收。测试中的权重、时间和分界值不作为产品配置。真实摘要没有把击杀或等级直接换算为维度得分，不向快览、常驻槽或语音发布全局评级。
+
 ## 采样时预先组装（Go 内部）
 
 [Runner.recordLocked](../internal/livegame/runner.go) 在代次和取消检查之后更新历史、准备摘要，再走原有 HUD 发布。复用同一份解码结果、同一把锁和已有采样任务。暂用 120 秒作为内部验证窗口，按实际观测端点计算。连续历史不足一段时没有配对结果，足够一段时仅有近期事实，足够两段时才尝试比较。正式展示时间尺度待讨论。

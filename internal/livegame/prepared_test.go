@@ -51,6 +51,9 @@ func TestPreparedWorker(t *testing.T) {
 			!p.Summary.HasPrevious || p.Live.Builds.Status != "ready" || p.SummaryRevision == 0 {
 			t.Fatal("wrong sample")
 		}
+		if g := p.Summary.RiftGaps; g.Levels != (TeamGap{0, 1, true, GapOpened}) || g.Kills != (TeamGap{-25, -25, true, GapUnchanged}) {
+			t.Fatalf("gaps from wrong observation: %+v", g)
+		}
 		if q := p.Quick.Build; q.ItemID != live.Builds.Suggestions[0].ID || !q.GoldKnown || q.Gold != 125 || q.ExpiresAt != p.ExpiresAt {
 			t.Fatalf("missing first-frame quote: %+v", q)
 		}
