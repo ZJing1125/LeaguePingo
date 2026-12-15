@@ -1,3 +1,4 @@
+import { QuickGate, type QuickPacket } from './quickGate';
 import type { BrowserWindow, Rectangle } from 'electron';
 import { fields, preferences, type Initial } from './contracts';
 import { RpcFailure } from './sidecar';
@@ -23,6 +24,7 @@ export interface Ports {
   focusGame(own: string, connection: number, game: number, revision: number, signal?: AbortSignal): Promise<unknown>;
   authorizeGame(own: string, connection: number, game: number, revision: number, signal?: AbortSignal): Promise<unknown>;
   prepareHUD(): void;
+  quick(value:{token:number;frame:QuickPacket}|null):void;
   panel(): Rectangle;
   fit?(bounds: Rectangle, main: boolean): Rectangle;
 }
@@ -49,7 +51,18 @@ export class DesktopController {
   private held = false;
   private lastToggleAt = 0;
 
-  constructor(private ports: Ports) {}
+  private quick: QuickGate;
+  constructor(private ports: Ports) {
+    this.quick = new QuickGate(value=>ports.quick(value),()=>{
+      if (this.state.mode==='hold') this.hide(false);
+    });
+  }
+
+  quickReady(token:number) {
+    if (this.held && this.holdTargetReady() && this.quick.ready(token)) this.show('hold');
+  }
+
+  trimQuick(press:number,keys:string[]) { this.quick.trim(press,keys); }
 
   initialise(data: Initial) {
     const cfg = data.settings;
@@ -131,7 +144,7 @@ export class DesktopController {
     if (frame.gameRevision !== undefined && this.frame?.gameRevision !== undefined && frame.gameRevision < this.frame.gameRevision) return;
     const changed = this.frame?.gameRevision !== frame.gameRevision;
     this.frame = frame;
-    if (this.state.mode === 'hold' && (changed || !this.holdTargetReady())) {
+    if (this.quick.active && (changed || !this.holdTargetReady())) {
       this.hide(false);
       return;
     }
@@ -152,7 +165,7 @@ export class DesktopController {
       frame.connectionId === this.snapshot.connectionId && frame.gameId === this.snapshot.gameId;
   }
 
-  holdChanged(value: { visible: boolean; available: boolean; warning?: string; connectionId?: number; gameId?: number; gameRevision?: number }) {
+  holdChanged(value: { quick?:QuickPacket; visible: boolean; available: boolean; warning?: string; connectionId?: number; gameId?: number; gameRevision?: number }) {
     if (value.connectionId !== this.snapshot.connectionId || value.gameId !== this.snapshot.gameId || value.gameRevision === undefined || this.frame?.gameRevision !== undefined && value.gameRevision < this.frame.gameRevision) return;
     const pressed = value.visible && !this.held;
     this.held = value.visible;
@@ -161,8 +174,13 @@ export class DesktopController {
     const allowed = value.visible && this.holdTargetReady() && value.gameRevision === this.frame?.gameRevision;
     if (pressed && allowed && this.state.mode !== 'persistent') {
       this.consumePreview();
-      this.show('hold');
-    } else if (!allowed && this.state.mode === 'hold') this.hide(false);
+      if (this.state.visible) this.hide(false);
+      if (!value.quick || this.ports.hud.isDestroyed()) return;
+      // The last native size may still be the collapsed client rail.
+      // Lay out the hidden renderer at its final size before requesting ACK.
+      this.ports.hud.setBounds(this.ports.panel());
+      this.quick.start(value.quick);
+    } else if (!allowed && this.quick.active) this.hide(false);
     else this.publish();
   }
 
@@ -180,13 +198,14 @@ export class DesktopController {
       if (changed && oldMode === this.state.mode) this.publish();
     } else if (['sidebar','rail'].includes(this.state.mode) && !this.ports.hud.isFocused()) this.hide(false);
     const key = `${this.snapshot.region}:${this.snapshot.gameId}`;
-    if (currentFrame && this.snapshot.connected && inGame.has(this.snapshot.phase) && this.snapshot.gameId > 0 && this.frame?.gameId === this.snapshot.gameId && this.frame.gameAvailable === true && this.frame.gameActive && this.state.previewEnabled && !this.entrySuppressed && !this.previewed.has(key) && Date.now() >= this.gameEntered && Date.now()-this.gameEntered <= 45000 && this.snapshot.participants?.length && this.state.mode === 'hidden') {
+    if (!this.quick.active && currentFrame && this.snapshot.connected && inGame.has(this.snapshot.phase) && this.snapshot.gameId > 0 && this.frame?.gameId === this.snapshot.gameId && this.frame.gameAvailable === true && this.frame.gameActive && this.state.previewEnabled && !this.entrySuppressed && !this.previewed.has(key) && Date.now() >= this.gameEntered && Date.now()-this.gameEntered <= 45000 && this.snapshot.participants?.length && this.state.mode === 'hidden') {
       this.consumePreview(); this.show('preview');
       this.previewTimer = setTimeout(() => { if (this.state.mode === 'preview') this.hide(false); }, 6000);
     }
   }
 
   private show(mode: string) {
+    if (mode!=='hold') this.quick.clear();
     this.focusAbort?.abort(); this.focusAbort = undefined;
     if (this.disposed || this.transportPaused || this.ports.hud.isDestroyed()) return;
     if (this.state.mode === mode && this.state.visible) return;
@@ -194,7 +213,7 @@ export class DesktopController {
     const readonly = mode === 'hold' || mode === 'preview';
     this.state.mode = mode; this.state.visible = true;
     const hud = this.ports.hud;
-    if (!['sidebar','rail'].includes(mode)) hud.setBounds(this.ports.panel());
+    if (!['sidebar','rail','hold'].includes(mode)) hud.setBounds(this.ports.panel());
     hud.setAlwaysOnTop(this.state.pinned || readonly, 'screen-saver');
     hud.setIgnoreMouseEvents(readonly);
     hud.setFocusable(!readonly);
@@ -207,6 +226,7 @@ export class DesktopController {
   }
 
   private hide(restore: boolean) {
+    this.quick.clear();
     this.focusAbort?.abort(); this.focusAbort = undefined;
     const focusRevision = ++this.focusRevision;
     if (this.previewTimer) clearTimeout(this.previewTimer);
@@ -254,7 +274,7 @@ export class DesktopController {
 
   private applyConfig(info: unknown) {
     if (!preferences(info)) throw new RpcFailure('InvalidResponse');
-    const revokeHold = this.state.mode === 'hold' && (!info.holdEnabled || info.holdKey !== this.state.holdKey);
+    const revokeHold = this.quick.active && (!info.holdEnabled || info.holdKey !== this.state.holdKey);
     this.state.shortcut = info.shortcut;
     this.state.holdEnabled = info.holdEnabled;
     this.state.holdKey = info.holdKey;
@@ -321,6 +341,7 @@ export class DesktopController {
 
   close() {
     this.disposed = true;
+    this.quick.clear();
     if (this.previewTimer) clearTimeout(this.previewTimer);
     if (this.registered) this.ports.unregister(this.registered);
   }

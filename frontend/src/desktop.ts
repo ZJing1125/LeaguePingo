@@ -35,3 +35,7 @@ export const Window = {
     catch { throw codedError('NetworkUnavailable'); }
   },
 };
+
+export function acknowledgeQuick(token:number) {
+  hostBridge()?.quickReady?.(token);
+}

@@ -1,3 +1,4 @@
+import { quickKey, validQuick, type QuickPacket } from './quickGate';
 import type { Rectangle } from 'electron';
 import type { Snapshot, Frame } from './desktopController';
 
@@ -87,9 +88,9 @@ export function readBootstrap(v: unknown): Bootstrap {
   return v;
 }
 
-type Hold = {visible:boolean; available:boolean; warning:string; connectionId:number; gameId:number; gameRevision:number};
+type Hold = {quick?:QuickPacket;visible:boolean; available:boolean; warning:string; connectionId:number; gameId:number; gameRevision:number};
 type Payloads = {
-  'transport.ready':null; 'engine.snapshot':Snapshot; 'window.frame':Frame; 'hold.state':Hold;
+  'transport.ready':null; 'engine.snapshot':Snapshot; 'window.frame':Frame; 'hold.state':Hold; 'hold.trim':{press:number;keys:string[]};
   'window.toggle':Fields; 'player.updated':Fields; 'guide.state':Fields;
   'automation.accept':Fields; 'automation.postgame':Fields; 'live.snapshot':Fields;
 };
@@ -97,7 +98,8 @@ export type HostEvent = {[K in keyof Payloads]:{seq:number;topic:K;payload:Paylo
 const validators: Record<keyof Payloads,(v:unknown)=>boolean> = {
   'transport.ready': v => v === null,
   'engine.snapshot':snapshot, 'window.frame':frame,
-  'hold.state': v => fields(v) && scoped(v) && flag(v.visible) && flag(v.available) && text(v.warning),
+  'hold.trim': v => fields(v) && count(v.press) && Array.isArray(v.keys) && v.keys.length<=7 && v.keys.every(quickKey),
+  'hold.state': v => fields(v) && (v.quick===undefined || validQuick(v.quick)) && scoped(v) && flag(v.visible) && flag(v.available) && text(v.warning),
   'window.toggle':v => fields(v) && Object.keys(v).length === 0,
   'player.updated':player, 'guide.state':guide, 'automation.accept':v => state(v) && flag(v.enabled),
   'automation.postgame':v => state(v) && flag(v.returnEnabled) && flag(v.queueEnabled) && flag(v.skipHonor), 'live.snapshot':live,

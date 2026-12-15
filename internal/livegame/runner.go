@@ -38,6 +38,7 @@ type Runner struct {
 	prepared        Summary
 	quick           QuickFacts
 	hold            quickHold
+	press           uint64
 	summaryRevision uint64
 	frameRevision   uint64
 }
@@ -65,7 +66,9 @@ func (r *Runner) Observe(s core.Snapshot) {
 		r.cancel = nil
 	}
 	r.generation++
+	before := r.hold.frame
 	r.hold.frame = HeldQuick{}
+	r.trimNative(before)
 	r.history = timeline{}
 	r.prepared = Summary{}
 	r.quick = QuickFacts{}
@@ -132,10 +135,15 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 		}
 	}
 	r.frameRevision++
-	if r.prepared.Recent.Samples > 0 {
+	if r.prepared.Recent.Samples == 0 {
+		r.quick = r.history.warmQuick(s.GameTime, now)
+	}
+	if r.quick.Recent.End > r.quick.Recent.Start {
 		r.quick.Build = r.prepareBuild(s, now)
 	}
+	before := r.hold.frame
 	r.hold.withdraw(now, r.quick)
+	r.trimNative(before)
 	r.publishLocked(s)
 }
 

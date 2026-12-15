@@ -45,11 +45,16 @@ Linux可跑状态合并、无应用锁/无分配回调路径、迟到结果隔�
 | 路径 | 已核对的行为 | 验收边界 |
 |---|---|---|
 | [输入工作任务](../internal/hold/worker.go) | 新按下先核验前台，按住期间每 150 ms 检查物理松开与前台丢失。已按住的改键和切局需先释放 | 150 ms 是检查间隔，不能当作端到端延迟保证 |
-| [Sidecar](../internal/appcore/native.go) | hold.state 带连接、对局、窗口修订与输入可用性。[窗口观察](../internal/appcore/frames.go)在游戏内按秒检查，目标变化时撤销旧许可 | hold.state 只表示按住意图，未携带冻结快览内容 |
+| [Sidecar](../internal/appcore/native.go) | hold.state 带连接、对局、窗口修订与输入可用性。[窗口观察](../internal/appcore/frames.go)在游戏内按秒检查，目标变化时撤销旧许可 | 有效按下携带冻结帧，空按不弹窗，后续仅允许撤回 |
 | [宿主控制器](../electron/src/desktopController.ts) | 仅在辅助页已就绪、输入已开启可用、当前对局和前台窗口修订一致时接受新按下。只读穿透且不激活。松开、改键、失焦和窗口换代撤回，不请求归还焦点 | 重连保留旧修订下限，撤销旧前台授权。恢复时仍为按住状态不重开。前台帧未更新时首次按下可能被拒绝，需松开再按 |
-| [显示顺序](../electron/src/application.ts) | 先发布窗口模式，隐藏页的合并事件和唤醒信号先于 showInactive 发出 | 只确保发送顺序，尚无 Vue 提交或 Chromium 首次绘制确认 |
-| [辅助页](../frontend/src/AuxiliaryApp.vue) | 现有 OverlayView 使用当前对局快照，[实时信息条](../frontend/src/composables/useLiveGame.ts)按连接、对局、队列和采样时间过滤 | 同一按住期间仍可能收到新内容。当前未消费 [Go 冻结快览](../internal/livegame/quickhold.go)，不能据此验收首帧冻结 |
+| [显示顺序](../electron/src/application.ts) | 隐藏状态先设置目标尺寸并直发冻结帧。收到当前布局回执后发布窗口模式，发送缓存和唤醒信号，再调用 showInactive | 回执证明 DOM 已布局，不证明系统已合成像素 |
+| [辅助页](../frontend/src/AuxiliaryApp.vue) | 现有 OverlayView 使用当前对局快照，[实时信息条](../frontend/src/composables/useLiveGame.ts)按连接、对局、队列和采样时间过滤 | 按住独立显示 [QuickFrame](../frontend/src/components/QuickFrame.vue)，不读取实时补充。预览和交互窗口保留原入口 |
 
 [宿主测试](../electron/src/desktopController.test.ts)使用窗口替身。[输入测试](../internal/hold/state_test.go)覆盖遗漏松键、前台切换及并发配置。实机仍需检查切回游戏后首次按键、松开后第一下右键、快速按放、首帧旧内容闪现和跨屏切换。
 
-下一步应让按住态单独消费带按次标识的完整首帧。松开或换代应取消待显示的帧，迟到的就绪确认不得开窗。按住期间只能撤回，拒绝实时更新补入。预览和主动交互继续走各自入口。
+### 按住专用冻结帧
+
+- [Go 投影](../internal/livegame/quickwire.go)将本次按键编号、绝对失效时间、实际游戏区间和已知行随 hold.state 发出。可显示本人击杀参与次数与死亡、参团率、双方击杀与等级增量、装备报价和金币缺口。无玩家标识、十席背包或原始响应。hold.trim 只发同一按次可保留的键。快览发送在工作任务完成，不在键盘回调上查询。
+- [Electron](../electron/src/quickGate.ts)用独立渲染编号区分快速按放与本次撤回。直发仅限 HUD 页，避开隐藏页合并队列。主进程校验回执来自该窗口主 frame，复核编号、按键、有效期与前台许可。松开、切局、改键、重连或过期撤销待显示内容。报价可先于整帧到期。
+- [Vue](../frontend/src/components/QuickFrame.vue)在动画帧检查 DOM 尺寸后确认，不为动效延迟显示。撤回行保留位置。本次按住不追加任何事实。当前为候选验证布局，未定正式视觉。完整十人资料仍可通过原主动交互窗口查阅。
+- [Go 测试](../internal/livegame/quickwire_test.go)、[控制器](../electron/src/desktopController.test.ts)、[失效测试](../electron/src/quickGate.test.ts)及[编译后的页面](../frontend/tests/electron-browser.cjs)分别验证各层。浏览器使用模拟桥，尚需验证 Windows 隐藏窗口回执、首次合成、真实松键和游戏焦点。

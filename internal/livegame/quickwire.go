@@ -1,0 +1,116 @@
+package livegame
+
+import (
+	"fmt"
+	"time"
+)
+
+// NativeQuick is a bounded, anonymous projection. Later messages contain
+// only a subset of the original keys, never replacement values.
+type NativeQuick struct {
+	Press      uint64            `json:"press"`
+	Expires    int64             `json:"expires"`
+	BuildUntil int64             `json:"buildUntil"`
+	Start      int               `json:"start"`
+	End        int               `json:"end"`
+	Rows       map[string]string `json:"rows"`
+}
+
+func (h HeldQuick) packet(id uint64) *NativeQuick {
+	if h.ExpiresAt.IsZero() {
+		return nil
+	}
+	w := h.Facts.Recent
+	rows := make(map[string]string, 6)
+	p := &NativeQuick{Press: id, Expires: h.ExpiresAt.UnixMilli(), Start: w.Start, End: w.End, Rows: rows}
+	if w.Self.Known {
+		rows["self"] = fmt.Sprintf("%d / %d", w.Self.Takedowns, w.Self.Deaths)
+	}
+	if w.Self.ParticipationKnown {
+		rows["share"] = fmt.Sprintf("%.0f%%", w.Self.Participation*100)
+	}
+	if v := w.TeamKills; v.Known {
+		rows["kills"] = fmt.Sprintf("%d : %d", v.Allies, v.Opponents)
+	}
+	if v := w.LevelsGained; v.Known {
+		rows["levels"] = fmt.Sprintf("+%d : +%d", v.Allies, v.Opponents)
+	}
+	if q := h.Facts.Build; q.ItemID != 0 {
+		p.BuildUntil = q.ExpiresAt.UnixMilli()
+		key := "build"
+		if q.Reference {
+			key = "reference"
+		}
+		rows[key] = fmt.Sprintf("%s · 已抵扣 %d · 合成需 %d", q.Name, q.OwnedCredit, q.Remaining)
+		if q.GoldKnown {
+			rows["gold"] = fmt.Sprintf("持有 %d · 还差 %d", q.Gold, q.Gap)
+			if q.Gap == 0 {
+				rows["gold"] = fmt.Sprintf("持有 %d · 金币足够", q.Gold)
+			}
+		}
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	return p
+}
+
+// PublishNativeHold is called off the keyboard hook. The engine may already
+// be locked. Validate against the runner's own scope, and enqueue the initial
+// event under the same lock as withdrawals so they cannot overtake it.
+func (r *Runner) PublishNativeHold(connection uint64, game int64, down bool, publish func(*NativeQuick)) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !down {
+		r.hold = quickHold{}
+		publish(nil)
+		return
+	}
+	if !r.hold.down {
+		r.press++
+		now := time.Now()
+		r.hold.down = true
+		if !r.closed && r.parent.Err() == nil && r.connection == connection && game > 0 && r.game == game {
+			if q, expires, ok := r.preparedQuickLocked(now); ok {
+				r.hold.frame = HeldQuick{Facts: q, ExpiresAt: expires}
+			}
+		}
+	}
+	publish(r.hold.frame.packet(r.press))
+}
+
+func (r *Runner) trimNative(before HeldQuick) {
+	if r.press == 0 || before == r.hold.frame || before.ExpiresAt.IsZero() {
+		return
+	}
+	keys := []string{}
+	if p := r.hold.frame.packet(r.press); p != nil {
+		for k := range p.Rows {
+			keys = append(keys, k)
+		}
+	}
+	r.emit("hold.trim", struct {
+		Press uint64   `json:"press"`
+		Keys  []string `json:"keys"`
+	}{r.press, keys})
+}
+
+// While the full comparison is warming up, expose only the interval actually
+// observed. Its start is after any reconnect or break in roster continuity.
+// Compute during sampling, never on a key press.
+func (h *timeline) warmQuick(end int, now time.Time) QuickFacts {
+	if len(h.frames) < 2 {
+		return QuickFacts{}
+	}
+	oldest := h.frames[h.next%len(h.frames)].at
+	if end <= oldest || end-oldest >= previewSeconds {
+		return QuickFacts{}
+	}
+	w, ok := h.window(end-oldest, now)
+	if !ok {
+		return QuickFacts{}
+	}
+	period := w.measure()
+	recent, _ := period.summary()
+	return QuickFacts{Recent: quickWindow(&recent)}
+}

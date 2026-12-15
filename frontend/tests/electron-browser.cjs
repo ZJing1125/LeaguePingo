@@ -27,7 +27,7 @@ async function run() {
       await page.addInitScript(()=>{
         const listeners=new Set();
         window.testCalls=[];window.testControlDone=0;
-        window.leaguepingo={call:(method,args)=>{window.testCalls.push(method);return window.testCall(method,args);},cancel:()=>{},control:action=>window.testControl(action).finally(()=>{window.testControlDone++;}),subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn);}};
+        window.quickAcks=[];window.leaguepingo={quickReady:id=>window.quickAcks.push(id),call:(method,args)=>{window.testCalls.push(method);return window.testCall(method,args);},cancel:()=>{},control:action=>window.testControl(action).finally(()=>{window.testControlDone++;}),subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn);}};
         window.testEmit=(name,data)=>{for(const listener of listeners)listener({name,data});};
       });
       await page.route('**/*',async route=>{
@@ -114,6 +114,31 @@ async function run() {
         assert.doesNotMatch(await bar.innerText(),/金币足够|还差|持有/);
         await push({...live,seq:5,modeKind:'hextech_aram',rulesStatus:'configured'});
         assert.doesNotMatch(await bar.innerText(),/小龙|死亡之帽/);
+        await page.evaluate(()=>{
+          const frame={press:1,start:180,end:300,expires:Date.now()+4000,rows:{self:'4 / 1',share:'75%'}};
+          window.testQuick=token=>window.testEmit('leaguepingo:quick',{token,frame});
+          window.testQuick(1);
+          window.testEmit('leaguepingo:quick',null);
+          window.testQuick(2);
+        });
+        await page.waitForFunction(()=>window.quickAcks.length===1,{},{timeout:3000});
+        assert.deepEqual(await page.evaluate(()=>window.quickAcks),[2]);
+        const quick=page.locator('.quick-frame');
+        const frozen=await quick.innerText();
+        assert.match(frozen,/4 \/ 1/);
+        assert.match(frozen,/75%/);
+        await push({...live,seq:6,playerGold:9999});
+        assert.equal(await quick.innerText(),frozen);
+        assert.equal(await bar.count(),0);
+        const before=await quick.locator('dd').last().boundingBox();
+        await page.evaluate(()=>window.testEmit('leaguepingo:quick',{token:3,frame:{
+          press:1,start:180,end:300,expires:Date.now()+3000,rows:{share:'75%'}
+        }}));
+        await page.waitForFunction(()=>window.quickAcks.includes(3));
+        assert.doesNotMatch(await quick.innerText(),/4 \/ 1/);
+        assert.equal((await quick.locator('dd').last().boundingBox()).y,before.y);
+        await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
+        await quick.waitFor({state:'detached'});
         const last=await require('./hud-layout.cjs')(page,playing,overlay,live,push);
         await page.evaluate(s=>window.testEmit('leaguepingo:snapshot',s),{...snapshot,generation:last.generation+1});
         await bar.waitFor({state:'detached',timeout:1000});

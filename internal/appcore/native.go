@@ -7,10 +7,12 @@ import (
 
 	"leaguepingo/internal/apperrors"
 	"leaguepingo/internal/hold"
+	"leaguepingo/internal/livegame"
 	"leaguepingo/internal/windowstate"
 )
 
 type nativeState struct {
+	holdMu    sync.Mutex
 	held      *hold.State
 	monitor   *hold.Monitor
 	available atomic.Bool
@@ -46,20 +48,32 @@ func (r *Runtime) triggerToggle() {
 }
 
 func (r *Runtime) publishHold() {
+	r.native.holdMu.Lock()
+	defer r.native.holdMu.Unlock()
 	warning := ""
 	if !r.native.available.Load() {
 		warning = apperrors.Message(apperrors.HoldUnavailable)
 	}
 	// Observer notifications must not re-enter the engine's mutex.
 	scope, revision := r.native.game.Context()
-	r.emit("hold.state", struct {
-		Visible    bool   `json:"visible"`
-		Available  bool   `json:"available"`
-		Warning    string `json:"warning"`
-		Connection uint64 `json:"connectionId"`
-		Game       int64  `json:"gameId"`
-		Revision   uint64 `json:"gameRevision"`
-	}{r.native.held.Desired() && r.native.game.Ready(scope), r.native.available.Load(), warning, scope.Connection, scope.GameID, revision})
+	available := r.native.available.Load()
+	down := available && r.native.held.Desired() && r.native.game.Ready(scope)
+	publish := func(quick *livegame.NativeQuick) {
+		r.emit("hold.state", struct {
+			Quick      *livegame.NativeQuick `json:"quick,omitempty"`
+			Visible    bool                  `json:"visible"`
+			Available  bool                  `json:"available"`
+			Warning    string                `json:"warning"`
+			Connection uint64                `json:"connectionId"`
+			Game       int64                 `json:"gameId"`
+			Revision   uint64                `json:"gameRevision"`
+		}{quick, down, available, warning, scope.Connection, scope.GameID, revision})
+	}
+	if r.live == nil {
+		publish(nil)
+		return
+	}
+	r.live.PublishNativeHold(scope.Connection, scope.GameID, down, publish)
 }
 
 func (r *Runtime) HostStatus() any {

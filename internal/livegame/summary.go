@@ -41,8 +41,15 @@ func (r *Runner) PreparedFor(current core.Snapshot) (PreparedFrame, bool) {
 }
 
 func (r *Runner) quickLocked(current core.Snapshot, now time.Time) (QuickFacts, time.Time, bool) {
-	if !r.activeLocked(current) || r.prepared.Recent.Samples == 0 || !r.history.fresh(now) ||
-		r.latest.Status != "active" || r.latest.Mode != r.prepared.Mode || r.latest.GameTime != r.prepared.Recent.End {
+	if !r.activeLocked(current) || r.prepared.Recent.Samples == 0 {
+		return QuickFacts{}, time.Time{}, false
+	}
+	return r.preparedQuickLocked(now)
+}
+
+func (r *Runner) preparedQuickLocked(now time.Time) (QuickFacts, time.Time, bool) {
+	if r.quick.Recent.End <= r.quick.Recent.Start || !r.history.fresh(now) ||
+		r.latest.Status != "active" || r.latest.Mode != r.history.mode || r.latest.GameTime != r.quick.Recent.End {
 		return QuickFacts{}, time.Time{}, false
 	}
 	expires := r.history.last.Add(observationLifetime)

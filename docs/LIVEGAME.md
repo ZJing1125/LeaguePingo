@@ -146,7 +146,7 @@ Runner.MeasurementsFor(current, seconds) 在同一把锁内核对当前引擎会
 
 - PreparedFrame.slotBatch 绑定采样代次、内部帧修订和模式。采样及攻略撤回均可推进帧修订。只看 Live.Seq 会漏掉同秒纠正，只看 SummaryRevision 会漏掉金币变化。
 - Runner.schedulePrepared 在同一把锁内复核当前对局和批次，同时返回两槽与完整 QuickFacts。失效批次返回空结果并标记失败。调用方提供的回查声明会被清除，只有明确指定当前报价让位时才生成回查条目。威胁、核心、计时和换装理由仍未得到覆盖。
-- [首帧测试](../internal/livegame/prepared_test.go)与[联动测试](../internal/livegame/quickbuild_test.go)使用合成对局和项目内的装备配方。暂未连接真实按键、前端和常驻 HUD。按住期间只能撤回，不可原位换字或补项。
+- [首帧测试](../internal/livegame/prepared_test.go)与[联动测试](../internal/livegame/quickbuild_test.go)使用合成对局和项目内的装备配方。装备回查与常驻双槽仍属离线验证。按住期间只能撤回，不可原位换字或补项。
 
 ### 按住快览的首帧冻结（Go 内部）
 
@@ -154,5 +154,9 @@ Runner.MeasurementsFor(current, seconds) 在同一把锁内核对当前引擎会
 
 - 每次采样处理撤回，即使证据在两次读取之间恢复也不重填。同一游戏秒的纠正只撤回受影响的事实和依赖项。后续游戏秒的新统计区间不替换按下时的历史区间。原始观测到期后整帧失效，后续采样不续期。
 - 金币变化仅撤回余额与缺口，保留仍然有效的合成价。装备、抵扣或攻略改变则撤回报价。按住时调度器返回冻结后的快览，只有可见报价与后台报价一致且期限一致时才可让位。
-- [回放](../internal/livegame/quickhold_test.go)覆盖空按、恢复、同秒纠正、跨局、期限和松开重按。[双槽联动](../internal/livegame/quickbuild_test.go)验证后台新增金币不能授权抢占。调用方仍须在到期时隐藏内容，并将真实松开送达。当前没有接入 IPC、Windows 热键或界面。
+- [回放](../internal/livegame/quickhold_test.go)覆盖空按、恢复、同秒纠正、跨局、期限和松开重按。[双槽联动](../internal/livegame/quickbuild_test.go)验证后台新增金币不能授权抢占。调用方仍须在到期时隐藏内容，并将真实松开送达。[候选按键链路](HOLD_INPUT.md#按住专用冻结帧)通过 PublishNativeHold 使用同一份冻结状态。
 - Linux amd64 合成数据下，BenchmarkQuickHoldPressRelease 连续三轮每轮 150 ms，按下和松开合计约 794 至 866 ns，每次 109 B、4 次分配。未计入真实键盘事件、进程传输、渲染和游戏帧时间。
+
+### 候选快览开局区间
+
+完整摘要要求 120 秒连续观测。按住快览单独支持预热区间。后台已获得至少两个不同游戏秒的连续有效观测时，用最早与最新样本计算实际区间，显示真实起止时间，不生成前后段趋势，不改变 PreparedFor 的完整窗口约定。重连、阵容断裂和时钟跳变后重新累计。只有一个样本、无有效行或按下时过期均不显示，松开再按才可重新获取。帧期限仍为原观测技术期限，读取不续期。

@@ -39,7 +39,9 @@ func (r *Runner) SetGuide(state guides.State) {
 	if r.quick.Build.ItemID != 0 && (next.version != r.baseline.version || next.reference != r.baseline.reference ||
 		!next.expires.Equal(r.baseline.expires) || !slices.Equal(next.ids, r.baseline.ids)) {
 		r.quick.Build = QuickBuild{}
+		before := r.hold.frame
 		r.hold.frame.Facts.Build = QuickBuild{}
+		r.trimNative(before)
 		r.frameRevision++
 	}
 	r.baseline = next

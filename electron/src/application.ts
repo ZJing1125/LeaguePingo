@@ -64,6 +64,7 @@ function showMain() {
 
 function apply(event: HostEvent) {
   if (event.topic === 'engine.snapshot') controller.observe(event.payload);
+  if (event.topic === 'hold.trim') controller.trimQuick(event.payload.press,event.payload.keys);
   if (event.topic === 'hold.state') controller.holdChanged(event.payload);
   if (event.topic === 'window.frame') controller.frameChanged(event.payload);
   if (event.topic === 'window.toggle') controller.triggerToggle();
@@ -116,6 +117,11 @@ function verify(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent) {
 }
 
 function installIPC() {
+  ipcMain.on('hud:ready',(event,token:unknown)=>{
+    try {
+      if (verify(event)===hud && typeof token==='number' && Number.isSafeInteger(token)) controller.quickReady(token);
+    } catch { /* Ignore stale windows and foreign frames. */ }
+  });
   ipcMain.handle('core:call',(event,method: unknown,args: unknown,id: unknown) => {
     const caller = verify(event);
     if (typeof method !== 'string' || !Array.isArray(args) || args.length > 8) return { ok:false,error:{code:'InvalidResponse'} };
@@ -150,6 +156,9 @@ function createWindows() {
   controller = new DesktopController({
     main:mainWindow,hud,call:(method,args,signal) => core.call(method,args,signal),
     register:(key,callback) => globalShortcut.register(key,callback),unregister:key => globalShortcut.unregister(key),
+    quick:data=>{
+      if (!quitting && !hud.isDestroyed()) hud.webContents.send('core:event',{name:'leaguepingo:quick',data});
+    },
     prepareHUD:() => {
       if (hud.isVisible()) return;
       hudMessages.flush(value => hud.webContents.send('core:event',value));

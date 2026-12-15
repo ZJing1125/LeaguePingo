@@ -11,6 +11,7 @@ export function validReply(input: unknown): input is Reply {
 }
 export interface HostBridge {
   call(method: string, args: unknown[], id: string): Promise<Reply>;
+  quickReady?(token: number): void;
   cancel(id: string): void;
   control(action: string): Promise<unknown>;
   subscribe(listener: (event: HostEvent) => void): () => void;

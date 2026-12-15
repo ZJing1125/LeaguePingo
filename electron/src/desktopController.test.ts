@@ -6,7 +6,7 @@ import { RpcFailure } from './sidecar';
 
 const cfg={shortcut:'Ctrl+Shift+P',pinned:true,holdEnabled:true,holdKey:'Backquote',sidebarEnabled:true,previewEnabled:false,sidebarWidth:320};
 const snapshot={connected:true,connectionId:1,phase:'ChampSelect',region:'test',gameId:7,generation:1,updatedAt:'2026-12-02T00:00:00Z',participants:[{}]};
-function fixture(settings=cfg) {
+function fixture(settings=cfg,autoReady=true) {
   const operations: string[]=[];
   let focused=false;
   let bounds={x:0,y:0,width:320,height:640};
@@ -25,6 +25,7 @@ function fixture(settings=cfg) {
   const ports: Ports={main:{hide:()=>operations.push('main.hide'),getNativeWindowHandle:()=>Buffer.from([2,0,0,0,0,0,0,0])} as unknown as BrowserWindow,hud:window,
     call:async(name,args)=>name==='SetOverlayPinned'?args[0]:{...cfg,shortcut:args[0]},
     register:key=>{shortcuts.add(key);return true;},unregister:key=>{shortcuts.delete(key);},
+    quick:value=>{if(value && autoReady) controller.quickReady(value.token);},
     prepareHUD:()=>operations.push('prepare:'+emitted.at(-1)?.data?.mode),
     emit:(name,data)=>emitted.push({name,data}),place:(_,width,collapsed)=>({bounds:{x:20,y:20,width:collapsed?28:width,height:640},side:'right',collapsed}),
     panel:()=>({x:100,y:100,width:1100,height:640}),authorizeGame:async()=>true,focusGame:async()=>{operations.push('focusGame');},
@@ -55,7 +56,7 @@ test('game entry sleeps main; hold is read-only; explicit close returns focus on
   f.controller.frameChanged({connectionId:1,gameId:7,gameAvailable:true,gameRevision:1,supported:true,clientActive:false,gameActive:true,client:{x:0,y:0,width:0,height:0}});
   assert.ok(f.operations.includes('main.hide'));
   assert.ok(f.emitted.some(event=>event.name==='leaguepingo:sleep'&&event.data===true));
-  f.controller.holdChanged({visible:true,available:true,connectionId:1,gameId:7,gameRevision:1});
+  f.controller.holdChanged(press);
   assert.equal(f.controller.getStatus().mode,'hold');assert.equal(f.operations.includes('focus'),false);
   assert.deepEqual(f.operations.slice(-4),['ignore:true','focusable:false','prepare:hold','showInactive']);
   await f.controller.call('SetOverlayPinned',[false]);assert.equal(f.operations.at(-1),'top:true');
@@ -97,7 +98,7 @@ test('shortcut registration and persisted configuration roll back on failure',as
 test('transport loss requires release even when bootstrap repeats a held key',async()=>{
   const f=fixture();await f.controller.call('AuxiliaryReady',[]);f.controller.observe({...snapshot,phase:'InProgress',generation:2});
   f.controller.frameChanged({connectionId:1,gameId:7,gameAvailable:true,gameRevision:1,supported:true,clientActive:false,gameActive:true,client:{x:0,y:0,width:0,height:0}});
-  f.controller.holdChanged({visible:true,available:true,connectionId:1,gameId:7,gameRevision:1});
+  f.controller.holdChanged(press);
   assert.equal(f.controller.getStatus().mode,'hold');
   f.controller.suspend();assert.equal(f.controller.getStatus().visible,false);
   await assert.rejects(f.controller.call('ToggleOverlay',[]));
@@ -189,7 +190,7 @@ test('foreign hold state and unverified explicit game windows stay hidden',async
  assert.equal(await f.controller.call('ToggleOverlay',[]),false);
  f.controller.frameChanged({connectionId:1,gameId:7,gameRevision:2,gameAvailable:true,supported:true,clientActive:false,gameActive:true,client:{x:0,y:0,width:0,height:0}});
  f.ports.authorizeGame=async()=>false;assert.equal(await f.controller.call('ToggleOverlay',[]),false);
- f.controller.holdChanged({visible:true,available:true,connectionId:1,gameId:7,gameRevision:1});assert.equal(f.controller.getStatus().visible,false);
+ f.controller.holdChanged(press);assert.equal(f.controller.getStatus().visible,false);
  f.controller.close();
 });
 
@@ -221,7 +222,7 @@ test('reopening HUD aborts a pending native focus return',async()=>{
  finish();f.controller.close();
 });
 
-const press = {visible:true,available:true,connectionId:1,gameId:7,gameRevision:1};
+const press = {get quick(){return {press:1,expires:Date.now()+4000,buildUntil:0,start:10,end:130,rows:{self:"1 / 0"}};},visible:true,available:true,connectionId:1,gameId:7,gameRevision:1};
 const gameFrame = {connectionId:1,gameId:7,gameRevision:1,gameAvailable:true,gameActive:true,
   supported:true,clientActive:false,client:{x:0,y:0,width:0,height:0}};
 
@@ -301,4 +302,61 @@ test('a fresh key cannot reuse the last foreground frame after transport loss',a
   f.controller.holdChanged(press);
   assert.equal(f.controller.getStatus().mode,'hold');
   f.controller.close();
+});
+
+test('only current committed quick frame may show; release, trim and expiry revoke it',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:10000});
+  const f=fixture(cfg,false);
+  const c=f.controller;
+  await c.call('AuxiliaryReady',[]);
+  c.observe({...snapshot,phase:'InProgress',generation:2});
+  c.frameChanged(gameFrame);
+  const staged:Array<number|null>=[];
+  f.ports.quick=value=>staged.push(value?.token??null);
+  const release={...press,visible:false};
+  c.holdChanged(press);
+  assert.equal(c.getStatus().visible,false);
+  c.holdChanged(release);
+  c.quickReady(1);
+  assert.equal(c.getStatus().visible,false);
+  c.holdChanged({...press,quick:{...press.quick,press:2,rows:{self:'1 / 0',share:'50%'}}});
+  c.quickReady(1);
+  c.trimQuick(1,[]);
+  assert.equal(c.getStatus().visible,false);
+  c.trimQuick(2,['self']);
+  c.quickReady(2);
+  assert.equal(c.getStatus().visible,false);
+  c.quickReady(3);
+  assert.equal(c.getStatus().mode,'hold');
+  c.quickReady(3);
+  assert.equal(f.operations.filter(x=>x==='showInactive').length,1);
+  t.mock.timers.tick(4000);
+  assert.equal(c.getStatus().visible,false);
+  assert.deepEqual(staged,[1,null,2,3,null]);
+  c.holdChanged(release);
+  c.holdChanged(press);
+  c.frameChanged({...gameFrame,gameActive:false});
+  c.quickReady(4);
+  assert.equal(c.getStatus().visible,false);
+  c.close();
+});
+
+test('no snapshot means no window; stale acknowledgements cannot reopen after reconnect',async()=>{
+  const f=fixture(cfg,false);
+  const c=f.controller;
+  await c.call('AuxiliaryReady',[]);
+  c.observe({...snapshot,phase:'InProgress',generation:2});
+  c.frameChanged(gameFrame);
+  c.holdChanged({...press,quick:undefined});
+  c.holdChanged(press);
+  c.quickReady(1);
+  assert.equal(c.getStatus().visible,false);
+  c.holdChanged({...press,visible:false});
+  c.holdChanged(press);
+  c.suspend();
+  c.frameChanged(gameFrame);
+  c.resume();
+  c.quickReady(1);
+  assert.equal(c.getStatus().visible,false);
+  c.close();
 });

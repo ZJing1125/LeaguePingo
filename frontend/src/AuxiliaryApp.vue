@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted } from 'vue';
+import { shallowRef, computed, nextTick, onMounted, onUnmounted } from 'vue';
 import { Events } from "./desktop";
 import * as Service from "./apiClient";
 import type { Snapshot } from '../bindings/leaguepingo/internal/core/models';
@@ -8,18 +8,21 @@ import { useLeagueSnapshot } from './composables/useLeagueSnapshot';
 import { useOverlayControls } from './composables/useOverlayControls';
 import { useTheme } from './composables/useTheme';
 import { errorMessage } from './presentation';
+import QuickFrame, { type QuickView } from './components/QuickFrame.vue';
 import OverlayView from './components/OverlayView.vue';
 import ClientSidebar from './components/ClientSidebar.vue';
 import { useLiveGame } from './composables/useLiveGame';
 useTheme();
 const { snapshot,acceptSnapshot,status }=useLeagueSnapshot();
 const {overlay,overlayBusy,overlayError,acceptOverlay,hideOverlay,pinOverlay}=useOverlayControls();
+const quick = shallowRef<QuickView|null>(null);
 const live = useLiveGame(snapshot);
 const sidebar=computed(()=>['sidebar','rail'].includes(overlay.value?.mode || ''));
 let alive=true; const stops:(()=>void)[]=[];
 function onKey(e:KeyboardEvent){if(e.key==='Escape') void hideOverlay();}
 onMounted(async()=>{
   window.addEventListener('keydown',onKey);
+  stops.push(Events.On('leaguepingo:quick',e=>{quick.value=e.data as QuickView|null;}));
   stops.push(Events.On('leaguepingo:snapshot',e=>acceptSnapshot(e.data as Snapshot)));
   stops.push(Events.On('leaguepingo:overlay',e=>acceptOverlay(e.data as OverlayState)));
   const initial=await Promise.allSettled([Service.Snapshot(),Service.OverlayStatus()]);
@@ -36,6 +39,7 @@ async function collapse(value:boolean){try{acceptOverlay(await Service.SetSideba
 async function queue(value:number){try{acceptSnapshot(await Service.SetScoutQueue(value));}catch(reason){overlayError.value=errorMessage(reason);}}
 </script>
 <template>
-  <ClientSidebar v-if="sidebar" :snapshot="snapshot" :state="overlay" :status="status" :error="overlayError" @collapse="collapse" @queue="queue" />
+  <QuickFrame v-if="quick" :key="quick.frame.press" :view="quick" />
+  <ClientSidebar v-else-if="sidebar" :snapshot="snapshot" :state="overlay" :status="status" :error="overlayError" @collapse="collapse" @queue="queue" />
   <OverlayView v-else :live="live" :snapshot="snapshot" :state="overlay" :status="status" :busy="overlayBusy" :error="overlayError" @hide="hideOverlay" @pin="pinOverlay" />
 </template>
