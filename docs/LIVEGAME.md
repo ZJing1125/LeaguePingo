@@ -99,6 +99,8 @@ Runner.MeasurementsFor(current, seconds) 在同一把锁内核对当前引擎会
 
 复测用 `go test -race -count=1 ./internal/livegame`。基准用 `go test -run '^$' -bench 'Benchmark(SummaryFor|Measurements)$' -benchmem -benchtime=300ms -count=3 ./internal/livegame`。Linux amd64 预填 301 帧、两个 120 秒区间，三轮 SummaryFor 中位数 28.4 微秒，109 B、4 次堆分配每次读取。包含会话核对与无竞争锁，不含网络、序列化、渲染或游戏帧率测量。
 
+[Summary.Activity](../internal/livegame/activity.go)对相邻区间分别比较本人参与击杀频率、死亡频率、全队击杀频率和本人参团占比。频率取实际游戏秒数，比例使用原始计数交叉相乘。缺队友分母不抹去本人观测。任一段全队零击杀时占比变化未知。[回放](../internal/livegame/activity_test.go)中，本人两段等长区间从参与 1 次变为 2 次，全队从 1 次变为 4 次，占比从 100% 降至 50%。不能据此判定个人状态下滑。击杀频率也不等于交战频率。
+
 ## 峡谷差距与局势比较（Go 内部）
 
 [差距变化](../internal/livegame/gaps.go)已接入同帧摘要。仅对峡谷计算双方累计击杀差、五人等级总和差，以本人一方减去对方。十席终点完整时可保留当前差距。还需十席区间计数连续，才能从终点减去增量，还原起点并区分持平不变、拉开、扩大、缩小、追平和两端领先方互换。区间中间可能多次变化，无法据此断言具体反超时刻。两项独立撤回，均不代表全局胜势。
