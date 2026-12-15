@@ -58,3 +58,11 @@ Linux可跑状态合并、无应用锁/无分配回调路径、迟到结果隔�
 - [Electron](../electron/src/quickGate.ts)用独立渲染编号区分快速按放与本次撤回。直发仅限 HUD 页，避开隐藏页合并队列。主进程校验回执来自该窗口主 frame，复核编号、按键、有效期与前台许可。松开、切局、改键、重连或过期撤销待显示内容。报价可先于整帧到期。
 - [Vue](../frontend/src/components/QuickFrame.vue)在动画帧检查 DOM 尺寸后确认，不为动效延迟显示。撤回行保留位置。本次按住不追加任何事实。当前为候选验证布局，未定正式视觉。完整十人资料仍可通过原主动交互窗口查阅。
 - [Go 测试](../internal/livegame/quickwire_test.go)、[控制器](../electron/src/desktopController.test.ts)、[失效测试](../electron/src/quickGate.test.ts)及[编译后的页面](../frontend/tests/electron-browser.cjs)分别验证各层。浏览器使用模拟桥，尚需验证 Windows 隐藏窗口回执、首次合成、真实松键和游戏焦点。
+
+### 真实 Electron 离线验证
+
+2026-12-15 在 Linux Xvfb 与 xfwm4 下运行 `npm --prefix electron run test:native`。[测试](../electron/scripts/quick-smoke.cjs)从 Sidecar 事件边界注入经过校验的合成对局，使用实际的宿主、preload 和 Vue 页面。没有为发布程序增加模拟入口。
+
+- 同一轮按下并松开，再重放旧回执，窗口保持隐藏。下一次按住收到对应布局回执后才显示，首个可捕获画面含亮字和深色背景，页面仅有本次数据。
+- 撤回一行时保留另一行，松键、超时或模拟游戏失去前台均收起。主窗充当前台参照，快览没有获得焦点。
+- 捕获 Chromium 表面无法证明 Windows 显示器上没有闪帧。Windows 源码、目录包与安装后共用上述测试。国服真实按键释放、鼠标穿透、首次合成时延和前台游戏焦点另验。

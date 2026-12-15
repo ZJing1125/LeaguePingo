@@ -9,6 +9,17 @@ const {branding,auditBrand}=require('./branding.cjs');
 const {hostFiles,files,fingerprint,stageApplication,removeRuntimeBootstrap,auditCandidate,auditInstalled} = require('./package-files.cjs');
 
 const {temporary,write,source,fixture}=require('./package-fixture.cjs');
+test('packaged host includes every local dependency of both compiled entries',()=>{
+  const reachable=new Set(['application.js','preload.js']);
+  for(const file of reachable){
+    const code=fs.readFileSync(path.join(__dirname,'..','dist',file),'utf8');
+    for(const [,dep] of code.matchAll(/require\(["'](\.\/[^"']+)["']\)/g)){
+      reachable.add(path.posix.normalize(dep.endsWith('.js') ? dep : dep+'.js'));
+    }
+  }
+  assert.deepEqual([...reachable].sort(),[...hostFiles].sort());
+});
+
 test('staging selects production host, both entries and only the runtime dependency',t=>{
   const root=temporary(t);source(root);
   const stage=path.join(root,'app');

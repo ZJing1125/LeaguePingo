@@ -68,6 +68,7 @@ async function run(options={}) {
     const forbidden=await main.evaluate(()=>window.leaguepingo.call('../../lifecycle/shutdown',[],crypto.randomUUID()));
     assert.equal(forbidden.ok,false);
     if(options.whileRunning)await options.whileRunning(main);
+    await require('./quick-smoke.cjs')(desktop,main,hud);
     await main.evaluate(()=>window.leaguepingo.control('Close'));
     assert.equal(await desktop.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(window=>window.webContents.getURL().endsWith('index.html')).isVisible()),false);
     assert.deepEqual(errors,[]);

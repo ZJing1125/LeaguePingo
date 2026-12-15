@@ -22,7 +22,7 @@ node electron/node_modules/electron/install.js
 npm --prefix electron run test:native
 ```
 
-该测试启动实际 Electron、两个 Vue 入口和临时编译的 Go Sidecar，使用独立目录、禁用客户端发现及输入钩子，检查 sandbox、桥接及关闭到托盘。Windows CI 已接入；Linux 无显示服务时不能运行，不能用 Node/浏览器结果代替原生结论。
+该测试启动实际 Electron、两个 Vue 入口和临时编译的 Go Sidecar，使用独立目录、禁用客户端发现及输入钩子，检查 sandbox、桥接及关闭到托盘。[快览测试](scripts/quick-smoke.cjs)在测试进程中注入经过契约校验的合成事件，检查隐藏布局、首次画面、焦点和撤回。Windows CI 已接入；Linux 无显示服务时不能运行，不能用 Node/浏览器结果代替原生结论。
 
 需要主动连接客户端的 Windows 开发候选可这样运行；这不是受管产品交付入口：
 

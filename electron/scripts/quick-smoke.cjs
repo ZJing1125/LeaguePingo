@@ -1,0 +1,119 @@
+const assert=require('node:assert/strict');
+
+// Inject validated events at the existing sidecar boundary in Playwright's
+// main-process realm. No test channel or synthetic input in the shipped app.
+module.exports=async function quickSmoke(desktop,main,hud){
+  const probe=await desktop.evaluateHandle(({app,BrowserWindow,ipcMain})=>{
+    if(process.env.LEAGUEPINGO_OFFLINE_SMOKE!=='1') throw Error('Offline smoke only');
+    const path=process.getBuiltinModule('path');
+    const load=process.getBuiltinModule('module').createRequire(
+      path.join(app.getAppPath(),app.isPackaged?'application.js':'dist/application.js'));
+    const {Sidecar}=load('./sidecar.js');
+    const {readEvent}=load('./contracts.js');
+    const find=name=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('/'+name+'.html'));
+    const overlay=find('hud'), owner=find('index');
+    const events=[];
+    const ready=(event,token)=>{
+      if(event.sender===overlay.webContents) events.push([token,overlay.isVisible()]);
+    };
+    let initialPaint;
+    const focus=()=>events.push('focus');
+    const show=()=>{
+      events.push('show');
+      // Read the first available Chromium surface without persisting pixels.
+      initialPaint ??= overlay.webContents.capturePage().then(image=>{
+        const pixels=image.toBitmap();
+        let ink=0,background=0;
+        for(let i=0;i<pixels.length;i+=4){
+          if(pixels[i+3]<200) continue;
+          if(Math.min(pixels[i],pixels[i+1],pixels[i+2])>180) ink++;
+          if(Math.max(pixels[i],pixels[i+1],pixels[i+2])<80) background++;
+        }
+        return ink>10 && background>1000;
+      },()=>false);
+    };
+    ipcMain.prependListener('hud:ready',ready);
+    overlay.on('show',show).on('focus',focus);
+    let publish,seq=0;
+    const original=Sidecar.prototype.call;
+    Sidecar.prototype.call=function(...args){
+      Sidecar.prototype.call=original;
+      publish=(topic,payload)=>this.emit('snapshot',readEvent({seq:++seq,topic,payload}));
+      return original.apply(this,args);
+    };
+    const scope={connectionId:777,gameId:99,gameRevision:222};
+    const frame=gameActive=>publish('window.frame',{...scope,supported:true,clientActive:false,
+      gameAvailable:true,gameActive,client:{x:0,y:0,width:0,height:0},
+      access:{self:'standard',game:'standard',client:'unknown',elevationMismatch:false}});
+    return {
+      painted(){return initialPaint;},
+      start(){
+        publish('engine.snapshot',{...scope,connected:true,phase:'InProgress',region:'test',
+          generation:900000,updatedAt:new Date().toISOString(),participants:[]});
+        frame(true);
+        owner.show();owner.focus();
+      },
+      press(press,ttl=3900){
+        publish('hold.state',{...scope,visible:true,available:true,warning:'',
+          quick:{press,expires:Date.now()+ttl,buildUntil:0,start:10,end:130,
+            rows:{self:press+' / 1',share:'50%'}}});
+      },
+      release(){publish('hold.state',{...scope,visible:false,available:true,warning:''});},
+      trim(){publish('hold.trim',{press:2,keys:['self']});},
+      blur(){frame(false);},
+      status(){return {events,visible:overlay.isVisible(),focused:owner.isFocused()};},
+      cleanup(){
+        Sidecar.prototype.call=original;
+        ipcMain.off('hud:ready',ready);
+        overlay.off('show',show).off('focus',focus);
+      }
+    };
+  });
+  const status=()=>probe.evaluate(p=>p.status());
+  async function until(check){
+    const deadline=Date.now()+3000;
+    let state;
+    do {
+      state=await status();
+      if(check(state)) return state;
+      await new Promise(resolve=>setTimeout(resolve,20));
+    } while(Date.now()<deadline);
+    assert.fail('Unexpected quick window state '+JSON.stringify(state));
+  }
+  try {
+    await main.evaluate(()=>window.leaguepingo.call('Info',[],crypto.randomUUID()));
+    await probe.evaluate(p=>p.start());
+    await until(s=>s.focused && !s.visible);
+    await probe.evaluate(p=>{p.press(1);p.release();});
+    await hud.evaluate(()=>window.leaguepingo.quickReady(1));
+    await until(s=>s.events.length>0);
+    await probe.evaluate(p=>p.press(2));
+    const shown=count=>until(s=>s.visible && s.events.filter(e=>e==='show').length===count);
+    const first=await shown(1);
+    assert.deepEqual(first.events.slice(-2),[[2,false],'show']);
+    for(const stale of first.events.slice(0,-2)) assert.deepEqual(stale,[1,false]);
+    assert.ok(first.focused);
+    assert.ok(await probe.evaluate(p=>p.painted()),'Blank first HUD capture');
+    const values=()=>hud.locator('.quick-frame dd').allTextContents();
+    assert.deepEqual(await values(),['2 / 1','50%']);
+    assert.equal(await hud.locator('.overlay-shell').count(),0);
+    await probe.evaluate(p=>p.trim());
+    await until(s=>s.events.some(e=>e[0]===3));
+    assert.deepEqual(await values(),['2 / 1','']);
+    await probe.evaluate(p=>p.release());
+    await until(s=>!s.visible);
+    await probe.evaluate(p=>p.press(3,1200));
+    await shown(2);
+    await until(s=>!s.visible);
+    await probe.evaluate(p=>{p.release();p.press(4);});
+    await shown(3);
+    await probe.evaluate(p=>p.blur());
+    const last=await until(s=>!s.visible);
+    assert.ok(last.focused);
+    assert.deepEqual(last.events.filter(e=>typeof e==='string'),['show','show','show']);
+    console.log('PASS: hidden Vue ACK before show, stale release, trim, expiry, focus and target loss.');
+  } finally {
+    await probe.evaluate(p=>p.cleanup());
+    await probe.dispose();
+  }
+};
