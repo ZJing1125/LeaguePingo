@@ -33,6 +33,7 @@ type Runner struct {
 	latest           Snapshot
 	history          timeline
 	opening          openingSession
+	contributions    contributionWindows
 	observedRevision uint64
 	observedAt       time.Time
 	workers          sync.WaitGroup
@@ -82,6 +83,7 @@ func (r *Runner) Observe(s core.Snapshot) {
 	r.trimNative(before)
 	r.history = timeline{}
 	r.opening = openingSession{}
+	r.contributions = contributionWindows{}
 	r.prepared = Summary{}
 	r.quick = QuickFacts{}
 	r.last = ""
@@ -150,6 +152,9 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 		}
 	}
 	if changed || len(r.history.frames) == 0 {
+		if r.queue == 420 || r.queue == 440 {
+			r.contributions.observe(&r.history, r.frameRevision+1)
+		}
 		var next Summary
 		if m, ok := r.history.measure(previewSeconds, now); ok {
 			next = m.summary(r.history.mode)
@@ -247,6 +252,7 @@ func (r *Runner) Close() {
 	r.hold.frame = HeldQuick{}
 	r.history = timeline{}
 	r.opening = openingSession{}
+	r.contributions = contributionWindows{}
 	r.prepared = Summary{}
 	r.quick = QuickFacts{}
 	r.mu.Unlock()

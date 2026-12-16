@@ -21,7 +21,7 @@
 
 ## 2. 下一步行动（Next Action）
 
-- 2026-12-16 [十席参与与核心候选](../docs/LIVEGAME.md#十席参与与核心候选)已接双方匿名计数。多人参与只给覆盖上下界，核心晋升条件仅合成回放。[开局交接回放](../internal/livegame/handoff_test.go)已覆盖多核并存、旧核心退出、缺失历史和断流。[身份核对回放](../internal/livegame/opening_binding_test.go)已覆盖换位、交换英雄、隐藏身份、同名换人和重连。[迟到资料回放](../internal/livegame/opening_refresh_test.go)已验证接管前补齐、接管后只撤回历史依据。[候选开局状态](../internal/livegame/opening_session.go)已接快照更新、采样核对、换代和退出清理，仅保留匿名覆盖。下一批核查独立贡献区间怎样从连续观测中提取，避免滚动窗口重复确认同一表现。
+- 2026-12-16 [十席参与与核心候选](../docs/LIVEGAME.md#十席参与与核心候选)已接双方匿名计数。多人参与只给覆盖上下界，核心晋升条件仅合成回放。[开局交接回放](../internal/livegame/handoff_test.go)已覆盖多核并存、旧核心退出、缺失历史和断流。[身份核对回放](../internal/livegame/opening_binding_test.go)已覆盖换位、交换英雄、隐藏身份、同名换人和重连。[迟到资料回放](../internal/livegame/opening_refresh_test.go)已验证接管前补齐、接管后只撤回历史依据。[候选开局状态](../internal/livegame/opening_session.go)已接快照更新、采样核对、换代和退出清理，仅保留匿名覆盖。[非重叠贡献区间](../internal/livegame/contribution_intervals.go)已接候选采样，边界纠正与断流回放通过。下一批检查跨边界同一团战与独立事件证据，不能只凭时间分段确认两次贡献。
 
 - 2026-12-15 [局势分析首批](../docs/LIVEGAME.md#峡谷差距与局势比较go-内部)已把峡谷累计击杀与总等级的差距变化接入同帧摘要。五维比较仅离线回放，阶段换权不能制造趋势。[反转持续性](../internal/livegame/reversal_test.go)已覆盖中断重置与同秒纠正。[本人参与](../internal/livegame/activity.go)已分开比较个人频率、团队击杀频率与占比。参与次数不直接作为核心判断。
 

@@ -1,0 +1,60 @@
+package livegame
+
+import (
+	"time"
+
+	"leaguepingo/internal/core"
+)
+
+// ClosedContribution uses (Start, End]. Each interval shares only its baseline
+// with the previous one. A fight may still span both: route proofs must retain
+// their independent episode check. No renderer or scoring contract.
+type ClosedContribution struct {
+	Segment, Revision uint64
+	Summary           Summary
+}
+
+type contributionWindows struct {
+	anchor   int
+	segment  uint64
+	previous Period
+	latest   ClosedContribution
+}
+
+// Called only on changed observations under Runner.mu. The newest game
+// second can still be corrected; seal its predecessor on clock advance.
+func (c *contributionWindows) observe(h *timeline, revision uint64) {
+	n := len(h.frames)
+	if n == 0 || h.mode != "rift" {
+		*c = contributionWindows{}
+		return
+	}
+	if n == 1 || c.segment == 0 {
+		*c = contributionWindows{anchor: h.frames[(h.next+n-1)%n].at, segment: revision}
+		return
+	}
+	end := h.frames[(h.next+n-2)%n].at
+	if end-c.anchor < previewSeconds {
+		return
+	}
+	w, ok := h.endingAt(end-c.anchor, 2)
+	if !ok || w.start.at != c.anchor {
+		*c = contributionWindows{anchor: end, segment: revision}
+		return
+	}
+	m := Measurements{Recent: w.measure(), Previous: c.previous, HasPrevious: c.previous.Samples > 0}
+	c.latest = ClosedContribution{Segment: c.segment, Revision: revision, Summary: m.summary(h.mode)}
+	c.previous = m.Recent
+	c.anchor = end
+}
+
+// ContributionAfter returns the latest closed pair at most once per caller
+// cursor. Consumers must check segment and adjacency if they missed updates.
+func (r *Runner) ContributionAfter(current core.Snapshot, after uint64) (ClosedContribution, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.activeLocked(current) || !r.history.fresh(time.Now()) || r.contributions.latest.Revision <= after {
+		return ClosedContribution{}, false
+	}
+	return r.contributions.latest, true
+}
