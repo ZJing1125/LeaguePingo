@@ -89,7 +89,11 @@ func (r *Runner) bindOpening(draft, game core.Snapshot, allied bool, policy carr
 		}
 		team = append(team, p)
 	}
-	return opening(team, game.QueueID, generation, allied, policy, gap, span)
+	h := opening(team, game.QueueID, generation, allied, policy, gap, span)
+	if h != nil {
+		h.binding = openingBinding{connection: game.ConnectionID, game: game.GameID, queue: game.QueueID, revision: game.Generation, updated: game.UpdatedAt, gap: gap, span: span}
+	}
+	return h
 }
 
 func draftHistory(draft, game core.Snapshot) map[string]core.Participant {

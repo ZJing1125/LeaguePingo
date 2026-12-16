@@ -17,6 +17,8 @@ type coreSeat struct {
 }
 
 type handoff struct {
+	binding       openingBinding
+	settled       bool
 	hasOpening    bool
 	allied        bool
 	generation    uint64
@@ -86,6 +88,11 @@ func (h *handoff) advance(generation uint64, start, end int, batch []carryWindow
 		}
 		seen[w.champion] = true
 	}
+	// The second accepted interval ends the opening for the whole team,
+	// even for seats whose history never arrived. A break also closes it.
+	if h.end != 0 || batch == nil {
+		h.settled = true
+	}
 	if start != h.end && h.end != 0 || batch == nil {
 		for id, s := range h.seats {
 			h.seats[id] = coreSeat{seeded: s.seeded, history: s.history}
@@ -115,7 +122,7 @@ func (h *handoff) advance(generation uint64, start, end int, batch []carryWindow
 		} else if weak && s.weak {
 			s.current = false
 		}
-		if s.previous.generation != 0 {
+		if h.settled {
 			s.expected = false
 		}
 		s.previous, s.weak = w, weak
