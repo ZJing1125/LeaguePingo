@@ -1,0 +1,121 @@
+/* ==========================================================================
+ * LeaguePingo Unified Design Tokens & Motion Baseline
+ * Source of truth: collab/plans/34-frontend-architecture.md (Unified Master)
+ *
+ * Scoped under .lp-surface / [data-lp-theme] so new refactored modules can
+ * adopt the design system incrementally without breaking legacy Wails views.
+ * ========================================================================== */
+
+.lp-surface,
+:root[data-lp-theme="dark"] {
+  /* Core Surfaces (Obsidian-Teal Dark) */
+  --lp-bg: #090d12;
+  --lp-rail: rgba(12, 17, 24, 0.88);
+  --lp-panel: rgba(16, 23, 32, 0.82);
+  --lp-solid: #111720;
+  --lp-elev: rgba(255, 255, 255, 0.055);
+  --lp-line: rgba(255, 255, 255, 0.08);
+  --lp-line-hi: rgba(255, 255, 255, 0.15);
+  --lp-rim: inset 0 1px 0 rgba(255, 255, 255, 0.13);
+
+  /* Ink & Hierarchy */
+  --lp-ink: #f3f7fb;
+  --lp-ink-2: #c0ccd8;
+  --lp-muted: #7c8d9e;
+
+  /* Semantic Camp & Signal Colors */
+  --lp-ally: #74ebc6;
+  --lp-ally-soft: rgba(116, 235, 198, 0.14);
+  --lp-ally-ink: #04221a;
+  --lp-enemy: #ff8e7a;
+  --lp-enemy-soft: rgba(255, 142, 122, 0.14);
+  --lp-gold: #f5cd78;
+  --lp-gold-soft: rgba(245, 205, 120, 0.15);
+  --lp-prism: #b69cff;
+  --lp-prism-soft: rgba(182, 156, 255, 0.16);
+
+  /* Typography & Radii */
+  --lp-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI Variable Display",
+    "PingFang SC", "Microsoft YaHei", sans-serif;
+  --lp-font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --lp-radius-sm: 6px;
+  --lp-radius-md: 10px;
+  --lp-radius-lg: 14px;
+
+  /* Layout Dimensions */
+  --lp-rail-w: 218px;
+  --lp-rail-compact-w: 62px;
+  --lp-companion-w: 324px;
+  --lp-companion-rail-w: 44px;
+
+  /* Locked U3 In-Game HUD Geometry (DO NOT MOVE) */
+  --lp-u3-caption-top: 19%;
+  --lp-u3-caption-left: 1.4%;
+  --lp-u3-quick-width: 58cqw;
+
+  /* Motion Curves (0ms high-frequency actions, crisp physical press) */
+  --lp-motion-instant: 0ms;
+  --lp-motion-press: 140ms;
+  --lp-motion-panel: 180ms;
+  --lp-motion-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.lp-surface[data-lp-theme="light"],
+:root[data-lp-theme="light"] {
+  --lp-bg: #f3f2ed;
+  --lp-rail: rgba(238, 237, 231, 0.92);
+  --lp-panel: rgba(255, 255, 255, 0.88);
+  --lp-solid: #ffffff;
+  --lp-elev: rgba(15, 26, 22, 0.048);
+  --lp-line: rgba(15, 26, 22, 0.085);
+  --lp-line-hi: rgba(15, 26, 22, 0.15);
+  --lp-rim: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --lp-ink: #111917;
+  --lp-ink-2: #3b4a44;
+  --lp-muted: #6c7a74;
+  --lp-ally: #0d7e62;
+  --lp-ally-soft: rgba(13, 126, 98, 0.11);
+  --lp-ally-ink: #ffffff;
+  --lp-enemy: #c74630;
+  --lp-enemy-soft: rgba(199, 70, 48, 0.1);
+  --lp-gold: #9a6508;
+  --lp-gold-soft: rgba(154, 101, 8, 0.11);
+  --lp-prism: #6b4ce6;
+  --lp-prism-soft: rgba(107, 76, 230, 0.11);
+}
+
+/* Desktop translucent surface (allowed ONLY on desktop workbench, NEVER on U3 HUD) */
+.lp-panel {
+  background: var(--lp-panel);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border: 1px solid var(--lp-line);
+  border-radius: var(--lp-radius-md);
+  box-shadow: var(--lp-rim);
+}
+
+/* In-Game U3 surface: strictly zero backdrop-filter to protect game frame time */
+.lp-u3-surface {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.lp-pressable {
+  transition:
+    transform var(--lp-motion-press) var(--lp-motion-ease),
+    background-color var(--lp-motion-press) ease,
+    color var(--lp-motion-press) ease;
+}
+.lp-pressable:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-pressable {
+    transition: none;
+  }
+  .lp-pressable:active {
+    transform: none;
+  }
+}
