@@ -22,6 +22,12 @@ try {
     return route.abort();
   });
   await page.goto("http://localhost/collab/plans/33-hud.html");
+  assert.equal(await page.locator(".caption").count(), 3);
+  assert.equal(await page.locator("#briefs [aria-pressed=true]").innerText(), "重点高亮");
+  await page.keyboard.down("Space");
+  assert(await page.locator("#brief .headline").isVisible());
+  await page.keyboard.up("Space");
+  assert(await page.locator("#hud").isVisible());
   for (const [width, height] of [
     [1280, 720],
     [1440, 900],
