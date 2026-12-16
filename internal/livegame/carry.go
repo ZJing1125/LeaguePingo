@@ -38,6 +38,7 @@ type routeProof struct {
 }
 
 type carryWindow struct {
+	steady               bool // Independent replay annotation, never inferred from missing scores.
 	mode                 string
 	generation           uint64
 	allied               bool
@@ -120,6 +121,11 @@ func (p carryPolicy) sustained(prev, cur carryWindow) [routeCount]bool {
 		prev.end != cur.start || p.assess(prev).state != eligible || p.assess(cur).state != eligible {
 		return out
 	}
+	return continuingRoutes(prev, cur)
+}
+
+func continuingRoutes(prev, cur carryWindow) [routeCount]bool {
+	var out [routeCount]bool
 	for i, proof := range cur.proofs {
 		if proof.group == 0 || prev.proofs[i].group == 0 {
 			continue
