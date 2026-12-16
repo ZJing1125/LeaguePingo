@@ -31,7 +31,7 @@ Sidecar 资源诊断在 Go 的独立 worker 中统计实际启动父进程及可
 
 客户端侧栏由LCU私有身份验证Ux进程树；每个Runtime的GameBinding复用该根核验游戏目标，按住键工作任务与私有交互/焦点接口共用目标。Frame和hold事件只携带连接/对局及状态版本，bootstrap和Electron拒绝旧上下文；原生身份不出Go。连接编号本身不是归属证明；12月8日管理员训练营已核验Ux/游戏同级归属，其他拓扑及实机条件仍待补测。见 [HOST_CLIENT_BINDING.md](HOST_CLIENT_BINDING.md)、[HOST_GAME_BINDING.md](HOST_GAME_BINDING.md)。
 
-Vue 产品组件只依赖 apiClient/desktop 适配器。Electron 通过隔离 preload 调用，读取取消按窗口 ID 传到 Go context；旧 Wails 通过单一懒加载 legacyDesktop 兼容，生成绑定未手改。Electron 主窗和 hud.html 分别装载现有 App/AuxiliaryApp，独立输出 dist-electron 并使用禁止直接联网的 CSP；HUD 专项视觉仍未定稿。
+Vue 产品组件只依赖 apiClient/desktop 适配器。Electron 通过隔离 preload 调用，读取取消按窗口 ID 传到 Go context；旧 Wails 通过单一懒加载 legacyDesktop 兼容，生成绑定未手改。Electron 主窗和 hud.html 分别装载现有 App/AuxiliaryApp，独立输出 dist-electron 并使用禁止直接联网的 CSP；全端与 HUD 重构设计母版已定稿，并在 `frontend/src/design/` 落地统一 Token 与跨窗口状态契约，正式 Vue 模块按批渐进替换中。
 
 Electron 管托盘、双窗、快捷键、隐藏页状态合并与几何工作区恢复，Go 管持久设置、物理按住键、可信客户端边界和焦点归还。按住/预览纯穿透且不可聚焦；显式切换才进入交互，不使用 forward:true。私有 focus-game 仅在前台仍为当前 HUD 时归还游戏，不能在 Alt+Tab 后抢回焦点。断线先隐藏辅助窗，bootstrap 后恢复；连续三次失败或子进程/渲染器崩溃退出候选，不自动重放写动作。
 

@@ -1,5 +1,7 @@
 # 前端迭代与组件预览
 
+2026-12-17 统一设计基础（`c24ca08`）：新增 `frontend/src/design/tokens.css`、`tokens.ts` 与 `matchWorkspaceContract.ts`，将已锁定前端设计母版的深浅双主题 Token、动效曲线（`prefers-reduced-motion` 兜底）、U3 几何/禁模糊约束、小窗口断点、正式快捷键冲突策略与跨窗口单一状态契约（LCU 五阶段映射、单屏局内休眠、原子换英雄同步、双槽调度与战斗冻结、压力态合并徽章、异常释放安全状态机）固化为可测试工程基线。样式限定在 `.lp-surface` / `[data-lp-theme]` 作用域内，零新增运行时依赖，不破坏既有 Wails 页面与 `Q6` 样式门禁；`npm --prefix frontend run test:unit` 现覆盖 17 个文件 / 89 项单元用例（含 `tests/unit/designFoundation.test.ts`）。
+
 BUG-0138：scoutStats/Status与Go读取同一scout_modes.json；英雄stats在排位表示本季、其他受支持模式表示近30天。ScoutQueue.coverage优先于全报告覆盖/时间，兼容旧报告。QueueSwitch的current用于自动/参考选择，0恢复跟随；当前主窗/侧栏/快览同步，归档筛选局部处理。非排位不再按“非440即单双排”决定表现、分路或段位标题。companion-browser与scout-stats覆盖海克斯无赛季、无分路、模式隔离与缓存切换；Windows实机另验。
 
 U8：组件中文文案、提示、无障碍标签和动态格式统一从uiText读取，按共享/功能语义分组，不新增i18n依赖。本次迁移保留原文案；新增文案先加入目录，check-copy会扫描全部53个产品组件（含根应用）的脚本、模板和属性。Vue文本格式使用toDisplayString保留空值/对象显示，原JS模板保留原生转换；匹配片段/位置键/选择器需与使用方同步。资源名、已有TS表现层的数据映射和后端错误目录保持原归属，本批不重写取数或状态逻辑。
