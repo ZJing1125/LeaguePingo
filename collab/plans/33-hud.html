@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   />
-  <title>LeaguePingo · 局内视野研究 03</title>
+  <title>LeaguePingo · 局内视野研究 04</title>
   <style>
     * {
       box-sizing: border-box;
@@ -398,17 +398,41 @@
       font-variant-numeric: tabular-nums;
       color: #ffdc99;
     }
+    header button {
+      padding: 8px 9px;
+    }
+    #fight {
+      background: #243445;
+    }
+    #fight[aria-pressed="true"] {
+      background: #ffdc99;
+    }
+    @media (max-width: 1100px) {
+      header small {
+        display: none;
+      }
+      header {
+        gap: 5px;
+      }
+      header button {
+        padding: 7px;
+      }
+    }
   </style>
   <main>
     <header>
       <strong>League<em>Pingo</em></strong
-      ><small>视野研究 03　/　模拟对局</small>
+      ><small>模拟对局</small>
       <nav class="push" id="layouts">
-        <button>A　侧边字幕</button><button>B　顶部横排</button
-        ><button>C　轻字幕</button><button>原画</button>
+        <button>A 侧边</button><button>B 横排</button><button>C 轻字幕</button
+        ><button>原画</button>
       </nav>
-      <nav id="roles"><button>ADC</button><button>打野</button></nav>
+      <nav id="roles">
+        <button>上单</button><button>打野</button><button>中单</button
+        ><button>ADC</button><button>辅助</button>
+      </nav>
       <nav id="times"><button>对线</button><button>中期</button></nav>
+      <button id="fight" aria-pressed="false">模拟团战</button>
     </header>
     <div id="scene">
       <div id="missing" hidden>背景未加载，请选用本地游戏截图</div>
@@ -436,7 +460,7 @@
       >
     </footer>
     <small
-      >1–3 选择常驻布局，4 查看原画，Q
+      >团战中切换阶段，结束后应用。1–3 选择常驻布局，4 查看原画，Q
       切换快览样式。仅比较布局，英雄与局势为虚构样例。背景不含完整游戏界面，截图仅在本机显示。</small
     >
   </main>
@@ -464,32 +488,118 @@
         [111, "泰坦", "先手控制", "远距离开团"],
       ],
     ];
+    // Roster order follows the five role buttons. Each entry is an illustrative scenario.
     const views = [
       [
-        "下路压线",
-        "泰坦先手",
-        "暴风大剑差 180 金",
-        "泰坦越过兵线时，留好位移拉开距离。",
+        [
+          "守塔发育",
+          "剑魔压线",
+          "边线",
+          "上路回推",
+          266,
+          "剑魔推线较快，接住塔前兵线再考虑支援。",
+        ],
+        [
+          "单带牵制",
+          "剑魔强开",
+          "边线",
+          "下路兵线进塔",
+          266,
+          "下路兵线已进塔，先看队友能否避开正面强开。",
+        ],
       ],
       [
-        "先手支援",
-        "盲僧反蹲风险",
-        "小龙  0:48",
-        "下路有线权，先确认队友能否支援河道。",
+        [
+          "先手支援",
+          "盲僧反蹲风险",
+          "资源",
+          "小龙 0:48",
+          64,
+          "下路有线权，先确认队友能否支援河道。",
+        ],
+        [
+          "开团主力",
+          "盲僧绕后",
+          "资源",
+          "大龙 0:48",
+          64,
+          "我方输出集中在女警，进河道前留意她的接应距离。",
+        ],
       ],
       [
-        "持续输出",
-        "劫切后排",
-        "无尽差 260 金",
-        "劫能直接威胁后排，跟锤石保持接应距离。",
+        [
+          "推线支援",
+          "劫近身爆发",
+          "资源",
+          "小龙 0:48",
+          238,
+          "下路线权领先，清完中线后可以和蔚一起进河道。",
+        ],
+        [
+          "侧翼接应",
+          "泰坦先手",
+          "资源",
+          "大龙 0:48",
+          111,
+          "中野先手压力增大，留意泰坦出钩后再靠近侧翼。",
+        ],
       ],
       [
-        "开团主力",
-        "盲僧绕后",
-        "大龙  0:48",
-        "我方输出集中在女警，进河道前留意她的接应距离。",
+        [
+          "下路压线",
+          "泰坦先手",
+          "装备",
+          "暴风大剑差 180 金",
+          111,
+          "泰坦越过兵线时，留好位移拉开距离。",
+        ],
+        [
+          "持续输出",
+          "劫切后排",
+          "装备",
+          "无尽差 260 金",
+          238,
+          "劫能直接威胁后排，跟锤石保持接应距离。",
+        ],
+      ],
+      [
+        [
+          "保护下路",
+          "泰坦先手",
+          "资源",
+          "小龙 0:48",
+          111,
+          "女警正在压塔，进河道前留好灯笼接应她。",
+        ],
+        [
+          "保护后排",
+          "劫切后排",
+          "资源",
+          "大龙 0:48",
+          238,
+          "女警是主要输出，布置河道视野时注意灯笼距离。",
+        ],
       ],
     ];
+    let combat = false,
+      pendingStage = null;
+    function fightLabel() {
+      $("fight").setAttribute("aria-pressed", String(combat));
+      $("fight").textContent = !combat
+        ? "模拟团战"
+        : pendingStage === null
+          ? "结束团战"
+          : "结束并切换";
+    }
+    $("fight").onclick = () => {
+      if (held) return;
+      combat = !combat;
+      if (!combat && pendingStage !== null) {
+        choose("times", pendingStage);
+        pendingStage = null;
+      }
+      fightLabel();
+    };
     let layout = 0,
       brief = 0,
       role = 0,
@@ -502,7 +612,9 @@
       );
     }
     function draw() {
-      const [self, risk, slot, why] = views[stage * 2 + role],
+      const [self, risk, kind, slot, threat, why] = views[role][stage],
+        me = teams[0][role][0],
+        position = $("roles").children[role].textContent,
         state = stage ? "小优" : "均势",
         trend = stage ? "优势收窄" : "下路领先";
       scene.className = ["", "bar", "cast", "hide"][layout];
@@ -511,7 +623,7 @@
         $("hud").innerHTML = `
         <div class="caption"><em>${state}</em> ${trend}<span>本人 · ${self}</span></div>
         <div class="caption danger"><b>威胁</b>${risk}</div>
-        <div class="caption gold"><b>${role ? "资源" : "装备"}</b>${slot}</div>`;
+        <div class="caption gold"><b>${kind}</b>${slot}</div>`;
       } else {
         $("hud").innerHTML =
           '<div class="line"><i style="color:#90fada"></i><em>' +
@@ -522,25 +634,45 @@
           [
             ["本人", self],
             ["威胁", risk],
-            [role ? "资源" : "装备", slot],
+            [kind, slot],
           ]
             .map(
               ([k, v]) => '<div class="line"><b>' + k + "</b>" + v + "</div>",
             )
             .join("");
       }
-      if (brief) return drawHighlights({ state, self, risk, slot, why });
+      if (brief)
+        return drawHighlights({
+          state,
+          self,
+          risk,
+          slot,
+          why,
+          me,
+          threat,
+          position,
+          kind,
+        });
       $("brief").innerHTML =
-        `<small>峡谷排位　 /　 ${stage ? "24:12" : "08:20"}　 ·　 ${role ? "打野" : "下路"}视角</small>
+        `<small>峡谷排位　 /　 ${stage ? "24:12" : "08:20"}　 ·　 ${position}视角</small>
  <h1><em>${state}</em>　${stage ? "下路优势收窄，敌方中野威胁上升" : "我方下路主动，敌方上路占优"}</h1>
  <small>${stage ? "近两次交锋由敌方中野先手，卡莎补齐第二件装备。" : "我方下路先推塔，敌方上路持续压线。开局样本有限，核心待观察。"}</small>
- <div id="teams">${teams.map((side, j) => `<div><div class="side ${j ? "danger" : ""}">${j ? "敌方" : "我方"}　${stage ? (j ? "多点威胁" : "输出集中") : "核心待观察"}</div>${side.map(([id, name, ...texts]) => `<div class="row ${!j && id === (role ? 254 : 51) ? "me" : ""}"><img src="../../frontend/src/assets/game/portraits/${id}.jpg" alt=""><b>${name}</b><span>${texts[stage]}</span>${!j && id === (role ? 254 : 51) ? "<em>我</em>" : ""}</div>`).join("")}</div>`).join("")}</div>
- <div class="role"><em>本人 · ${self}</em>${why}<br><span class="gold">${role ? (stage ? "大龙" : "小龙") + " 0:48" : "装备 · " + slot}</span>　<span class="danger">主要威胁 · ${risk}</span>${role ? "" : stage ? "　大龙 0:48" : "　小龙 0:48"}</div>`;
+ <div id="teams">${teams.map((side, j) => `<div><div class="side ${j ? "danger" : ""}">${j ? "敌方" : "我方"}　${stage ? (j ? "多点威胁" : "输出集中") : "核心待观察"}</div>${side.map(([id, name, ...texts]) => `<div class="row ${!j && id === me ? "me" : ""}"><img src="../../frontend/src/assets/game/portraits/${id}.jpg" alt=""><b>${name}</b><span>${texts[stage]}</span>${!j && id === me ? "<em>我</em>" : ""}</div>`).join("")}</div>`).join("")}</div>
+ <div class="role"><em>本人 · ${self}</em>${why}<br><span class="gold">${kind + " · " + slot}</span>　<span class="danger">主要威胁 · ${risk}</span>${kind === "资源" ? "" : stage ? "　大龙 0:48" : "　小龙 0:48"}</div>`;
     }
-    function drawHighlights({ state, self, risk, slot, why }) {
+    function drawHighlights({
+      state,
+      self,
+      risk,
+      slot,
+      why,
+      me,
+      threat,
+      position,
+      kind,
+    }) {
       const objective = stage ? "大龙" : "小龙";
-      const me = role ? 254 : 51;
-      const threat = stage ? (role ? 64 : 238) : role ? 64 : 111;
+
       const lineup = teams
         .map((side, j) => {
           const rows = side
@@ -564,11 +696,11 @@
         })
         .join("");
       $("brief").innerHTML = `
-       <div class="headline"><em>${state}</em><h1>${stage ? "优势收窄，留意敌方中野" : "上下路各有优势，核心待观察"}</h1><small>${stage ? "24:12" : "08:20"} · ${role ? "打野" : "下路"}</small></div>
+       <div class="headline"><em>${state}</em><h1>${stage ? "优势收窄，留意敌方中野" : "上下路各有优势，核心待观察"}</h1><small>${stage ? "24:12" : "08:20"} · ${position}</small></div>
        <div class="basis">${stage ? "近两次交锋由敌方中野先手，卡莎已补齐第二件装备。" : "下路先推塔，敌方上路持续压线。两侧发育差距仍不明确。"}</div>
        <div id="teams">${lineup}</div>
        <div class="personal"><div><em>本人 · ${self}</em><span class="danger">${risk}</span>
-       ${role ? "" : '<span class="gold">' + slot + "</span>"}<span class="clock">${objective}　0:48</span></div>
+       ${kind === "资源" ? "" : '<span class="gold">' + slot + "</span>"}<span class="clock">${objective}　0:48</span></div>
        ${why}</div>`;
     }
     function background(n) {
@@ -594,6 +726,13 @@
     };
     function choose(id, i) {
       if (held) return;
+      if (combat) {
+        if (id === "times") {
+          pendingStage = i === stage ? null : i;
+          fightLabel();
+        }
+        return;
+      }
       mark(id, i);
       if (id === "bg") return background(i);
       if (id === "layouts") layout = i;
@@ -644,9 +783,9 @@
       if (document.hidden) release(held);
     };
     for (const [id, i] of Object.entries({
-      layouts: 0,
+      layouts: 2,
       briefs: 0,
-      roles: 0,
+      roles: 3,
       times: 1,
       bg: 0,
     }))
