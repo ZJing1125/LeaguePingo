@@ -21,6 +21,8 @@
 
 ## 2. 下一步行动（Next Action）
 
+- U3 第一轮[局内视野原型](plans/33-hud.html)只供设计对照。浏览器打开仓库内 HTML，按 1、2、3 切换侧边、顶部和原画，按住空格查看同一份十人分析。空格仅供演示。背景来自 [Riot 教学页](https://www.leagueoflegends.com/en-us/how-to-play/)，可改用本地截图，数据均为虚构。执行 `CHROMIUM_PATH=$(command -v chromium) node collab/plans/33-hud.mjs` 可离线检查四种视口、两种布局、两种分路和两个阶段。32 组通过。待补完整原生 HUD 遮挡对照和设计评审，未接产品或实战数据。
+
 - 2026-12-16 [十席参与与核心候选](../docs/LIVEGAME.md#十席参与与核心候选)已接双方匿名计数。多人参与只给覆盖上下界，核心晋升条件仅合成回放。[开局交接回放](../internal/livegame/handoff_test.go)已覆盖多核并存、旧核心退出、缺失历史和断流。[身份核对回放](../internal/livegame/opening_binding_test.go)已覆盖换位、交换英雄、隐藏身份、同名换人和重连。[迟到资料回放](../internal/livegame/opening_refresh_test.go)已验证接管前补齐、接管后只撤回历史依据。[候选开局状态](../internal/livegame/opening_session.go)已接快照更新、采样核对、换代和退出清理，仅保留匿名覆盖。[非重叠贡献区间](../internal/livegame/contribution_intervals.go)已接候选采样，边界纠正与断流回放通过。[跨区间团战去重](../internal/livegame/episodes_test.go)已通过合成回放，实战缺少已确认的团战边界。[迟到更正与撤回](../internal/livegame/episode_revision_test.go)已通过合成回放。下一批核对不同终结途径的证据独立性，避免撤回一项时误伤其他有效依据。
 
 - 2026-12-15 [局势分析首批](../docs/LIVEGAME.md#峡谷差距与局势比较go-内部)已把峡谷累计击杀与总等级的差距变化接入同帧摘要。五维比较仅离线回放，阶段换权不能制造趋势。[反转持续性](../internal/livegame/reversal_test.go)已覆盖中断重置与同秒纠正。[本人参与](../internal/livegame/activity.go)已分开比较个人频率、团队击杀频率与占比。参与次数不直接作为核心判断。

@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>LeaguePingo · 局内视野研究 01</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0b1015;
+      color: #f5f7fa;
+      font:
+        14px system-ui,
+        "Microsoft Yahei",
+        sans-serif;
+    }
+    main {
+      width: min(96%, 1540px, max(900px, calc((100dvh - 178px) * 16 / 9)));
+      margin: auto;
+      padding: 12px 0;
+    }
+    header,
+    footer,
+    nav,
+    .line,
+    .row,
+    .side {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header,
+    footer {
+      flex-wrap: wrap;
+    }
+    header {
+      margin-bottom: 14px;
+    }
+    strong {
+      font: italic 800 22px Arial;
+      letter-spacing: -1px;
+    }
+    em {
+      color: #85efd4;
+      font-style: normal;
+    }
+    small,
+    footer {
+      color: #abb8c2;
+      font-size: 13px;
+    }
+    nav {
+      gap: 3px;
+      background: #171f28;
+      border-radius: 9px;
+      padding: 3px;
+    }
+    .push {
+      margin-left: auto;
+    }
+    button,
+    label {
+      border: 0;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font: inherit;
+      color: #cad5df;
+      background: transparent;
+      cursor: pointer;
+      touch-action: none;
+    }
+    button:hover,
+    label:hover {
+      background: #293340;
+    }
+    button[aria-pressed="true"],
+    #hold {
+      background: #c6f6df;
+      color: #08241e;
+      font-weight: 700;
+    }
+    button:disabled,
+    label:has(:disabled) {
+      opacity: 0.4;
+      cursor: default;
+    }
+    #scene {
+      width: 100%;
+      aspect-ratio: 16/9;
+      position: relative;
+      overflow: hidden;
+      background: radial-gradient(ellipse at center, #496c54, #0c2834);
+      container-type: inline-size;
+      border-radius: 9px;
+      user-select: none;
+    }
+    video,
+    #photo {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    #missing {
+      position: absolute;
+      left: 35%;
+      top: 46%;
+      font-size: 1.2cqw;
+    }
+    #hud {
+      position: absolute;
+      top: 19%;
+      left: 1%;
+      font-size: 1.16cqw;
+      font-weight: 650;
+      text-shadow:
+        0 1px 3px black,
+        0 0 6px #000;
+      pointer-events: none;
+      background: linear-gradient(90deg, #041017d9, 75%, transparent);
+      padding: 0.65cqw 2.3cqw 0.65cqw 0.85cqw;
+      border-left: 0.17cqw solid #86f7d5;
+    }
+    .line {
+      gap: 0.58cqw;
+      line-height: 2.05cqw;
+      white-space: nowrap;
+    }
+    .line:first-child {
+      font-size: 1.34cqw;
+    }
+    .line b {
+      font-size: 0.98cqw;
+      color: #c8d5db;
+      letter-spacing: 0.06em;
+    }
+    .line i {
+      display: inline-block;
+      width: 0.58cqw;
+      height: 0.58cqw;
+      border: solid 0.14cqw currentColor;
+      transform: rotate(45deg);
+    }
+    .line:nth-child(3),
+    .danger {
+      color: #ffbc9e;
+    }
+    .line:nth-child(4),
+    .gold {
+      color: #ffe1a0;
+    }
+    #scene.bar #hud {
+      display: flex;
+      top: 2%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #07131ce0;
+      border: 0;
+      border-radius: 0.5cqw;
+      padding: 0.35cqw 0;
+    }
+    .bar .line {
+      padding: 0 1cqw;
+      font-size: 1.06cqw;
+    }
+    .bar .line + .line {
+      border-left: 1px solid #ffffff36;
+    }
+    #brief {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 62cqw;
+      padding: 1.65cqw 2cqw;
+      background: linear-gradient(112deg, #0b2228f7, #0b141df7 50%, #211b22f7);
+      border: 1px solid #a8bbb84d;
+      border-radius: 1cqw;
+      box-shadow: 0 1.4cqw 5cqw #0006;
+      font-size: 1.1cqw;
+      pointer-events: none;
+    }
+    #brief small {
+      font-size: 0.99cqw;
+    }
+    h1 {
+      font-size: 1.95cqw;
+      margin: 0.45cqw 0;
+      font-weight: 700;
+    }
+    #teams {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2.4cqw;
+      margin: 1.25cqw 0;
+    }
+    .side {
+      gap: 0.7cqw;
+      padding-bottom: 0.55cqw;
+      font-size: 1.25cqw;
+    }
+    .row {
+      gap: 0.65cqw;
+      height: 3.18cqw;
+      border-top: 1px solid #ffffff17;
+    }
+    .row img {
+      width: 2.35cqw;
+      height: 2.35cqw;
+      object-fit: cover;
+      object-position: 50% 21%;
+      border-radius: 25%;
+    }
+    .row b {
+      width: 5.2cqw;
+    }
+    .row span {
+      color: #d4dfe5;
+    }
+    .row.me {
+      background: #79f8d31a;
+      color: #88ffdd;
+    }
+    .role {
+      border-top: 1px solid #ffffff36;
+      padding-top: 0.9cqw;
+      line-height: 1.7;
+    }
+    .role em {
+      margin-right: 1cqw;
+      font-weight: bold;
+    }
+    footer {
+      margin-top: 12px;
+    }
+    #hold {
+      min-width: 150px;
+      user-select: none;
+    }
+    #scene.peek #hud,
+    #scene:not(.peek) #brief,
+    #scene.hide #hud,
+    [hidden] {
+      display: none !important;
+    }
+    #file {
+      width: 1px;
+      opacity: 0;
+      position: absolute;
+    }
+    label:focus-within {
+      outline: 2px solid white;
+    }
+    a {
+      color: inherit;
+    }
+  </style>
+  <main>
+    <header>
+      <strong>League<em>Pingo</em></strong
+      ><small>视野研究 01　/　模拟对局</small>
+      <nav class="push" id="layouts">
+        <button>A　侧边字幕</button><button>B　顶部横排</button
+        ><button>原画</button>
+      </nav>
+      <nav id="roles"><button>ADC</button><button>打野</button></nav>
+      <nav id="times"><button>对线</button><button>中期</button></nav>
+    </header>
+    <div id="scene">
+      <div id="missing" hidden>背景未加载，请选用本地游戏截图</div>
+      <video muted playsinline preload="auto"></video
+      ><img id="photo" alt="" hidden />
+      <div id="hud"></div>
+      <section id="brief"></section>
+    </div>
+    <footer>
+      <button id="hold">按住空格 · 快览</button
+      ><span>松开隐藏　/　按 1、2、3 比较布局</span>
+      <nav class="push" id="bg">
+        <button>下路</button><button>野区</button
+        ><label
+          >本地截图<input
+            type="file"
+            id="file"
+            accept="image/jpeg,image/png,image/webp"
+        /></label>
+      </nav>
+      <a href="https://www.leagueoflegends.com/en-us/how-to-play/"
+        >Riot 教学画面</a
+      >
+    </footer>
+    <small
+      >仅比较布局，英雄与局势为虚构样例。背景不含完整游戏界面，截图仅在本机显示。</small
+    >
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      scene = $("scene"),
+      video = document.querySelector("video");
+    const sources = [
+      "9b52333c4284f3e8e95a36981ba76c11820e0ac5",
+      "8d49feeb42c45ac59b1d6cc1cae71d64ce0089f7",
+    ];
+    const teams = [
+      [
+        [24, "贾克斯", "塔下承压", "单带牵制"],
+        [254, "蔚", "两次支援下路", "开团主力"],
+        [103, "阿狸", "先清线再支援", "侧翼接应"],
+        [51, "女警", "下路压塔", "持续输出核心"],
+        [412, "锤石", "保留灯笼接应", "保护后排"],
+      ],
+      [
+        [266, "剑魔", "上路线权领先", "正面承伤"],
+        [64, "盲僧", "两次参与击杀", "绕后威胁"],
+        [238, "劫", "可用大招突进", "后排最大威胁"],
+        [145, "卡莎", "清线受压", "装备差距缩小"],
+        [111, "泰坦", "先手控制", "远距离开团"],
+      ],
+    ];
+    const views = [
+      [
+        "下路压线",
+        "泰坦先手",
+        "暴风大剑差 180 金",
+        "泰坦越过兵线时，留好位移拉开距离。",
+      ],
+      [
+        "先手支援",
+        "盲僧反蹲风险",
+        "小龙  0:48",
+        "下路有线权，先确认队友能否支援河道。",
+      ],
+      [
+        "持续输出",
+        "劫切后排",
+        "无尽差 260 金",
+        "劫能直接威胁后排，跟锤石保持接应距离。",
+      ],
+      [
+        "开团主力",
+        "盲僧绕后",
+        "大龙  0:48",
+        "我方输出集中在女警，进河道前留意她的接应距离。",
+      ],
+    ];
+    let layout = 0,
+      role = 0,
+      stage = 1,
+      held = "",
+      url = "";
+    function mark(id, n) {
+      [...$(id).querySelectorAll("button")].forEach((b, i) =>
+        b.setAttribute("aria-pressed", String(i === n)),
+      );
+    }
+    function draw() {
+      const [self, risk, slot, why] = views[stage * 2 + role],
+        state = stage ? "小优" : "均势",
+        trend = stage ? "优势收窄" : "下路领先";
+      scene.className = ["", "bar", "hide"][layout];
+      $("hud").innerHTML =
+        '<div class="line"><i style="color:#90fada"></i><em>' +
+        state +
+        "</em>" +
+        trend +
+        "</div>" +
+        [
+          ["本人", self],
+          ["威胁", risk],
+          [role ? "资源" : "装备", slot],
+        ]
+          .map(([k, v]) => '<div class="line"><b>' + k + "</b>" + v + "</div>")
+          .join("");
+      $("brief").innerHTML =
+        `<small>峡谷排位　 /　 ${stage ? "24:12" : "08:20"}　 ·　 ${role ? "打野" : "下路"}视角</small>
+ <h1><em>${state}</em>　${stage ? "下路优势收窄，敌方中野威胁上升" : "我方下路主动，敌方上路占优"}</h1>
+ <small>${stage ? "近两次交锋由敌方中野先手，卡莎补齐第二件装备。" : "我方下路先推塔，敌方上路持续压线。开局样本有限，核心待观察。"}</small>
+ <div id="teams">${teams.map((side, j) => `<div><div class="side ${j ? "danger" : ""}">${j ? "敌方" : "我方"}　${stage ? (j ? "多点威胁" : "输出集中") : "核心待观察"}</div>${side.map(([id, name, ...texts]) => `<div class="row ${!j && id === (role ? 254 : 51) ? "me" : ""}"><img src="../../frontend/src/assets/game/portraits/${id}.jpg" alt=""><b>${name}</b><span>${texts[stage]}</span>${!j && id === (role ? 254 : 51) ? "<em>我</em>" : ""}</div>`).join("")}</div>`).join("")}</div>
+ <div class="role"><em>本人 · ${self}</em>${why}<br><span class="gold">${role ? (stage ? "大龙" : "小龙") + " 0:48" : "装备 · " + slot}</span>　<span class="danger">主要威胁 · ${risk}</span>${role ? "" : stage ? "　大龙 0:48" : "　小龙 0:48"}</div>`;
+    }
+    function background(n) {
+      if (url) URL.revokeObjectURL(url);
+      $("missing").hidden = true;
+      $("photo").hidden = n !== 2;
+      video.hidden = n === 2;
+      if (n === 2) {
+        url = URL.createObjectURL($("file").files[0]);
+        $("photo").src = url;
+        return;
+      }
+      video.src =
+        "https://cmsassets.rgpub.io/sanity/files/dsfx7636/news/" +
+        sources[n] +
+        ".webm#t=2";
+    }
+    $("photo").onerror = () => {
+      $("missing").hidden = $("photo").hidden;
+    };
+    video.onerror = () => {
+      $("missing").hidden = video.hidden;
+    };
+    function choose(id, i) {
+      if (held) return;
+      mark(id, i);
+      if (id === "bg") return background(i);
+      if (id === "layouts") layout = i;
+      if (id === "roles") role = i;
+      if (id === "times") stage = i;
+      draw();
+    }
+    for (const id of ["layouts", "roles", "times", "bg"])
+      $(id)
+        .querySelectorAll("button")
+        .forEach((b, i) => (b.onclick = () => choose(id, i)));
+    $("file").onchange = (e) => {
+      if (e.target.files.length) choose("bg", 2);
+    };
+    function press(key) {
+      if (held) return;
+      held = key;
+      scene.classList.add("peek");
+    }
+    function release(key) {
+      if (key === held) {
+        held = "";
+        scene.classList.remove("peek");
+      }
+    }
+    $("hold").onpointerdown = (e) => {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      press(e.pointerId);
+    };
+    $("hold").onlostpointercapture = (e) => release(e.pointerId);
+    window.onkeydown = (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.target.tagName === "INPUT")
+        return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (!e.repeat) press("key");
+      }
+      if (["1", "2", "3"].includes(e.key)) choose("layouts", +e.key - 1);
+    };
+    window.onkeyup = (e) => {
+      if (e.code === "Space") release("key");
+    };
+    $("hold").onpointercancel = (e) => release(e.pointerId);
+    window.onblur = () => release(held);
+    document.onvisibilitychange = () => {
+      if (document.hidden) release(held);
+    };
+    for (const [id, i] of Object.entries({
+      layouts: 0,
+      roles: 0,
+      times: 1,
+      bg: 0,
+    }))
+      choose(id, i);
+  </script>
+</html>

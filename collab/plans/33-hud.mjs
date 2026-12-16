@@ -1,0 +1,82 @@
+// Offline review only. Run from repository root with CHROMIUM_PATH set.
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const { chromium } = createRequire(
+  new URL("../../frontend/package.json", import.meta.url),
+)("playwright");
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH,
+});
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e));
+  const html = readFileSync(new URL("33-hud.html", import.meta.url), "utf8");
+  await page.route("**/*", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/collab/plans/33-hud.html")
+      return route.fulfill({ contentType: "text/html", body: html });
+    if (/^\/frontend\/src\/assets\/game\/portraits\/\d+\.jpg$/.test(path))
+      return route.fulfill({ path: "." + path });
+    return route.abort();
+  });
+  await page.goto("http://localhost/collab/plans/33-hud.html");
+  for (const [width, height] of [
+    [1280, 720],
+    [1440, 900],
+    [1920, 1080],
+    [2560, 1440],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const layout of ["1", "2"]) {
+      await page.keyboard.press(layout);
+      for (const role of ["ADC", "打野"])
+        for (const stage of ["对线", "中期"]) {
+          await page.getByText(role, { exact: true }).first().click();
+          await page.getByText(stage, { exact: true }).first().click();
+          assert(await page.locator("#hud").isVisible());
+          assert(
+            (await page.locator("#hud").innerText()).includes(
+              role === "ADC" ? "装备" : "资源",
+            ),
+          );
+          await page.keyboard.down("Space");
+          assert(await page.locator("#brief").isVisible());
+          assert.equal(await page.locator(".row").count(), 10);
+          assert(
+            await page.evaluate(
+              () =>
+                document.body.scrollHeight <= innerHeight &&
+                [...document.querySelectorAll(".row")].every(
+                  (el) =>
+                    el.scrollHeight <= el.clientHeight &&
+                    el.scrollWidth <= el.clientWidth &&
+                    el.querySelector("img").naturalWidth,
+                ),
+            ),
+          );
+          const before = await page.locator("#brief").innerText();
+          await page.keyboard.press("3");
+          assert.equal(await page.locator("#brief").innerText(), before);
+          await page.keyboard.up("Space");
+          assert(await page.locator("#brief").isHidden());
+          assert(await page.locator("#hud").isVisible());
+        }
+    }
+  }
+  await page.keyboard.down("Space");
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  assert(await page.locator("#brief").isHidden());
+  await page.keyboard.up("Space");
+  await page.locator("#hold").hover();
+  await page.mouse.down();
+  assert(await page.locator("#brief").isVisible());
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
+  assert(await page.locator("#brief").isHidden());
+  assert.deepEqual(errors, []);
+  console.log("32 layouts passed, including hold, blur and pointer release");
+} finally {
+  await browser.close();
+}
