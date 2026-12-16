@@ -30,8 +30,9 @@ try {
   ]) {
     await page.setViewportSize({ width, height });
     const overview = new Map(),
-      limits = new Map();
-    for (const style of ["概览", "重点高亮", "紧凑概览"]) {
+      limits = new Map(),
+      compact = new Map();
+    for (const style of ["概览", "重点高亮", "紧凑概览", "融合版"]) {
       await page.getByRole("button", { name: style, exact: true }).click();
       for (const layout of ["1", "2", "3"]) {
         await page.keyboard.press(layout);
@@ -114,6 +115,13 @@ try {
                 width: rect.width,
                 height: rect.height,
                 content: el.innerText,
+                blocks: [...el.querySelectorAll("h1,.side,.row,.role")].map(
+                  (node) => {
+                    const { x, y, width, height } =
+                      node.getBoundingClientRect();
+                    return [x, y, width, height];
+                  },
+                ),
                 sizes: ["h1", ".row", "small"].map(
                   (selector) =>
                     getComputedStyle(el.querySelector(selector)).fontSize,
@@ -122,7 +130,9 @@ try {
             });
             if (style === "概览") overview.set(key, metrics);
             if (style === "重点高亮") limits.set(key, metrics);
+            if (style === "融合版") assert.deepEqual(metrics, compact.get(key));
             if (style === "紧凑概览") {
+              compact.set(key, metrics);
               const original = overview.get(key),
                 limit = limits.get(key);
               assert.equal(metrics.content, original.content);
@@ -169,7 +179,7 @@ try {
   await page.mouse.up();
   assert(await page.locator("#brief").isHidden());
   assert.deepEqual(errors, []);
-  console.log("360 layouts passed, including hold, blur and pointer release");
+  console.log("480 layouts passed, including hold, blur and pointer release");
 } finally {
   await browser.close();
 }
