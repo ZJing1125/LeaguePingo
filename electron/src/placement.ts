@@ -25,3 +25,25 @@ export function panel(screen: Screen): Rectangle {
   const width = Math.min(960,work.width), height = Math.min(640,work.height);
   return {x:work.x+Math.floor((work.width-width)/2),y:work.y+Math.floor((work.height-height)/2),width,height};
 }
+
+// Use the verified game client, never the cursor or saved interactive panel.
+// Keep the small native surface and the CSS content anchored to the same point.
+export function gameHUD(screen: Screen, physical: Rectangle, mode: 'hold' | 'caption'): Rectangle | undefined {
+  if (!physical.width || !physical.height) return;
+  const game = screen.screenToDipRect?.(null, physical) ?? physical;
+  const display = screen.getDisplayMatching(game).bounds;
+  const { x, y, width, height } = game;
+  // A window spanning displays with different scale factors has no single
+  // reliable transform. Wait until it is fully inside one display.
+  if (width < 480 || height < 320 || x < display.x || y < display.y ||
+      x + width > display.x + display.width || y + height > display.y + display.height) return;
+  const caption = mode === 'caption';
+  const w = caption ? 440 : Math.max(360, Math.round(width * .58)) + 40;
+  const h = caption ? 200 : Math.min(480, height);
+  // Caption CSS already offsets the text by 1.4% / 19% within the surface.
+  return {
+    x: x + Math.round((width - w) * (caption ? .014 : .5)),
+    y: y + Math.round((height - h) * (caption ? .19 : .5)),
+    width: w, height: h,
+  };
+}

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 // Inject validated events at the existing sidecar boundary in Playwright's
 // main-process realm. No test channel or synthetic input in the shipped app.
 module.exports=async function quickSmoke(desktop,main,hud){
-  const probe=await desktop.evaluateHandle(({app,BrowserWindow,ipcMain})=>{
+  const probe=await desktop.evaluateHandle(({app,BrowserWindow,ipcMain,screen})=>{
     if(process.env.LEAGUEPINGO_OFFLINE_SMOKE!=='1') throw Error('Offline smoke only');
     const path=process.getBuiltinModule('path');
     const load=process.getBuiltinModule('module').createRequire(
@@ -44,11 +44,14 @@ module.exports=async function quickSmoke(desktop,main,hud){
       return original.apply(this,args);
     };
     const scope={connectionId:777,gameId:99,gameRevision:222};
+    const area=screen.getPrimaryDisplay().workArea;
+    const gameClient=process.platform==='win32' ? screen.dipToScreenRect(null,area) : area;
     const frame=gameActive=>publish('window.frame',{...scope,supported:true,clientActive:false,
-      gameAvailable:true,gameActive,client:{x:0,y:0,width:0,height:0},
+      gameAvailable:true,gameActive,gameClient:gameActive?gameClient:undefined,client:{x:0,y:0,width:0,height:0},
       access:{self:'standard',game:'standard',client:'unknown',elevationMismatch:false}});
     return {
       painted(){return initialPaint;},
+      geometry(){return {area,bounds:overlay.getBounds()};},
       start(){
         publish('engine.snapshot',{...scope,connected:true,phase:'InProgress',region:'test',
           generation:900000,updatedAt:new Date().toISOString(),participants:[]});
@@ -99,6 +102,11 @@ module.exports=async function quickSmoke(desktop,main,hud){
     for(const stale of first.events.slice(0,-2)) assert.deepEqual(stale,[1,false]);
     assert.ok(first.focused,JSON.stringify(first));
     assert.ok(await probe.evaluate(p=>p.painted()),'Blank first HUD capture');
+    const {area,bounds}=await probe.evaluate(p=>p.geometry());
+    assert.ok(Math.abs(bounds.x+bounds.width/2-area.x-area.width/2)<=2);
+    assert.ok(Math.abs(bounds.y+bounds.height/2-area.y-area.height/2)<=2);
+    const card=await hud.locator('.quick-frame.anchored').boundingBox();
+    assert.ok(Math.abs(card.width-Math.max(360,area.width*.58))<=2);
     const values=()=>hud.locator('.quick-frame dd').allTextContents();
     assert.deepEqual(await values(),['2 / 1','50%']);
     assert.equal(await hud.locator('.overlay-shell').count(),0);

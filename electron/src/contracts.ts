@@ -36,6 +36,13 @@ function scoped(v: Fields) {
 function frame(v: unknown): v is Frame {
   if (!fields(v) || !scoped(v) || !rect(v.client) || !flag(v.supported)
     || !flag(v.clientActive) || !flag(v.gameActive) || !flag(v.gameAvailable)) return false;
+  if (v.gameClient !== undefined) {
+    const r = v.gameClient;
+    if (!rect(r) || !fields(r) || ![r.x,r.y,r.width,r.height]
+      .every(n => typeof n === 'number' && Math.abs(n) <= 0x7fffffff)) return false;
+    if ((r.width === 0 || r.height === 0 || !v.gameActive || !v.gameAvailable) &&
+        (r.x !== 0 || r.y !== 0 || r.width !== 0 || r.height !== 0)) return false;
+  }
   const a = v.access;
   return fields(a) && flag(a.elevationMismatch) && [a.self,a.client,a.game].every(
     e => e === 'unknown' || e === 'standard' || e === 'elevated');

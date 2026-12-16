@@ -5,7 +5,7 @@ import { readBootstrap, type HostEvent } from './contracts';
 import { Sidecar } from './sidecar';
 import { Requests, allowedHUDCall } from './requests';
 import { DesktopController } from './desktopController';
-import { dock, panel, fit } from './placement';
+import { dock, panel, fit, gameHUD } from './placement';
 import { RendererMessages } from './rendererMessages';
 import { externalGuideURL } from './externalURL';
 
@@ -148,6 +148,8 @@ function installIPC() {
   });
 }
 
+const captionPreview = process.env.LEAGUEPINGO_U3_CAPTION === '1';
+
 function createWindows() {
   const preload = path.join(__dirname,'preload.js');
   mainWindow = new BrowserWindow({width:1280,height:800,minWidth:880,minHeight:640,title:'LeaguePingo',frame:false,show:false,webPreferences:{preload,contextIsolation:true,nodeIntegration:false,sandbox:true}});
@@ -164,6 +166,8 @@ function createWindows() {
       hudMessages.flush(value => hud.webContents.send('core:event',value));
       hud.webContents.send('core:event',{name:'leaguepingo:sleep',data:false});
     },
+    captionPreview,
+    gameHUD:(rect,mode) => gameHUD(screen,rect,mode),
     emit:send,place:(rect,width,collapsed) => dock(screen,rect,width,collapsed),panel:() => panelBounds ? fit(screen,panelBounds) : panel(screen),
     fit:(rect,main) => fit(screen,rect,main ? {width:880,height:640} : undefined),
     focusGame:(own,connection,game,revision,signal) => core.request('/api/v1/window/focus-game',[own,connection,game,revision],signal ? AbortSignal.any([signal,AbortSignal.timeout(800)]) : AbortSignal.timeout(800)),
@@ -196,6 +200,7 @@ function createWindows() {
   });
   hud.on('hide',() => hud.webContents.send('core:event',{name:'leaguepingo:sleep',data:true}));
   screen.on('display-metrics-changed',() => controller.refreshDisplays());
+  screen.on('display-added',() => controller.refreshDisplays());
   screen.on('display-removed',() => controller.refreshDisplays());
 }
 
@@ -228,7 +233,7 @@ async function start() {
   ]));
   tray.on('click',showMain);
   const query: Record<string, string> = { view: 'companion' };
-  if (process.env.LEAGUEPINGO_U3_CAPTION === '1') query.caption = '1';
+  if (captionPreview) query.caption = '1';
   await Promise.all([mainWindow.loadFile(path.join(root,'index.html')),hud.loadFile(path.join(root,'hud.html'),{query})]);
   core.on('snapshot',(event: HostEvent) => {
     if (event.topic === 'transport.ready') { void resynchronize(); return; }

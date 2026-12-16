@@ -363,3 +363,45 @@ test('no snapshot means no window; stale acknowledgements cannot reopen after re
   assert.equal(c.getStatus().visible,false);
   c.close();
 });
+
+const viewportFrame={...press,gameAvailable:true,supported:true,clientActive:false,gameActive:true,
+  client:{x:0,y:0,width:0,height:0},gameClient:{x:-1400,y:20,width:1280,height:720}};
+
+test('a moved game invalidates a pending ACK and display changes retire the visible hold',async()=>{
+  const f=fixture(cfg,false);
+  f.ports.gameHUD=rect=>rect;
+  await f.controller.call('AuxiliaryReady',[]);
+  f.controller.observe({...snapshot,phase:'InProgress',generation:2});
+  f.controller.frameChanged(viewportFrame);
+  f.controller.holdChanged(press);
+  assert.deepEqual(f.ports.hud.getBounds(),viewportFrame.gameClient);
+  const moved={...viewportFrame,gameClient:{...viewportFrame.gameClient,x:12}};
+  f.controller.frameChanged(moved);
+  f.controller.quickReady(1);
+  assert.equal(f.controller.getStatus().visible,false);
+  f.controller.holdChanged({...press,visible:false});
+  f.controller.holdChanged(press);
+  f.controller.quickReady(2);
+  assert.equal(f.controller.getStatus().mode,'hold');
+  assert.deepEqual(f.ports.hud.getBounds(),moved.gameClient);
+  f.controller.refreshDisplays();
+  assert.equal(f.controller.getStatus().visible,false);
+  f.controller.close();
+});
+
+test('caption waits for verified bounds, stays read-only and retires on geometry loss',async()=>{
+  const f=fixture({...cfg,previewEnabled:true});
+  f.ports.captionPreview=true;
+  f.ports.gameHUD=(rect,mode)=>{assert.equal(mode,'caption');return rect;};
+  await f.controller.call('AuxiliaryReady',[]);
+  f.controller.observe({...snapshot,phase:'InProgress',generation:2});
+  f.controller.frameChanged({...viewportFrame,gameClient:undefined});
+  assert.equal(f.controller.getStatus().visible,false);
+  f.controller.frameChanged(viewportFrame);
+  assert.equal(f.controller.getStatus().mode,'preview');
+  assert.deepEqual(f.ports.hud.getBounds(),viewportFrame.gameClient);
+  assert.equal(f.operations.includes('focus'),false);
+  f.controller.frameChanged({...viewportFrame,gameClient:undefined});
+  assert.equal(f.controller.getStatus().visible,false);
+  f.controller.close();
+});

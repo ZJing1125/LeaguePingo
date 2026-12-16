@@ -13,7 +13,7 @@ export interface OverlayState {
 export interface Snapshot { connected: boolean; phase: string; region: string; gameId: number; connectionId?: number; generation?: number; updatedAt?: string; participants?: unknown[] | null }
 type Elevation = 'unknown' | 'standard' | 'elevated';
 export interface HostAccess { self: Elevation; client: Elevation; game: Elevation; elevationMismatch: boolean }
-export interface Frame { supported: boolean; clientActive: boolean; gameActive: boolean; gameId?: number; gameAvailable?: boolean; gameRevision?: number; client: Rectangle; connectionId?: number; access?: HostAccess }
+export interface Frame { supported: boolean; clientActive: boolean; gameActive: boolean; gameId?: number; gameAvailable?: boolean; gameRevision?: number; client: Rectangle; gameClient?: Rectangle; connectionId?: number; access?: HostAccess }
 export interface Ports {
   main: BrowserWindow; hud: BrowserWindow;
   call(method: string, args: unknown[], signal?: AbortSignal): Promise<unknown>;
@@ -24,8 +24,10 @@ export interface Ports {
   focusGame(own: string, connection: number, game: number, revision: number, signal?: AbortSignal): Promise<unknown>;
   authorizeGame(own: string, connection: number, game: number, revision: number, signal?: AbortSignal): Promise<unknown>;
   prepareHUD(): void;
-  quick(value:{token:number;frame:QuickPacket}|null):void;
+  quick(value:{anchored?:boolean;token:number;frame:QuickPacket}|null):void;
   panel(): Rectangle;
+  gameHUD?(physical: Rectangle, mode: 'hold' | 'caption'): Rectangle | undefined;
+  captionPreview?: boolean;
   fit?(bounds: Rectangle, main: boolean): Rectangle;
 }
 
@@ -53,7 +55,7 @@ export class DesktopController {
 
   private quick: QuickGate;
   constructor(private ports: Ports) {
-    this.quick = new QuickGate(value=>ports.quick(value),()=>{
+    this.quick = new QuickGate(value=>ports.quick(value && ports.gameHUD ? {...value, anchored:true} : value),()=>{
       if (this.state.mode==='hold') this.hide(false);
     });
   }
@@ -102,6 +104,7 @@ export class DesktopController {
 
   refreshDisplays() {
     if (this.disposed) return;
+    if (this.quick.active || this.state.mode === 'preview' && this.ports.captionPreview) this.hide(false);
     if (this.ports.fit) {
       this.ports.main.setBounds(this.ports.fit(this.ports.main.getBounds(),true));
       if (this.state.visible && !['sidebar','rail'].includes(this.state.mode)) this.ports.hud.setBounds(this.ports.fit(this.ports.hud.getBounds(),false));
@@ -143,8 +146,15 @@ export class DesktopController {
     if (frame.connectionId !== undefined && this.frame?.connectionId !== undefined && frame.connectionId < this.frame.connectionId) return;
     if (frame.gameRevision !== undefined && this.frame?.gameRevision !== undefined && frame.gameRevision < this.frame.gameRevision) return;
     const changed = this.frame?.gameRevision !== frame.gameRevision;
+    const prev = this.frame?.gameClient, next = frame.gameClient;
+    const moved = prev?.x !== next?.x || prev?.y !== next?.y ||
+      prev?.width !== next?.width || prev?.height !== next?.height;
     this.frame = frame;
-    if (this.quick.active && (changed || !this.holdTargetReady())) {
+    if ((moved || changed) && (this.quick.active || this.state.mode === 'preview' && this.ports.captionPreview)) {
+      this.hide(false);
+      return;
+    }
+    if (this.quick.active && !this.holdTargetReady()) {
       this.hide(false);
       return;
     }
@@ -178,10 +188,18 @@ export class DesktopController {
       if (!value.quick || this.ports.hud.isDestroyed()) return;
       // The last native size may still be the collapsed client rail.
       // Lay out the hidden renderer at its final size before requesting ACK.
-      this.ports.hud.setBounds(this.ports.panel());
+      const bounds = this.gameBounds('hold');
+      if (!bounds) return;
+      this.ports.hud.setBounds(bounds);
       this.quick.start(value.quick);
     } else if (!allowed && this.quick.active) this.hide(false);
     else this.publish();
+  }
+
+  private gameBounds(mode: 'hold' | 'caption') {
+    if (!this.ports.gameHUD) return this.ports.panel();
+    const rect = this.frame?.gameClient;
+    return rect && this.ports.gameHUD(rect, mode);
   }
 
   private reconcile() {
@@ -199,12 +217,14 @@ export class DesktopController {
     } else if (['sidebar','rail'].includes(this.state.mode) && !this.ports.hud.isFocused()) this.hide(false);
     const key = `${this.snapshot.region}:${this.snapshot.gameId}`;
     if (!this.quick.active && currentFrame && this.snapshot.connected && inGame.has(this.snapshot.phase) && this.snapshot.gameId > 0 && this.frame?.gameId === this.snapshot.gameId && this.frame.gameAvailable === true && this.frame.gameActive && this.state.previewEnabled && !this.entrySuppressed && !this.previewed.has(key) && Date.now() >= this.gameEntered && Date.now()-this.gameEntered <= 45000 && this.snapshot.participants?.length && this.state.mode === 'hidden') {
-      this.consumePreview(); this.show('preview');
+      const bounds = this.ports.captionPreview ? this.gameBounds('caption') : this.ports.panel();
+      if (!bounds) return;
+      this.consumePreview(); this.show('preview', bounds);
       this.previewTimer = setTimeout(() => { if (this.state.mode === 'preview') this.hide(false); }, 6000);
     }
   }
 
-  private show(mode: string) {
+  private show(mode: string, bounds?: Rectangle) {
     if (mode!=='hold') this.quick.clear();
     this.focusAbort?.abort(); this.focusAbort = undefined;
     if (this.disposed || this.transportPaused || this.ports.hud.isDestroyed()) return;
@@ -213,7 +233,7 @@ export class DesktopController {
     const readonly = mode === 'hold' || mode === 'preview';
     this.state.mode = mode; this.state.visible = true;
     const hud = this.ports.hud;
-    if (!['sidebar','rail','hold'].includes(mode)) hud.setBounds(this.ports.panel());
+    if (!['sidebar','rail','hold'].includes(mode)) hud.setBounds(bounds ?? this.ports.panel());
     hud.setAlwaysOnTop(this.state.pinned || readonly, 'screen-saver');
     hud.setIgnoreMouseEvents(readonly);
     hud.setFocusable(!readonly);

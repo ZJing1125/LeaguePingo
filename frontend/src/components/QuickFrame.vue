@@ -4,6 +4,7 @@ import { acknowledgeQuick } from '../desktop';
 import { uiText } from '../uiText';
 
 export interface QuickView {
+  anchored?: boolean;
   token: number;
   frame: { press:number; start:number; end:number; expires:number; rows:Record<string,string> };
 }
@@ -39,7 +40,7 @@ watch(()=>props.view, (view,_,cancel)=>{
 </script>
 
 <template>
-  <section ref="panel" class="quick-frame lp-surface lp-u3-surface" :aria-label="copy.title">
+  <section ref="panel" :class="{anchored:view.anchored}" class="quick-frame lp-surface lp-u3-surface" :aria-label="copy.title">
     <header><strong>{{ copy.title }}</strong><time>{{ clock(view.frame.start) }} – {{ clock(view.frame.end) }}</time></header>
     <dl>
       <div v-for="key in present" :key="key" :data-fact="key" :class="{withdrawn: !view.frame.rows[key]}">
@@ -61,6 +62,7 @@ watch(()=>props.view, (view,_,cancel)=>{
   color: var(--lp-ink); font: clamp(14px, 1.25cqw, 20px)/1.4 var(--lp-font-sans);
   font-variant-numeric: tabular-nums;
 }
+.quick-frame.anchored { width: calc(100vw - 40px); }
 header, dl div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 header { padding-bottom: .65em; border-bottom: 1px solid var(--lp-line-hi); }
 header strong { font-size: 1.12em; }

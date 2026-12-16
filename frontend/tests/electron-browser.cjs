@@ -172,12 +172,13 @@ async function run() {
         await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
         await quick.waitFor({state:'detached'});
         await page.setViewportSize({width:400,height:360});
-        await page.evaluate(()=>window.testEmit('leaguepingo:quick',{token:4,frame:{
+        await page.evaluate(()=>window.testEmit('leaguepingo:quick',{token:4,anchored:true,frame:{
           press:2,start:180,end:300,expires:Date.now()+3000,rows:{share:'75%',build:'很长的装备名称'.repeat(7)}
         }}));
         await page.waitForFunction(()=>window.quickAcks.includes(4));
         const original=await quick.boundingBox();
-        await page.evaluate(()=>window.testEmit('leaguepingo:quick',{token:5,frame:{
+        assert.equal(original.width,360);
+        await page.evaluate(()=>window.testEmit('leaguepingo:quick',{token:5,anchored:true,frame:{
           press:2,start:180,end:300,expires:Date.now()+3000,rows:{share:'75%'}
         }}));
         await page.waitForFunction(()=>window.quickAcks.includes(5));

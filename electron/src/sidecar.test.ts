@@ -127,3 +127,17 @@ test('unexpected and malformed event payloads are rejected before replay',()=>{
   assert.throws(()=>readEvent({seq:-1,topic:'window.toggle',payload:{}}));
   assert.throws(()=>readEvent({seq:0,topic:'transport.ready',payload:[]}));
 });
+
+test('game client geometry is validated independently of launcher bounds',()=>{
+  const payload={connectionId:1,gameId:7,gameRevision:3,gameActive:true,gameAvailable:true,
+    supported:true,clientActive:false,client:{x:0,y:0,width:0,height:0},
+    access:{self:'standard',game:'standard',client:'unknown',elevationMismatch:false}};
+  const event=(gameClient:unknown,gameActive=true)=>readEvent({seq:2,topic:'window.frame',
+    payload:{...payload,gameActive,gameClient}});
+  const game={x:-1920,y:0,width:1920,height:1080};
+  event(game);
+  event(payload.client,false);
+  assert.throws(()=>event(game,false));
+  for (const bad of [null,{...game,x:1.5},{...game,width:0},{...game,height:-1},{...game,y:2**40}])
+    assert.throws(()=>event(bad));
+});

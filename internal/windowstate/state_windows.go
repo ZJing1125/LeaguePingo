@@ -55,6 +55,12 @@ func (b *GameBinding) Capture(scope GameScope, clientPID uint32, clientCreated u
 	out := Frame{Supported: true, GameRevision: revision, GameAvailable: game.window != 0, GameActive: game.window != 0 && root == game.window}
 	if out.GameActive {
 		out.Access = captureAccess(0, game.processKey, 0)
+		bounds := gameClientBounds(game.window)
+		if b.current(scope, game, revision) && foregroundRoot() == game.window {
+			out.GameClient = bounds
+		} else {
+			out.GameActive = false
+		}
 		return out, changed
 	}
 	client, born := b.resolveClient(clientPID, clientCreated)
@@ -108,4 +114,20 @@ func validClientWindow(t gameTarget) bool {
 	visible, _, _ := user.NewProc("IsWindowVisible").Call(t.window)
 	iconic, _, _ := user.NewProc("IsIconic").Call(t.window)
 	return visible != 0 && iconic == 0
+}
+
+// The Sidecar runs per-monitor DPI aware. Exclude borders and the title bar;
+// negative desktop coordinates on secondary displays are valid.
+func gameClientBounds(hwnd uintptr) settings.Rect {
+	var area rectangle
+	var origin struct{ X, Y int32 }
+	ok, _, _ := user.NewProc("GetClientRect").Call(hwnd, uintptr(unsafe.Pointer(&area)))
+	if ok == 0 || area.R <= 0 || area.B <= 0 {
+		return settings.Rect{}
+	}
+	ok, _, _ = user.NewProc("ClientToScreen").Call(hwnd, uintptr(unsafe.Pointer(&origin)))
+	if ok == 0 {
+		return settings.Rect{}
+	}
+	return settings.Rect{X: int(origin.X), Y: int(origin.Y), Width: int(area.R), Height: int(area.B)}
 }
