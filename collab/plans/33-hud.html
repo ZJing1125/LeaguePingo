@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   />
-  <title>LeaguePingo · 局内视野研究 01</title>
+  <title>LeaguePingo · 局内视野研究 02</title>
   <style>
     * {
       box-sizing: border-box;
@@ -258,14 +258,154 @@
     a {
       color: inherit;
     }
+
+    .cast #hud {
+      top: 19%;
+      left: 1.4%;
+      background: none;
+      border: 0;
+      padding: 0;
+      text-shadow:
+        0 1px 2px black,
+        0 0 4px #000,
+        0 0 8px #000;
+    }
+    .caption {
+      display: flex;
+      align-items: center;
+      gap: 0.52cqw;
+      width: fit-content;
+      line-height: 1.98cqw;
+      font-size: 1.14cqw;
+      padding: 0 1.2cqw 0 0.5cqw;
+      background: linear-gradient(90deg, #0613178c, #06131773 84%, transparent);
+    }
+    .caption em {
+      font-size: 1.35cqw;
+      font-weight: 800;
+    }
+    .caption span {
+      font-size: 1.03cqw;
+      border-left: 1px solid #fff8;
+      padding-left: 0.6cqw;
+      line-height: 1.16;
+    }
+    .caption b {
+      font-size: 0.94cqw;
+      letter-spacing: 0.08em;
+      color: white;
+    }
+    .cast #brief {
+      background: linear-gradient(135deg, #10262cf7, #0a141df7 43%, #101922f7);
+      padding: 1.35cqw 1.6cqw 1.1cqw;
+      width: 58cqw;
+      border-radius: 0.7cqw;
+      box-shadow: 0 1.2cqw 4cqw #0005;
+    }
+    .headline,
+    .personal > div {
+      display: flex;
+      align-items: center;
+      gap: 1cqw;
+    }
+    .headline em {
+      background: #9cf4d6;
+      color: #05241e;
+      font-size: 1.36cqw;
+      font-weight: 800;
+      line-height: 2.32cqw;
+      padding: 0 0.64cqw;
+      border-radius: 0.23cqw;
+    }
+    .headline h1 {
+      margin: 0;
+      font-size: 1.66cqw;
+    }
+    .headline small,
+    .clock,
+    .cast .side b {
+      margin-left: auto;
+    }
+    .basis {
+      color: #c4d0d6;
+      margin-top: 0.48cqw;
+      font-size: 1.06cqw;
+    }
+    .cast #teams {
+      margin: 1.12cqw 0 0.9cqw;
+      gap: 1.65cqw;
+    }
+    .cast .side {
+      color: var(--ink);
+      border-bottom: 2px solid var(--accent);
+      font-weight: bold;
+      font-size: 1.15cqw;
+    }
+    .cast .side b {
+      color: #d9e2e6;
+      font-size: 1cqw;
+    }
+    .ally {
+      --ink: #93efd6;
+      --accent: #78ebc1;
+      --wash: #40ddaf29;
+    }
+    .enemy {
+      --ink: #ffb59e;
+      --accent: #ff997d;
+      --wash: #fe876429;
+    }
+    .cast .row {
+      padding: 0 0.5cqw;
+      height: 2.95cqw;
+      font-size: 1.08cqw;
+    }
+    .cast .row img {
+      width: 2.1cqw;
+      height: 2.1cqw;
+      border-radius: 50%;
+    }
+    .cast .row b {
+      width: 4.45cqw;
+    }
+    .cast .row.focus {
+      background: linear-gradient(90deg, var(--wash), transparent);
+      box-shadow: inset 0.2cqw 0 var(--accent);
+    }
+    .cast .focus span,
+    .cast .row strong {
+      color: var(--ink);
+      font-weight: bold;
+    }
+    .cast .row strong,
+    .cast .row em {
+      margin-left: auto;
+      font: 600 0.95cqw system-ui;
+      letter-spacing: 0;
+    }
+    .personal {
+      background: #edfaff09;
+      border-radius: 0.38cqw;
+      padding: 0.7cqw 0.92cqw;
+      font-size: 1.13cqw;
+    }
+    .personal > div {
+      font-size: 1.05cqw;
+      font-weight: 650;
+      margin-bottom: 0.35cqw;
+    }
+    .clock {
+      font-variant-numeric: tabular-nums;
+      color: #ffdc99;
+    }
   </style>
   <main>
     <header>
       <strong>League<em>Pingo</em></strong
-      ><small>视野研究 01　/　模拟对局</small>
+      ><small>视野研究 02　/　模拟对局</small>
       <nav class="push" id="layouts">
         <button>A　侧边字幕</button><button>B　顶部横排</button
-        ><button>原画</button>
+        ><button>C　轻字幕</button><button>原画</button>
       </nav>
       <nav id="roles"><button>ADC</button><button>打野</button></nav>
       <nav id="times"><button>对线</button><button>中期</button></nav>
@@ -279,7 +419,7 @@
     </div>
     <footer>
       <button id="hold">按住空格 · 快览</button
-      ><span>松开隐藏　/　按 1、2、3 比较布局</span>
+      ><span>松开隐藏　/　1–3 比较布局 · 4 原画</span>
       <nav class="push" id="bg">
         <button>下路</button><button>野区</button
         ><label
@@ -361,7 +501,11 @@
       const [self, risk, slot, why] = views[stage * 2 + role],
         state = stage ? "小优" : "均势",
         trend = stage ? "优势收窄" : "下路领先";
-      scene.className = ["", "bar", "hide"][layout];
+      scene.className = ["", "bar", "cast", "hide"][layout];
+      if (layout === 2) {
+        drawCast({ state, trend, self, risk, slot, why });
+        return;
+      }
       $("hud").innerHTML =
         '<div class="line"><i style="color:#90fada"></i><em>' +
         state +
@@ -381,6 +525,44 @@
  <small>${stage ? "近两次交锋由敌方中野先手，卡莎补齐第二件装备。" : "我方下路先推塔，敌方上路持续压线。开局样本有限，核心待观察。"}</small>
  <div id="teams">${teams.map((side, j) => `<div><div class="side ${j ? "danger" : ""}">${j ? "敌方" : "我方"}　${stage ? (j ? "多点威胁" : "输出集中") : "核心待观察"}</div>${side.map(([id, name, ...texts]) => `<div class="row ${!j && id === (role ? 254 : 51) ? "me" : ""}"><img src="../../frontend/src/assets/game/portraits/${id}.jpg" alt=""><b>${name}</b><span>${texts[stage]}</span>${!j && id === (role ? 254 : 51) ? "<em>我</em>" : ""}</div>`).join("")}</div>`).join("")}</div>
  <div class="role"><em>本人 · ${self}</em>${why}<br><span class="gold">${role ? (stage ? "大龙" : "小龙") + " 0:48" : "装备 · " + slot}</span>　<span class="danger">主要威胁 · ${risk}</span>${role ? "" : stage ? "　大龙 0:48" : "　小龙 0:48"}</div>`;
+    }
+    function drawCast({ state, trend, self, risk, slot, why }) {
+      const objective = stage ? "大龙" : "小龙";
+      const me = role ? 254 : 51;
+      const threat = stage ? (role ? 64 : 238) : role ? 64 : 111;
+      $("hud").innerHTML = `
+        <div class="caption"><em>${state}</em> ${trend}<span>本人 · ${self}</span></div>
+        <div class="caption danger"><b>威胁</b>${risk}</div>
+        <div class="caption gold"><b>${role ? "资源" : "装备"}</b>${slot}</div>`;
+      const lineup = teams
+        .map((side, j) => {
+          const rows = side
+            .map(([id, name, ...texts]) => {
+              const mine = !j && id === me;
+              const focus = j ? id === threat : stage && id === 51;
+              return `<div class="row ${focus ? "focus" : ""}">
+          <img src="../../frontend/src/assets/game/portraits/${id}.jpg" alt="">
+          <b>${name}</b><span>${texts[stage]}</span>
+          ${mine ? "<em>我</em>" : ""}${focus && j ? "<strong>威胁</strong>" : ""}</div>`;
+            })
+            .join("");
+          const summary = stage
+            ? j
+              ? "中野先手"
+              : "女警主输出"
+            : j
+              ? "上路压线"
+              : "下路主动";
+          return `<section class="${j ? "enemy" : "ally"}"><div class="side">${j ? "敌方" : "我方"}<b>${summary}</b></div>${rows}</section>`;
+        })
+        .join("");
+      $("brief").innerHTML = `
+       <div class="headline"><em>${state}</em><h1>${stage ? "优势收窄，留意敌方中野" : "上下路各有优势，核心待观察"}</h1><small>${stage ? "24:12" : "08:20"} · ${role ? "打野" : "下路"}</small></div>
+       <div class="basis">${stage ? "近两次交锋由敌方中野先手，卡莎已补齐第二件装备。" : "下路先推塔，敌方上路持续压线。两侧发育差距仍不明确。"}</div>
+       <div id="teams">${lineup}</div>
+       <div class="personal"><div><em>本人 · ${self}</em><span class="danger">${risk}</span>
+       ${role ? "" : '<span class="gold">' + slot + "</span>"}<span class="clock">${objective}　0:48</span></div>
+       ${why}</div>`;
     }
     function background(n) {
       if (url) URL.revokeObjectURL(url);
@@ -442,7 +624,7 @@
         e.preventDefault();
         if (!e.repeat) press("key");
       }
-      if (["1", "2", "3"].includes(e.key)) choose("layouts", +e.key - 1);
+      if (["1", "2", "3", "4"].includes(e.key)) choose("layouts", +e.key - 1);
     };
     window.onkeyup = (e) => {
       if (e.code === "Space") release("key");
@@ -453,7 +635,7 @@
       if (document.hidden) release(held);
     };
     for (const [id, i] of Object.entries({
-      layouts: 0,
+      layouts: 2,
       roles: 0,
       times: 1,
       bg: 0,

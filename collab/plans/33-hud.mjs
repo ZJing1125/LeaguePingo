@@ -29,7 +29,7 @@ try {
     [2560, 1440],
   ]) {
     await page.setViewportSize({ width, height });
-    for (const layout of ["1", "2"]) {
+    for (const layout of ["1", "2", "3"]) {
       await page.keyboard.press(layout);
       for (const role of ["ADC", "打野"])
         for (const stage of ["对线", "中期"]) {
@@ -56,8 +56,30 @@ try {
                 ),
             ),
           );
+          if (layout === "3") {
+            const mid = stage === "中期";
+            const risk = role === "打野" ? "盲僧" : mid ? "劫" : "泰坦";
+            assert.equal(
+              await page.locator(".enemy .focus b").innerText(),
+              risk,
+            );
+            assert.equal(
+              await page.locator(".ally .focus").count(),
+              mid ? 1 : 0,
+            );
+            assert(
+              (await page.locator(".clock").innerText()).includes(
+                mid ? "大龙" : "小龙",
+              ),
+            );
+            assert.equal(await page.locator(".caption").count(), 3);
+            assert.equal(
+              await page.locator(".ally .row:has(em) b").innerText(),
+              role === "ADC" ? "女警" : "蔚",
+            );
+          }
           const before = await page.locator("#brief").innerText();
-          await page.keyboard.press("3");
+          await page.keyboard.press("4");
           assert.equal(await page.locator("#brief").innerText(), before);
           await page.keyboard.up("Space");
           assert(await page.locator("#brief").isHidden());
@@ -76,7 +98,7 @@ try {
   await page.mouse.up();
   assert(await page.locator("#brief").isHidden());
   assert.deepEqual(errors, []);
-  console.log("32 layouts passed, including hold, blur and pointer release");
+  console.log("48 layouts passed, including hold, blur and pointer release");
 } finally {
   await browser.close();
 }
