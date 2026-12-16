@@ -102,7 +102,8 @@ func (t *TeamTotal) add(value int, known bool) {
 type TeamSummary struct {
 	Kills, EndKills, LevelsGained, EndLevels TeamTotal
 	// Match by side and champion within this game only. No lane order implied.
-	Gear [5]GearObservation
+	Gear    [5]GearObservation
+	members [5]member
 }
 
 type GearObservation struct {
@@ -166,5 +167,6 @@ func (t *TeamSummary) observe(index int, v *SeatChanges) {
 	t.EndKills.add(v.EndKills, v.EndKillsKnown)
 	t.LevelsGained.add(v.Levels, v.LevelsKnown)
 	t.EndLevels.add(v.EndLevel, v.EndLevelKnown)
+	t.members[index] = participation(v)
 	t.Gear[index] = GearObservation{ChampionID: v.ChampionID, Known: v.EquipmentKnown, Added: v.Added, Removed: v.Removed}
 }

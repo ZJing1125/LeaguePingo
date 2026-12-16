@@ -6,7 +6,7 @@
 
 ## BUG-0195 / Windows 快览收起后的焦点检查失败
 
-2026-12-15。[3b725ff 的 Windows 原生验证](https://github.com/ZJing1125/LeaguePingo/actions/runs/49540753466)首帧通过，最后一次模拟目标切出后主窗未保持焦点，目录包和安装后验收跳过。仅凭该断言无法确定失焦时刻。检查 [Electron 45.5.0 窗口实现](https://github.com/electron/electron/blob/v45.5.0/shell/browser/native_window_views.cc)发现 Windows 下重复设置不可聚焦也会调用 Focus(false)，可见窗口进入 Deactivate。收起前只在仍可聚焦时设置，保留原生焦点断言并补充匿名事件顺序。未新增强制抢回前台的行为。控制器测试及 Linux 原生回放通过，Windows 结果须独立复核。
+2026-12-15。[3b725ff 的 Windows 原生验证](https://github.com/ZJing1125/LeaguePingo/actions/runs/49540753466)首帧通过，最后一次模拟目标切出后主窗未保持焦点，目录包和安装后验收跳过。仅凭该断言无法确定失焦时刻。检查 [Electron 45.5.0 窗口实现](https://github.com/electron/electron/blob/v45.5.0/shell/browser/native_window_views.cc)发现 Windows 下重复设置不可聚焦也会调用 Focus(false)，可见窗口进入 Deactivate。收起前只在仍可聚焦时设置，保留原生焦点断言并补充匿名事件顺序。未新增强制抢回前台的行为。控制器测试及 Linux 原生回放通过。[caeafd3 的 Windows 复测](https://github.com/ZJing1125/LeaguePingo/actions/runs/49548940656)通过源码、目录包及安装后离线验收。真实对局焦点另验。
 
 ## BUG-0194 / Electron 候选包遗漏快览依赖
 

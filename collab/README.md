@@ -21,9 +21,11 @@
 
 ## 2. 下一步行动（Next Action）
 
-- 2026-12-15 [局势分析首批](../docs/LIVEGAME.md#峡谷差距与局势比较go-内部)已把峡谷累计击杀与总等级的差距变化接入同帧摘要。五维比较仅离线回放，阶段换权不能制造趋势。[反转持续性](../internal/livegame/reversal_test.go)已覆盖中断重置与同秒纠正。[本人参与](../internal/livegame/activity.go)已分开比较个人频率、团队击杀频率与占比。下一批核查可归因的贡献与终结能力，避免把参与次数直接当作核心判断。
+- 2026-12-16 [十席参与与核心候选](../docs/LIVEGAME.md#十席参与与核心候选)已接双方匿名计数。多人参与只给覆盖上下界，核心晋升条件仅合成回放。下一批核查开局五马预期如何与本局持续贡献交接，分别验证多核并存、旧核心退出和没有历史参照时的限制。
 
-- [U2 设计决策与工程实现对照表](plans/32-decisions.md) 2026-12-14。继续设计前先核对已确认项，再查专题。按分路、阶段、个人处境与团队职责调度，两个槽可独立固定。ADC 对大龙的默认关注度低于中野辅，不重开方案选择。[双槽调度](../internal/livegame/slots_test.go)已离线验证锁定、去重、过期与战斗冻结。[三项冲突](plans/32-decisions.md#三项冲突对照)已完成独立模拟，Go 回归见对应 CI。[依据分别过期](plans/32-decisions.md#同一事实的多项依据)已加入离线调度，[同级有限抢占](plans/32-decisions.md#同级信息允许有限抢占)已获确认并加入合成回放。[装备报价回查](../internal/livegame/quickbuild_test.go)已完成 Go 同批验证。[按住冻结与撤回](../internal/livegame/quickhold_test.go)已完成 Go 回放。[按键至窗口路径](../docs/HOLD_INPUT.md#electron-候选按住路径核查)已核查并修正重连、前台校验与发送顺序。[冻结快照与布局回执](../docs/HOLD_INPUT.md#按住专用冻结帧)已接入候选。Linux 真实 Electron 已离线验证隐藏布局、首次捕获和松键撤回。下一项核查同提交 Windows 源码、目录包与安装后验证，再单独验收国服焦点和首帧。
+- 2026-12-15 [局势分析首批](../docs/LIVEGAME.md#峡谷差距与局势比较go-内部)已把峡谷累计击杀与总等级的差距变化接入同帧摘要。五维比较仅离线回放，阶段换权不能制造趋势。[反转持续性](../internal/livegame/reversal_test.go)已覆盖中断重置与同秒纠正。[本人参与](../internal/livegame/activity.go)已分开比较个人频率、团队击杀频率与占比。参与次数不直接作为核心判断。
+
+- [U2 设计决策与工程实现对照表](plans/32-decisions.md) 2026-12-14。继续设计前先核对已确认项，再查专题。按分路、阶段、个人处境与团队职责调度，两个槽可独立固定。ADC 对大龙的默认关注度低于中野辅，不重开方案选择。[双槽调度](../internal/livegame/slots_test.go)已离线验证锁定、去重、过期与战斗冻结。[三项冲突](plans/32-decisions.md#三项冲突对照)已完成独立模拟，Go 回归见对应 CI。[依据分别过期](plans/32-decisions.md#同一事实的多项依据)已加入离线调度，[同级有限抢占](plans/32-decisions.md#同级信息允许有限抢占)已获确认并加入合成回放。[装备报价回查](../internal/livegame/quickbuild_test.go)已完成 Go 同批验证。[按住冻结与撤回](../internal/livegame/quickhold_test.go)已完成 Go 回放。[按键至窗口路径](../docs/HOLD_INPUT.md#electron-候选按住路径核查)已核查并修正重连、前台校验与发送顺序。[冻结快照与布局回执](../docs/HOLD_INPUT.md#按住专用冻结帧)已接入候选。Linux 真实 Electron 已离线验证隐藏布局、首次捕获和松键撤回。[caeafd3 的 Windows 验证](https://github.com/ZJing1125/LeaguePingo/actions/runs/49548940656)已通过源码、目录包与安装后测试。国服焦点和首帧仍需单独验收。
 - [同帧摘要与快览事实](../docs/LIVEGAME.md)已在 Go 候选采样循环预先生成。[13 组输入](plans/31-capabilities.md)复测通过，未接 IPC 和新界面。快览禁止渐进加载，不另设阶段面板。
 - U2 前序记录见[能力分工](plans/26-analysis-map.md)、[代码证据](plans/26-analysis-evidence.md)、[首轮回放](plans/27-analysis-replay.md)、[局势与本人风险](plans/28-situation.md)、[事件归因](plans/29-attribution.md)及[连续纠错](plans/30-corrections.md)。
 - [U1 产品盘点与九阶段旅程](plans/25-u1.md)及[53 个接口与验收基准](plans/25-u1-checks.md)已整理。U2 延续任务优先级与打断边界讨论。前端从头设计，[P3 三版快览](plans/24-hud-review.md)只保留历史行为与回归证据。

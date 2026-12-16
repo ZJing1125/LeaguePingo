@@ -26,21 +26,32 @@ func rateDirection(oldCount, oldBase, newCount, newBase int) RateDirection {
 // A missing teammate can hide the team denominator without hiding self.
 func (s *Summary) Activity() ActivityChange {
 	a, b := &s.Previous, &s.Recent
+	if !s.HasPrevious {
+		return ActivityChange{}
+	}
+	return compareActivity(a, b, &a.Allies, &b.Allies, participation(&a.Self), participation(&b.Self))
+}
+
+func participation(v *SeatChanges) member {
+	return member{kills: v.Kills, takedowns: v.Takedowns, deaths: v.Deaths, known: v.KDAKnown, shareKnown: v.ParticipationKnown}
+}
+
+func compareActivity(a, b *WindowSummary, left, right *TeamSummary, prev, cur member) ActivityChange {
 	da, db := a.End-a.Start, b.End-b.Start
-	if !s.HasPrevious || a.End != b.Start || da <= 0 || db <= 0 {
+	if a.End != b.Start || da <= 0 || db <= 0 {
 		return ActivityChange{}
 	}
 	var out ActivityChange
-	if a.Self.KDAKnown && b.Self.KDAKnown {
-		out.TakedownRate = rateDirection(a.Self.Takedowns, da, b.Self.Takedowns, db)
-		out.DeathRate = rateDirection(a.Self.Deaths, da, b.Self.Deaths, db)
+	if prev.known && cur.known {
+		out.TakedownRate = rateDirection(prev.takedowns, da, cur.takedowns, db)
+		out.DeathRate = rateDirection(prev.deaths, da, cur.deaths, db)
 	}
-	x, okA := a.Allies.Kills.Value()
-	y, okB := b.Allies.Kills.Value()
+	x, okA := left.Kills.Value()
+	y, okB := right.Kills.Value()
 	if okA && okB {
 		out.TeamKillRate = rateDirection(x, da, y, db)
-		if out.TakedownRate.Known && a.Self.ParticipationKnown && b.Self.ParticipationKnown {
-			out.ParticipationShare = rateDirection(a.Self.Takedowns, x, b.Self.Takedowns, y)
+		if out.TakedownRate.Known && prev.shareKnown && cur.shareKnown {
+			out.ParticipationShare = rateDirection(prev.takedowns, x, cur.takedowns, y)
 		}
 	}
 	return out
