@@ -227,7 +227,9 @@ async function start() {
     {type:'separator'},{label:'退出',click:() => app.quit()},
   ]));
   tray.on('click',showMain);
-  await Promise.all([mainWindow.loadFile(path.join(root,'index.html')),hud.loadFile(path.join(root,'hud.html'),{query:{view:'companion'}})]);
+  const query: Record<string, string> = { view: 'companion' };
+  if (process.env.LEAGUEPINGO_U3_CAPTION === '1') query.caption = '1';
+  await Promise.all([mainWindow.loadFile(path.join(root,'index.html')),hud.loadFile(path.join(root,'hud.html'),{query})]);
   core.on('snapshot',(event: HostEvent) => {
     if (event.topic === 'transport.ready') { void resynchronize(); return; }
     if (syncing) { if (replay.length < 64) replay.push(event); else disconnected(); }

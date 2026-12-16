@@ -8,6 +8,9 @@ import { useLeagueSnapshot } from './composables/useLeagueSnapshot';
 import { useOverlayControls } from './composables/useOverlayControls';
 import { useTheme } from './composables/useTheme';
 import { errorMessage } from './presentation';
+import './design/tokens.css';
+import { hostBridge } from './hostBridge';
+import U3Caption from './components/U3Caption.vue';
 import QuickFrame, { type QuickView } from './components/QuickFrame.vue';
 import OverlayView from './components/OverlayView.vue';
 import ClientSidebar from './components/ClientSidebar.vue';
@@ -17,6 +20,7 @@ const { snapshot,acceptSnapshot,status }=useLeagueSnapshot();
 const {overlay,overlayBusy,overlayError,acceptOverlay,hideOverlay,pinOverlay}=useOverlayControls();
 const quick = shallowRef<QuickView|null>(null);
 const live = useLiveGame(snapshot);
+const captionPreview = !!hostBridge() && new URLSearchParams(location.search).get('caption') === '1';
 const sidebar=computed(()=>['sidebar','rail'].includes(overlay.value?.mode || ''));
 let alive=true; const stops:(()=>void)[]=[];
 function onKey(e:KeyboardEvent){if(e.key==='Escape') void hideOverlay();}
@@ -40,6 +44,9 @@ async function queue(value:number){try{acceptSnapshot(await Service.SetScoutQueu
 </script>
 <template>
   <QuickFrame v-if="quick" :key="quick.frame.press" :view="quick" />
+  <template v-else-if="captionPreview && overlay?.mode === 'preview' && overlay.visible">
+    <U3Caption v-if="live" :live="live" />
+  </template>
   <ClientSidebar v-else-if="sidebar" :snapshot="snapshot" :state="overlay" :status="status" :error="overlayError" @collapse="collapse" @queue="queue" />
   <OverlayView v-else :live="live" :snapshot="snapshot" :state="overlay" :status="status" :busy="overlayBusy" :error="overlayError" @hide="hideOverlay" @pin="pinOverlay" />
 </template>

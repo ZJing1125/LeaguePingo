@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 async function run() {
   const browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_EXECUTABLE});
   try {
-    for(const entry of ['index.html','hud.html?view=companion']) {
+    for(const entry of ['index.html','hud.html?view=companion','hud.html?view=companion&caption=1']) {
       const context=await browser.newContext({viewport:{width:1280,height:800}});
       const page=await context.newPage(),errors=[],calls=[],urls=[];
       const snapshot={connected:false,connectionId:0,generation:1,selfKey:'',phase:'None',stage:'idle',gameId:0,region:'',updatedAt:'2026-12-02T00:00:00Z',participants:[]};
@@ -101,6 +101,35 @@ async function run() {
           playerGold:750,rulesStatus:'unverified',timers:[{key:'d',label:'小龙',state:'respawning',remainingSec:26,urgent:true}],
           buildAdvice:{status:'ready',reference:false,suggestions:[{itemId:3089,name:'灭世者的死亡之帽',remainingGold:1100,ownedCredit:2500}]}};
         const push=frame=>page.evaluate(data=>window.testEmit('leaguepingo:live',{...data,capturedAtMs:Date.now()}),frame);
+        if (entry.includes('caption=1')) {
+          await page.evaluate(({playing,overlay})=>{
+            window.testEmit('leaguepingo:snapshot',playing);
+            window.testEmit('leaguepingo:sleep',false);
+            window.testEmit('leaguepingo:overlay',{...overlay,mode:'preview',visible:true,revision:2});
+          },{playing,overlay});
+          const caption=page.locator('.u3-caption');
+          assert.equal(await page.locator('.overlay-shell').count(),0);
+          await push(live);
+          assert.match(await caption.innerText(),/还差 350 金/);
+          assert.doesNotMatch(await caption.innerText(),/小龙/);
+          await push({...live,seq:3,rulesStatus:'configured',timers:[
+            {...live.timers[0],key:'other',label:'先锋',urgent:false}, ...live.timers
+          ]});
+          assert.match(await caption.innerText(),/小龙.*00:26/s);
+          assert.doesNotMatch(await caption.innerText(),/先锋/);
+          const box=await caption.boundingBox();
+          assert.ok(Math.abs(box.x-1280*.014)<1 && Math.abs(box.y-800*.19)<1);
+          assert.deepEqual(await caption.evaluate(el=>[getComputedStyle(el).pointerEvents,getComputedStyle(el).backdropFilter]),['none','none']);
+          await push({...live,seq:4,modeKind:'hextech_aram'});
+          assert.equal(await caption.count(),0);
+          await push({...live,seq:5,playerGold:undefined});
+          assert.doesNotMatch(await caption.innerText(),/还差|金币足够/);
+          await page.evaluate(()=>window.testEmit('leaguepingo:sleep',true));
+          assert.equal(await caption.count(),0);
+          assert.deepEqual(errors,[]);
+          await context.close();
+          continue;
+        }
         await push(live);
         await page.evaluate(s=>{window.testEmit('leaguepingo:snapshot',s);window.testEmit('leaguepingo:sleep',false);},playing);
         const bar=page.locator('.live-bar');
@@ -124,6 +153,9 @@ async function run() {
         await page.waitForFunction(()=>window.quickAcks.length===1,{},{timeout:3000});
         assert.deepEqual(await page.evaluate(()=>window.quickAcks),[2]);
         const quick=page.locator('.quick-frame');
+        const bounds=await quick.boundingBox();
+        assert.ok(Math.abs(bounds.width-1280*.58)<1 && Math.abs(bounds.y+bounds.height/2-400)<1);
+        assert.deepEqual(await quick.evaluate(el=>[getComputedStyle(el).pointerEvents,getComputedStyle(el).backdropFilter]),['none','none']);
         const frozen=await quick.innerText();
         assert.match(frozen,/4 \/ 1/);
         assert.match(frozen,/75%/);
@@ -139,6 +171,20 @@ async function run() {
         assert.equal((await quick.locator('dd').last().boundingBox()).y,before.y);
         await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
         await quick.waitFor({state:'detached'});
+        await page.setViewportSize({width:400,height:360});
+        await page.evaluate(()=>window.testEmit('leaguepingo:quick',{token:4,frame:{
+          press:2,start:180,end:300,expires:Date.now()+3000,rows:{share:'75%',build:'很长的装备名称'.repeat(7)}
+        }}));
+        await page.waitForFunction(()=>window.quickAcks.includes(4));
+        const original=await quick.boundingBox();
+        await page.evaluate(()=>window.testEmit('leaguepingo:quick',{token:5,frame:{
+          press:2,start:180,end:300,expires:Date.now()+3000,rows:{share:'75%'}
+        }}));
+        await page.waitForFunction(()=>window.quickAcks.includes(5));
+        assert.deepEqual(await quick.boundingBox(),original);
+        assert.doesNotMatch(await quick.textContent(),/装备名称/);
+        await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
+        await page.setViewportSize({width:1280,height:800});
         const last=await require('./hud-layout.cjs')(page,playing,overlay,live,push);
         await page.evaluate(s=>window.testEmit('leaguepingo:snapshot',s),{...snapshot,generation:last.generation+1});
         await bar.waitFor({state:'detached',timeout:1000});

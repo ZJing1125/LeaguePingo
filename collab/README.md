@@ -21,6 +21,8 @@
 
 ## 2. 下一步行动（Next Action）
 
+- 2026-12-17 **路线 B 第 3 步首批**。Electron 候选已接[按住快览](../docs/HOLD_INPUT.md)居中高亮布局与[可选 6 秒轻字幕预览](../docs/LIVEGAME.md#u3-候选轻字幕预览)。沿用 HUD 窗口坐标，默认 Wails 不变。下一步核验游戏客户区和跨屏 DPI，补齐正式资源规则、双槽调度和十席可信信号。常驻、战斗冻结、Windows 穿透与国服实机尚未验收。
+
 - 2026-12-17 **前端设计母版（Unified Design Master）已定稿锁定并启动正式工程基础第 1~2 步**：[架构说明](plans/34-frontend-architecture.md) 与离线交互母版 [34-frontend-architecture.html](plans/34-frontend-architecture.html) 已完成全部 P0/P1 评审收尾（U3 游戏内主入口 C 轻字幕 `top: 19%, left: 1.4%` + 58cqw 重点高亮快览 + 双槽独立固定 + 指针/失焦安全释放 + 海克斯原生卡顶贴标；桌面主工作台 U4 左侧会话树 + `880×620` 图标栏渐进响应 + `Ctrl+K` 真搜索与焦点陷阱 + V2 五阶段舞台与赛后复盘；客户端选人伴侣 324px 原画切片全阶段稳高与跨窗口换英雄同步），通过 `node collab/plans/34-frontend-architecture.mjs` 离线校验。正式工程基础已在 [tokens.css](../frontend/src/design/tokens.css)、[tokens.ts](../frontend/src/design/tokens.ts) 与 [matchWorkspaceContract.ts](../frontend/src/design/matchWorkspaceContract.ts) 落地，附 Vitest 回归测试 [designFoundation.test.ts](../frontend/tests/unit/designFoundation.test.ts)（不替换当前默认 Wails 线上页面）。
 
 - U3 第六轮[局内视野原型](plans/33-hud.html)只供设计对照。浏览器打开仓库内 HTML，按 1、2、3 比较侧边、顶部和轻字幕，4 查看原画。用户选定 C 轻字幕作为常驻默认，A、B 仅供对照。手动模拟团战时延后阶段切换，不代表已能自动判断交战。Q 独立切换概览、重点高亮、紧凑概览与融合版。用户选定重点高亮作为快览默认样式，按住空格查看十人分析，其他样式仅供对照。空格仅供演示。背景来自 [Riot 教学页](https://www.leagueoflegends.com/en-us/how-to-play/)，可改用本地截图，数据均为虚构。执行 `CHROMIUM_PATH=$(command -v chromium) node collab/plans/33-hud.mjs` 可离线检查四种视口、三种常驻布局、四种快览、五种分路和两个阶段。480 组通过，融合版与紧凑概览的主要区块位置、文案、字号及面板尺寸一致。待补完整原生 HUD 遮挡对照和设计评审，未接产品或实战数据。

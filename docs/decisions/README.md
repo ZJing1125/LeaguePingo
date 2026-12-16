@@ -20,4 +20,4 @@ Wails 与 Electron 的安装布局不同。候选使用独立清单、块图和�
 
 ## ADR 005 · 前端演进（设计母版已锁定，工程基础第 1~2 步已落地）
 
-2026-12-17 更新（`c24ca08`）：继续复用 Vue 3 与 TypeScript，确立 **“以游戏内辅助为核心（U3 主入口）”** 的四界面职责分工：U3 常驻 C 轻字幕（`top: 19%, left: 1.4%`，零 `backdrop-filter`）+ 58cqw 重点高亮快览、324px 全阶段稳高客户端选人伴侣、桌面主工作台（左侧会话树 + `880×620` 图标栏渐进收缩 + `Ctrl+K` 真搜索与焦点陷阱 + 五阶段舞台与赛后复盘）及后置独立语音。统一深浅双主题 Design Tokens、物理动效基准与跨窗口单一状态契约已落地 [frontend/src/design/](../../frontend/src/design/) 并通过 89 项 Vitest 单元回归，现存 Wails 默认交付页面暂不整体替换。后续按模块渐进替换；引入额外样式/动效依赖前仍须对照构建体积、键盘焦点、跨 DPI、减少动效与游戏休眠开销。见[前端指南](../FRONTEND_GUIDE.md)与[界面规范](../UI_DESIGN.md)。
+2026-12-17 更新（`c24ca08`）：继续复用 Vue 3 与 TypeScript，确立 **“以游戏内辅助为核心（U3 主入口）”** 的四界面职责分工：U3 常驻 C 轻字幕（`top: 19%, left: 1.4%`，零 `backdrop-filter`）+ 58cqw 重点高亮快览、324px 全阶段稳高客户端选人伴侣、桌面主工作台（左侧会话树 + `880×620` 图标栏渐进收缩 + `Ctrl+K` 真搜索与焦点陷阱 + 五阶段舞台与赛后复盘）及后置独立语音。统一深浅双主题 Design Tokens、物理动效基准与跨窗口单一状态契约已落地 [设计变量](../../frontend/src/design/tokens.css)与[跨窗口状态契约](../../frontend/src/design/matchWorkspaceContract.ts) 并通过 89 项 Vitest 单元回归，现存 Wails 默认交付页面暂不整体替换。后续按模块渐进替换；引入额外样式/动效依赖前仍须对照构建体积、键盘焦点、跨 DPI、减少动效与游戏休眠开销。见[前端指南](../FRONTEND_GUIDE.md)与[界面规范](../UI_DESIGN.md)。
