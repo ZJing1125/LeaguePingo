@@ -21,6 +21,8 @@
 
 ## 2. 下一步行动（Next Action）
 
+- 2026-12-16 **U4 全新产品前端架构与视觉基准**已写入 [架构说明](plans/34-frontend-architecture.md) 与离线交互原型 [34-frontend-architecture.html](plans/34-frontend-architecture.html)（仅离线设计参考，未替换当前 Vue 代码）。彻底抛弃旧版四顶栏网页导航、十张套娃方卡（30 圆环）与独立“游戏辅助”整页空卡片，改用 **左侧会话工作树 + `Ctrl+K` 命令中心 + 本局舞台（5v5 左右对位账本与右侧原地检视栏）+ 左右主从战绩解剖 + 轻量自动化浮层 + 海克斯限时速查 + 无框选人伴侣**；局内 HUD 严格保持 U3 已选定的 **C 轻字幕原位（`top: 19%, left: 1.4%`）+ 重点高亮快览** 不动。执行 `CHROMIUM_PATH="$BROWSER_EXECUTABLE" node collab/plans/34-frontend-architecture.mjs` 可离线校验零外部请求、交互状态与几何边界，并在 `artifacts/design/frontend-architecture/` 导出 8 张 2x 高清效果图。
+
 - U3 第六轮[局内视野原型](plans/33-hud.html)只供设计对照。浏览器打开仓库内 HTML，按 1、2、3 比较侧边、顶部和轻字幕，4 查看原画。用户选定 C 轻字幕作为常驻默认，A、B 仅供对照。手动模拟团战时延后阶段切换，不代表已能自动判断交战。Q 独立切换概览、重点高亮、紧凑概览与融合版。用户选定重点高亮作为快览默认样式，按住空格查看十人分析，其他样式仅供对照。空格仅供演示。背景来自 [Riot 教学页](https://www.leagueoflegends.com/en-us/how-to-play/)，可改用本地截图，数据均为虚构。执行 `CHROMIUM_PATH=$(command -v chromium) node collab/plans/33-hud.mjs` 可离线检查四种视口、三种常驻布局、四种快览、五种分路和两个阶段。480 组通过，融合版与紧凑概览的主要区块位置、文案、字号及面板尺寸一致。待补完整原生 HUD 遮挡对照和设计评审，未接产品或实战数据。
 
 - 2026-12-16 [十席参与与核心候选](../docs/LIVEGAME.md#十席参与与核心候选)已接双方匿名计数。多人参与只给覆盖上下界，核心晋升条件仅合成回放。[开局交接回放](../internal/livegame/handoff_test.go)已覆盖多核并存、旧核心退出、缺失历史和断流。[身份核对回放](../internal/livegame/opening_binding_test.go)已覆盖换位、交换英雄、隐藏身份、同名换人和重连。[迟到资料回放](../internal/livegame/opening_refresh_test.go)已验证接管前补齐、接管后只撤回历史依据。[候选开局状态](../internal/livegame/opening_session.go)已接快照更新、采样核对、换代和退出清理，仅保留匿名覆盖。[非重叠贡献区间](../internal/livegame/contribution_intervals.go)已接候选采样，边界纠正与断流回放通过。[跨区间团战去重](../internal/livegame/episodes_test.go)已通过合成回放，实战缺少已确认的团战边界。[迟到更正与撤回](../internal/livegame/episode_revision_test.go)已通过合成回放。下一批核对不同终结途径的证据独立性，避免撤回一项时误伤其他有效依据。
@@ -143,6 +145,8 @@
 - [01-stack-refactor-and-livegame.html](plans/01-stack-refactor-and-livegame.html) — 技术栈重构定型、双进程通信/Watchdog、仓库去留清单与 `internal/livegame/` 2999 局内引擎详案
 - [02-electron-overlay-and-migration.html](plans/02-electron-overlay-and-migration.html) — Electron 主进程规划、双窗口穿透与焦点归还实现、HUD UI 暂缓约定、五阶段迁移与 CI 切换详案
 - [05-product-design.md](plans/05-product-design.md) — M2 对局快览与娱乐模式交互方案、评审步骤和放行条件
+- [33-hud.html](plans/33-hud.html) — U3 局内常驻 C 轻字幕（`top: 19%, left: 1.4%`）与重点高亮十人快览离线对照原型
+- [34-frontend-architecture.md](plans/34-frontend-architecture.md) / [34-frontend-architecture.html](plans/34-frontend-architecture.html) — U4 从零重构桌面工作台、无框选人伴侣与 U3 同源视觉架构原型及分批落地指南
 - [04-upgrade-transaction.md](plans/04-upgrade-transaction.md) — 下一批安装回执/升级载荷/目录事务/健康检查及中断恢复施工约束（未实现）
 - [PITFALLS.md](PITFALLS.md) — 已踩过的坑与架构硬红线清单
 - [REVIEW_PRINCIPLES.md](REVIEW_PRINCIPLES.md) — 软件工程与项目架构审查的第一性原理方法

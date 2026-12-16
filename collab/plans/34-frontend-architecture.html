@@ -1,0 +1,1589 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LeaguePingo · 全新产品前端架构原型 (U4 Greenfield)</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #06080b;
+        color: #edf1f5;
+        font:
+          13px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          "Inter",
+          "Segoe UI",
+          "PingFang SC",
+          "Microsoft YaHei",
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+        -webkit-font-smoothing: antialiased;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      kbd {
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      }
+      :focus-visible {
+        outline: 2px solid #85efd4;
+        outline-offset: 2px;
+      }
+
+      .page {
+        max-width: 1340px;
+        margin: 0 auto;
+        padding: 12px 16px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .proto-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-bottom: 9px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .proto-brand {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #9fb0bf;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #85efd4;
+        display: inline-block;
+        flex-shrink: 0;
+      }
+      .proto-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .seg {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        background: #10151c;
+        padding: 4px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .mode-btn {
+        padding: 5px 11px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 500;
+        color: #93a1b0;
+        background: transparent;
+        border: 0;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .mode-btn:hover {
+        color: #edf1f5;
+      }
+      .mode-btn[aria-selected="true"] {
+        background: #85efd4;
+        color: #05221b;
+        font-weight: 700;
+      }
+      .ghost-btn {
+        padding: 6px 11px;
+        border-radius: 8px;
+        font-size: 12px;
+        background: #10151c;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: #c4d0dc;
+        cursor: pointer;
+      }
+
+      .pressable {
+        transition:
+          transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
+          background-color 140ms ease,
+          color 140ms ease;
+        cursor: pointer;
+      }
+      .pressable:active {
+        transform: scale(0.97);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pressable {
+          transition: none;
+        }
+        .pressable:active {
+          transform: none;
+        }
+      }
+
+      /* Theme Tokens */
+      .app-frame {
+        --canvas: #090c10;
+        --rail: #0c1015;
+        --surface: #0f141b;
+        --elevated: #151c25;
+        --hover: rgba(255, 255, 255, 0.04);
+        --line: rgba(255, 255, 255, 0.065);
+        --line-strong: rgba(255, 255, 255, 0.13);
+        --ink: #eef2f6;
+        --ink-2: #b9c4cf;
+        --muted: #6f7d8c;
+        --accent: #85efd4;
+        --accent-ink: #05221b;
+        --accent-soft: rgba(133, 239, 212, 0.12);
+        --accent-border: rgba(133, 239, 212, 0.28);
+        --danger: #ff9e8a;
+        --danger-soft: rgba(255, 158, 138, 0.12);
+        --danger-border: rgba(255, 158, 138, 0.28);
+        --gold: #ffd98e;
+        background: var(--canvas);
+        color: var(--ink);
+        border: 1px solid var(--line-strong);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+      }
+      .app-frame.light {
+        --canvas: #f6f7f5;
+        --rail: #eff1ee;
+        --surface: #ffffff;
+        --elevated: #f1f4f1;
+        --hover: rgba(15, 25, 20, 0.04);
+        --line: rgba(15, 25, 20, 0.08);
+        --line-strong: rgba(15, 25, 20, 0.15);
+        --ink: #101714;
+        --ink-2: #3b4943;
+        --muted: #6c7a73;
+        --accent: #0c7a5f;
+        --accent-ink: #ffffff;
+        --accent-soft: rgba(12, 122, 95, 0.1);
+        --accent-border: rgba(12, 122, 95, 0.28);
+        --danger: #c9462c;
+        --danger-soft: rgba(201, 70, 44, 0.09);
+        --danger-border: rgba(201, 70, 44, 0.26);
+        --gold: #9a6500;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
+      }
+
+      /* Desktop Grid */
+      .desktop-grid {
+        position: relative;
+        display: grid;
+        grid-template-columns: 218px minmax(0, 1fr);
+        min-height: 690px;
+      }
+      .rail {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 12px;
+        background: var(--rail);
+        border-right: 1px solid var(--line);
+      }
+      .rail-top {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+      }
+      .rail-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 4px;
+      }
+      .wordmark {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 800;
+        font-size: 14px;
+        letter-spacing: -0.02em;
+      }
+      .lp-mark {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        background: #0f2922;
+        color: #85efd4;
+        font-size: 10px;
+        font-weight: 900;
+        display: grid;
+        place-items: center;
+        border: 1px solid rgba(133, 239, 212, 0.3);
+      }
+      .patch-tag {
+        font-size: 11px;
+        padding: 2px 6px;
+        border-radius: 4px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .cmd-trigger {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 10px;
+        border-radius: 8px;
+        font-size: 12px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        color: var(--muted);
+      }
+      .kbd {
+        padding: 2px 6px;
+        font-size: 10px;
+        border-radius: 4px;
+        background: var(--elevated);
+        color: var(--ink-2);
+      }
+      .rail-group {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .rail-label {
+        padding: 0 8px 4px;
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .rail-item {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        padding: 6px 10px;
+        border-radius: 7px;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--ink-2);
+        background: transparent;
+        border: 0;
+        text-align: left;
+      }
+      .rail-item:hover {
+        background: var(--hover);
+        color: var(--ink);
+      }
+      .rail-item[aria-current="page"] {
+        background: var(--elevated);
+        color: var(--ink);
+        font-weight: 600;
+        box-shadow: inset 2px 0 0 var(--accent);
+      }
+      .rail-item .label {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .rail-foot {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+      }
+      .auto-dock-btn {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 10px;
+        border-radius: 8px;
+        font-size: 12px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+      }
+      .account-mini {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 4px;
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      /* Main Canvas */
+      .canvas {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        background: var(--canvas);
+      }
+      .stage-header {
+        padding: 14px 20px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        border-bottom: 1px solid var(--line);
+        background: var(--surface);
+      }
+      .stage-title-row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .stage-pill {
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 12px;
+        font-weight: 800;
+        background: var(--accent);
+        color: var(--accent-ink);
+      }
+      .stage-header h1 {
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .stage-sub {
+        font-size: 12px;
+        margin-top: 4px;
+        color: var(--muted);
+      }
+      .phase-tabs {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px;
+        border-radius: 8px;
+        background: var(--rail);
+        border: 1px solid var(--line);
+        font-size: 12px;
+      }
+      .phase-btn {
+        padding: 4px 10px;
+        border-radius: 5px;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+      }
+      .phase-btn.active {
+        background: var(--elevated);
+        color: var(--ink);
+        font-weight: 700;
+      }
+
+      .stage-body {
+        flex: 1;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        min-height: 0;
+      }
+      .stage-main {
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 16px;
+        min-width: 0;
+      }
+      .ledger-card {
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--surface);
+        border: 1px solid var(--line);
+      }
+      .ledger-head {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 54px minmax(0, 1fr);
+        padding: 8px 14px;
+        font-size: 12px;
+        font-weight: 700;
+        border-bottom: 1px solid var(--line);
+        background: var(--rail);
+      }
+      .ledger-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 54px minmax(0, 1fr);
+        align-items: stretch;
+        border-bottom: 1px solid var(--line);
+      }
+      .ledger-row:last-child {
+        border-bottom: 0;
+      }
+      .seat-btn {
+        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        border: 0;
+        background: transparent;
+        text-align: left;
+        min-width: 0;
+      }
+      .seat-btn.enemy {
+        text-align: right;
+      }
+      .seat-info {
+        flex: 1;
+        min-width: 0;
+      }
+      .seat-line1 {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .seat-btn.enemy .seat-line1 {
+        justify-content: flex-end;
+      }
+      .seat-hero {
+        font-size: 13px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .seat-name {
+        font-size: 12px;
+        color: var(--muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .seat-line2 {
+        font-size: 12px;
+        margin-top: 2px;
+        color: var(--ink-2);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .seat-meta {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+      .seat-btn.enemy .seat-meta {
+        align-items: flex-start;
+      }
+      .role-axis {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--muted);
+        background: var(--rail);
+        border-left: 1px solid var(--line);
+        border-right: 1px solid var(--line);
+      }
+      .me-tag {
+        padding: 1px 4px;
+        font-size: 10px;
+        font-weight: 800;
+        border-radius: 4px;
+        background: var(--accent);
+        color: var(--accent-ink);
+      }
+      .badge {
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.1;
+        white-space: nowrap;
+      }
+      .badge.accent {
+        background: var(--accent-soft);
+        color: var(--accent);
+        border: 1px solid var(--accent-border);
+      }
+      .badge.danger {
+        background: var(--danger-soft);
+        color: var(--danger);
+        border: 1px solid var(--danger-border);
+      }
+      .badge.neutral {
+        background: var(--elevated);
+        color: var(--ink-2);
+        border: 1px solid var(--line);
+      }
+
+      .route-bar {
+        border-radius: 12px;
+        padding: 13px 15px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 12px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+      }
+      .route-steps {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-top: 5px;
+      }
+      .route-chip {
+        padding: 2px 8px;
+        border-radius: 4px;
+        background: var(--elevated);
+        font-weight: 500;
+      }
+      .route-chip.active {
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      /* Right Inspector */
+      .inspector {
+        padding: 16px;
+        border-left: 1px solid var(--line);
+        background: var(--surface);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 14px;
+        font-size: 12px;
+      }
+      .insp-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 13px;
+      }
+      .insp-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .insp-box {
+        padding: 11px 12px;
+        border-radius: 8px;
+        background: var(--elevated);
+      }
+      .stat-pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .stat-val {
+        font-size: 15px;
+        font-weight: 800;
+        margin-top: 3px;
+      }
+      .seq-row {
+        display: flex;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      .seq-pill {
+        flex: 1;
+        padding: 4px 0;
+        border-radius: 5px;
+        text-align: center;
+        font-weight: 700;
+      }
+      .pin-btn {
+        width: 100%;
+        padding: 8px 10px;
+        border-radius: 8px;
+        font-weight: 600;
+        background: var(--elevated);
+        border: 1px solid var(--line);
+        text-align: center;
+      }
+
+      /* Master-Detail Archive */
+      .soft-banner {
+        padding: 8px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        background: var(--accent-soft);
+        border-bottom: 1px solid var(--line);
+      }
+      .archive-split {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 350px minmax(0, 1fr);
+        min-height: 0;
+      }
+      .match-stream {
+        border-right: 1px solid var(--line);
+        background: var(--rail);
+      }
+      .stream-item {
+        width: 100%;
+        padding: 12px 16px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        border: 0;
+        border-bottom: 1px solid var(--line);
+        background: transparent;
+        text-align: left;
+        font-size: 12px;
+      }
+      .anatomy {
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        font-size: 12px;
+      }
+      .anatomy-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .panel-card {
+        padding: 14px;
+        border-radius: 12px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+      }
+      .team-table {
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--surface);
+        border: 1px solid var(--line);
+      }
+      .team-table-row {
+        padding: 8px 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--line);
+      }
+      .team-table-row:last-child {
+        border-bottom: 0;
+      }
+
+      /* Hextech Fast Triage */
+      .aug-input {
+        padding: 6px 12px;
+        border-radius: 8px;
+        font-size: 12px;
+        width: 280px;
+        background: var(--elevated);
+        border: 1px solid var(--line-strong);
+        outline: none;
+      }
+      .hex-grid {
+        padding: 18px 20px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        font-size: 12px;
+      }
+
+      /* Modals & Popovers */
+      .cmd-backdrop {
+        position: absolute;
+        inset: 0;
+        z-index: 30;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding: 76px 16px 16px;
+        background: rgba(4, 7, 10, 0.62);
+      }
+      .cmd-modal {
+        width: 100%;
+        max-width: 520px;
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--surface);
+        border: 1px solid var(--line-strong);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+      }
+      .cmd-input-row {
+        padding: 12px 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border-bottom: 1px solid var(--line);
+        font-size: 13px;
+      }
+      .cmd-list {
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 12px;
+      }
+      .cmd-row {
+        padding: 8px 10px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .cmd-row:hover {
+        background: var(--elevated);
+      }
+      .auto-popover {
+        position: absolute;
+        left: 12px;
+        bottom: 58px;
+        z-index: 20;
+        width: 274px;
+        border-radius: 12px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        background: var(--surface);
+        border: 1px solid var(--line-strong);
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+        font-size: 12px;
+      }
+      .auto-item {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 0;
+        background: var(--elevated);
+        text-align: left;
+      }
+
+      /* Companion Sidebar View */
+      .companion-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 32px;
+        padding: 12px 0;
+      }
+      .companion-shell {
+        width: 312px;
+        display: flex;
+        flex-direction: column;
+      }
+      .comp-row {
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .comp-bar-track {
+        flex: 1;
+        height: 4px;
+        border-radius: 99px;
+        overflow: hidden;
+        background: var(--elevated);
+      }
+
+      /* U3 Exact Scene (top 19%, left 1.4% untouched) */
+      .u3-scene {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        border-radius: 11px;
+        overflow: hidden;
+        background: radial-gradient(ellipse at center, #355242, #0b222c);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        container-type: inline-size;
+        user-select: none;
+      }
+      .u3-caption-box {
+        position: absolute;
+        top: 19%;
+        left: 1.4%;
+        pointer-events: none;
+        text-shadow:
+          0 1px 2px #000,
+          0 0 6px #000;
+      }
+      .u3-caption {
+        display: flex;
+        align-items: center;
+        gap: 0.52cqw;
+        width: fit-content;
+        line-height: 1.98cqw;
+        font-size: 1.14cqw;
+        padding: 0 1.2cqw 0 0.5cqw;
+        background: linear-gradient(90deg, #0613178c, #06131773 84%, transparent);
+      }
+      .u3-brief {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 58cqw;
+        border-radius: 0.7cqw;
+        padding: 1.35cqw 1.6cqw 1.1cqw;
+        background: linear-gradient(135deg, #10262cf7, #0a141df7 43%, #101922f7);
+        border: 1px solid #a8bbb84d;
+        box-shadow: 0 1.2cqw 4cqw #0006;
+      }
+      .u3-teams {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.65cqw;
+        margin: 1.08cqw 0 0.9cqw;
+      }
+      .u3-row {
+        display: flex;
+        align-items: center;
+        gap: 0.65cqw;
+        padding: 0 0.5cqw;
+        height: 2.95cqw;
+        font-size: 1.08cqw;
+        border-top: 1px solid rgba(255, 255, 255, 0.09);
+      }
+
+      @media (max-width: 1080px) {
+        .desktop-grid {
+          grid-template-columns: 1fr;
+        }
+        .rail {
+          border-right: 0;
+          border-bottom: 1px solid var(--line);
+        }
+        .stage-body,
+        .archive-split,
+        .anatomy-grid,
+        .hex-grid {
+          grid-template-columns: 1fr;
+        }
+        .inspector {
+          border-left: 0;
+          border-top: 1px solid var(--line);
+        }
+        .match-stream {
+          border-right: 0;
+          border-bottom: 1px solid var(--line);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="proto-bar">
+        <div class="proto-brand">
+          <span class="dot"></span>
+          <span>LeaguePingo Greenfield Architecture · 零旧布局继承</span>
+        </div>
+        <div class="proto-actions">
+          <nav id="shell-tabs" class="seg" aria-label="终端形态切换">
+            <button class="mode-btn" data-shell="desktop" aria-selected="true">
+              全新桌面工作台 (Command + Stage)
+            </button>
+            <button class="mode-btn" data-shell="companion" aria-selected="false">
+              全新客户端选人伴侣 (无框极简流)
+            </button>
+            <button class="mode-btn" data-shell="u3" aria-selected="false">
+              局内 HUD · U3 原位联调 (top 19% / left 1.4%)
+            </button>
+          </nav>
+          <button id="theme-btn" class="ghost-btn pressable">切换浅色</button>
+        </div>
+      </header>
+
+      <main id="root"></main>
+    </div>
+
+    <script>
+      const allies = [
+        { id: "a1", role: "上单", hero: "贾克斯", short: "武器", c: "#5c7cfa", name: "山间听雨", tag: "#8891", tier: "翡翠 II · 45 LP", horse: "中等马", wr: 55, games: 16, kda: "3.10", form: [1, 0, 1, 1, 0], note: "近期单带稳定，14分钟前抗压偏多", live: "单带牵制 · 三相/破败", end: "6/3/5 · 参团 48% · 承伤占比 24%" },
+        { id: "a2", role: "打野", hero: "蔚", short: "皮城", c: "#e64980", name: "青空", tag: "#1024", tier: "钻石 IV · 22 LP", horse: "上等马", wr: 70, games: 20, kda: "4.70", form: [1, 1, 1, 0, 1], duo: "双排 A", note: "与中单阿狸近10场同队8胜2负，前期控龙积极", live: "开团主力 · 近2分参战 3/3", end: "5/2/14 · 控下3小龙1先锋" },
+        { id: "a3", role: "中单", hero: "阿狸", short: "九尾", c: "#7950f2", name: "云上拾星", tag: "#55749", tier: "翡翠 I · 69 LP", horse: "上等马", wr: 69, games: 16, kda: "4.20", form: [1, 1, 1, 1, 0], duo: "双排 A", note: "推线游走型，前15分钟河道支援率高", live: "侧翼接应 · 卢登/影焰", end: "8/2/11 · 0失误游走接管中期" },
+        { id: "a4", role: "下路", hero: "女警", short: "女警", c: "#3bc9db", name: "晴日放映室", tag: "#3310", tier: "钻石 III · 58 LP", horse: "千里马", wr: 75, games: 20, kda: "5.30", form: [1, 1, 1, 1, 1], me: true, carry: true, note: "本人当前连胜中 · 对线压刀与镀层转化高", live: "持续输出核心 · 收集者/火炮", end: "11/1/8 · 伤害转化 148% · 接管终结" },
+        { id: "a5", role: "辅助", hero: "锤石", short: "锤石", c: "#20c997", name: "北岛晚风", tag: "#7721", tier: "铂金 I · 80 LP", horse: "中等马", wr: 50, games: 14, kda: "3.80", form: [0, 1, 0, 1, 0], note: "近12小时仅2场样本，保护反手为主", live: "保护后排 · 灯笼接应", end: "1/3/18 · 视野得分 74" },
+      ];
+      const enemies = [
+        { id: "e1", role: "上单", hero: "剑魔", short: "剑魔", c: "#e03131", name: "暮色旅人", tag: "#6120", tier: "翡翠 III · 19 LP", horse: "中等马", wr: 47, games: 15, kda: "2.60", form: [0, 1, 0, 0, 1], note: "对线换血激进，中期团战容易脱节", live: "正面承伤 · 最后视野 日蚀", end: "4/5/4 · 边线被牵制" },
+        { id: "e2", role: "打野", hero: "盲僧", short: "盲僧", c: "#f08c00", name: "沿岸灯塔", tag: "#4412", tier: "翡翠 I · 51 LP", horse: "上等马", wr: 61, games: 18, kda: "3.20", form: [1, 1, 0, 1, 0], duo: "双排 B", note: "与中单劫双排，习惯3级抓中或入侵下半区", live: "绕后威胁 · 最后视野 星蚀", end: "5/6/7 · 中期两次强开未果" },
+        { id: "e3", role: "中单", hero: "劫", short: "劫", c: "#fa5252", name: "长夜行", tag: "#9001", tier: "钻石 IV · 14 LP", horse: "千里马", wr: 68, games: 22, kda: "4.80", form: [1, 1, 1, 0, 1], duo: "双排 B", threat: true, note: "敌方头号绝活点 · 22场68%胜率，边线单抓威胁极大", live: "后排最大威胁 · 幽梦+锋刃", end: "7/4/3 · 对线占优但团战被锤石限制" },
+        { id: "e4", role: "下路", hero: "卡莎", short: "卡莎", c: "#ae3ec9", name: "星期天的海", tag: "#2048", tier: "翡翠 I · 33 LP", horse: "中等马", wr: 50, games: 16, kda: "3.70", form: [1, 0, 1, 0, 1], note: "发育周期偏慢，两件套前对拼能力弱", live: "装备差距缩小 · 海妖/鬼索", end: "3/7/4 · 对线期塔皮落后" },
+        { id: "e5", role: "辅助", hero: "泰坦", short: "泰坦", c: "#fab005", name: "半夏", tag: "#5510", tier: "铂金 II · 60 LP", horse: "下等马", wr: 42, games: 12, kda: "2.90", form: [0, 0, 1, 0, 0], note: "近期阵亡偏高（场均6.4死），闪现开团果断但易脱节", live: "远距离先手 · 鸟盾", end: "1/9/8 · 多次先手被秒" },
+      ];
+
+      const historyList = [
+        { id: 1, win: true, mode: "单双排", hero: "女警", c: "#3bc9db", kda: "11 / 1 / 8", ratio: "19.0", dur: "27:42", ago: "刚刚", tag: "核心终结", diff: "+6.4k", curve: [0, 4, 9, 14, 11, 18, 26], events: ["03:45 下路线杀一血", "08:20 控下首轮巢虫×3", "14:10 推掉下路一血塔 (+650G)", "21:15 大龙团 1换4 定胜局"] },
+        { id: 2, win: true, mode: "单双排", hero: "阿狸", c: "#7950f2", kda: "8 / 2 / 11", ratio: "9.50", dur: "29:35", ago: "2小时前", tag: "中野节奏", diff: "+4.8k", curve: [0, 2, -3, 5, 12, 16, 21], events: ["06:12 支援河道双杀", "15:40 峡谷先锋撞破中一塔", "24:50 龙魂团侧翼魅惑C位"] },
+        { id: 3, win: false, mode: "单双排", hero: "卡莎", c: "#ae3ec9", kda: "6 / 5 / 7", ratio: "2.60", dur: "31:10", ago: "昨天", tag: "逆风翻盘未果", diff: "-5.1k", curve: [0, -4, -9, -14, -8, -11, -19], events: ["05:30 敌方打野越下路", "19:20 抢下第三条小龙延缓龙魂", "28:40 远古龙视野受限被先手"] },
+        { id: 4, win: true, mode: "海克斯", hero: "金克丝", c: "#228be6", kda: "16 / 5 / 19", ratio: "7.00", dur: "18:20", ago: "昨天", tag: "暴击收割流", diff: "+3.9k", curve: [0, 3, 7, 6, 11, 15, 17], events: ["首轮强化：台风（副目标弹射）", "二轮强化：灵巧（高额攻速加成）", "16:10 团战五杀直接推平水晶"] },
+        { id: 5, win: true, mode: "单双排", hero: "女警", c: "#3bc9db", kda: "9 / 2 / 10", ratio: "9.50", dur: "25:18", ago: "2天前", tag: "对线压制", diff: "+7.2k", curve: [0, 6, 11, 15, 19, 23, 28], events: ["11:05 吃满下路5层镀层", "16:30 转中连拔两座外塔", "22:00 零阵亡携大龙Buff平推"] },
+      ];
+
+      const augments = [
+        { tier: "S", quality: "棱彩", name: "珠光护手", tags: ["技能暴击", "法系爆发"], desc: "你的技能可以造成暴击；额外获得 20% 暴击几率并按法强转化额外暴击率。", fit: "阿狸 / 瑞兹 / 维迦 首选爆发核心" },
+        { tier: "S", quality: "棱彩", name: "巨人杀手", tags: ["移速拉扯", "技能急速"], desc: "体型变小，获得高额移动速度与对大体型敌人的额外伤害修正。", fit: "女警 / 卡莎 面对双前排极强拉扯" },
+        { tier: "A", quality: "黄金", name: "灵巧", tags: ["持续攻速", "普攻流"], desc: "提供巨额攻击速度加成，适合依赖普攻特效或暴击频率的射手。", fit: "金克丝 / 卡莎 前中期平滑提速" },
+        { tier: "A", quality: "黄金", name: "全心为你", tags: ["护盾增益", "软辅联动"], desc: "对友军施放的护盾与治疗效果显著提升，适合双人路保核体系。", fit: "锤石 / 璐璐 保单核射手" },
+        { tier: "B", quality: "白银", name: "冰寒", tags: ["减速留人", "功能补充"], desc: "减速效果额外提升，强化风筝与留人空间。", fit: "艾希 / 辅助位无更优项时过渡" },
+      ];
+
+      const state = {
+        shell: "desktop",
+        theme: "dark",
+        nav: "stage",
+        stagePhase: "select",
+        selectedSeat: "e3",
+        selectedMatch: 1,
+        cmdOpen: false,
+        autoOpen: false,
+        autoAccept: true,
+        autoReturn: true,
+        autoBrief: false,
+        augQuery: "",
+        u3Hold: false,
+      };
+
+      function badge(text, tone = "neutral") {
+        return `<span class="badge ${tone}">${text}</span>`;
+      }
+      function horseTone(h) {
+        return h === "千里马" || h === "上等马" ? "accent" : h === "下等马" ? "danger" : "neutral";
+      }
+      function heroChip(short, color, size = 28, circle = false) {
+        return `<span style="width:${size}px;height:${size}px;border-radius:${circle ? "999px" : "7px"};background:linear-gradient(145deg,${color}dd,${color}44);border:1px solid rgba(255,255,255,0.2);display:inline-flex;align-items:center;justify-content:center;font-size:${Math.max(10, Math.floor(size * 0.38))}px;font-weight:700;color:#fff;flex-shrink:0;">${short}</span>`;
+      }
+
+      function renderDesktop() {
+        const allSeats = [...allies, ...enemies];
+        const inspected = allSeats.find((s) => s.id === state.selectedSeat) || enemies[2];
+        const isEnemyInspected = enemies.some((s) => s.id === inspected.id);
+        const curMatch = historyList.find((m) => m.id === state.selectedMatch) || historyList[0];
+        const activeAutos = [state.autoAccept, state.autoReturn, state.autoBrief].filter(Boolean).length;
+
+        return `
+          <div class="app-frame ${state.theme === "light" ? "light" : ""} desktop-grid">
+            <aside class="rail">
+              <div class="rail-top">
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                  <div class="rail-head">
+                    <div class="wordmark">
+                      <span class="lp-mark">LP</span>
+                      <span>League<span style="color:var(--accent)">Pingo</span></span>
+                    </div>
+                    <span class="patch-tag">16.24</span>
+                  </div>
+                  <button id="open-cmd" class="cmd-trigger pressable">
+                    <span>⌕ 查玩家 / 英雄 / 强化</span>
+                    <kbd class="kbd">Ctrl K</kbd>
+                  </button>
+                </div>
+
+                <div class="rail-group">
+                  <div class="rail-label"><span>工作台</span></div>
+                  <button class="rail-item pressable" data-nav="stage" aria-current="${state.nav === "stage" ? "page" : "false"}">
+                    <span class="dot" style="background:var(--accent);"></span>
+                    <span class="label">本局舞台</span>
+                    <span style="font-size:11px;color:var(--accent);">${state.stagePhase === "select" ? "选人中" : state.stagePhase === "live" ? "24:12" : "复盘"}</span>
+                  </button>
+                  <button class="rail-item pressable" data-nav="archive" aria-current="${state.nav === "archive" ? "page" : "false"}">
+                    <span>◈</span>
+                    <span class="label">我的档案与复盘</span>
+                    <span style="font-size:11px;color:var(--muted);">钻石 III</span>
+                  </button>
+                  <button class="rail-item pressable" data-nav="hextech" aria-current="${state.nav === "hextech" ? "page" : "false"}">
+                    <span>✦</span>
+                    <span class="label">海克斯限时速查</span>
+                  </button>
+                </div>
+
+                <div class="rail-group">
+                  <div class="rail-label"><span>已固定查询</span><span>1</span></div>
+                  <button class="rail-item pressable" data-nav="lookup-zed" aria-current="${state.nav === "lookup-zed" ? "page" : "false"}">
+                    ${heroChip("劫", "#fa5252", 18, true)}
+                    <span class="label">长夜行#9001</span>
+                    <span style="font-size:11px;color:var(--muted);">×</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="rail-foot">
+                <button id="open-auto" class="auto-dock-btn pressable">
+                  <span style="display:flex;align-items:center;gap:8px;font-weight:600;">
+                    <span class="dot" style="width:6px;height:6px;background:var(--accent);"></span>
+                    自动化控制
+                  </span>
+                  <span style="color:var(--muted);">${activeAutos} 项开启 ▴</span>
+                </button>
+                <div class="account-mini">
+                  <span>晴日放映室#3310</span>
+                  <span>客户端已连</span>
+                </div>
+              </div>
+            </aside>
+
+            <section class="canvas">
+              ${state.nav === "stage" ? renderStageCanvas(inspected, isEnemyInspected) : ""}
+              ${state.nav === "archive" || state.nav === "lookup-zed" ? renderArchiveCanvas(curMatch, state.nav === "lookup-zed") : ""}
+              ${state.nav === "hextech" ? renderHextechCanvas() : ""}
+            </section>
+
+            ${state.cmdOpen ? `
+              <div id="cmd-backdrop" class="cmd-backdrop">
+                <div class="cmd-modal" onclick="event.stopPropagation()">
+                  <div class="cmd-input-row">
+                    <span style="color:var(--accent);">⌕</span>
+                    <span style="flex:1;color:var(--ink-2);">输入召唤师名#标签、英雄名、或海克斯强化关键词...</span>
+                    <kbd id="close-cmd" class="kbd pressable">ESC</kbd>
+                  </div>
+                  <div class="cmd-list">
+                    <div style="padding:4px 8px;font-size:11px;color:var(--muted);">本局快速跳转</div>
+                    <div data-cmd-go="e3" class="cmd-row pressable" style="background:var(--elevated);">
+                      <span style="display:flex;align-items:center;gap:8px;">${heroChip("劫", "#fa5252", 20, true)} <strong>检视敌方中单 · 长夜行#9001</strong> (千里马 · 22场 68%)</span>
+                      <span style="color:var(--muted);">↵</span>
+                    </div>
+                    <div data-cmd-nav="hextech" class="cmd-row pressable">
+                      <span style="display:flex;align-items:center;gap:8px;"><span>✦</span> 打开海克斯强化限时辨认台</span>
+                      <span style="color:var(--muted);">跳转</span>
+                    </div>
+                    <div data-cmd-shell="u3" class="cmd-row pressable">
+                      <span style="display:flex;align-items:center;gap:8px;"><span>◫</span> 预览局内 U3 轻字幕与按住快览 (~)</span>
+                      <span style="color:var(--muted);">预览</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ` : ""}
+
+            ${state.autoOpen ? `
+              <div class="auto-popover">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <strong>客户端自动化 (显式授权)</strong>
+                  <button id="close-auto" class="pressable" style="border:0;background:none;font-size:11px;color:var(--muted);">完成</button>
+                </div>
+                ${[
+                  ["autoAccept", "自动接受对局", "立即接受 · 倒计时可跳过"],
+                  ["autoReturn", "赛后自动返回房间", "跳过点赞 · 不自动开排"],
+                  ["autoBrief", "选人发送我方五马简报", "默认关闭 · 仅队友可见"],
+                ].map(([key, title, sub]) => `
+                  <button data-toggle-auto="${key}" class="auto-item pressable">
+                    <div>
+                      <div style="font-weight:600;">${title}</div>
+                      <div style="font-size:11px;color:var(--muted);">${sub}</div>
+                    </div>
+                    <span style="padding:2px 8px;border-radius:4px;font-weight:700;font-size:11px;background:${state[key] ? "var(--accent)" : "var(--canvas)"};color:${state[key] ? "var(--accent-ink)" : "var(--muted)"};">${state[key] ? "开" : "关"}</span>
+                  </button>
+                `).join("")}
+              </div>
+            ` : ""}
+          </div>
+        `;
+      }
+
+      function renderStageCanvas(inspected, isEnemyInspected) {
+        const isLive = state.stagePhase === "live";
+        const isReview = state.stagePhase === "review";
+
+        const renderRow = (i) => {
+          const a = allies[i], e = enemies[i];
+          const aSel = state.selectedSeat === a.id;
+          const eSel = state.selectedSeat === e.id;
+          const subLine = (p) => isReview ? p.end : isLive ? p.live : `本英雄 ${p.wr}% (${p.games}场) · ${p.kda} KDA`;
+
+          return `
+            <div class="ledger-row">
+              <button data-seat="${a.id}" class="seat-btn pressable" style="background:${aSel ? "var(--accent-soft)" : a.me ? "rgba(133,239,212,0.045)" : "transparent"};box-shadow:${a.me ? "inset 3px 0 0 var(--accent)" : "none"};">
+                ${heroChip(a.short, a.c, 34, false)}
+                <div class="seat-info">
+                  <div class="seat-line1">
+                    <span class="seat-hero">${a.hero}</span>
+                    <span class="seat-name">${a.name}</span>
+                    ${a.me ? `<span class="me-tag">我</span>` : ""}
+                    ${a.duo ? badge(a.duo) : ""}
+                  </div>
+                  <div class="seat-line2">${subLine(a)}</div>
+                </div>
+                <div class="seat-meta">
+                  ${isLive && a.carry ? badge("本局核心", "accent") : badge(a.horse, horseTone(a.horse))}
+                  <span style="font-size:11px;color:var(--muted);">${a.tier.split(" · ")[0]}</span>
+                </div>
+              </button>
+
+              <div class="role-axis">${a.role}</div>
+
+              <button data-seat="${e.id}" class="seat-btn enemy pressable" style="background:${eSel ? "var(--danger-soft)" : "transparent"};box-shadow:${e.threat ? "inset -3px 0 0 var(--danger)" : "none"};">
+                <div class="seat-meta">
+                  ${isLive && e.threat ? badge("主要威胁", "danger") : badge(e.horse, horseTone(e.horse))}
+                  <span style="font-size:11px;color:var(--muted);">${e.tier.split(" · ")[0]}</span>
+                </div>
+                <div class="seat-info">
+                  <div class="seat-line1">
+                    ${e.duo ? badge(e.duo) : ""}
+                    <span class="seat-name">${e.name}</span>
+                    <span class="seat-hero">${e.hero}</span>
+                  </div>
+                  <div class="seat-line2">${subLine(e)}</div>
+                </div>
+                ${heroChip(e.short, e.c, 34, false)}
+              </button>
+            </div>
+          `;
+        };
+
+        return `
+          <header class="stage-header">
+            <div>
+              <div class="stage-title-row">
+                <span class="stage-pill">${state.stagePhase === "select" ? "选人锁定期" : isLive ? "局内同步 · 小优" : "赛后复盘 · 胜利"}</span>
+                <h1>${state.stagePhase === "select" ? "我方下野开局预期占优，重点防范敌方中单劫绝活游走" : isLive ? "优势略收窄 (击杀 14:11 · 等级 +2) · 女警持续接管输出" : "开局预期兑现：我方女警+阿狸接管中后期，敌方劫团战受限"}</h1>
+              </div>
+              <p class="stage-sub">召唤师峡谷 · 单双排 · 点击下方任意选手在右侧原地检视详情，不弹遮罩不丢上下文</p>
+            </div>
+            <div class="phase-tabs">
+              <button data-phase="select" class="phase-btn pressable ${state.stagePhase === "select" ? "active" : ""}">1. 选人/载入</button>
+              <button data-phase="live" class="phase-btn pressable ${isLive ? "active" : ""}">2. 对局进行</button>
+              <button data-phase="review" class="phase-btn pressable ${isReview ? "active" : ""}">3. 赛后对照</button>
+            </div>
+          </header>
+
+          <div class="stage-body">
+            <div class="stage-main">
+              <div class="ledger-card">
+                <div class="ledger-head">
+                  <span style="color:var(--accent);">我方阵容 · 千里马×1 上等马×2</span>
+                  <span style="text-align:center;color:var(--muted);">对位</span>
+                  <span style="text-align:right;color:var(--danger);">敌方阵容 · 中野双排先手</span>
+                </div>
+                ${[0, 1, 2, 3, 4].map(renderRow).join("")}
+              </div>
+
+              <div class="route-bar">
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <strong style="color:var(--accent);">本局女警主流路线 (韩服 16.24)</strong>
+                    <span style="color:var(--muted);">主 Q 副 W · 迅捷步法 + 血之滋味</span>
+                  </div>
+                  <div class="route-steps">
+                    <span class="route-chip">收集者</span>
+                    <span style="color:var(--muted);">→</span>
+                    <span class="route-chip active">无尽之刃 (差 260 金)</span>
+                    <span style="color:var(--muted);">→</span>
+                    <span class="route-chip">疾射火炮 / 凡性的提醒</span>
+                  </div>
+                </div>
+                <div style="text-align:right;color:var(--ink-2);">
+                  <div>取舍依据：敌方劫幽梦+锋刃成型</div>
+                  <div style="color:var(--muted);">第三件后优先留秒表/复活甲容错，跟锤石灯笼站位</div>
+                </div>
+              </div>
+            </div>
+
+            <aside class="inspector">
+              <div class="insp-stack">
+                <div class="insp-head">
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    ${heroChip(inspected.short, inspected.c, 40, false)}
+                    <div>
+                      <div style="font-size:14px;font-weight:700;">${inspected.hero} · ${inspected.name}<span style="color:var(--muted);font-weight:400;">${inspected.tag}</span></div>
+                      <div style="margin-top:2px;color:var(--muted);">${isEnemyInspected ? "敌方" : "我方"}${inspected.role} · ${inspected.tier}</div>
+                    </div>
+                  </div>
+                  ${badge(inspected.horse, horseTone(inspected.horse))}
+                </div>
+
+                <div class="insp-box">
+                  <div style="font-weight:600;margin-bottom:4px;color:${isEnemyInspected ? "var(--danger)" : "var(--accent)"};">赛前与本局核验摘要</div>
+                  <p style="line-height:1.55;color:var(--ink-2);">${inspected.note}</p>
+                </div>
+
+                <div class="stat-pair">
+                  <div class="insp-box">
+                    <div style="color:var(--muted);">本英雄排位</div>
+                    <div class="stat-val">${inspected.wr}% <small style="font-weight:400;font-size:11px;color:var(--muted);">(${inspected.games}场)</small></div>
+                  </div>
+                  <div class="insp-box">
+                    <div style="color:var(--muted);">场均 KDA</div>
+                    <div class="stat-val">${inspected.kda}</div>
+                  </div>
+                </div>
+
+                <div>
+                  <div style="color:var(--muted);">近 5 场同模式序列</div>
+                  <div class="seq-row">
+                    ${inspected.form.map((w) => `<span class="seq-pill" style="background:${w ? "var(--accent-soft)" : "var(--danger-soft)"};color:${w ? "var(--accent)" : "var(--danger)"};">${w ? "胜" : "负"}</span>`).join("")}
+                  </div>
+                </div>
+
+                ${state.stagePhase !== "select" ? `
+                  <div class="insp-box" style="border-left:2px solid ${isEnemyInspected ? "var(--danger)" : "var(--accent)"};">
+                    <div style="color:var(--muted);margin-bottom:3px;">${isLive ? "局内最新观测" : "终局核对"}</div>
+                    <div style="font-weight:600;">${isLive ? inspected.live : inspected.end}</div>
+                  </div>
+                ` : ""}
+              </div>
+
+              <button id="pin-lookup" class="pin-btn pressable">在左侧固定独立战绩页 →</button>
+            </aside>
+          </div>
+        `;
+      }
+
+      function renderArchiveCanvas(curMatch, isLookupZed) {
+        const titleName = isLookupZed ? "长夜行#9001" : "晴日放映室#3310";
+        const titleSub = isLookupZed ? "钻石 IV · 14 LP · 敌方中单固定查询页" : "钻石 III · 58 LP · 近 20 场 70% 胜率 (14胜 6负)";
+        const pts = curMatch.curve.map((v, idx) => `${idx * 46 + 12},${46 - v * 1.3}`).join(" ");
+
+        return `
+          ${isLookupZed ? `
+            <div class="soft-banner">
+              <span><strong style="color:var(--accent);">● 选人正在进行中</strong> · 助手没有打断你当前的玩家查询，客户端侧栏已同步就绪</span>
+              <button data-nav="stage" class="pressable" style="border:0;background:none;font-weight:700;color:var(--accent);">切回本局舞台 →</button>
+            </div>
+          ` : ""}
+
+          <header class="stage-header">
+            <div style="display:flex;align-items:center;gap:12px;">
+              ${heroChip(isLookupZed ? "劫" : "女警", isLookupZed ? "#fa5252" : "#3bc9db", 38, false)}
+              <div>
+                <h1>${titleName}</h1>
+                <div class="stage-sub">${titleSub}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;font-size:12px;">
+              <span class="badge neutral" style="padding:5px 10px;">全部队列 ▾</span>
+              <span class="badge neutral" style="padding:5px 10px;">样本 20 场 ▾</span>
+            </div>
+          </header>
+
+          <div class="archive-split">
+            <div class="match-stream">
+              ${historyList.map((m) => {
+                const active = m.id === curMatch.id;
+                return `
+                  <button data-match="${m.id}" class="stream-item pressable" style="background:${active ? "var(--surface)" : "transparent"};box-shadow:inset 3px 0 0 ${m.win ? "var(--accent)" : "var(--danger)"};">
+                    ${heroChip(m.hero.slice(0, 2), m.c, 32, false)}
+                    <div style="flex:1;min-width:0;">
+                      <div style="display:flex;justify-content:space-between;">
+                        <strong style="font-size:13px;">${m.kda}</strong>
+                        <span style="font-size:11px;color:var(--muted);">${m.ago}</span>
+                      </div>
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+                        <span style="color:${m.win ? "var(--accent)" : "var(--danger)"};font-weight:600;">${m.win ? "胜利" : "失利"} · ${m.mode} (${m.dur})</span>
+                        ${badge(m.tag)}
+                      </div>
+                    </div>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+
+            <div class="anatomy">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <strong style="font-size:16px;">${curMatch.hero} · ${curMatch.win ? "胜利" : "失利"} (${curMatch.dur})</strong>
+                    ${badge("团队经济差 " + curMatch.diff, curMatch.win ? "accent" : "danger")}
+                  </div>
+                  <div style="margin-top:3px;color:var(--muted);">单场深度解剖 · 原地切换对局概览、关键转折点与十人记分</div>
+                </div>
+                <span style="color:var(--muted);">KDA 折算 ${curMatch.ratio}</span>
+              </div>
+
+              <div class="anatomy-grid">
+                <div class="panel-card">
+                  <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+                    <span style="color:var(--muted);">经济走势曲线</span>
+                    <strong style="color:${curMatch.win ? "var(--accent)" : "var(--danger)"};">${curMatch.diff}</strong>
+                  </div>
+                  <svg viewBox="0 0 300 92" style="width:100%;height:76px;display:block;">
+                    <line x1="0" y1="46" x2="300" y2="46" stroke="rgba(150,165,180,0.22)" stroke-dasharray="3 3" />
+                    <polyline fill="none" stroke="${curMatch.win ? "#85efd4" : "#ff9e8a"}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+                  </svg>
+                </div>
+                <div class="panel-card">
+                  <div style="color:var(--muted);margin-bottom:8px;">关键时间线节点</div>
+                  <div style="display:flex;flex-direction:column;gap:6px;">
+                    ${curMatch.events.map((ev) => `<div style="display:flex;align-items:center;gap:8px;"><span class="dot" style="width:6px;height:6px;background:var(--accent);"></span><span>${ev}</span></div>`).join("")}
+                  </div>
+                </div>
+              </div>
+
+              <div class="team-table">
+                <div class="team-table-row" style="background:var(--rail);color:var(--muted);font-weight:600;">
+                  <span>本方五人终局表现</span><span>战绩 / 评价</span>
+                </div>
+                ${allies.map((a) => `
+                  <div class="team-table-row">
+                    <span style="display:flex;align-items:center;gap:8px;">${heroChip(a.short, a.c, 22, true)} <strong>${a.hero}</strong> <span style="color:var(--muted);">${a.name}</span></span>
+                    <span style="color:var(--ink-2);">${a.end}</span>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderHextechCanvas() {
+        const q = state.augQuery.trim();
+        const list = augments.filter((a) => !q || a.name.includes(q) || a.desc.includes(q) || a.fit.includes(q));
+        return `
+          <header class="stage-header">
+            <div>
+              <h1>海克斯大乱斗 · 限时强化辨认台</h1>
+              <div class="stage-sub">独立于排位模型：无分路/无野怪计时/不展示违规胜率 · 专注 5 秒看懂机制与当前英雄适配</div>
+            </div>
+            <input id="aug-input" class="aug-input" value="${state.augQuery}" placeholder="输入强化名或机制（如：暴击 / 攻速 / 护盾）..." />
+          </header>
+          <div class="hex-grid">
+            ${list.map((a) => `
+              <div class="panel-card" style="display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span class="stage-pill">${a.tier} 级</span>
+                    <strong style="font-size:14px;">${a.name}</strong>
+                    ${badge(a.quality)}
+                  </div>
+                  <div style="display:flex;gap:4px;">${a.tags.map((t) => badge(t)).join("")}</div>
+                </div>
+                <p style="line-height:1.55;color:var(--ink-2);">${a.desc}</p>
+                <div style="padding-top:6px;border-top:1px solid var(--line);font-weight:600;color:var(--accent);">适配场景：${a.fit}</div>
+              </div>
+            `).join("")}
+          </div>
+        `;
+      }
+
+      function renderCompanion() {
+        return `
+          <div class="companion-wrap">
+            <div class="app-frame ${state.theme === "light" ? "light" : ""} companion-shell">
+              <div style="padding:10px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:var(--rail);">
+                <div style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;">
+                  <span class="dot" style="background:var(--accent);"></span>
+                  <span>选人阶段 · 单双排</span>
+                </div>
+                <span style="font-size:11px;color:var(--muted);">收起 ⇥</span>
+              </div>
+
+              <div style="background:var(--surface);">
+                ${allies.map((p) => `
+                  <div class="comp-row" style="background:${p.me ? "var(--accent-soft)" : "transparent"};box-shadow:${p.me ? "inset 3px 0 0 var(--accent)" : "none"};">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                        ${heroChip(p.short, p.c, 30, true)}
+                        <div style="min-width:0;">
+                          <div style="display:flex;align-items:center;gap:6px;font-size:12px;">
+                            <strong>${p.hero}</strong>
+                            <span style="color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.name}</span>
+                            ${p.me ? `<span class="me-tag">我</span>` : ""}
+                          </div>
+                          <div style="font-size:11px;color:var(--muted);">${p.role} · ${p.tier}</div>
+                        </div>
+                      </div>
+                      ${badge(p.horse, horseTone(p.horse))}
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;font-size:11px;">
+                      <div class="comp-bar-track">
+                        <div style="width:${p.wr}%;height:100%;background:${p.wr >= 60 ? "var(--accent)" : "var(--ink-2)"};"></div>
+                      </div>
+                      <span style="color:var(--ink-2);"><strong>${p.wr}%</strong> (${p.games}场) · ${p.kda}</span>
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+
+              <div style="padding:12px 14px;background:var(--rail);display:flex;flex-direction:column;gap:5px;font-size:12px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <strong style="color:var(--accent);">女警 · 16.24 主流路线</strong>
+                  <span style="font-size:11px;color:var(--muted);">主Q副W · 迅捷步法</span>
+                </div>
+                <div style="font-size:11.5px;color:var(--ink-2);">收集者 → 无尽之刃 → 疾射火炮</div>
+              </div>
+            </div>
+
+            <div style="max-width:380px;display:flex;flex-direction:column;gap:12px;padding-top:8px;font-size:12px;color:#a5b4c2;">
+              <div style="font-size:14px;font-weight:700;color:#fff;">全新客户端伴侣：零旧卡片继承</div>
+              <p style="line-height:1.65;">• <strong>去掉套娃方框</strong>：抛弃旧版 5 张厚边框卡内嵌 3 个小格子的做法，采用与桌面账本及 U3 一致的<strong>无框极细分割流 + 微进度条</strong>。</p>
+              <p style="line-height:1.65;">• <strong>攻略与阵容同屏</strong>：五名队友开局参考在上、本人锁定英雄的核心三件套与加点常驻底部栏，选人最后 10 秒无需来回切页。</p>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderU3() {
+        return `
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#9fb0bf;">
+              <span>U3 锁定原位不变：<strong>C 轻字幕 (top: 19%, left: 1.4%)</strong> + <strong>重点高亮十人快览</strong>，与全新桌面工作台同源视觉</span>
+              <button id="toggle-u3-hold" class="pressable" style="padding:5px 12px;border-radius:6px;border:0;font-weight:700;font-size:12px;background:${state.u3Hold ? "#ffd98e" : "#85efd4"};color:#05221b;">
+                ${state.u3Hold ? "松开恢复常驻轻字幕" : "点击或按住空格 · 预览十人快览"}
+              </button>
+            </div>
+            <div class="u3-scene">
+              ${!state.u3Hold ? `
+                <div class="u3-caption-box">
+                  <div class="u3-caption"><em style="font-style:normal;font-weight:800;color:#85efd4;font-size:1.35cqw;">小优</em> 优势收窄<span style="border-left:1px solid rgba(255,255,255,0.5);padding-left:8px;margin-left:4px;font-size:1.03cqw;">本人 · 持续输出</span></div>
+                  <div class="u3-caption" style="color:#ffbc9e;"><b style="letter-spacing:0.08em;color:#fff;margin-right:4px;font-size:0.94cqw;">威胁</b>劫切后排</div>
+                  <div class="u3-caption" style="color:#ffe1a0;"><b style="letter-spacing:0.08em;color:#fff;margin-right:4px;font-size:0.94cqw;">装备</b>无尽差 260 金</div>
+                </div>
+              ` : `
+                <section class="u3-brief">
+                  <div style="display:flex;align-items:center;gap:1cqw;">
+                    <span style="background:#9cf4d6;color:#05241e;font-weight:800;padding:0 0.64cqw;border-radius:0.23cqw;font-size:1.36cqw;line-height:2.32cqw;">小优</span>
+                    <h2 style="font-weight:700;color:#fff;font-size:1.66cqw;">优势收窄，留意敌方中野</h2>
+                    <small style="margin-left:auto;color:#abb8c2;font-size:0.99cqw;">24:12 · ADC</small>
+                  </div>
+                  <div style="color:#c4d0d6;margin-top:0.48cqw;font-size:1.06cqw;">近两次交锋由敌方中野先手，卡莎已补齐第二件装备。</div>
+                  <div class="u3-teams">
+                    <div>
+                      <div style="display:flex;justify-content:space-between;padding-bottom:0.45cqw;border-bottom:2px solid #78ebc1;color:#93efd6;font-weight:700;font-size:1.15cqw;"><span>我方</span><b style="color:#d9e2e6;font-size:1cqw;">女警主输出</b></div>
+                      ${allies.map((p) => `
+                        <div class="u3-row" style="${p.me ? "background:linear-gradient(90deg,#40ddaf29,transparent);box-shadow:inset 0.2cqw 0 #78ebc1;" : ""}">
+                          ${heroChip(p.short, p.c, 22, true)}
+                          <b style="width:4.5cqw;">${p.hero}</b>
+                          <span style="color:${p.me ? "#93efd6" : "#d4dfe5"};font-weight:${p.me ? "700" : "400"};">${p.live.split(" · ")[0]}</span>
+                          ${p.me ? '<em style="margin-left:auto;font-style:normal;font-weight:600;color:#93efd6;font-size:0.95cqw;">我</em>' : ""}
+                        </div>
+                      `).join("")}
+                    </div>
+                    <div>
+                      <div style="display:flex;justify-content:space-between;padding-bottom:0.45cqw;border-bottom:2px solid #ff997d;color:#ffb59e;font-weight:700;font-size:1.15cqw;"><span>敌方</span><b style="color:#d9e2e6;font-size:1cqw;">中野先手</b></div>
+                      ${enemies.map((p) => `
+                        <div class="u3-row" style="${p.threat ? "background:linear-gradient(90deg,#fe876429,transparent);box-shadow:inset 0.2cqw 0 #ff997d;" : ""}">
+                          ${heroChip(p.short, p.c, 22, true)}
+                          <b style="width:4.5cqw;">${p.hero}</b>
+                          <span style="color:${p.threat ? "#ffb59e" : "#d4dfe5"};font-weight:${p.threat ? "700" : "400"};">${p.live.split(" · ")[0]}</span>
+                          ${p.threat ? '<strong style="margin-left:auto;font-weight:600;color:#ffb59e;font-size:0.95cqw;">威胁</strong>' : ""}
+                        </div>
+                      `).join("")}
+                    </div>
+                  </div>
+                  <div style="border-radius:0.38cqw;padding:0.7cqw 0.92cqw;background:#edfaff09;font-size:1.1cqw;">
+                    <div style="display:flex;align-items:center;gap:1cqw;font-weight:650;margin-bottom:0.3cqw;font-size:1.05cqw;">
+                      <span style="color:#85efd4;">本人 · 持续输出</span>
+                      <span style="color:#ffbc9e;">劫切后排</span>
+                      <span style="color:#ffe1a0;">无尽差 260 金</span>
+                      <span style="margin-left:auto;color:#ffdc99;">大龙 0:48</span>
+                    </div>
+                    <div>劫能直接威胁后排，跟锤石保持接应距离。</div>
+                  </div>
+                </section>
+              `}
+            </div>
+          </div>
+        `;
+      }
+
+      function render() {
+        document.querySelectorAll("#shell-tabs .mode-btn").forEach((b) => {
+          b.setAttribute("aria-selected", String(b.dataset.shell === state.shell));
+        });
+        document.getElementById("theme-btn").textContent = state.theme === "dark" ? "切换浅色" : "切换深色";
+
+        const root = document.getElementById("root");
+        if (state.shell === "desktop") root.innerHTML = renderDesktop();
+        else if (state.shell === "companion") root.innerHTML = renderCompanion();
+        else root.innerHTML = renderU3();
+
+        root.querySelectorAll("[data-nav]").forEach((b) => (b.onclick = () => { state.nav = b.dataset.nav; state.autoOpen = false; render(); }));
+        root.querySelectorAll("[data-phase]").forEach((b) => (b.onclick = () => { state.stagePhase = b.dataset.phase; render(); }));
+        root.querySelectorAll("[data-seat]").forEach((b) => (b.onclick = () => { state.selectedSeat = b.dataset.seat; render(); }));
+        root.querySelectorAll("[data-match]").forEach((b) => (b.onclick = () => { state.selectedMatch = Number(b.dataset.match); render(); }));
+        root.querySelectorAll("[data-toggle-auto]").forEach((b) => (b.onclick = () => { const k = b.dataset.toggleAuto; state[k] = !state[k]; render(); }));
+
+        const openCmd = root.querySelector("#open-cmd");
+        if (openCmd) openCmd.onclick = () => { state.cmdOpen = true; state.autoOpen = false; render(); };
+        const closeCmd = root.querySelector("#close-cmd");
+        if (closeCmd) closeCmd.onclick = () => { state.cmdOpen = false; render(); };
+        const backdrop = root.querySelector("#cmd-backdrop");
+        if (backdrop) backdrop.onclick = () => { state.cmdOpen = false; render(); };
+
+        root.querySelectorAll("[data-cmd-go]").forEach((b) => (b.onclick = () => { state.cmdOpen = false; state.nav = "stage"; state.selectedSeat = b.dataset.cmdGo; render(); }));
+        root.querySelectorAll("[data-cmd-nav]").forEach((b) => (b.onclick = () => { state.cmdOpen = false; state.nav = b.dataset.cmdNav; render(); }));
+        root.querySelectorAll("[data-cmd-shell]").forEach((b) => (b.onclick = () => { state.cmdOpen = false; state.shell = b.dataset.cmdShell; render(); }));
+
+        const openAuto = root.querySelector("#open-auto");
+        if (openAuto) openAuto.onclick = () => { state.autoOpen = !state.autoOpen; render(); };
+        const closeAuto = root.querySelector("#close-auto");
+        if (closeAuto) closeAuto.onclick = () => { state.autoOpen = false; render(); };
+        const pinBtn = root.querySelector("#pin-lookup");
+        if (pinBtn) pinBtn.onclick = () => { state.nav = "lookup-zed"; render(); };
+
+        const augInput = root.querySelector("#aug-input");
+        if (augInput) {
+          augInput.oninput = (e) => {
+            state.augQuery = e.target.value;
+            const pos = e.target.selectionStart;
+            render();
+            const next = document.getElementById("aug-input");
+            if (next) {
+              next.focus();
+              next.setSelectionRange(pos, pos);
+            }
+          };
+        }
+
+        const u3Btn = root.querySelector("#toggle-u3-hold");
+        if (u3Btn) u3Btn.onclick = () => { state.u3Hold = !state.u3Hold; render(); };
+      }
+
+      document.querySelectorAll("#shell-tabs .mode-btn").forEach((b) => {
+        b.onclick = () => { state.shell = b.dataset.shell; render(); };
+      });
+      document.getElementById("theme-btn").onclick = () => {
+        state.theme = state.theme === "dark" ? "light" : "dark";
+        render();
+      };
+      window.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          state.shell = "desktop";
+          state.cmdOpen = !state.cmdOpen;
+          render();
+        } else if (e.key === "Escape" && (state.cmdOpen || state.autoOpen)) {
+          state.cmdOpen = false;
+          state.autoOpen = false;
+          render();
+        } else if (e.code === "Space" && state.shell === "u3" && document.activeElement?.tagName !== "INPUT") {
+          e.preventDefault();
+          if (!e.repeat) { state.u3Hold = true; render(); }
+        }
+      });
+      window.addEventListener("keyup", (e) => {
+        if (e.code === "Space" && state.shell === "u3") {
+          state.u3Hold = false;
+          render();
+        }
+      });
+
+      render();
+    </script>
+  </body>
+</html>
