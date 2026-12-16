@@ -153,7 +153,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	}
 	if changed || len(r.history.frames) == 0 {
 		if r.queue == 420 || r.queue == 440 {
-			r.contributions.observe(&r.history, r.frameRevision+1)
+			r.contributions.observe(&r.history, r.generation, r.frameRevision+1)
 		}
 		var next Summary
 		if m, ok := r.history.measure(previewSeconds, now); ok {

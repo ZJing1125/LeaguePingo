@@ -10,8 +10,8 @@ import (
 // with the previous one. A fight may still span both: route proofs must retain
 // their independent episode check. No renderer or scoring contract.
 type ClosedContribution struct {
-	Segment, Revision uint64
-	Summary           Summary
+	Generation, Segment, Revision uint64
+	Summary                       Summary
 }
 
 type contributionWindows struct {
@@ -23,7 +23,7 @@ type contributionWindows struct {
 
 // Called only on changed observations under Runner.mu. The newest game
 // second can still be corrected; seal its predecessor on clock advance.
-func (c *contributionWindows) observe(h *timeline, revision uint64) {
+func (c *contributionWindows) observe(h *timeline, generation, revision uint64) {
 	n := len(h.frames)
 	if n == 0 || h.mode != "rift" {
 		*c = contributionWindows{}
@@ -43,7 +43,7 @@ func (c *contributionWindows) observe(h *timeline, revision uint64) {
 		return
 	}
 	m := Measurements{Recent: w.measure(), Previous: c.previous, HasPrevious: c.previous.Samples > 0}
-	c.latest = ClosedContribution{Segment: c.segment, Revision: revision, Summary: m.summary(h.mode)}
+	c.latest = ClosedContribution{Generation: generation, Segment: c.segment, Revision: revision, Summary: m.summary(h.mode)}
 	c.previous = m.Recent
 	c.anchor = end
 }
