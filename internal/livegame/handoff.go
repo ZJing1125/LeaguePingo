@@ -32,7 +32,7 @@ func opening(players []core.Participant, queue int, generation uint64, allied bo
 	if allied {
 		team = "ally"
 	}
-	if generation == 0 || queue != 420 && queue != 440 || len(players) != 5 || !(gap > 0 && gap <= 100 && span >= 0 && span <= 100) {
+	if generation == 0 || queue != 420 && queue != 440 || len(players) != 5 || !(gap == 0 && span == 0 || gap > 0 && gap <= 100 && span >= 0 && span <= 100) {
 		return nil
 	}
 	type row struct {
@@ -54,7 +54,8 @@ func opening(players []core.Participant, queue int, generation uint64, allied bo
 		}
 	}
 	h.coverage = len(ranked)
-	if len(ranked) < 3 {
+	// A zero policy only tracks history coverage; replay thresholds stay offline.
+	if gap == 0 || len(ranked) < 3 {
 		return h
 	}
 	slices.SortFunc(ranked, func(a, b row) int { return cmp.Compare(b.score, a.score) })

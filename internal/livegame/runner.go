@@ -14,26 +14,29 @@ type Reader interface {
 }
 
 type Runner struct {
-	mu            sync.Mutex
-	reader        Reader
-	emit          func(string, any)
-	parent        context.Context
-	cancel        context.CancelFunc
-	connection    uint64
-	game          int64
-	queue         int
-	owner         string
-	gamePatch     string
-	champion      string
-	baseline      baseline
-	guideRevision uint64
-	generation    uint64
-	seq           uint64
-	last          string
-	latest        Snapshot
-	history       timeline
-	workers       sync.WaitGroup
-	closed        bool
+	mu               sync.Mutex
+	reader           Reader
+	emit             func(string, any)
+	parent           context.Context
+	cancel           context.CancelFunc
+	connection       uint64
+	game             int64
+	queue            int
+	owner            string
+	gamePatch        string
+	champion         string
+	baseline         baseline
+	guideRevision    uint64
+	generation       uint64
+	seq              uint64
+	last             string
+	latest           Snapshot
+	history          timeline
+	opening          openingSession
+	observedRevision uint64
+	observedAt       time.Time
+	workers          sync.WaitGroup
+	closed           bool
 
 	prepared        Summary
 	quick           QuickFacts
@@ -53,12 +56,20 @@ func (r *Runner) Observe(s core.Snapshot) {
 	if r.closed {
 		return
 	}
+	// Lifecycle resets must not be undone by a late publication.
+	if s.Generation != 0 || r.observedRevision != 0 {
+		if s.Generation < r.observedRevision || s.Generation == r.observedRevision && !r.observedAt.IsZero() && !s.UpdatedAt.After(r.observedAt) {
+			return
+		}
+		r.observedRevision, r.observedAt = s.Generation, s.UpdatedAt
+	}
 	active := s.Connected && s.GameID > 0 && (s.Phase == "GameStart" || s.Phase == "InProgress")
 	if !active && r.cancel == nil && r.game == 0 && r.last != "" {
 		return
 	}
 	champion, gamePatch := selfChampion(s), patch(s.GameVersion)
 	if active && r.cancel != nil && r.connection == s.ConnectionID && r.game == s.GameID && r.queue == s.QueueID && r.owner == owner(s) && r.gamePatch == gamePatch && r.champion == champion {
+		r.observeOpeningLocked(s)
 		return
 	}
 	if r.cancel != nil {
@@ -70,6 +81,7 @@ func (r *Runner) Observe(s core.Snapshot) {
 	r.hold.frame = HeldQuick{}
 	r.trimNative(before)
 	r.history = timeline{}
+	r.opening = openingSession{}
 	r.prepared = Summary{}
 	r.quick = QuickFacts{}
 	r.last = ""
@@ -82,6 +94,7 @@ func (r *Runner) Observe(s core.Snapshot) {
 		return
 	}
 	r.connection, r.game, r.queue = s.ConnectionID, s.GameID, s.QueueID
+	r.observeOpeningLocked(s)
 	r.publishLocked(Snapshot{Status: "loading", Mode: "other", Timers: []ObjectiveCard{}, RulesStatus: "unverified"})
 	ctx, cancel := context.WithCancel(r.parent)
 	r.cancel = cancel
@@ -122,7 +135,20 @@ func (r *Runner) run(ctx context.Context, generation uint64, queue int) {
 }
 
 func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
+	// The fixed-capacity ring keeps its backing array for corrections and
+	// wraps. A reset allocates a new ring, even at the same game second.
+	var prior *moment
+	if len(r.history.frames) > 0 && r.opening.active != nil {
+		prior = &r.history.frames[0]
+	}
 	changed := r.history.observe(raw, s, r.champion, r.gamePatch, now)
+	if r.opening.active != nil || r.opening.pending != nil {
+		if len(r.history.frames) == 0 || r.history.mode != "rift" || prior != nil && prior != &r.history.frames[0] {
+			r.opening.invalidate()
+		} else {
+			r.opening.reconcile(raw.roster)
+		}
+	}
 	if changed || len(r.history.frames) == 0 {
 		var next Summary
 		if m, ok := r.history.measure(previewSeconds, now); ok {
@@ -220,6 +246,7 @@ func (r *Runner) Close() {
 	r.generation++
 	r.hold.frame = HeldQuick{}
 	r.history = timeline{}
+	r.opening = openingSession{}
 	r.prepared = Summary{}
 	r.quick = QuickFacts{}
 	r.mu.Unlock()

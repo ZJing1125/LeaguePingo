@@ -20,29 +20,56 @@ func (r *Runner) bindOpening(draft, game core.Snapshot, allied bool, policy carr
 	if last.at != r.latest.GameTime {
 		return nil
 	}
-	live := &last.seats
-	generation := r.generation
-	if !game.Connected || game.Phase != "InProgress" || game.ConnectionID == 0 || game.GameID <= 0 ||
-		game.RosterError != "" || !core.IsKnownPUUID(game.SelfKey) || len(game.Participants) != 10 ||
-		mode(game.MapID, game.GameMode, game.QueueID) != "rift" || patch(game.GameVersion) == "" {
+	pair := projectOpening(draft, game, r.generation, policy, gap, span)
+	if pair == nil || !pair.matches(&last.seats) {
 		return nil
 	}
+	if allied {
+		return pair.allies
+	}
+	return pair.enemies
+}
+
+type openingPair struct {
+	allies, enemies *handoff
+	self            int
+}
+
+func (pair *openingPair) matches(live *roster) bool {
 	var side optionalTeam
 	for _, v := range live {
 		if v.self {
-			if side != 0 || v.team == 0 {
-				return nil
+			if v.champion != pair.self || side != 0 || v.team == 0 {
+				return false
 			}
 			side = v.team
 		}
 	}
 	if side == 0 {
+		return false
+	}
+	for _, v := range live {
+		h := pair.enemies
+		if v.team == side {
+			h = pair.allies
+		}
+		if _, ok := h.seats[v.champion]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func projectOpening(draft, game core.Snapshot, generation uint64, policy carryPolicy, gap, span float64) *openingPair {
+	if !game.Connected || game.Phase != "InProgress" || game.ConnectionID == 0 || game.GameID <= 0 ||
+		game.RosterError != "" || !core.IsKnownPUUID(game.SelfKey) || len(game.Participants) != 10 ||
+		mode(game.MapID, game.GameMode, game.QueueID) != "rift" || patch(game.GameVersion) == "" {
 		return nil
 	}
 	history := draftHistory(draft, game)
 	seen := map[string]bool{}
-	used := [10]bool{}
-	var team []core.Participant
+	var allies, enemies []core.Participant
+	var self int
 	for _, p := range game.Participants {
 		if p.Team != "ally" && p.Team != "enemy" || p.ChampionState != "selected" || p.ChampionID <= 0 ||
 			p.ConnectionID != 0 && p.ConnectionID != game.ConnectionID {
@@ -62,21 +89,8 @@ func (r *Runner) bindOpening(draft, game core.Snapshot, allied bool, policy carr
 		if isSelf && p.Team != "ally" {
 			return nil
 		}
-		match := -1
-		for i, v := range live {
-			if v.champion == p.ChampionID && (v.team == side) == (p.Team == "ally") {
-				if match >= 0 || used[i] || v.self != isSelf {
-					return nil
-				}
-				match = i
-			}
-		}
-		if match < 0 {
-			return nil
-		}
-		used[match] = true
-		if (p.Team == "ally") != allied {
-			continue
+		if isSelf {
+			self = p.ChampionID
 		}
 		// No fallback for a hidden identity, stale report or a current
 		// negative result. Neither cell nor nickname participates in the join.
@@ -87,13 +101,22 @@ func (r *Runner) bindOpening(draft, game core.Snapshot, allied bool, policy carr
 				p.Scout = old.Scout
 			}
 		}
-		team = append(team, p)
+		if p.Team == "ally" {
+			allies = append(allies, p)
+		} else {
+			enemies = append(enemies, p)
+		}
 	}
-	h := opening(team, game.QueueID, generation, allied, policy, gap, span)
-	if h != nil {
-		h.binding = openingBinding{connection: game.ConnectionID, game: game.GameID, queue: game.QueueID, revision: game.Generation, updated: game.UpdatedAt, gap: gap, span: span}
+	if self == 0 {
+		return nil
 	}
-	return h
+	pair := &openingPair{self: self, allies: opening(allies, game.QueueID, generation, true, policy, gap, span), enemies: opening(enemies, game.QueueID, generation, false, policy, gap, span)}
+	if pair.allies == nil || pair.enemies == nil {
+		return nil
+	}
+	pair.allies.binding = openingBinding{connection: game.ConnectionID, game: game.GameID, queue: game.QueueID, revision: game.Generation, updated: game.UpdatedAt, gap: gap, span: span}
+	pair.enemies.binding = pair.allies.binding
+	return pair
 }
 
 func draftHistory(draft, game core.Snapshot) map[string]core.Participant {

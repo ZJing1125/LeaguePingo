@@ -26,12 +26,16 @@ func (h *handoff) refresh(r *Runner, draft, game core.Snapshot) bool {
 	if next == nil || next.generation != h.generation {
 		return false
 	}
+	return h.mergeOpening(next)
+}
+
+func (h *handoff) mergeOpening(next *handoff) bool {
 	for id := range h.seats {
 		if _, ok := next.seats[id]; !ok {
 			return false
 		}
 	}
-	h.binding.updated = game.UpdatedAt
+	h.binding.updated = next.binding.updated
 	if !h.settled {
 		h.hasOpening = next.hasOpening
 	}
