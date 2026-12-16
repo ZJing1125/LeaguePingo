@@ -29,62 +29,74 @@ try {
     [2560, 1440],
   ]) {
     await page.setViewportSize({ width, height });
-    for (const layout of ["1", "2", "3"]) {
-      await page.keyboard.press(layout);
-      for (const role of ["ADC", "打野"])
-        for (const stage of ["对线", "中期"]) {
-          await page.getByText(role, { exact: true }).first().click();
-          await page.getByText(stage, { exact: true }).first().click();
-          assert(await page.locator("#hud").isVisible());
-          assert(
-            (await page.locator("#hud").innerText()).includes(
-              role === "ADC" ? "装备" : "资源",
-            ),
-          );
-          await page.keyboard.down("Space");
-          assert(await page.locator("#brief").isVisible());
-          assert.equal(await page.locator(".row").count(), 10);
-          assert(
-            await page.evaluate(
-              () =>
-                document.body.scrollHeight <= innerHeight &&
-                [...document.querySelectorAll(".row")].every(
-                  (el) =>
-                    el.scrollHeight <= el.clientHeight &&
-                    el.scrollWidth <= el.clientWidth &&
-                    el.querySelector("img").naturalWidth,
-                ),
-            ),
-          );
-          if (layout === "3") {
-            const mid = stage === "中期";
-            const risk = role === "打野" ? "盲僧" : mid ? "劫" : "泰坦";
-            assert.equal(
-              await page.locator(".enemy .focus b").innerText(),
-              risk,
-            );
-            assert.equal(
-              await page.locator(".ally .focus").count(),
-              mid ? 1 : 0,
-            );
+    for (const style of ["概览", "重点高亮"]) {
+      await page.getByRole("button", { name: style, exact: true }).click();
+      for (const layout of ["1", "2", "3"]) {
+        await page.keyboard.press(layout);
+        for (const role of ["ADC", "打野"])
+          for (const stage of ["对线", "中期"]) {
+            await page.getByText(role, { exact: true }).first().click();
+            await page.getByText(stage, { exact: true }).first().click();
+            assert(await page.locator("#hud").isVisible());
             assert(
-              (await page.locator(".clock").innerText()).includes(
-                mid ? "大龙" : "小龙",
+              (await page.locator("#hud").innerText()).includes(
+                role === "ADC" ? "装备" : "资源",
               ),
             );
-            assert.equal(await page.locator(".caption").count(), 3);
-            assert.equal(
-              await page.locator(".ally .row:has(em) b").innerText(),
-              role === "ADC" ? "女警" : "蔚",
+            await page.keyboard.down("Space");
+            assert(await page.locator("#brief").isVisible());
+            assert.equal(await page.locator(".row").count(), 10);
+            assert(
+              await page.evaluate(
+                () =>
+                  document.body.scrollHeight <= innerHeight &&
+                  [...document.querySelectorAll(".row")].every(
+                    (el) =>
+                      el.scrollHeight <= el.clientHeight &&
+                      el.scrollWidth <= el.clientWidth &&
+                      el.querySelector("img").naturalWidth,
+                  ),
+              ),
             );
+            assert.equal(
+              await page.locator(".caption").count(),
+              layout === "3" ? 3 : 0,
+            );
+            assert.equal(
+              await page.locator(".headline").count(),
+              style === "重点高亮" ? 1 : 0,
+            );
+            if (style === "重点高亮") {
+              const mid = stage === "中期";
+              const risk = role === "打野" ? "盲僧" : mid ? "劫" : "泰坦";
+              assert.equal(
+                await page.locator(".enemy .focus b").innerText(),
+                risk,
+              );
+              assert.equal(
+                await page.locator(".ally .focus").count(),
+                mid ? 1 : 0,
+              );
+              assert(
+                (await page.locator(".clock").innerText()).includes(
+                  mid ? "大龙" : "小龙",
+                ),
+              );
+
+              assert.equal(
+                await page.locator(".ally .row:has(em) b").innerText(),
+                role === "ADC" ? "女警" : "蔚",
+              );
+            }
+            const before = await page.locator("#brief").innerText();
+            await page.keyboard.press("4");
+            await page.keyboard.press("q");
+            assert.equal(await page.locator("#brief").innerText(), before);
+            await page.keyboard.up("Space");
+            assert(await page.locator("#brief").isHidden());
+            assert(await page.locator("#hud").isVisible());
           }
-          const before = await page.locator("#brief").innerText();
-          await page.keyboard.press("4");
-          assert.equal(await page.locator("#brief").innerText(), before);
-          await page.keyboard.up("Space");
-          assert(await page.locator("#brief").isHidden());
-          assert(await page.locator("#hud").isVisible());
-        }
+      }
     }
   }
   await page.keyboard.down("Space");
@@ -98,7 +110,7 @@ try {
   await page.mouse.up();
   assert(await page.locator("#brief").isHidden());
   assert.deepEqual(errors, []);
-  console.log("48 layouts passed, including hold, blur and pointer release");
+  console.log("96 layouts passed, including hold, blur and pointer release");
 } finally {
   await browser.close();
 }

@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   />
-  <title>LeaguePingo · 局内视野研究 02</title>
+  <title>LeaguePingo · 局内视野研究 03</title>
   <style>
     * {
       box-sizing: border-box;
@@ -295,7 +295,7 @@
       letter-spacing: 0.08em;
       color: white;
     }
-    .cast #brief {
+    .highlight #brief {
       background: linear-gradient(135deg, #10262cf7, #0a141df7 43%, #101922f7);
       padding: 1.35cqw 1.6cqw 1.1cqw;
       width: 58cqw;
@@ -323,7 +323,7 @@
     }
     .headline small,
     .clock,
-    .cast .side b {
+    .highlight .side b {
       margin-left: auto;
     }
     .basis {
@@ -331,17 +331,17 @@
       margin-top: 0.48cqw;
       font-size: 1.06cqw;
     }
-    .cast #teams {
+    .highlight #teams {
       margin: 1.12cqw 0 0.9cqw;
       gap: 1.65cqw;
     }
-    .cast .side {
+    .highlight .side {
       color: var(--ink);
       border-bottom: 2px solid var(--accent);
       font-weight: bold;
       font-size: 1.15cqw;
     }
-    .cast .side b {
+    .highlight .side b {
       color: #d9e2e6;
       font-size: 1cqw;
     }
@@ -355,30 +355,30 @@
       --accent: #ff997d;
       --wash: #fe876429;
     }
-    .cast .row {
+    .highlight .row {
       padding: 0 0.5cqw;
       height: 2.95cqw;
       font-size: 1.08cqw;
     }
-    .cast .row img {
+    .highlight .row img {
       width: 2.1cqw;
       height: 2.1cqw;
       border-radius: 50%;
     }
-    .cast .row b {
+    .highlight .row b {
       width: 4.45cqw;
     }
-    .cast .row.focus {
+    .highlight .row.focus {
       background: linear-gradient(90deg, var(--wash), transparent);
       box-shadow: inset 0.2cqw 0 var(--accent);
     }
-    .cast .focus span,
-    .cast .row strong {
+    .highlight .focus span,
+    .highlight .row strong {
       color: var(--ink);
       font-weight: bold;
     }
-    .cast .row strong,
-    .cast .row em {
+    .highlight .row strong,
+    .highlight .row em {
       margin-left: auto;
       font: 600 0.95cqw system-ui;
       letter-spacing: 0;
@@ -402,7 +402,7 @@
   <main>
     <header>
       <strong>League<em>Pingo</em></strong
-      ><small>视野研究 02　/　模拟对局</small>
+      ><small>视野研究 03　/　模拟对局</small>
       <nav class="push" id="layouts">
         <button>A　侧边字幕</button><button>B　顶部横排</button
         ><button>C　轻字幕</button><button>原画</button>
@@ -418,8 +418,10 @@
       <section id="brief"></section>
     </div>
     <footer>
-      <button id="hold">按住空格 · 快览</button
-      ><span>松开隐藏　/　1–3 比较布局 · 4 原画</span>
+      <button id="hold">按住空格 · 快览</button>
+      <nav id="briefs" aria-label="快览样式">
+        <button>概览</button><button>重点高亮</button>
+      </nav>
       <nav class="push" id="bg">
         <button>下路</button><button>野区</button
         ><label
@@ -434,7 +436,8 @@
       >
     </footer>
     <small
-      >仅比较布局，英雄与局势为虚构样例。背景不含完整游戏界面，截图仅在本机显示。</small
+      >1–3 选择常驻布局，4 查看原画，Q
+      切换快览样式。仅比较布局，英雄与局势为虚构样例。背景不含完整游戏界面，截图仅在本机显示。</small
     >
   </main>
   <script>
@@ -488,6 +491,7 @@
       ],
     ];
     let layout = 0,
+      brief = 0,
       role = 0,
       stage = 1,
       held = "",
@@ -502,23 +506,30 @@
         state = stage ? "小优" : "均势",
         trend = stage ? "优势收窄" : "下路领先";
       scene.className = ["", "bar", "cast", "hide"][layout];
+      scene.classList.toggle("highlight", !!brief);
       if (layout === 2) {
-        drawCast({ state, trend, self, risk, slot, why });
-        return;
+        $("hud").innerHTML = `
+        <div class="caption"><em>${state}</em> ${trend}<span>本人 · ${self}</span></div>
+        <div class="caption danger"><b>威胁</b>${risk}</div>
+        <div class="caption gold"><b>${role ? "资源" : "装备"}</b>${slot}</div>`;
+      } else {
+        $("hud").innerHTML =
+          '<div class="line"><i style="color:#90fada"></i><em>' +
+          state +
+          "</em>" +
+          trend +
+          "</div>" +
+          [
+            ["本人", self],
+            ["威胁", risk],
+            [role ? "资源" : "装备", slot],
+          ]
+            .map(
+              ([k, v]) => '<div class="line"><b>' + k + "</b>" + v + "</div>",
+            )
+            .join("");
       }
-      $("hud").innerHTML =
-        '<div class="line"><i style="color:#90fada"></i><em>' +
-        state +
-        "</em>" +
-        trend +
-        "</div>" +
-        [
-          ["本人", self],
-          ["威胁", risk],
-          [role ? "资源" : "装备", slot],
-        ]
-          .map(([k, v]) => '<div class="line"><b>' + k + "</b>" + v + "</div>")
-          .join("");
+      if (brief) return drawHighlights({ state, self, risk, slot, why });
       $("brief").innerHTML =
         `<small>峡谷排位　 /　 ${stage ? "24:12" : "08:20"}　 ·　 ${role ? "打野" : "下路"}视角</small>
  <h1><em>${state}</em>　${stage ? "下路优势收窄，敌方中野威胁上升" : "我方下路主动，敌方上路占优"}</h1>
@@ -526,14 +537,10 @@
  <div id="teams">${teams.map((side, j) => `<div><div class="side ${j ? "danger" : ""}">${j ? "敌方" : "我方"}　${stage ? (j ? "多点威胁" : "输出集中") : "核心待观察"}</div>${side.map(([id, name, ...texts]) => `<div class="row ${!j && id === (role ? 254 : 51) ? "me" : ""}"><img src="../../frontend/src/assets/game/portraits/${id}.jpg" alt=""><b>${name}</b><span>${texts[stage]}</span>${!j && id === (role ? 254 : 51) ? "<em>我</em>" : ""}</div>`).join("")}</div>`).join("")}</div>
  <div class="role"><em>本人 · ${self}</em>${why}<br><span class="gold">${role ? (stage ? "大龙" : "小龙") + " 0:48" : "装备 · " + slot}</span>　<span class="danger">主要威胁 · ${risk}</span>${role ? "" : stage ? "　大龙 0:48" : "　小龙 0:48"}</div>`;
     }
-    function drawCast({ state, trend, self, risk, slot, why }) {
+    function drawHighlights({ state, self, risk, slot, why }) {
       const objective = stage ? "大龙" : "小龙";
       const me = role ? 254 : 51;
       const threat = stage ? (role ? 64 : 238) : role ? 64 : 111;
-      $("hud").innerHTML = `
-        <div class="caption"><em>${state}</em> ${trend}<span>本人 · ${self}</span></div>
-        <div class="caption danger"><b>威胁</b>${risk}</div>
-        <div class="caption gold"><b>${role ? "资源" : "装备"}</b>${slot}</div>`;
       const lineup = teams
         .map((side, j) => {
           const rows = side
@@ -590,11 +597,12 @@
       mark(id, i);
       if (id === "bg") return background(i);
       if (id === "layouts") layout = i;
+      if (id === "briefs") brief = i;
       if (id === "roles") role = i;
       if (id === "times") stage = i;
       draw();
     }
-    for (const id of ["layouts", "roles", "times", "bg"])
+    for (const id of ["layouts", "briefs", "roles", "times", "bg"])
       $(id)
         .querySelectorAll("button")
         .forEach((b, i) => (b.onclick = () => choose(id, i)));
@@ -624,6 +632,7 @@
         e.preventDefault();
         if (!e.repeat) press("key");
       }
+      if (e.code === "KeyQ" && !e.repeat) choose("briefs", 1 - brief);
       if (["1", "2", "3", "4"].includes(e.key)) choose("layouts", +e.key - 1);
     };
     window.onkeyup = (e) => {
@@ -635,7 +644,8 @@
       if (document.hidden) release(held);
     };
     for (const [id, i] of Object.entries({
-      layouts: 2,
+      layouts: 0,
+      briefs: 0,
       roles: 0,
       times: 1,
       bg: 0,
