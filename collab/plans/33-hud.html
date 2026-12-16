@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   />
-  <title>LeaguePingo · 局内视野研究 04</title>
+  <title>LeaguePingo · 局内视野研究 05</title>
   <style>
     * {
       box-sizing: border-box;
@@ -418,6 +418,51 @@
         padding: 7px;
       }
     }
+
+    /* Same overview content and type sizes. Reclaim space from the frame and row gaps. */
+    .compact #brief {
+      width: 58cqw;
+      padding: 1.08cqw 1.6cqw 1cqw;
+      border-radius: 0.7cqw;
+      box-shadow: 0 1.2cqw 4cqw #0005;
+      line-height: 1.35;
+    }
+    .compact #brief small {
+      display: block;
+      line-height: 1.36cqw;
+    }
+    .compact h1 {
+      line-height: 2.55cqw;
+      margin: 0.25cqw 0 0.3cqw;
+    }
+    .compact #teams {
+      margin: 0.94cqw 0 0.85cqw;
+      gap: 1.9cqw;
+    }
+    .compact .side {
+      line-height: 1.7cqw;
+      padding-bottom: 0.42cqw;
+    }
+    .compact .row {
+      height: 2.94cqw;
+    }
+    .compact .row img {
+      width: 2.15cqw;
+      height: 2.15cqw;
+    }
+    .compact .role {
+      padding-top: 0.63cqw;
+      line-height: 1.54;
+    }
+    @media (max-width: 1100px) {
+      footer {
+        gap: 6px;
+      }
+      footer button,
+      footer label {
+        padding: 8px;
+      }
+    }
   </style>
   <main>
     <header>
@@ -444,7 +489,7 @@
     <footer>
       <button id="hold">按住空格 · 快览</button>
       <nav id="briefs" aria-label="快览样式">
-        <button>概览</button><button>重点高亮</button>
+        <button>概览</button><button>重点高亮</button><button>紧凑概览</button>
       </nav>
       <nav class="push" id="bg">
         <button>下路</button><button>野区</button
@@ -618,7 +663,8 @@
         state = stage ? "小优" : "均势",
         trend = stage ? "优势收窄" : "下路领先";
       scene.className = ["", "bar", "cast", "hide"][layout];
-      scene.classList.toggle("highlight", !!brief);
+      scene.classList.toggle("compact", brief === 2);
+      scene.classList.toggle("highlight", brief === 1);
       if (layout === 2) {
         $("hud").innerHTML = `
         <div class="caption"><em>${state}</em> ${trend}<span>本人 · ${self}</span></div>
@@ -641,7 +687,7 @@
             )
             .join("");
       }
-      if (brief)
+      if (brief === 1)
         return drawHighlights({
           state,
           self,
@@ -771,7 +817,7 @@
         e.preventDefault();
         if (!e.repeat) press("key");
       }
-      if (e.code === "KeyQ" && !e.repeat) choose("briefs", 1 - brief);
+      if (e.code === "KeyQ" && !e.repeat) choose("briefs", (brief + 1) % 3);
       if (["1", "2", "3", "4"].includes(e.key)) choose("layouts", +e.key - 1);
     };
     window.onkeyup = (e) => {
@@ -784,7 +830,7 @@
     };
     for (const [id, i] of Object.entries({
       layouts: 2,
-      briefs: 0,
+      briefs: 2,
       roles: 3,
       times: 1,
       bg: 0,

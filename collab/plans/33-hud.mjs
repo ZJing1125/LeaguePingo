@@ -29,7 +29,9 @@ try {
     [2560, 1440],
   ]) {
     await page.setViewportSize({ width, height });
-    for (const style of ["概览", "重点高亮"]) {
+    const overview = new Map(),
+      limits = new Map();
+    for (const style of ["概览", "重点高亮", "紧凑概览"]) {
       await page.getByRole("button", { name: style, exact: true }).click();
       for (const layout of ["1", "2", "3"]) {
         await page.keyboard.press(layout);
@@ -105,6 +107,36 @@ try {
                 }[role],
               );
             }
+            const key = [layout, role, stage].join("/");
+            const metrics = await page.locator("#brief").evaluate((el) => {
+              const rect = el.getBoundingClientRect();
+              return {
+                width: rect.width,
+                height: rect.height,
+                content: el.innerText,
+                sizes: ["h1", ".row", "small"].map(
+                  (selector) =>
+                    getComputedStyle(el.querySelector(selector)).fontSize,
+                ),
+              };
+            });
+            if (style === "概览") overview.set(key, metrics);
+            if (style === "重点高亮") limits.set(key, metrics);
+            if (style === "紧凑概览") {
+              const original = overview.get(key),
+                limit = limits.get(key);
+              assert.equal(metrics.content, original.content);
+              assert.deepEqual(metrics.sizes, original.sizes);
+              assert(
+                metrics.width <= limit.width && metrics.height <= limit.height,
+                JSON.stringify({
+                  width,
+                  key,
+                  actual: metrics.height,
+                  max: limit.height,
+                }),
+              );
+            }
             const before = await page.locator("#brief").innerText();
             await page.keyboard.press("4");
             await page.keyboard.press("q");
@@ -137,7 +169,7 @@ try {
   await page.mouse.up();
   assert(await page.locator("#brief").isHidden());
   assert.deepEqual(errors, []);
-  console.log("240 layouts passed, including hold, blur and pointer release");
+  console.log("360 layouts passed, including hold, blur and pointer release");
 } finally {
   await browser.close();
 }
