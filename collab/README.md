@@ -21,6 +21,11 @@
 
 ## 2. 下一步行动（Next Action）
 
+- 2026-12-17 **路线 B 自动化浮层 + P4 安装目录完整回执核验基础 + CI 核查**：
+  - 前端：[SessionRail.vue](../frontend/src/components/SessionRail.vue) 底部新增轻量自动化状态浮层（`.auto-dock` / `.auto-popover`），在 [App.vue](../frontend/src/App.vue) 复用 `useAutomation` 只读状态与显式跳转入口（不绕过 `AutomationView` 草稿/保存守卫），通过 `workspace-browser.cjs` 与 `check-copy` / `check-styles`。
+  - P4 升级事务第一步：新增 [install_receipt.go](../internal/candidateupdate/install_receipt.go) 与 [install_receipt_test.go](../internal/candidateupdate/install_receipt_test.go)，按 [04-upgrade-transaction.md](plans/04-upgrade-transaction.md) 落实 `.leaguepingo-install-receipt.json` 逐文件大小/SHA256 核验、拒绝缺完整回执的旧安装、拒绝未知额外文件/目录/符号链接、核对 `.leaguepingo-candidate.ini` 一致性，`go test -race ./internal/candidateupdate ./internal/releaseversion ./internal/updatecheck` 通过；四个产品更新入口继续保持不可用。
+  - CI 追踪：`50036768277`（`b285a33`）的 Linux 与 Quality 通过，Windows `build.sh` 在 `companion-browser.cjs:323` 点击 `.sidebar-player summary` 稳定性等待超时（本地复测 13s 通过），导致预发布与官网分发步骤被跳过，需关注本批 CI 运行结果。
+
 - 2026-12-17 **B3–B5 视觉与赛后复盘落差补齐**。[MatchStage.vue](../frontend/src/components/MatchStage.vue) 已接入各阶段真实五马 `RatingBadge`/隐藏态、本人行高亮及 `review` 阶段的**赛前五马预期 vs 赛后真实战绩/胜负/伤害占比/资源对照**（通过 [workspace.ts](../frontend/src/design/workspace.ts) 的 `reviewSummary` 纯函数严格按 `connectionId/gameId` 隔离，无虚构字段）；[QuickFrame.vue](../frontend/src/components/QuickFrame.vue) 候选英雄补齐本地 `GameIcon` 与本人/黑马分层徽章（400×320 拥挤十人回归通过）；[U3Caption.vue](../frontend/src/components/U3Caption.vue) 补齐资源/装备语义左细边。`check-copy`、`check-styles`、90 项 Vitest 单测、双模式构建与 `test:electron` 全部通过；下一步仍待国服实机评审 B3–B5 及 Schema 3 排位采样。
 
 - 2026-12-17 **B3 排位快览**。[推进候选与本人反馈](../docs/LIVEGAME.md#u3-排位推进候选)接入 Electron 候选首帧。合成回放、竞态、编译后浏览器和 Linux 原生离线验证通过。下一步用[离线复核](../docs/LIVEGAME_PROBE.md#离线复核单局报告)分队列统计真实样本，另核建筑归属、独立交战边界和 Windows 输入。无国服报告，匹配率未知。多途径核心评分仍限回放。

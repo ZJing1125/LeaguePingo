@@ -24,6 +24,9 @@ export const uiText = {
     reviewSelf:'本局个人表现', reviewCompare:'赛前预期 · 实际表现',
     damageShare:(pct:number)=>`伤害占比 ${pct}%`, participation:(pct:number)=>`参团 ${pct}%`,
     objectives:(d:number,b:number,t:number)=>`小龙 ${d} · 大龙 ${b} · 防御塔 ${t}`,
+    autoDock:'自动化状态', autoOn:'已开启', autoOff:'关闭', autoManage:'配置自动化 →',
+    autoSummary:(n:number)=>n>0?`${n} 项开启`:'全部关闭',
+    autoAcceptLabel:'自动接受对局', autoPostLabel:'赛后返回与排队', autoBriefLabel:'选人五马简报',
   },
   quick: {
     allies:'我方', opponents:'敌方', feedback:'我的状态',

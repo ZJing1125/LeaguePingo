@@ -41,6 +41,10 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     await page.locator('dialog[open] input').waitFor({timeout:2000});
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('dialog[open]').count(),0);
+    await page.locator('.auto-dock').click();
+    assert.ok(await page.locator('.auto-popover').isVisible());
+    await page.locator('.auto-dock').click();
+    assert.equal(await page.locator('.auto-popover').count(),0);
     for (const [width,height,expected] of [[1280,800,218],[1081,720,218],[1080,720,62],[880,620,62]]) {
       await page.setViewportSize({width,height});
       assert.equal((await page.locator('.sessions').boundingBox()).width,expected);

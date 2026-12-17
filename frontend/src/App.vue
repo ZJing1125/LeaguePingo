@@ -53,7 +53,13 @@ const historyJumpError = computed(() => playerErrors.historyJump || "");
 const searchError = computed(() => playerErrors.search || "");
 const league = useLeagueSnapshot();
 useGuide(); // Subscribe once at startup; navigating to the guide is a memory-only view.
-const { activeCount: automationCount, warning: automationWarning } = useAutomation();
+const {
+  activeCount: automationCount,
+  warning: automationWarning,
+  acceptEnabled: automationAccept,
+  postEnabled: automationPost,
+  brief: automationBrief,
+} = useAutomation();
 const { snapshot, status } = league;
 const workspace = usePlayerWorkspace(snapshot, (player) => {
   delete playerErrors[operationKey(player)];
@@ -323,8 +329,10 @@ onUnmounted(() => {
         </button>
     </DesktopTitleBar>
     <SessionRail v-if="workbench" ref="rail" :inert="settingsOpen || matchModalOpen" :tabs="tabs"
-      :pinned="pinnedKey" :stage="uiText.workspace.stages[phase]" :active="activeKey" :view="view" @navigate="navigate"
-      @player="activeKey=$event; navigate('players')" @search="query=$event; submitSearch()"/>
+      :pinned="pinnedKey" :stage="uiText.workspace.stages[phase]" :active="activeKey" :view="view"
+      :automation-count="automationCount" :automation-warning="automationWarning"
+      :accept-enabled="automationAccept" :post-enabled="automationPost" :brief-enabled="!!automationBrief?.enabled"
+      @navigate="navigate" @player="activeKey=$event; navigate('players')" @search="query=$event; submitSearch()"/>
     <div
       ref="mainElement"
       class="app-main"
