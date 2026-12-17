@@ -453,7 +453,17 @@ onUnmounted(() => {
       />
       <AutoAcceptNotice class="workspace-message" />
       <PostGameNotice class="workspace-message" />
-      <MatchStage v-if="stageVisible" :snapshot="snapshot" :stage="phase" @details="detail=true" @companion="showCompanion"/>
+      <MatchStage
+        v-if="stageVisible"
+        :snapshot="snapshot"
+        :stage="phase"
+        :accept-enabled="automationAccept"
+        :post-enabled="automationPost"
+        :brief-enabled="!!automationBrief?.enabled"
+        @open-player="openPlayerDetails"
+        @automation="navigate('automation')"
+        @companion="showCompanion"
+      />
       <HomeView
         v-show="view === 'home'"
         :active="view === 'home'"

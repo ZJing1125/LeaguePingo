@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import type { MatchTimeline, Snapshot } from '../../bindings/leaguepingo/internal/core/models';
+import type { MatchTimeline, Participant, Snapshot } from '../../bindings/leaguepingo/internal/core/models';
 import type { MatchStage } from '../design/matchWorkspaceContract';
 import { acquireTimeline, analysisCache } from '../analysisCache';
 import { clock } from '../analysisData';
@@ -8,28 +8,42 @@ import * as Service from '../apiClient';
 import { useGuide } from '../useGuide';
 import { draftPhase, formatKda, goldDiffSeries, heroInfo, prepItems, reviewSummary } from '../design/workspace';
 import { championSplash } from '../gameAssets';
-import { errorMessage, percent, playerName, queueName } from '../presentation';
+import { decimal, errorMessage, percent, playerName, queueName } from '../presentation';
 import { sampleStats } from '../matchStats';
+import { rankPresentation } from '../rankPresentation';
 import { scoutStats } from '../scoutStats';
 import { uiText } from '../uiText';
+import AppIcon from './AppIcon.vue';
 import GameIcon from './GameIcon.vue';
+import RankEmblem from './RankEmblem.vue';
 import RatingBadge from './RatingBadge.vue';
 
-const props = defineProps<{ snapshot:Snapshot|null; stage:MatchStage }>();
-defineEmits<{details:[];companion:[]}>();
+const props = defineProps<{
+  snapshot: Snapshot | null;
+  stage: MatchStage;
+  acceptEnabled?: boolean;
+  postEnabled?: boolean;
+  briefEnabled?: boolean;
+}>();
+const emit = defineEmits<{
+  companion: [];
+  automation: [];
+  openPlayer: [player: Participant];
+}>();
+
 const copy = uiText.workspace;
 const guide = useGuide();
-const items = computed(() => prepItems(props.snapshot,guide.value));
-const stageOrder: MatchStage[] = ['lobby', 'select', 'loading', 'live', 'review'];
-const stageIndex = computed(() => stageOrder.indexOf(props.stage));
-const queueLabel = computed(() => {
-  const q = props.stage === 'review' ? (props.snapshot?.review?.queueId ?? props.snapshot?.queueId ?? 0) : (props.snapshot?.queueId ?? 0);
-  return q > 0 ? queueName(q) : '';
-});
+const items = computed(() => prepItems(props.snapshot, guide.value));
 const review = computed(() => props.stage === 'review' ? reviewSummary(props.snapshot) : null);
 const scoutQueue = computed(() => props.stage === 'review'
   ? (props.snapshot?.review?.scoutQueue ?? props.snapshot?.scoutQueue ?? 0)
   : (props.snapshot?.scoutQueue ?? 0));
+const queueLabel = computed(() => {
+  const q = props.stage === 'review'
+    ? (props.snapshot?.review?.queueId ?? props.snapshot?.queueId ?? 0)
+    : (props.snapshot?.queueId ?? 0);
+  return q > 0 ? queueName(q) : copy.queuePending;
+});
 
 const timeline = ref<MatchTimeline | null>(null);
 const timelineBusy = ref(false);
@@ -106,40 +120,70 @@ const teams = computed(() => {
   const people = props.stage === 'review'
     ? rev?.connectionId === s.connectionId && (!s.gameId || rev.gameId === s.gameId) ? rev.participants : null
     : s.participants;
-  const sides = props.stage === 'lobby' ? ['ally'] as const : ['ally','enemy'] as const;
+  const sides = props.stage === 'lobby' ? ['ally'] as const : ['ally', 'enemy'] as const;
   const allyTeamId = review.value?.allyTeamId ?? null;
   const enemyTeamId = allyTeamId === 100 ? 200 : allyTeamId === 200 ? 100 : null;
   return sides.map(side => ({
     side,
-    rows:(people ?? []).filter(p => p.team === side && !(side === 'enemy' && props.stage === 'select' && p.championState !== 'selected')).map(p => {
-      const hero = heroInfo(p,s);
-      const opponent = side === 'enemy' && props.stage === 'select';
-      const visible = p.identityState === 'known';
-      if (opponent) hero.role = '';
-      const stats = visible && !opponent ? scoutStats(p,scoutQueue.value) : null;
-      const recent = visible && !opponent && p.privacyState !== 'private' && p.history?.length ? sampleStats(p.history) : null;
-      const recentHeroId = visible && !opponent ? (p.history?.[0]?.championId || p.scout?.champions?.[0]?.championId || 0) : 0;
-      const tid = side === 'ally' ? allyTeamId : enemyTeamId;
-      const actualPlayer = props.stage === 'review' && tid && hero.id
-        ? review.value?.byTeamAndChamp.get(`${tid}:${hero.id}`) : undefined;
-      return {
-        key:p.key, hero, stats,
-        splash: hero.id ? championSplash(hero.id) : '',
-        recentHeroId,
-        recentWinRate: recent?.outcomeGames ? percent(recent.winRate) : '',
-        privateProfile: visible && !opponent && p.privacyState === 'private',
-        actualKda: actualPlayer ? formatKda(actualPlayer.summary.kills,actualPlayer.summary.deaths,actualPlayer.summary.assists) : '',
-        actualDamagePct: actualPlayer?.damageShare != null ? Math.round(actualPlayer.damageShare * 100) : null,
-        name:opponent ? '' : visible ? playerName(p) : copy.hidden,
-        self:side === 'ally' && p.key === (props.stage === 'review' && rev?.selfKey ? rev.selfKey : s.selfKey),
-      };
-    }).filter(row => side !== 'enemy' || props.stage !== 'select' || row.hero.id),
+    rows: (people ?? [])
+      .filter(p => p.team === side && !(side === 'enemy' && props.stage === 'select' && p.championState !== 'selected'))
+      .map(p => {
+        const hero = heroInfo(p, s);
+        const opponent = side === 'enemy' && props.stage === 'select';
+        const visible = p.identityState === 'known';
+        if (opponent) hero.role = '';
+        const stats = visible && !opponent ? scoutStats(p, scoutQueue.value) : null;
+        const recent = visible && !opponent && p.privacyState !== 'private' && p.history?.length ? sampleStats(p.history) : null;
+        const recentHeroId = visible && !opponent ? (p.history?.[0]?.championId || p.scout?.champions?.[0]?.championId || 0) : 0;
+        const soloData = visible && !opponent ? rankPresentation(p, 'RANKED_SOLO_5x5') : null;
+        const soloTier = soloData?.rank?.tier;
+        const solo = soloData?.rank && soloTier && !['NONE', 'UNRANKED'].includes(soloTier)
+          ? { tier: soloTier, label: soloData.label, lp: soloData.rank.lp }
+          : null;
+        const tid = side === 'ally' ? allyTeamId : enemyTeamId;
+        const actualPlayer = props.stage === 'review' && tid && hero.id
+          ? review.value?.byTeamAndChamp.get(`${tid}:${hero.id}`) : undefined;
+        return {
+          raw: p,
+          key: p.key,
+          hero,
+          stats,
+          solo,
+          level: visible && !opponent ? p.profile?.level : undefined,
+          splash: hero.id ? championSplash(hero.id) : (props.stage === 'lobby' && recentHeroId ? championSplash(recentHeroId) : ''),
+          recentHeroId,
+          recentWinRate: recent?.outcomeGames ? percent(recent.winRate) : '',
+          recentKda: recent?.outcomeGames ? decimal(recent.kda) : '',
+          privateProfile: visible && !opponent && p.privacyState === 'private',
+          clickable: visible && !opponent,
+          actualKda: actualPlayer ? formatKda(actualPlayer.summary.kills, actualPlayer.summary.deaths, actualPlayer.summary.assists) : '',
+          actualDamagePct: actualPlayer?.damageShare != null ? Math.round(actualPlayer.damageShare * 100) : null,
+          name: opponent ? '' : visible ? playerName(p) : copy.hidden,
+          self: side === 'ally' && p.key === (props.stage === 'review' && rev?.selfKey ? rev.selfKey : s.selfKey),
+        };
+      })
+      .filter(row => side !== 'enemy' || props.stage !== 'select' || row.hero.id),
   }));
 });
+
+const lobbyReadiness = computed(() => {
+  const rows = teams.value[0]?.rows ?? [];
+  const total = rows.length;
+  const ready = rows.filter(r => r.raw.historyState === 'ready' || (r.raw.history?.length ?? 0) > 0).length;
+  return { total, ready };
+});
+
+const autoItems = computed(() => [
+  { label: copy.autoAcceptLabel, on: !!props.acceptEnabled },
+  { label: copy.autoPostLabel, on: !!props.postEnabled },
+  { label: copy.autoBriefLabel, on: !!props.briefEnabled },
+]);
+
 const artwork = computed(() => {
   const selfRow = teams.value[0]?.rows.find(p => p.self);
   return championSplash(selfRow?.hero.id || review.value?.selfChampionId || selfRow?.recentHeroId || 0);
 });
+
 const outcomeLabel = computed(() => {
   const o = review.value?.outcome;
   if (o === 'win') return copy.reviewWin;
@@ -147,37 +191,47 @@ const outcomeLabel = computed(() => {
   if (o === 'remake') return copy.reviewRemake;
   return '';
 });
+
+function inspectRow(row: { raw: Participant; clickable: boolean }) {
+  if (row.clickable) emit('openPlayer', row.raw);
+}
 </script>
 
 <template>
   <section class="match-stage" :data-stage="stage">
-    <header>
-      <img v-if="artwork" :src="artwork" alt=""/>
-      <div class="stage-top">
-        <small>{{ copy.stage }}</small>
-        <span v-if="snapshot?.connected && queueLabel" class="queue-pill">{{ queueLabel }}</span>
-        <ol v-if="snapshot?.connected" class="stage-steps" :aria-label="copy.stage">
-          <li v-for="(step, idx) in stageOrder" :key="step" :class="{ active: step === stage, passed: idx < stageIndex }">
-            {{ copy.stages[step] }}
-          </li>
-        </ol>
-      </div>
-      <h1>{{ snapshot?.connected ? copy.stages[stage] : copy.idle }}</h1>
-      <div v-if="stage==='select' && snapshot?.connected" class="phase">
-        {{ copy.phases[draftPhase(snapshot)] }}
-        <GameIcon v-for="id in snapshot.draftBans" :key="id" :id="id" :size="21"/>
-      </div>
-      <p v-if="stage==='live' && snapshot?.connected">{{ copy.live }}</p>
-      <div class="actions">
-        <button @click="$emit('details')">{{ stage==='review' ? copy.review : copy.open }}</button>
-        <button v-if="snapshot?.connected && ['select','lobby'].includes(stage)" @click="$emit('companion')">{{ uiText.clientSidebar.label }}</button>
+    <header class="stage-hero">
+      <img v-if="artwork" :src="artwork" alt="" />
+      <div class="hero-copy">
+        <div class="hero-eyebrow">
+          <small>{{ copy.stage }}</small>
+          <span v-if="snapshot?.connected" class="queue-pill">{{ queueLabel }}</span>
+        </div>
+        <h1>{{ snapshot?.connected ? copy.stages[stage] : copy.idle }}</h1>
+        <div v-if="stage === 'select' && snapshot?.connected" class="phase">
+          <span>{{ copy.phases[draftPhase(snapshot)] }}</span>
+          <GameIcon v-for="id in snapshot.draftBans" :key="id" :id="id" :size="22" />
+        </div>
+        <p v-else-if="stage === 'live' && snapshot?.connected" class="hero-sub">{{ copy.live }}</p>
+        <p v-else-if="stage === 'lobby' && snapshot?.connected" class="hero-sub">{{ copy.lobbySubtitle }}</p>
+        <div v-if="snapshot?.connected" class="actions">
+          <button v-if="['select', 'lobby'].includes(stage)" class="primary-btn" @click="$emit('companion')">
+            <AppIcon name="panel" :size="14" />
+            {{ uiText.clientSidebar.label }}
+          </button>
+          <button class="ghost-btn" @click="$emit('automation')">
+            <AppIcon name="shield" :size="14" />
+            {{ uiText.common.automation }}
+          </button>
+        </div>
       </div>
     </header>
+
     <div v-if="items.length" class="build">
       <strong>{{ guide?.reference ? uiText.liveHUD.reference : copy.prepare }}</strong>
-      <GameIcon v-for="(id,i) in items" :key="i" :id="id" kind="items" :size="26"/>
+      <GameIcon v-for="(id, i) in items" :key="i" :id="id" kind="items" :size="26" />
     </div>
-    <section v-if="stage==='review' && snapshot?.connected && review" class="review-summary">
+
+    <section v-if="stage === 'review' && snapshot?.connected && review" class="review-summary">
       <div v-if="review.outcome === 'pending'" class="review-pending">{{ copy.reviewWaiting }}</div>
       <template v-else>
         <div class="review-head">
@@ -186,10 +240,10 @@ const outcomeLabel = computed(() => {
           <span v-if="review.duration" class="meta">{{ review.duration }}</span>
           <span v-if="review.selfDamagePct != null" class="meta">{{ copy.damageShare(review.selfDamagePct) }}</span>
           <span v-if="review.selfParticipationPct != null" class="meta">{{ copy.participation(review.selfParticipationPct) }}</span>
-          <span v-if="review.allyObjectives" class="meta obj">{{ copy.objectives(review.allyObjectives.dragons,review.allyObjectives.barons,review.allyObjectives.towers) }}</span>
+          <span v-if="review.allyObjectives" class="meta obj">{{ copy.objectives(review.allyObjectives.dragons, review.allyObjectives.barons, review.allyObjectives.towers) }}</span>
         </div>
         <div class="review-items">
-          <GameIcon v-for="(id,i) in review.selfItems" :key="i" :id="id" kind="items" :size="24"/>
+          <GameIcon v-for="(id, i) in review.selfItems" :key="i" :id="id" kind="items" :size="24" />
           <span class="compare-hint">{{ copy.reviewCompare }}</span>
           <button v-if="reviewKey && !timeline" class="load-curve" :disabled="timelineBusy" @click="loadGoldCurve">
             {{ timelineBusy ? copy.loadingGoldCurve : copy.loadGoldCurve }}
@@ -204,101 +258,358 @@ const outcomeLabel = computed(() => {
             <b v-if="activePoint" :class="activePoint.diff < 0 ? 'deficit' : 'lead'">{{ clock(activePoint.timeMs) }} · {{ signedGold(activePoint.diff) }}</b>
           </div>
           <svg v-if="goldSeries.points.length > 1" viewBox="0 0 540 92" role="img" :aria-label="copy.goldCurveTitle">
-            <line class="zero-line" x1="15" x2="525" y1="46" y2="46"/>
-            <polyline :points="chartPolyline"/>
-            <circle v-if="activePoint" :cx="chartX(activePoint.timeMs)" :cy="chartY(activePoint.diff)" r="4"/>
+            <line class="zero-line" x1="15" x2="525" y1="46" y2="46" />
+            <polyline :points="chartPolyline" />
+            <circle v-if="activePoint" :cx="chartX(activePoint.timeMs)" :cy="chartY(activePoint.diff)" r="4" />
           </svg>
-          <input v-if="goldSeries.points.length > 1" v-model.number="selectedIdx" type="range" :min="0" :max="goldSeries.points.length - 1" :aria-label="copy.goldCurveTitle"/>
+          <input v-if="goldSeries.points.length > 1" v-model.number="selectedIdx" type="range" :min="0" :max="goldSeries.points.length - 1" :aria-label="copy.goldCurveTitle" />
           <p v-else class="meta">{{ copy.goldCurveEmpty }}</p>
         </div>
       </template>
     </section>
-    <div class="teams">
-      <section v-for="{side,rows} in teams" :key="side" :class="side">
-        <h2>{{ stage==='select' && side==='enemy' ? copy.opponents : uiText.common[side] }}</h2>
-        <article v-for="row in rows" :key="row.key" :class="{self:row.self, 'has-art': !!row.splash}">
+
+    <div v-if="snapshot?.connected && stage === 'lobby'" class="lobby-grid">
+      <section class="lobby-squad">
+        <div class="panel-head">
+          <h2>{{ copy.lobbySquad }}</h2>
+          <span class="meta">{{ copy.squadCount(lobbyReadiness.total) }}</span>
+        </div>
+        <div v-if="teams[0]?.rows.length" class="squad-list">
+          <article
+            v-for="row in teams[0].rows"
+            :key="row.key"
+            class="member-card"
+            :class="{ self: row.self, clickable: row.clickable }"
+            :tabindex="row.clickable ? 0 : undefined"
+            :role="row.clickable ? 'button' : undefined"
+            @click="inspectRow(row)"
+            @keydown.enter="inspectRow(row)"
+          >
+            <img v-if="row.splash" class="row-art" :src="row.splash" alt="" />
+            <GameIcon v-if="row.recentHeroId" :id="row.recentHeroId" :size="40" />
+            <div class="identity">
+              <div class="title-line">
+                <strong>{{ row.name }}</strong>
+                <small v-if="row.self">{{ copy.self }}</small>
+              </div>
+              <div class="sub-line">
+                <span v-if="row.level">{{ uiText.common.level(row.level) }}</span>
+                <span v-if="row.privateProfile">{{ copy.private }}</span>
+                <span v-else-if="row.recentWinRate">{{ row.recentWinRate }} · KDA {{ row.recentKda }}</span>
+              </div>
+            </div>
+            <div class="row-right">
+              <div v-if="row.solo" class="rank-pill">
+                <RankEmblem :tier="row.solo.tier" :size="22" />
+                <span>{{ row.solo.label }}<small v-if="row.solo.lp != null"> {{ row.solo.lp }} LP</small></span>
+              </div>
+              <RatingBadge
+                v-if="!row.privateProfile && row.stats?.analysis?.score != null"
+                compact
+                :analysis="row.stats.analysis"
+                :rating="row.stats.rating?.queueId === scoutQueue ? row.stats.rating : undefined"
+              />
+              <AppIcon v-if="row.clickable" name="chevron" :size="15" class="row-arrow" />
+            </div>
+          </article>
+        </div>
+        <p v-else class="empty-msg">{{ copy.empty }}</p>
+      </section>
+
+      <aside class="lobby-side">
+        <div class="side-card">
+          <div class="panel-head">
+            <h2>{{ copy.lobbyReadiness }}</h2>
+          </div>
+          <dl class="kv-list">
+            <div><dt>{{ copy.currentQueueLabel }}</dt><dd>{{ queueLabel }}</dd></div>
+            <div><dt>{{ copy.historySynced }}</dt><dd>{{ lobbyReadiness.ready }} / {{ lobbyReadiness.total }}</dd></div>
+          </dl>
+        </div>
+
+        <div class="side-card">
+          <div class="panel-head">
+            <h2>{{ copy.autoDock }}</h2>
+            <button type="button" class="text-link" @click="$emit('automation')">{{ copy.autoManage }}</button>
+          </div>
+          <ul class="auto-list">
+            <li v-for="item in autoItems" :key="item.label">
+              <span>{{ item.label }}</span>
+              <b :class="{ on: item.on }">{{ item.on ? copy.autoOn : copy.autoOff }}</b>
+            </li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+
+    <div v-else-if="snapshot?.connected" class="teams">
+      <section v-for="{ side, rows } in teams" :key="side" :class="side">
+        <h2>{{ stage === 'select' && side === 'enemy' ? copy.opponents : uiText.common[side] }}</h2>
+        <article
+          v-for="row in rows"
+          :key="row.key"
+          :class="{ self: row.self, clickable: row.clickable }"
+          :tabindex="row.clickable ? 0 : undefined"
+          :role="row.clickable ? 'button' : undefined"
+          @click="inspectRow(row)"
+          @keydown.enter="inspectRow(row)"
+        >
           <img v-if="row.splash" class="row-art" :src="row.splash" alt="" />
-          <GameIcon v-if="row.hero.id || (stage==='lobby' && row.recentHeroId)" :id="row.hero.id || row.recentHeroId" :size="34"/>
+          <GameIcon v-if="row.hero.id" :id="row.hero.id" :size="34" />
           <div class="identity">
             <div class="title-line">
-              <strong>{{ stage==='lobby' ? row.name : row.hero.label }}</strong>
+              <strong>{{ row.hero.label }}</strong>
               <small v-if="row.self">{{ copy.self }}</small>
             </div>
-            <span v-if="stage!=='lobby' && row.name">{{ row.name }}</span>
+            <span v-if="row.name">{{ row.name }}</span>
           </div>
           <div class="row-right">
+            <div v-if="row.solo && stage !== 'review'" class="rank-pill">
+              <RankEmblem :tier="row.solo.tier" :size="18" />
+              <span>{{ row.solo.label }}</span>
+            </div>
             <small v-if="row.privateProfile" class="muted">{{ copy.private }}</small>
-            <template v-else>
-              <span v-if="row.recentWinRate && stage==='lobby'" class="recent-wr">{{ row.recentWinRate }}</span>
-              <RatingBadge v-if="row.stats?.analysis?.score != null" compact :analysis="row.stats.analysis"
-                :rating="row.stats.rating?.queueId === scoutQueue ? row.stats.rating : undefined"/>
-            </template>
+            <RatingBadge
+              v-else-if="row.stats?.analysis?.score != null"
+              compact
+              :analysis="row.stats.analysis"
+              :rating="row.stats.rating?.queueId === scoutQueue ? row.stats.rating : undefined"
+            />
             <b v-if="row.actualKda" class="kda">{{ row.actualKda }}</b>
             <em v-else-if="row.hero.role">{{ row.hero.role }}</em>
+            <AppIcon v-if="row.clickable" name="chevron" :size="14" class="row-arrow" />
           </div>
         </article>
-        <p v-if="!rows.length">{{ side==='enemy' ? copy.unknown : copy.empty }}</p>
+        <p v-if="!rows.length" class="empty-msg">{{ side === 'enemy' ? copy.unknown : copy.empty }}</p>
       </section>
     </div>
   </section>
 </template>
 
 <style scoped>
-.match-stage {flex:1;min-height:0;overflow:auto;background:var(--lp-bg);color:var(--lp-ink);font:13.5px/1.45 var(--lp-font-sans);font-variant-numeric:tabular-nums}
-header {isolation:isolate;position:relative;overflow:hidden;min-height:164px;padding:24px 30px 22px;display:flex;flex-direction:column;justify-content:flex-end;background:radial-gradient(500px 230px at 78% 18%,var(--lp-brand-soft),transparent 72%),radial-gradient(400px 200px at 18% 10%,var(--lp-gold-soft),transparent 70%),var(--lp-bg);border-bottom:1px solid var(--lp-line)}
-header img {position:absolute;z-index:-1;right:0;top:0;width:68%;height:100%;object-fit:cover;object-position:65% 20%;opacity:0.64;mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,0.45) 36%,rgba(0,0,0,0.92) 100%);transition:opacity 260ms var(--lp-motion-ease)}
-small,h2 {color:var(--lp-brand);font-size:12px;font-weight:700;letter-spacing:0.03em}
-h1 {font-size:clamp(22px,2.4vw,30px);font-weight:700;letter-spacing:-0.025em;line-height:1.22;margin:6px 0 8px}
-h2 {margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid var(--lp-line);display:flex;align-items:center;gap:7px}
-h2::before {content:"";width:3px;height:12px;border-radius:99px;background:currentColor}
-.build {padding:11px 30px;background:var(--lp-solid);color:var(--lp-brand);font-size:12px;font-weight:600;border-bottom:1px solid var(--lp-line)}
-.review-summary {padding:16px 30px;background:var(--lp-solid);border-bottom:1px solid var(--lp-line);display:flex;flex-direction:column;gap:10px;font-size:12.5px}
-.review-pending {color:var(--lp-ink-2)}
-.review-head,.review-items,.curve-head,.title-line,.row-right,.actions,.phase,article,.build {display:flex;align-items:center;gap:10px}
-.review-head,.curve-head {flex-wrap:wrap}
-.outcome {padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--lp-ally-soft);color:var(--lp-ally)}
-.outcome[data-outcome="loss"] {background:var(--lp-enemy-soft);color:var(--lp-enemy)}
-.outcome[data-outcome="remake"] {background:var(--lp-elev);color:var(--lp-ink-2)}
-.meta,.compare-hint,.muted {color:var(--lp-ink-2);font-size:12px}
-.obj,.compare-hint,.curve-head b {margin-left:auto}
-.load-curve {padding:4px 11px;font-size:12px;background:var(--lp-brand-soft);color:var(--lp-brand);border-color:var(--lp-brand-border)}
-.curve-error {color:var(--lp-enemy);font-size:12px;margin:0}
-.gold-curve {padding:12px 14px;border-radius:10px;background:var(--lp-bg);border:1px solid var(--lp-line);display:flex;flex-direction:column;gap:8px}
-.gold-curve svg {width:100%;height:88px;display:block}
-.gold-curve .zero-line {stroke:var(--lp-line-hi);stroke-dasharray:4 4;stroke-width:1}
-.gold-curve polyline {fill:none;stroke:var(--lp-brand);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.gold-curve circle {fill:var(--lp-brand)}
-.gold-curve input {width:100%;accent-color:var(--lp-brand)}
-.lead {color:var(--lp-ally)}
-.deficit {color:var(--lp-enemy)}
-.phase {gap:5px;min-height:22px;font-size:12.5px;color:var(--lp-ink-2)}
-.stage-top {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.queue-pill {padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:var(--lp-elev);border:1px solid var(--lp-line);color:var(--lp-ink-2)}
-.stage-steps {display:flex;align-items:center;gap:4px;list-style:none;margin:0 0 0 auto;padding:0;flex-wrap:wrap}
-.stage-steps li {padding:2px 8px;border-radius:999px;font-size:11px;color:var(--lp-ink-3);border:1px solid transparent}
-.stage-steps li.passed {color:var(--lp-ink-2)}
-.stage-steps li.active {color:var(--lp-brand);background:var(--lp-brand-soft);border-color:var(--lp-brand-border);font-weight:600}
-.actions {margin-top:14px}
-button {border:1px solid var(--lp-line-hi);color:var(--lp-ink);background:var(--lp-solid);border-radius:8px;padding:7px 14px;font-size:12.5px;font-weight:500;cursor:pointer;transition:background var(--lp-motion-hover) ease,border-color var(--lp-motion-hover) ease,transform var(--lp-motion-press) var(--lp-motion-spring)}
-button:hover {background:var(--lp-elev)}
-button:active {transform:scale(0.965)}
-.actions button:first-child {background:var(--lp-brand-soft);color:var(--lp-brand);border-color:var(--lp-brand-border);font-weight:600}
-.actions button:first-child:hover {background:color-mix(in srgb,var(--lp-brand) 22%,transparent);transform:translateY(-1px)}
-.teams {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:26px;padding:22px 30px 28px}
-.enemy h2 {color:var(--lp-enemy)}
-article {position:relative;isolation:isolate;overflow:hidden;min-height:54px;padding:8px 12px;border-bottom:1px solid var(--lp-line);border-radius:8px;transition:background var(--lp-motion-hover) ease,transform 150ms var(--lp-motion-ease)}
-article:last-of-type {border-bottom:0}
-article:hover {background:var(--lp-elev);transform:translateX(3px)}
-article.self {background:var(--lp-ally-soft);box-shadow:inset 2px 0 0 var(--lp-ally)}
-.row-art {position:absolute;z-index:-1;right:0;top:0;width:54%;height:100%;object-fit:cover;object-position:70% 22%;opacity:0.22;pointer-events:none;mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,0.4) 45%,rgba(0,0,0,0.9) 100%)}
-.recent-wr {font-size:12px;font-weight:600;color:var(--lp-brand);font-variant-numeric:tabular-nums}
-.identity {min-width:0;flex:1}
-.title-line strong,.identity span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.title-line small {padding:1px 6px;border-radius:4px;background:var(--lp-brand-soft);color:var(--lp-brand);font-size:10.5px}
-.identity span,p,em {color:var(--lp-ink-2);font-size:12px}
-.identity span {display:block;margin-top:1px}
-.row-right {margin-left:auto;flex:none;gap:8px}
-.kda {font-size:12.5px;color:var(--lp-ink);font-weight:700}
-em {font-style:normal}
-@media(prefers-reduced-motion:reduce){button,article,header img {transition-property:opacity,background-color,color,border-color;transition-duration:90ms}button:active,article:hover,.actions button:first-child:hover {transform:none}}
+.match-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--lp-bg);
+  color: var(--lp-ink);
+  font: 13.5px/1.45 var(--lp-font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.stage-hero {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  min-height: 176px;
+  padding: 24px 30px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: radial-gradient(480px 220px at 78% 18%, var(--lp-brand-soft), transparent 72%), var(--lp-bg);
+  border-bottom: 1px solid var(--lp-line);
+}
+.stage-hero > img {
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  top: 0;
+  width: 66%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% 20%;
+  opacity: 0.68;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.35) 32%, rgba(0, 0, 0, 0.92) 100%);
+  transition: opacity 260ms var(--lp-motion-ease);
+}
+.hero-copy { max-width: 520px; }
+.hero-eyebrow { display: flex; align-items: center; gap: 8px; }
+small, h2 { color: var(--lp-brand); font-size: 12px; font-weight: 700; letter-spacing: 0.03em; }
+.queue-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--lp-solid);
+  border: 1px solid var(--lp-line);
+  color: var(--lp-ink-2);
+}
+h1 { font-size: clamp(22px, 2.4vw, 30px); font-weight: 700; letter-spacing: -0.025em; line-height: 1.22; margin: 6px 0 6px; }
+.hero-sub { margin: 0; font-size: 12.5px; color: var(--lp-ink-2); }
+h2 { margin: 0; display: flex; align-items: center; gap: 7px; }
+h2::before { content: ""; width: 3px; height: 12px; border-radius: 99px; background: currentColor; }
+.actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--lp-line);
+  color: var(--lp-ink);
+  background: var(--lp-solid);
+  border-radius: 8px;
+  padding: 6px 13px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+.actions button:hover { background: var(--lp-elev); border-color: var(--lp-line-hi); }
+.actions button:active { transform: scale(0.97); }
+.actions .primary-btn {
+  background: var(--lp-brand-soft);
+  color: var(--lp-brand);
+  border-color: var(--lp-brand-border);
+  font-weight: 600;
+}
+.actions .primary-btn:hover { background: color-mix(in srgb, var(--lp-brand) 22%, transparent); }
+.phase { display: flex; align-items: center; gap: 6px; min-height: 24px; font-size: 12.5px; color: var(--lp-ink-2); }
+.build {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 30px;
+  background: var(--lp-solid);
+  color: var(--lp-brand);
+  font-size: 12px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--lp-line);
+}
+.lobby-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.95fr);
+  gap: 20px;
+  padding: 22px 30px 28px;
+  align-items: start;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--lp-line);
+}
+.squad-list { display: flex; flex-direction: column; gap: 10px; }
+.member-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 66px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--lp-line);
+  background: var(--lp-solid);
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+}
+.member-card.clickable, .teams article.clickable { cursor: pointer; }
+.member-card.clickable:hover, .teams article.clickable:hover {
+  border-color: var(--lp-brand-border);
+  background: var(--lp-elev);
+  transform: translateY(-1px);
+}
+.member-card.self {
+  background: var(--lp-ally-soft);
+  border-color: color-mix(in srgb, var(--lp-ally) 30%, var(--lp-line));
+  box-shadow: inset 2px 0 0 var(--lp-ally);
+}
+.lobby-side { display: flex; flex-direction: column; gap: 14px; }
+.side-card {
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--lp-line);
+  background: var(--lp-solid);
+}
+.kv-list { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.kv-list > div { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; }
+.kv-list dt { color: var(--lp-ink-2); }
+.kv-list dd { margin: 0; font-weight: 600; color: var(--lp-ink); }
+.auto-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.auto-list li { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--lp-ink-2); }
+.auto-list b { font-size: 11.5px; font-weight: 600; color: var(--lp-ink-3); }
+.auto-list b.on { color: var(--lp-brand); }
+.text-link { border: 0; padding: 0; background: none; color: var(--lp-brand); font-size: 12px; font-weight: 500; cursor: pointer; }
+.text-link:hover { text-decoration: underline; }
+.rank-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--lp-bg);
+  border: 1px solid var(--lp-line);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lp-ink);
+  white-space: nowrap;
+}
+.rank-pill small { color: var(--lp-ink-2); font-size: 11px; font-weight: 500; }
+.sub-line { display: flex; align-items: center; gap: 10px; margin-top: 2px; font-size: 12px; color: var(--lp-ink-2); }
+.row-arrow { color: var(--lp-ink-3); flex: none; transition: transform 140ms ease, color 140ms ease; }
+.clickable:hover .row-arrow { color: var(--lp-brand); transform: translateX(2px); }
+.teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 24px; padding: 22px 30px 28px; }
+.teams h2 { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--lp-line); }
+.enemy h2 { color: var(--lp-enemy); }
+.teams article {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-bottom-color: var(--lp-line);
+  border-radius: 8px;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.teams article:last-of-type { border-bottom-color: transparent; }
+.teams article.self { background: var(--lp-ally-soft); box-shadow: inset 2px 0 0 var(--lp-ally); }
+.row-art {
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 70% 22%;
+  opacity: 0.2;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.35) 45%, rgba(0, 0, 0, 0.9) 100%);
+}
+.identity { min-width: 0; flex: 1; }
+.title-line { display: flex; align-items: center; gap: 8px; }
+.title-line strong, .identity > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title-line small { padding: 1px 6px; border-radius: 4px; background: var(--lp-brand-soft); color: var(--lp-brand); font-size: 10.5px; }
+.identity > span, em { color: var(--lp-ink-2); font-size: 12px; font-style: normal; display: block; margin-top: 1px; }
+.row-right { margin-left: auto; flex: none; display: flex; align-items: center; gap: 8px; }
+.kda { font-size: 12.5px; color: var(--lp-ink); font-weight: 700; }
+.empty-msg { color: var(--lp-ink-2); font-size: 12.5px; margin: 4px 0; }
+.review-summary { padding: 16px 30px; background: var(--lp-solid); border-bottom: 1px solid var(--lp-line); display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; }
+.review-pending { color: var(--lp-ink-2); }
+.review-head, .review-items, .curve-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.outcome { padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: var(--lp-ally-soft); color: var(--lp-ally); }
+.outcome[data-outcome="loss"] { background: var(--lp-enemy-soft); color: var(--lp-enemy); }
+.outcome[data-outcome="remake"] { background: var(--lp-elev); color: var(--lp-ink-2); }
+.meta, .compare-hint, .muted { color: var(--lp-ink-2); font-size: 12px; }
+.obj, .compare-hint, .curve-head b { margin-left: auto; }
+.load-curve { padding: 4px 11px; border-radius: 7px; border: 1px solid var(--lp-brand-border); font-size: 12px; background: var(--lp-brand-soft); color: var(--lp-brand); cursor: pointer; }
+.curve-error { color: var(--lp-enemy); font-size: 12px; margin: 0; }
+.gold-curve { padding: 12px 14px; border-radius: 10px; background: var(--lp-bg); border: 1px solid var(--lp-line); display: flex; flex-direction: column; gap: 8px; }
+.gold-curve svg { width: 100%; height: 88px; display: block; }
+.gold-curve .zero-line { stroke: var(--lp-line-hi); stroke-dasharray: 4 4; stroke-width: 1; }
+.gold-curve polyline { fill: none; stroke: var(--lp-brand); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.gold-curve circle { fill: var(--lp-brand); }
+.gold-curve input { width: 100%; accent-color: var(--lp-brand); }
+.lead { color: var(--lp-ally); }
+.deficit { color: var(--lp-enemy); }
+@media (max-width: 820px) {
+  .lobby-grid { grid-template-columns: 1fr; padding: 16px 20px; }
+  .stage-hero { padding: 20px; }
+}
 </style>
