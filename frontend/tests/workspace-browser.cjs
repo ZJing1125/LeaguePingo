@@ -39,9 +39,9 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     assert.doesNotMatch(await stage.innerText(),/SECRET_/);
     assert.match(await stage.innerText(),/预选被禁/);
     await page.keyboard.press('Control+k');
-    await page.locator('dialog[open] input').waitFor({timeout:2000});
+    await page.locator('.inline-search input').waitFor({timeout:2000});
     await page.keyboard.press('Escape');
-    assert.equal(await page.locator('dialog[open]').count(),0);
+    assert.equal(await page.locator('.inline-search').count(),0);
     await page.locator('.auto-dock').click();
     assert.ok(await page.locator('.auto-popover').isVisible());
     await page.locator('.auto-dock').click();
@@ -112,7 +112,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         :original(method,...args);
     });
     await page.keyboard.press('Control+k');
-    const input=page.locator('dialog[open] input');
+    const input=page.locator('.inline-search input');
     await input.fill('模拟玩家#1234');
     await input.press('Enter');
     await page.waitForFunction(()=>!!window.finishLookup,null,{timeout:3000});

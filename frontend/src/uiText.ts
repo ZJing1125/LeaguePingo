@@ -14,7 +14,7 @@ export const uiText = {
     returnToStage:(name:string)=>name+' · 回到本局',
     phases: { ban:'禁用阶段', hover:'预选阶段', pick:'选择英雄', lock:'已锁定', last10:'最后十秒', unknown:'英雄选择' },
     stages: { lobby:'组队大厅', select:'英雄选择', loading:'游戏载入', live:'对局中', review:'赛后复盘' },
-    close:'关闭搜索', stage:'本局舞台', rooms:'会话', find:'搜索玩家', back:'回到本局', self:'我', open:'查看详情',
+    close:'关闭搜索', stage:'当前对局', rooms:'会话', find:'搜索玩家', back:'回到本局', self:'我', open:'查看详情',
     hidden:'身份暂不可用', private:'生涯未公开', banned:'预选被禁', waiting:'待预选', bans:'已禁用',
     prepare:'本局备战', check:'确认符文与召唤师技能', guide:'查看攻略', details:'队员详情',
     opponents:'敌方已选英雄', unknown:'等待公开选择', idle:'等待客户端连接', empty:'等待队伍成员',
@@ -32,7 +32,7 @@ export const uiText = {
     goldPeakLead:(t:string,v:string)=>`最大领先 ${t} (${v})`,
     goldPeakDeficit:(t:string,v:string)=>`最大落后 ${t} (${v})`,
     railCollapse:'收起侧栏', railExpand:'展开侧栏',
-    shortLabels: { search:'搜索', match:'舞台', home:'主页', players:'战绩', automation:'辅助', auto:'自动', collapse:'收起', expand:'展开' },
+    shortLabels: { search:'搜索', match:'对局', home:'主页', players:'战绩', automation:'辅助', auto:'自动', collapse:'收起', expand:'展开' },
   },
   quick: {
     allies:'我方', opponents:'敌方', feedback:'我的状态',
