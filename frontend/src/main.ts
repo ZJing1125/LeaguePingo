@@ -5,7 +5,10 @@ import { hostBridge } from './hostBridge'
 import { hostSleeping } from './hostActivity'
 
 // Auxiliary windows do not initialise home queries, player tabs or browsers.
-const auxiliary = location.pathname.endsWith('/hud.html') || ['companion', 'overlay'].includes(new URLSearchParams(location.search).get('view') || '')
+const params = new URLSearchParams(location.search)
+const auxiliary = location.pathname.endsWith('/hud.html') || ['companion', 'overlay'].includes(params.get('view') || '')
+const v2 = params.get('v2') === '1'
+if (v2) document.documentElement.dataset.ui = 'v2'
 if (hostBridge()) {
   document.documentElement.dataset.host = 'electron'
   document.documentElement.dataset.window = auxiliary ? 'hud' : 'main'
@@ -23,5 +26,8 @@ if (hostBridge()) {
 const screens = Object.freeze({
   main: () => import('./App.vue'),
   hud: () => import('./AuxiliaryApp.vue'),
+  v2Main: () => import('./v2/DesktopWorkbenchApp.vue'),
+  v2Hud: () => import('./v2/HudCompanionApp.vue'),
 })
-screens[auxiliary ? 'hud' : 'main']().then(({ default: component }) => createApp(component).mount('#app'))
+const target = v2 ? (auxiliary ? 'v2Hud' : 'v2Main') : (auxiliary ? 'hud' : 'main')
+screens[target]().then(({ default: component }) => createApp(component).mount('#app'))

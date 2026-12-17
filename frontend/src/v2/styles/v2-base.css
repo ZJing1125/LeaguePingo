@@ -1,0 +1,77 @@
+@import '../../design/tokens.css';
+
+/* ==========================================================================
+ * LeaguePingo V2 Pure Surface & Motion Foundation
+ * Zero legacy CSS imports. Scoped cleanly to .lp-v2-root.
+ * ========================================================================== */
+
+.lp-v2-root {
+  --lp-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --lp-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --lp-shadow-ring: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --lp-shadow-ring-hover: 0 0 0 1px rgba(255, 255, 255, 0.14);
+  --lp-shadow-float: 0 22px 56px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.12);
+
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--lp-bg);
+  color: var(--lp-ink);
+  font: 13px/1.5 var(--lp-font-sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+.lp-v2-root[data-lp-theme="light"] {
+  --lp-shadow-ring:
+    0 0 0 1px rgba(15, 26, 22, 0.07),
+    0 1px 2px -1px rgba(15, 26, 22, 0.06),
+    0 2px 6px rgba(15, 26, 22, 0.04);
+  --lp-shadow-ring-hover:
+    0 0 0 1px rgba(15, 26, 22, 0.12),
+    0 2px 5px -1px rgba(15, 26, 22, 0.08),
+    0 4px 10px rgba(15, 26, 22, 0.06);
+  --lp-shadow-float: 0 20px 48px rgba(15, 26, 22, 0.18), 0 0 0 1px rgba(15, 26, 22, 0.12);
+}
+
+.lp-v2-root *,
+.lp-v2-root *::before,
+.lp-v2-root *::after {
+  box-sizing: border-box;
+}
+
+.lp-v2-root button,
+.lp-v2-root input,
+.lp-v2-root select {
+  font: inherit;
+  color: inherit;
+}
+
+.lp-v2-root :focus-visible {
+  outline: 2px solid var(--lp-ally);
+  outline-offset: 2px;
+}
+
+.lp-v2-root ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.lp-v2-root ::-webkit-scrollbar-thumb {
+  background: var(--lp-line-hi);
+  border-radius: 999px;
+}
+.lp-v2-root ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-v2-root *,
+  .lp-v2-root *::before,
+  .lp-v2-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
