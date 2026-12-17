@@ -52,6 +52,45 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
       await push({phase,stage:phase==='Lobby'?'party':'in-game'});
       assert.equal(await stage.getAttribute('data-stage'),expected);
     }
+    await page.getByRole('button',{name:'设置与诊断',exact:true}).click();
+    await page.locator('#settings-tab-game').click();
+    const save=page.locator('.settings-game .settings-actions .primary');
+    await page.locator('.caption-preferences input').last().uncheck();
+    await save.click();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('leaguepingo.caption.rows.v1')),'10');
+    assert.ok(await save.isDisabled());
+    await page.getByRole('button',{name:'关闭设置',exact:true}).click();
+
+    // A result started in lobby must not navigate away from the new draft.
+    await page.evaluate(()=>{
+      const original=window.leaguepingo.call;
+      window.leaguepingo.call=(method,...args)=>method==='Lookup'
+        ?new Promise(resolve=>{window.finishLookup=value=>resolve({ok:true,value});})
+        :original(method,...args);
+    });
+    await page.keyboard.press('Control+k');
+    const input=page.locator('dialog[open] input');
+    await input.fill('模拟玩家#1234');
+    await input.press('Enter');
+    await page.waitForFunction(()=>!!window.finishLookup,null,{timeout:3000});
+    await push();
+    await page.evaluate(p=>window.finishLookup(p),{...players[0],key:'lookup',historyState:'ready'});
+    await page.setViewportSize({width:1280,height:800});
+    const tab=page.locator('.sessions section button').first();
+    await tab.waitFor({timeout:3000});
+    assert.ok(await stage.isVisible());
+    await tab.click();
+    await page.getByRole('button',{name:'固定查询',exact:true}).click();
+    await push({phase:'Lobby',stage:'party'});
+    await push();
+    assert.ok(await page.locator('.query-context').isVisible());
+    await page.locator('.query-context button').last().click();
+    assert.ok(await stage.isVisible());
+    await tab.click();
+    await page.getByRole('button',{name:'取消固定',exact:true}).click();
+    await push({phase:'Lobby',stage:'party'});
+    await push();
+    assert.ok(await stage.isVisible());
     return;
   }
   await page.setViewportSize({width:324,height:640});
@@ -62,6 +101,9 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
   assert.doesNotMatch(await panel.innerText(),/SECRET_/);
   assert.match(await panel.innerText(),/预选被禁/);
   assert.equal(await panel.locator('article').count(),5);
+  await push({draftBans:[103,55,22,21,7,16,17,18,19,20]});
+  assert.equal(await panel.locator('.bans .game-icon').count(),10);
+  assert.ok(await panel.locator('header').evaluate(e=>e.scrollWidth<=e.clientWidth));
   const initial=await panel.locator('footer').boundingBox();
   for(const draftPhase of ['hover','pick','lock','last10']) {
     await push({draftPhase,draftBans:[],participants:players.map(p=>p.key==='slot2'?{...p,championId:99}:p)});

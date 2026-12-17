@@ -12,6 +12,7 @@ export function usePlayerWorkspace(
 ) {
   const view = ref<"home" | "players" | "match" | "automation">("home");
   const tabs = ref<Participant[]>([]),
+    pinnedKey = ref(""),
     activeKey = ref(""),
     selectedKey = ref(""),
     selectedResult = ref<Participant | null>(null);
@@ -44,7 +45,10 @@ export function usePlayerWorkspace(
         !next.connected ||
         (tab.connectionId ?? 0) !== (next.connectionId ?? 0)
       )
+      {
         tab.stale = true;
+        if (tab.key === pinnedKey.value) pinnedKey.value = "";
+      }
     }
     if (
       selectedResult.value &&
@@ -76,7 +80,9 @@ export function usePlayerWorkspace(
       tabs.value[index] = newestPlayer(player, tabs.value[index]!)!;
     else {
       if (tabs.value.length >= 8) {
-        const removed = tabs.value.shift();
+        const index = tabs.value.findIndex(tab => tab.key !== pinnedKey.value &&
+          (activate || tab.key !== activeKey.value));
+        const [removed] = tabs.value.splice(index, 1);
         if (removed) {
           delete viewStates[removed.key];
           onClose?.(removed);
@@ -94,6 +100,7 @@ export function usePlayerWorkspace(
     }
   }
   function closeTab(key: string) {
+    if (key === pinnedKey.value) pinnedKey.value = "";
     const old = tabs.value.find((p) => p.key === key);
     if (old) onClose?.(old);
     const i = tabs.value.findIndex((p) => p.key === key);
@@ -116,6 +123,7 @@ export function usePlayerWorkspace(
     view,
     tabs,
     activeKey,
+    pinnedKey,
     selectedKey,
     selectedResult,
     active,

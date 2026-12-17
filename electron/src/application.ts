@@ -242,7 +242,13 @@ async function start() {
   const query: Record<string, string> = { view: 'companion' };
   if (captionPreview) query.caption = '1';
   if (workspacePreview) query.workspace = '1';
-  await Promise.all([mainWindow.loadFile(path.join(root,'index.html'),workspacePreview ? {query:{workspace:'1'}} : undefined),hud.loadFile(path.join(root,'hud.html'),{query})]);
+  const mainQuery: Record<string,string> = {};
+  if (workspacePreview) mainQuery.workspace = '1';
+  if (residentCaption) mainQuery.resident = '1';
+  await Promise.all([
+    mainWindow.loadFile(path.join(root,'index.html'),{query:mainQuery}),
+    hud.loadFile(path.join(root,'hud.html'),{query}),
+  ]);
   core.on('snapshot',(event: HostEvent) => {
     if (event.topic === 'transport.ready') { void resynchronize(); return; }
     if (syncing) { if (replay.length < 64) replay.push(event); else disconnected(); }

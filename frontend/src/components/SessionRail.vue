@@ -6,7 +6,7 @@ import { playerName } from '../presentation';
 import AppIcon from './AppIcon.vue';
 
 type View = 'home' | 'players' | 'match' | 'automation';
-const props = defineProps<{view:View;tabs:Participant[];active:string;stage:string}>();
+const props = defineProps<{view:View;tabs:Participant[];active:string;pinned:string;stage:string}>();
 const emit = defineEmits<{navigate:[view:View]; player:[key:string]; search:[query:string]}>();
 const copy = uiText.workspace;
 const dialog = ref<HTMLDialogElement>();
@@ -42,7 +42,7 @@ defineExpose({open,close:()=>dialog.value?.close()});
     </button>
     <section v-if="tabs.length">
       <h2>{{ copy.rooms }}</h2>
-      <button v-for="p in tabs" :key="p.key" :aria-pressed="view==='players' && p.key===active" @click="select(p.key)">{{ playerName(p) }}</button>
+      <button v-for="p in tabs" :key="p.key" :aria-pressed="view==='players' && p.key===active" @click="select(p.key)"><AppIcon v-if="p.key===pinned" name="pin" :size="14" :title="copy.pinned"/>{{ playerName(p) }}</button>
     </section>
     <dialog ref="dialog" :aria-label="copy.find">
       <form @submit.prevent="submit">

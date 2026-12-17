@@ -4,7 +4,14 @@ import { toDisplayString } from "vue";
 // Native template formatters preserve JS interpolation; text formatters preserve Vue display semantics.
 // Compatibility fragments (lookup tokens, role keys, selectors) must change together with their consumers.
 export const uiText = {
+  captionPreferences: {
+    title:'松开快览后保留', resource:'地图资源', item:'下一件装备',
+    help:'仅显示已确认的数据。保存后下次松开快览键生效。全部取消可关闭常驻字幕。',
+    width:'选人伴侣预览宽度为 324 DIP，收起后为 44 DIP。',
+  },
   workspace: {
+    pin:'固定查询', unpin:'取消固定', pinned:'已固定', pinnedHelp:'进入选人时保留这位玩家的战绩页',
+    returnToStage:(name:string)=>name+' · 回到本局',
     phases: { ban:'禁用阶段', hover:'预选阶段', pick:'选择英雄', lock:'已锁定', last10:'最后十秒', unknown:'英雄选择' },
     stages: { lobby:'组队大厅', select:'英雄选择', loading:'游戏载入', live:'对局中', review:'赛后复盘' },
     close:'关闭搜索', stage:'本局舞台', rooms:'会话', find:'搜索玩家', back:'回到本局', self:'我', open:'查看详情',

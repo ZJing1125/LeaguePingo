@@ -120,6 +120,14 @@ module.exports=async function quickSmoke(desktop,main,hud){
     await until(s=>s.events.some(e=>e[0]===3));
     assert.deepEqual(await values(),['2 / 1','']);
     if(process.env.LEAGUEPINGO_U3_CAPTION==='resident'){
+      // Check file-origin storage sharing without touching user preferences.
+      const key='caption-smoke-'+Date.now();
+      try {
+        await main.evaluate(k=>localStorage.setItem(k,'10'),key);
+        assert.equal(await hud.evaluate(k=>localStorage.getItem(k),key),'10');
+      } finally {
+        await main.evaluate(k=>localStorage.removeItem(k),key);
+      }
       await probe.evaluate(p=>{p.live(true);p.release();});
       const caption=hud.locator('.u3-caption');
       await caption.waitFor({timeout:2000});

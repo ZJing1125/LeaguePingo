@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 async function run() {
   const browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_EXECUTABLE});
   try {
-    for(const entry of ['index.html?workspace=1','hud.html?view=companion&workspace=1','hud.html?view=companion&caption=1','index.html','hud.html?view=companion']) {
+    for(const entry of ['index.html?workspace=1&resident=1','hud.html?view=companion&workspace=1','hud.html?view=companion&caption=1','index.html','hud.html?view=companion']) {
       const context=await browser.newContext({viewport:{width:1280,height:800}});
       const page=await context.newPage(),errors=[],calls=[],urls=[];
       const snapshot={connected:false,connectionId:0,generation:1,selfKey:'',phase:'None',stage:'idle',gameId:0,region:'',updatedAt:'2026-12-02T00:00:00Z',participants:[]};
@@ -145,6 +145,23 @@ async function run() {
           assert.deepEqual(await page.evaluate(()=>window.empty),[3]);
           await push({...live,seq:9,rulesStatus:'configured'});
           assert.equal(await caption.count(),0);
+          await page.evaluate(o=>{
+            window.testEmit('leaguepingo:overlay',{...o,mode:'hidden',visible:false,revision:4});
+            localStorage.setItem('leaguepingo.caption.rows.v1','10');
+          },overlay);
+          await page.evaluate(o=>window.testEmit('leaguepingo:overlay',{...o,mode:'caption',visible:true,revision:5}),overlay);
+          assert.match(await caption.innerText(),/小龙/);
+          assert.equal(await caption.locator('.item').count(),0);
+          await page.evaluate(()=>localStorage.setItem('leaguepingo.caption.rows.v1','11'));
+          await push({...live,seq:10,rulesStatus:'configured'});
+          assert.equal(await caption.locator('.item').count(),0);
+          await page.evaluate(o=>{
+            window.testEmit('leaguepingo:overlay',{...o,mode:'hidden',visible:false,revision:6});
+            localStorage.setItem('leaguepingo.caption.rows.v1','00');
+          },overlay);
+          await page.evaluate(o=>window.testEmit('leaguepingo:overlay',{...o,mode:'caption',visible:true,revision:7}),overlay);
+          assert.equal(await caption.count(),0);
+          assert.deepEqual(await page.evaluate(()=>window.empty),[3,7]);
           assert.deepEqual(errors,[]);
           await context.close();
           continue;

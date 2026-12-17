@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readCaptionRows } from '../design/captionPreferences';
 import { uiText } from '../uiText';
 import type { LiveSnapshot } from '../composables/useLiveGame';
 
@@ -7,6 +8,7 @@ import { hostBridge } from '../hostBridge';
 
 const props = defineProps<{ live: LiveSnapshot | null; resident?: number }>();
 const copy = uiText.liveHUD;
+const rows = props.resident === undefined ? {resource:true,item:true} : readCaptionRows();
 type Objective = LiveSnapshot['timers'][number];
 type Item = LiveSnapshot['buildAdvice']['suggestions'][number];
 const objective = shallowRef<Objective>();
@@ -21,9 +23,9 @@ watch(() => props.live, live => {
   const key = live && [live.connectionId,live.gameId,live.queueId].join('/');
   const frozen = props.resident !== undefined && scope !== undefined;
   const usable = live?.modeKind === 'rift' && (!frozen || scope === key);
-  const timers = usable && live.rulesStatus === 'configured' ? live.timers : [];
+  const timers = rows.resource && usable && live.rulesStatus === 'configured' ? live.timers : [];
   const eligible = timers.filter(t => ['upcoming','respawning','alive'].includes(t.state));
-  const suggestion = usable && live.buildAdvice.status === 'ready' ? live.buildAdvice.suggestions[0] : undefined;
+  const suggestion = rows.item && usable && live.buildAdvice.status === 'ready' ? live.buildAdvice.suggestions[0] : undefined;
   if (frozen) {
     const previous = objective.value;
     objective.value = previous && eligible.find(t => t.key === previous.key && t.label === previous.label &&

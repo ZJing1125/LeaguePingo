@@ -226,7 +226,7 @@ export function usePlayerActions(
     }
   }
 
-  async function search() {
+  async function search(canActivate?: () => boolean) {
     if (manualBusy.value) return;
     profileInterrupted = true;
     profileCall?.cancel();
@@ -240,9 +240,13 @@ export function usePlayerActions(
     searching.value = true;
     setMessage("search", "");
     try {
+      const connection = snapshot.value?.connectionId;
       const player = await Service.Lookup(id);
-      openPlayer(player);
-      requestMissingProfile(player);
+      if (canActivate && (!componentAlive || !snapshot.value?.connected ||
+          snapshot.value.connectionId !== connection || player.connectionId !== connection)) return;
+      const activate = canActivate?.() ?? true;
+      openPlayer(player, activate);
+      if (activate) requestMissingProfile(player);
     } catch (reason) {
       setMessage("search", errorMessage(reason));
     } finally {

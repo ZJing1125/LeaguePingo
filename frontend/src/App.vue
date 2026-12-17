@@ -62,6 +62,7 @@ const {
   view,
   tabs,
   activeKey,
+  pinnedKey,
   active,
   stateFor,
   closeTab,
@@ -78,10 +79,23 @@ function navigate(target:typeof view.value) {
   detail.value = false;
   view.value = target;
 }
+let navigationEpoch = 0;
+function lookup() {
+  const epoch = navigationEpoch;
+  void search(workbench ? () => epoch === navigationEpoch : undefined);
+}
 if (workbench) {
+  watch([view, activeKey], () => { navigationEpoch++; }, {flush:'sync'});
   navigate('match');
   watch(phase, next => {
-    if (next === 'select' && !matchModalOpen.value && !settingsOpen.value) {
+    if (next !== 'select') return;
+    navigationEpoch++;
+    if (queuedSearch.value) {
+      queuedSearch.value = false;
+      setMessage('search','');
+    }
+    const keep = view.value === 'players' && pinnedKey.value && pinnedKey.value === activeKey.value;
+    if (!keep && !matchModalOpen.value && !settingsOpen.value) {
       rail.value?.close();
       navigate('match');
     }
@@ -129,13 +143,13 @@ function submitSearch() {
     setMessage("search", uiText.app.queuedSearch);
     return;
   }
-  void search();
+  lookup();
 }
 watch(query, () => { if (queuedSearch.value) setMessage("search", ""); queuedSearch.value = false; });
 watch([homeLoading, manualBusy], ([homeBusy, actionBusy]) => {
   if (!homeBusy && !actionBusy && queuedSearch.value) {
     queuedSearch.value = false;
-    if (snapshot.value?.connected && queuedConnection === snapshot.value.connectionId) void search();
+    if (snapshot.value?.connected && queuedConnection === snapshot.value.connectionId) lookup();
   }
 });
 watch(() => [snapshot.value?.connected, snapshot.value?.connectionId], () => {
@@ -309,7 +323,7 @@ onUnmounted(() => {
         </button>
     </DesktopTitleBar>
     <SessionRail v-if="workbench" ref="rail" :inert="settingsOpen || matchModalOpen" :tabs="tabs"
-      :stage="uiText.workspace.stages[phase]" :active="activeKey" :view="view" @navigate="navigate"
+      :pinned="pinnedKey" :stage="uiText.workspace.stages[phase]" :active="activeKey" :view="view" @navigate="navigate"
       @player="activeKey=$event; navigate('players')" @search="query=$event; submitSearch()"/>
     <div
       ref="mainElement"
@@ -351,6 +365,15 @@ onUnmounted(() => {
         @recovered="home.accept"
       />
       <section v-show="view === 'players'" class="players-workspace">
+        <div v-if="workbench && active" class="query-context">
+          <button :aria-pressed="pinnedKey===activeKey" :title="uiText.workspace.pinnedHelp"
+            :disabled="active.stale || !activeKey || activeKey.startsWith('query-')"
+            @click="pinnedKey=pinnedKey===activeKey?'':activeKey">
+            <AppIcon name="pin" :size="15"/>
+            {{ pinnedKey===activeKey ? uiText.workspace.unpin : uiText.workspace.pin }}
+          </button>
+          <button @click="navigate('match')">{{ uiText.workspace.returnToStage(uiText.workspace.stages[phase]) }}</button>
+        </div>
         <PlayerTabs
           v-if="tabs.length"
           :players="tabs"
@@ -763,6 +786,9 @@ onUnmounted(() => {
 </style>
 
 <style scoped>
+.query-context {display:flex;justify-content:space-between;align-items:center;padding:4px 14px;border-bottom:1px solid var(--lp-line)}
+.query-context button {display:flex;align-items:center;gap:6px;color:var(--lp-ink-2);padding:5px 9px;border-radius:6px}
+.query-context button:hover,.query-context button[aria-pressed=true] {background:var(--lp-ally-soft);color:var(--lp-ally)}
 .desktop-app.workbench {display:grid;grid-template-columns:var(--lp-rail-w) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);background:var(--lp-bg)}
 .workbench :deep(.theme-select) {margin-left:auto}
 .workbench>.app-main {grid-column:2;grid-row:2}

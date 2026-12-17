@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { workspaceEnabled } from '../design/workspace';
+import { readCaptionRows, saveCaptionRows } from '../design/captionPreferences';
+import { hostBridge } from '../hostBridge';
 import { uiText } from "../uiText";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import * as Service from "../apiClient";
@@ -9,6 +12,10 @@ import { assetVersion } from "../gameAssets";
 import type { ThemePreference } from "../composables/useTheme";
 import AppIcon from "./AppIcon.vue";
 import HostDiagnostics from "./HostDiagnostics.vue";
+const fixedWidth = workspaceEnabled();
+const resident = !!hostBridge() && new URLSearchParams(location.search).get('resident') === '1';
+const rows = ref(resident ? readCaptionRows() : {resource:true,item:true});
+const savedRows = ref({ ...rows.value });
 const props = defineProps<{ overlayState?: OverlayState | null; theme: ThemePreference; resolvedTheme: string; themeError: string; initialArea?: string; updateState?: UpdateState | null; updateError?: string }>();
 defineEmits<{ close: []; theme: [value: ThemePreference]; automation: []; checkUpdate: []; installUpdate: []; cancelUpdate: [] }>();
 const areas = [{ id: 'appearance', label: uiText.settingsPanel.appearance }, { id: 'game', label: uiText.common.automation }, { id: 'diagnostics', label: uiText.settingsPanel.about }];
@@ -31,7 +38,7 @@ const holdEnabled = ref(true), holdKey = ref('Backquote'), shortcut = ref('Ctrl+
 const sidebarEnabled = ref(true), previewEnabled = ref(true), sidebarWidth = ref(320);
 const guidesEnabled = ref(true);
 const info = ref<AppInfo | null>(null), busy = ref(false), message = ref(''), error = ref('');
-const dirty = computed(() => !!info.value && (shortcut.value !== info.value.shortcut || holdEnabled.value !== (info.value.holdEnabled ?? true) || holdKey.value !== (info.value.holdKey || 'Backquote') || sidebarEnabled.value !== (info.value.sidebarEnabled ?? true) || previewEnabled.value !== (info.value.previewEnabled ?? true) || sidebarWidth.value !== (info.value.sidebarWidth || 320) || guidesEnabled.value !== (info.value.guidesEnabled ?? true)));
+const dirty = computed(() => !!info.value && (rows.value.resource !== savedRows.value.resource || rows.value.item !== savedRows.value.item || shortcut.value !== info.value.shortcut || holdEnabled.value !== (info.value.holdEnabled ?? true) || holdKey.value !== (info.value.holdKey || 'Backquote') || sidebarEnabled.value !== (info.value.sidebarEnabled ?? true) || previewEnabled.value !== (info.value.previewEnabled ?? true) || sidebarWidth.value !== (info.value.sidebarWidth || 320) || guidesEnabled.value !== (info.value.guidesEnabled ?? true)));
 const metrics = computed(() => Object.entries(info.value?.requests ?? {}).flatMap(([category, metric]) => metric ? [{ category, ...metric }] : []));
 const panel = ref<HTMLElement | null>(null);
 const hostDiagnostics = ref<InstanceType<typeof HostDiagnostics> | null>(null);
@@ -87,11 +94,15 @@ async function saveGame() {
       info.value=await Service.ConfigureCompanion(sidebarEnabled.value,previewEnabled.value,sidebarWidth.value);applied=true;
     }
     if(guidesEnabled.value !== (info.value.guidesEnabled ?? true)){info.value=await Service.ConfigureGuides(guidesEnabled.value);applied=true;}
+    if (resident) { saveCaptionRows(rows.value); savedRows.value = { ...rows.value }; }
     message.value = uiText.settingsPanel.saved;
   } catch (reason) { error.value = `${applied ? uiText.common.partiallyApplied : ''}${errorMessage(reason)}`; }
   finally { busy.value = false; }
 }
-function defaults() { shortcut.value = 'Ctrl+Shift+P'; holdEnabled.value = true; holdKey.value = 'Backquote'; sidebarEnabled.value=true;previewEnabled.value=true;sidebarWidth.value=320;guidesEnabled.value=true; message.value = uiText.settingsPanel.defaults; }
+function defaults() { shortcut.value = 'Ctrl+Shift+P'; holdEnabled.value = true; holdKey.value = 'Backquote'; sidebarEnabled.value=true;
+  if (resident) rows.value={resource:true,item:true}; else previewEnabled.value=true;
+  if (!fixedWidth) sidebarWidth.value=320;
+  guidesEnabled.value=true; message.value = uiText.settingsPanel.defaults; }
 async function exportReport() {
   busy.value = true; error.value = ''; message.value = '';
   try { message.value = uiText.settingsPanel.diagnosticSaved(await Service.ExportDiagnostics()); }
@@ -123,7 +134,15 @@ onUnmounted(() => { alive = false; queueCheck?.cancel(); void nextTick(() => { i
         </template>
         <form v-else-if="area === 'game'" class="settings-game" @submit.prevent="saveGame">
           <section class="settings-group"><h2>{{ uiText.settingsPanel.automation }}</h2><p class="muted">{{ uiText.settingsPanel.automationHelp }}</p><div class="settings-actions"><button type="button" class="secondary" @click="$emit('automation')">{{ uiText.settingsPanel.openAutomation }}</button></div></section>
-          <section class="settings-group"><h2>{{ uiText.settingsPanel.companion }}</h2><p class="muted">{{ uiText.settingsPanel.companionHelp }}</p><div class="settings-companion"><label><input v-model="sidebarEnabled" type="checkbox" :disabled="busy"/>{{ uiText.settingsPanel.enableSidebar }}</label><label><input v-model="previewEnabled" type="checkbox" :disabled="busy"/>{{ uiText.settingsPanel.autoPreview }}</label><label>{{ uiText.settingsPanel.sidebarWidth }}<select v-model.number="sidebarWidth" :disabled="busy" :aria-label="uiText.settingsPanel.sidebarWidth"><option v-for="width in [280,300,320,340,360,380,400,420]" :key="width" :value="width">{{ width }} px</option></select></label></div></section>
+          <section class="settings-group"><h2>{{ uiText.settingsPanel.companion }}</h2><p class="muted">{{ uiText.settingsPanel.companionHelp }}</p><div class="settings-companion"><label><input v-model="sidebarEnabled" type="checkbox" :disabled="busy"/>{{ uiText.settingsPanel.enableSidebar }}</label><label v-if="!resident"><input v-model="previewEnabled" type="checkbox" :disabled="busy"/>{{ uiText.settingsPanel.autoPreview }}</label><small v-if="fixedWidth">{{ uiText.captionPreferences.width }}</small><label v-else>{{ uiText.settingsPanel.sidebarWidth }}<select v-model.number="sidebarWidth" :disabled="busy" :aria-label="uiText.settingsPanel.sidebarWidth"><option v-for="width in [280,300,320,340,360,380,400,420]" :key="width" :value="width">{{ width }} px</option></select></label></div></section>
+          <section v-if="resident" class="settings-group caption-preferences">
+            <h2>{{ uiText.captionPreferences.title }}</h2>
+            <p class="muted">{{ uiText.captionPreferences.help }}</p>
+            <div class="settings-companion">
+              <label><input v-model="rows.resource" type="checkbox" :disabled="busy"/>{{ uiText.captionPreferences.resource }}</label>
+              <label><input v-model="rows.item" type="checkbox" :disabled="busy"/>{{ uiText.captionPreferences.item }}</label>
+            </div>
+          </section>
           <section class="settings-group"><h2>{{ uiText.common.guide }}</h2><p class="muted">{{ uiText.settingsPanel.guidesHelp }}</p><div class="settings-companion"><label><input v-model="guidesEnabled" type="checkbox" :disabled="busy"/>{{ uiText.settingsPanel.enableGuides }}</label></div></section>
           <section class="settings-group"><h2>{{ uiText.settingsPanel.hold }}</h2><p class="muted">{{ uiText.settingsPanel.holdHelp }}</p>
             <p class="muted">{{ uiText.settingsPanel.inputPrivacy }}</p>
