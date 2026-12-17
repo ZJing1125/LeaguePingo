@@ -5,21 +5,21 @@ import { tierName } from "../presentation";
 import { rankEmblem } from "../gameAssets";
 
 const props = defineProps<{ tier?: string }>();
-const palette: Record<string, [string, string]> = {
-  IRON: ["#6e737b", "#9ca3af"],
-  BRONZE: ["#8c5a3c", "#c88a5b"],
-  SILVER: ["#788799", "#cbd5e1"],
-  GOLD: ["#b48324", "#f2ca63"],
-  PLATINUM: ["#1d8a8e", "#5eead4"],
-  EMERALD: ["#0d8a5f", "#34d399"],
-  DIAMOND: ["#3b6fd8", "#7dd3fc"],
-  MASTER: ["#7e3af2", "#c084fc"],
-  GRANDMASTER: ["#c83745", "#fb7185"],
-  CHALLENGER: ["#0ea5e9", "#fde047"],
+// Metallic facet palette: [outerRim, midFacet, gemCore]
+const palette: Record<string, [string, string, string]> = {
+  IRON:        ["#71717a", "#52525b", "#a1a1aa"],
+  BRONZE:      ["#b47349", "#7c4a2b", "#e0a578"],
+  SILVER:      ["#94a3b8", "#64748b", "#e2e8f0"],
+  GOLD:        ["#eab308", "#a16207", "#fef08a"],
+  PLATINUM:    ["#2dd4bf", "#0f766e", "#99f6e4"],
+  EMERALD:     ["#10b981", "#047857", "#6ee7b7"],
+  DIAMOND:     ["#60a5fa", "#2563eb", "#bfdbfe"],
+  MASTER:      ["#c084fc", "#7e22ce", "#f3e8ff"],
+  GRANDMASTER: ["#fb7185", "#be123c", "#fecdd3"],
+  CHALLENGER:  ["#38bdf8", "#0284c7", "#fef08a"],
 };
 const key = computed(() => props.tier?.toUpperCase() ?? "");
 const colors = computed(() => palette[key.value] ?? null);
-const shortChar = computed(() => (colors.value && props.tier ? tierName(props.tier).slice(0, 1) : ""));
 </script>
 <template>
   <img v-if="rankEmblem(tier)" class="rank-emblem" :src="rankEmblem(tier)" :alt="tierName(tier!)" decoding="async" />
@@ -28,13 +28,20 @@ const shortChar = computed(() => (colors.value && props.tier ? tierName(props.ti
     class="rank-emblem rank-crest"
     role="img"
     :aria-label="tierName(tier!)"
-    :style="{ '--crest-a': colors[0], '--crest-b': colors[1] }"
+    :style="{ '--c-rim': colors[0], '--c-mid': colors[1], '--c-gem': colors[2] }"
   >
-    <svg viewBox="0 0 36 36" aria-hidden="true">
-      <path d="M18 3L31 9.5V19.5C31 26.8 25.3 31.6 18 34C10.7 31.6 5 26.8 5 19.5V9.5L18 3Z" class="crest-bg" />
-      <path d="M18 6.5L27.8 11.4V19.2C27.8 24.8 23.4 28.6 18 30.6C12.6 28.6 8.2 24.8 8.2 19.2V11.4L18 6.5Z" class="crest-inner" />
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <!-- Winged metallic crest -->
+      <path d="M5 12L12 15V22L6 18L5 12Z" class="wing" />
+      <path d="M35 12L28 15V22L34 18L35 12Z" class="wing" />
+      <!-- Shield body -->
+      <path d="M20 4L31 10V21.5C31 28.2 26.2 33 20 36C13.8 33 9 28.2 9 21.5V10L20 4Z" class="shield-outer" />
+      <!-- Right facet shading -->
+      <path d="M20 4L31 10V21.5C31 28.2 26.2 33 20 36V4Z" class="shield-shade" />
+      <!-- Center faceted gem -->
+      <path d="M20 11L25.5 19.5L20 28L14.5 19.5L20 11Z" class="gem-outer" />
+      <path d="M20 13.5L23.2 19.5L20 25.5L16.8 19.5L20 13.5Z" class="gem-core" />
     </svg>
-    <b>{{ shortChar }}</b>
   </span>
   <span v-else class="rank-emblem rank-placeholder" role="img" :aria-label="tier === 'NONE' || tier === 'UNRANKED' ? uiText.common.unranked : uiText.rankEmblem.missing">—</span>
 </template>
@@ -44,11 +51,13 @@ const shortChar = computed(() => (colors.value && props.tier ? tierName(props.ti
 .scout-rank .rank-emblem { width: 36px; height: 28px; flex: none; }
 .overlay-shell .scout-rank .rank-emblem { height: 22px; width: 30px; }
 .rank-emblem { object-fit: contain; }
-.rank-crest { position: relative; display: inline-grid; place-items: center; width: 38px; height: 38px; flex: none; }
-.rank-crest svg { width: 100%; height: 100%; display: block; }
-.rank-crest .crest-bg { fill: color-mix(in srgb, var(--crest-a) 26%, transparent); stroke: var(--crest-b); stroke-width: 1.5; }
-.rank-crest .crest-inner { fill: color-mix(in srgb, var(--crest-b) 18%, transparent); stroke: color-mix(in srgb, var(--crest-b) 55%, transparent); stroke-width: 1; }
-.rank-crest b { position: absolute; font-size: 13px; font-weight: 700; color: var(--crest-b); line-height: 1; }
+.rank-crest { display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none; }
+.rank-crest svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.28)); }
+.rank-crest .wing { fill: color-mix(in srgb, var(--c-rim) 34%, transparent); stroke: var(--c-rim); stroke-width: 1.2; stroke-linejoin: round; }
+.rank-crest .shield-outer { fill: color-mix(in srgb, var(--c-mid) 45%, var(--panel, #101827)); stroke: var(--c-rim); stroke-width: 1.6; stroke-linejoin: round; }
+.rank-crest .shield-shade { fill: rgba(255, 255, 255, 0.08); }
+.rank-crest .gem-outer { fill: color-mix(in srgb, var(--c-rim) 55%, transparent); stroke: var(--c-gem); stroke-width: 1.1; stroke-linejoin: round; }
+.rank-crest .gem-core { fill: var(--c-gem); opacity: 0.9; }
 .rank-placeholder { display: grid; place-items: center; color: var(--muted); font-size: 20px; opacity: .5; }
 .rank-card > .rank-emblem { width: 40px; height: 40px; object-fit: contain; flex: none; }
 .scout-card .scout-rank .rank-emblem { width: 36px; height: 28px; }

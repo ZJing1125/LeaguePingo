@@ -59,7 +59,7 @@ defineExpose({open,close});
 <template>
   <nav class="sessions" :class="{ collapsed }" :aria-label="uiText.app.workspace">
     <button class="rail-toggle" :aria-expanded="!collapsed" :title="collapsed ? copy.railExpand : copy.railCollapse" @click="autoOpen=false;emit('toggleCollapse')">
-      <AppIcon name="panel" :size="15"/>
+      <AppIcon :name="collapsed ? 'panel-open' : 'panel-close'" :size="16"/>
       <span class="label-full">{{ collapsed ? copy.railExpand : copy.railCollapse }}</span>
       <span class="label-short">{{ collapsed ? copy.shortLabels.expand : copy.shortLabels.collapse }}</span>
     </button>
@@ -114,8 +114,8 @@ button {display:flex;width:100%;align-items:center;gap:10px;padding:8px 10px;min
 button:hover {background:var(--lp-elev);color:var(--lp-ink)}
 button:active {transform:scale(0.975)}
 button[aria-current],button[aria-pressed=true] {background:var(--lp-brand-soft);color:var(--lp-brand);font-weight:600;box-shadow:inset 3px 0 0 var(--lp-brand)}
-.rail-toggle {color:var(--lp-muted);font-size:12px;min-height:32px;margin-bottom:4px;border:1px solid var(--lp-line);background:var(--lp-solid)}
-.rail-toggle:hover {border-color:var(--lp-line-hi);color:var(--lp-ink)}
+.rail-toggle {color:var(--lp-muted);font-size:12px;min-height:32px;margin-bottom:4px;border:1px solid transparent;background:transparent}
+.rail-toggle:hover {background:var(--lp-elev);border-color:var(--lp-line);color:var(--lp-ink)}
 .label-short {display:none;font-size:10px;line-height:1.1;white-space:nowrap}
 section {margin-top:12px;padding-top:4px;border-top:1px solid var(--lp-line)}
 h2,p {font-size:11px;font-weight:600;letter-spacing:0.03em;margin:8px 10px;color:var(--lp-muted)}
