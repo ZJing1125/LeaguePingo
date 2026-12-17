@@ -117,42 +117,8 @@ func WriteInstallReceipt(dir string, r InstallReceipt) error {
 // its full InstallReceipt. Legacy directories lacking a full receipt, unknown
 // extra files, symlinks/reparse points, or hash/size mismatches all fail closed.
 func VerifyInstallDir(dir string) (*InstallReceipt, error) {
-	info, err := os.Lstat(dir)
+	receipt, err := readInstallReceipt(dir)
 	if err != nil {
-		return nil, err
-	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		return nil, ErrInstallSymlink
-	}
-	if !info.IsDir() {
-		return nil, ErrInstallReceipt
-	}
-
-	receiptPath := filepath.Join(dir, InstallReceiptName)
-	rInfo, err := os.Lstat(receiptPath)
-	if err != nil {
-		return nil, ErrInstallReceipt
-	}
-	if rInfo.Mode()&os.ModeSymlink != 0 {
-		return nil, ErrInstallSymlink
-	}
-	if !rInfo.Mode().IsRegular() || rInfo.Size() <= 0 || rInfo.Size() > maxInstallReceiptSize {
-		return nil, ErrInstallReceipt
-	}
-	raw, err := os.ReadFile(receiptPath)
-	if err != nil {
-		return nil, ErrInstallReceipt
-	}
-	var receipt InstallReceipt
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&receipt); err != nil {
-		return nil, ErrInstallReceipt
-	}
-	if err := dec.Decode(&struct{}{}); err != io.EOF {
-		return nil, ErrInstallReceipt
-	}
-	if err := ValidateInstallReceipt(&receipt); err != nil {
 		return nil, err
 	}
 
@@ -197,9 +163,7 @@ func VerifyInstallDir(dir string) (*InstallReceipt, error) {
 		}
 		if _, ok := allowedAux[rel]; ok {
 			if rel == InstallMarkerName {
-				if err := verifyInstallMarker(current, receipt.AppID, receipt.Commit); err != nil {
-					return err
-				}
+				return verifyInstallMarker(current, receipt.AppID, receipt.Commit)
 			}
 			return nil
 		}
@@ -218,6 +182,48 @@ func VerifyInstallDir(dir string) (*InstallReceipt, error) {
 	}
 	if len(foundFiles) != len(expectedFiles) {
 		return nil, ErrIntegrity
+	}
+	return receipt, nil
+}
+
+func readInstallReceipt(dir string) (*InstallReceipt, error) {
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return nil, err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return nil, ErrInstallSymlink
+	}
+	if !info.IsDir() {
+		return nil, ErrInstallReceipt
+	}
+
+	receiptPath := filepath.Join(dir, InstallReceiptName)
+	rInfo, err := os.Lstat(receiptPath)
+	if err != nil {
+		return nil, ErrInstallReceipt
+	}
+	if rInfo.Mode()&os.ModeSymlink != 0 {
+		return nil, ErrInstallSymlink
+	}
+	if !rInfo.Mode().IsRegular() || rInfo.Size() <= 0 || rInfo.Size() > maxInstallReceiptSize {
+		return nil, ErrInstallReceipt
+	}
+	raw, err := os.ReadFile(receiptPath)
+	if err != nil {
+		return nil, ErrInstallReceipt
+	}
+	var receipt InstallReceipt
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&receipt); err != nil {
+		return nil, ErrInstallReceipt
+	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		return nil, ErrInstallReceipt
+	}
+	if err := ValidateInstallReceipt(&receipt); err != nil {
+		return nil, err
 	}
 	return &receipt, nil
 }
