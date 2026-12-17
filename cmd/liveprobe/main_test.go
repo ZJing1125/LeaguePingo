@@ -82,3 +82,27 @@ func TestRatioRequiresEvidence(t *testing.T) {
 		t.Fatal("incorrect audit ratio")
 	}
 }
+
+func TestReviewIsReadOnlyAndConfined(t *testing.T) {
+	t.Chdir(t.TempDir())
+	f, err := createOutput("artifacts/liveprobe/one.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteString(`{"type":"header","schema":3,"evidence":"unverified-observation","durationMs":1000,"declaredPatch":"16.23","declaredQueue":440}
+{"type":"sample","elapsedMs":50,"observation":{"mode":"CLASSIC","gameTime":{"status":"present","value":5},"mapNumber":{"status":"present","value":11}}}
+{"type":"summary","reason":"duration","attempts":1,"successes":1,"participation":{"outcomes":{}}}
+`)
+	if f.Close() != nil || err != nil {
+		t.Fatal("fixture write")
+	}
+	var b bytes.Buffer
+	if run(context.Background(), []string{"-review", "artifacts/liveprobe/one.jsonl"}, &b, &b, "linux", "amd64") != 0 || strings.Count(b.String(), "N/A") != 3 {
+		t.Fatal("offline review failed")
+	}
+	for _, args := range [][]string{{"-review", "../PRIVATE.jsonl"}, {"-review", "artifacts/liveprobe/one.jsonl", "-out", "PRIVATE"}} {
+		if run(context.Background(), args, &b, &b, "linux", "amd64") == 0 || strings.Contains(b.String(), "PRIVATE") {
+			t.Fatal("review path or flags")
+		}
+	}
+}

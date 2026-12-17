@@ -28,6 +28,7 @@ func run(ctx context.Context, args []string, out, errout io.Writer, goos, arch s
 	duration := flags.Duration("duration", time.Minute, "")
 	patch := flags.String("patch", "", "")
 	queue := flags.Int("queue", 0, "")
+	review := flags.String("review", "", "")
 	path := flags.String("out", "", "")
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
@@ -36,6 +37,13 @@ func run(ctx context.Context, args []string, out, errout io.Writer, goos, arch s
 		}
 		fmt.Fprintln(errout, "Invalid arguments. Use -help.")
 		return 2
+	}
+	if *review != "" {
+		if flags.NFlag() != 1 || flags.NArg() != 0 {
+			usage(errout)
+			return 2
+		}
+		return reviewFile(*review, out, errout)
 	}
 	opts := liveprobe.Options{Duration: *duration, Patch: *patch, Queue: *queue}
 	if !opts.Valid() || *path == "" || flags.NArg() != 0 {
@@ -60,16 +68,41 @@ func run(ctx context.Context, args []string, out, errout io.Writer, goos, arch s
 		fmt.Fprintln(errout, "Probe report incomplete; do not use it as acceptance evidence.")
 		return 1
 	}
+	printStats(summary, out)
+	if summary.Successes == 0 {
+		return 1
+	}
+	return 0
+}
+
+func printStats(summary liveprobe.Summary, out io.Writer) {
 	fmt.Fprintf(out, "Observed %d/%d responses. Rules and G4 remain NOT VERIFIED.\n", summary.Successes, summary.Attempts)
 	if stats := summary.Participation; stats != nil {
 		consistent := stats.Outcomes["consistent"]
 		fmt.Fprintf(out, "Closed windows: %d. Usable: %s. Matched kills: %s. Consistent ten-seat counts among comparable windows: %s.\n",
 			stats.Windows, ratio(consistent, stats.Windows), ratio(stats.Matched, stats.Events), ratio(consistent, consistent+stats.Outcomes["mismatch"]))
 	}
-	if summary.Successes == 0 {
-		return 1
+}
+
+func reviewFile(path string, out, errout io.Writer) int {
+	base := filepath.Join("artifacts", "liveprobe")
+	rel, err := filepath.Rel(base, filepath.Clean(path))
+	if err == nil && filepath.IsLocal(rel) && filepath.Ext(rel) == ".jsonl" {
+		if root, err := os.OpenRoot(base); err == nil {
+			defer root.Close()
+			if info, err := root.Stat(rel); err == nil && info.Mode().IsRegular() && info.Size() <= 64<<20 {
+				if f, err := root.Open(rel); err == nil {
+					defer f.Close()
+					if s, err := liveprobe.Review(f); err == nil {
+						printStats(s, out)
+						return 0
+					}
+				}
+			}
+		}
 	}
-	return 0
+	fmt.Fprintln(errout, "Cannot verify report accounting. Expected one complete schema 3 ranked recording.")
+	return 1
 }
 
 func ratio(n, total int) string {
@@ -80,6 +113,7 @@ func ratio(n, total int) string {
 }
 
 func usage(out io.Writer) {
+	fmt.Fprintln(out, "Offline review: go run ./cmd/liveprobe -review artifacts/liveprobe/session.jsonl")
 	fmt.Fprintln(out, "Usage: go run ./cmd/liveprobe -out artifacts/liveprobe/session.jsonl [-duration 1m] [-patch 16.23] [-queue 420]")
 	fmt.Fprintln(out, "Explicit read-only sampling: 1s to 45m, fixed local 2999 HTTPS, no raw responses or identities; Ctrl+C stops. Do not run another probe/Sidecar sampler concurrently.")
 }

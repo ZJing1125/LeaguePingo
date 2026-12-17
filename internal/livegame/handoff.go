@@ -19,6 +19,7 @@ type coreSeat struct {
 type handoff struct {
 	binding       openingBinding
 	settled       bool
+	observedEarly bool
 	hasOpening    bool
 	allied        bool
 	generation    uint64

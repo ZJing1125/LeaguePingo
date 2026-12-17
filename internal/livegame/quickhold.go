@@ -53,8 +53,19 @@ func (h *quickHold) withdraw(now time.Time, next QuickFacts) {
 		h.frame = HeldQuick{}
 		return
 	}
+	for i, v := range q.Focus {
+		if v != next.Focus[i] {
+			q.Focus[i] = ""
+		}
+	}
 	if next.Recent.End == q.Recent.End {
+		if next.Feedback != q.Feedback {
+			q.Feedback = ""
+		}
 		q.Recent.withdraw(next.Recent)
+		if !q.Recent.Self.Known {
+			q.Feedback = ""
+		}
 		if q.HasPrevious {
 			if !next.HasPrevious {
 				q.HasPrevious = false

@@ -105,7 +105,7 @@ export type HostEvent = {[K in keyof Payloads]:{seq:number;topic:K;payload:Paylo
 const validators: Record<keyof Payloads,(v:unknown)=>boolean> = {
   'transport.ready': v => v === null,
   'engine.snapshot':snapshot, 'window.frame':frame,
-  'hold.trim': v => fields(v) && count(v.press) && Array.isArray(v.keys) && v.keys.length<=7 && v.keys.every(quickKey),
+  'hold.trim': v => fields(v) && count(v.press) && Array.isArray(v.keys) && v.keys.length<=9 && v.keys.every(quickKey) && new Set(v.keys).size===v.keys.length && !(v.keys.includes('build') && v.keys.includes('reference')),
   'hold.state': v => fields(v) && (v.quick===undefined || validQuick(v.quick)) && scoped(v) && flag(v.visible) && flag(v.available) && text(v.warning),
   'window.toggle':v => fields(v) && Object.keys(v).length === 0,
   'player.updated':player, 'guide.state':guide, 'automation.accept':v => state(v) && flag(v.enabled),

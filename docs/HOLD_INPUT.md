@@ -2,6 +2,10 @@
 
 S1代码改动已实施；Windows自动化结果以对应提交CI为准。真实国服、反作弊环境、窗口焦点与整局体验仍待游戏电脑验收，不因回调变短而宣称兼容性已通过或游戏零开销。
 
+## Electron 候选快览的撤回
+
+排位双方焦点与本人反馈在按下前预计算，随首帧一起交付。按住期间只允许撤回，松开重按才显示新的候选。撤回键最多九项且不能重复，出装和参考互斥。Linux 离线验证覆盖 Vue 绘制确认、按住失效和撤回，Windows 真实游戏输入仍待验收。
+
 ## 实现
 
 Microsoft的[LowLevelKeyboardProc说明](https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelkeyboardproc)要求低级钩子尽快转交工作并返回，并指出调用时异步键状态尚未更新。本实现不在新捕获按下时立即用GetAsyncKeyState否定它；仅配置初始化或后续定时检查才取物理状态，避免首按被旧状态误清除。

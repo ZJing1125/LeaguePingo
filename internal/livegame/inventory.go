@@ -62,7 +62,13 @@ func (r *Raw) decodeContribution(data []byte) error {
 	}
 	r.join(&wire.wireFrame)
 	if r.roster != nil {
-		r.kills = projectKills(wire.Events.Events, wire.Players, r.roster)
+		if len(wire.Events.Events) > 0 && len(wire.Events.Events) <= 2048 {
+			aliases := seatAliases(wire.Players, r.roster)
+			r.kills = projectKillList(wire.Events.Events, aliases)
+			if len(r.kills) > 0 {
+				r.pushes = projectPushes(wire.Events.Events, aliases)
+			}
+		}
 	}
 	if wire.Events.Events != nil {
 		r.Events.Events = make([]Event, len(wire.Events.Events))

@@ -222,6 +222,24 @@ async function run() {
         assert.doesNotMatch(await quick.textContent(),/装备名称/);
         await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
         await page.setViewportSize({width:1280,height:800});
+        const focus={allies:'push:103sb,99',opponents:'push:22',self:'4 / 0',feedback:'clean',share:'75%',kills:'6 : 3',levels:'+4 : +2',build:'灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2400',gold:'持有 750 · 还差 1650'};
+        for (const [token,width,height] of [[6,400,320],[7,780,480],[8,400,320]]) {
+          await page.setViewportSize({width,height});
+          const emit=(rows,n)=>page.evaluate(({token,rows,press})=>window.testEmit('leaguepingo:quick',{token,anchored:true,frame:{press,start:120,end:240,expires:Date.now()+4000,rows}}),{token:n,rows,press:token});
+          await emit(token===8?{...focus,allies:'push:103sb,99b,222b,22b,64',opponents:'push:1b,2b,3b,4b,5'}:focus,token);
+          await page.waitForFunction(t=>window.quickAcks.includes(t),token,{timeout:2000});
+          const box=await quick.boundingBox();
+          assert.ok(box.y>=0 && box.y+box.height<=height);
+          assert.match(await quick.innerText(),/阿狸.*黑马候选/s);
+          assert.match(await quick.innerText(),/保持零阵亡/);
+          if(token!==8 && process.env.QUICK_FOCUS_SCREENSHOT)await page.screenshot({path:process.env.QUICK_FOCUS_SCREENSHOT+'-'+width+'.png'});
+          await emit({self:'4 / 0',feedback:'clean'},token+10);
+          await page.waitForFunction(t=>window.quickAcks.includes(t),token+10,{timeout:2000});
+          assert.doesNotMatch(await quick.innerText(),/阿狸|黑马候选|破高地/);
+          assert.deepEqual(await quick.boundingBox(),box);
+          await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
+        }
+        await page.setViewportSize({width:1280,height:800});
         const last=await require('./hud-layout.cjs')(page,playing,overlay,live,push);
         await page.evaluate(s=>window.testEmit('leaguepingo:snapshot',s),{...snapshot,generation:last.generation+1});
         await bar.waitFor({state:'detached',timeout:1000});

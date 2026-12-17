@@ -1,0 +1,140 @@
+package livegame
+
+import (
+	"cmp"
+	"encoding/json"
+	"math/bits"
+	"slices"
+)
+
+// Candidate evidence only. A structure must have an explicitly resolved
+// champion credited by the feed. Never attribute minion kills to nearby players.
+type pushEvent struct {
+	id           int
+	at           float64
+	participants uint16
+}
+
+func projectPushes(events []wireEvent, aliases map[string]uint16) []pushEvent {
+	var out []pushEvent
+	for _, e := range events {
+		if e.Name != "TurretKilled" && e.Name != "InhibKilled" {
+			continue
+		}
+		var actor string
+		var assists []string
+		if e.ID == nil || e.Time <= 0 || json.Unmarshal(e.Killer, &actor) != nil ||
+			len(e.Assists) > 4096 || json.Unmarshal(e.Assists, &assists) != nil || assists == nil || len(assists) > 4 {
+			continue
+		}
+		mask := aliases[actor]
+		if bits.OnesCount16(mask) != 1 {
+			continue
+		}
+		for _, name := range assists {
+			a := aliases[name]
+			if bits.OnesCount16(a) != 1 || mask&a != 0 || (mask < 32) != (a < 32) {
+				mask = 0
+				break
+			}
+			mask |= a
+		}
+		if mask != 0 {
+			out = append(out, pushEvent{*e.ID, e.Time, mask})
+		}
+	}
+	slices.SortFunc(out, func(a, b pushEvent) int { return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.id, b.id)) })
+	return out
+}
+
+// A quiet gap is a conservative separation heuristic, never a verified
+// combat flag. Merge chains across both windows before assigning any credit.
+const quietSeconds = 30
+
+type pushProof struct {
+	first, last, structure int
+	at                     float64
+}
+
+type pressureState struct {
+	proofs     [10]pushProof
+	candidates uint16
+}
+
+func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
+	old := c.pressure
+	c.pressure = pressureState{}
+	if !c.latest.recentKills.known || len(raw.pushes) == 0 {
+		return
+	}
+	kills := slices.Clone(raw.kills)
+	slices.SortFunc(kills, func(a, b killRecord) int { return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.id, b.id)) })
+	var prior [10]pushProof
+	for len(kills) > 0 {
+		n := 1
+		for n < len(kills) && kills[n].at-kills[n-1].at <= quietSeconds {
+			n++
+		}
+		group := kills[:n]
+		kills = kills[n:]
+		first, last := group[0], group[n-1]
+		if n < 2 || last.at+quietSeconds > end {
+			continue
+		}
+		dst := &c.pressure.proofs
+		limit := end
+		if first.at <= start {
+			if !c.latest.previousKills.known || first.at <= c.previousStart || last.at+quietSeconds > start {
+				continue
+			}
+			dst = &prior
+			limit = start
+		}
+		creditPush(group, raw.pushes, limit, dst)
+	}
+	for i, p := range c.pressure.proofs {
+		prev := prior[i]
+		if p.at > 0 && prev.at > 0 && prev == old.proofs[i] && prev.structure != p.structure && prev.last != p.first {
+			c.pressure.candidates |= 1 << i
+		}
+	}
+}
+
+// Two distinct victims, three contributing teammates and personal involvement
+// in at least two takedowns followed by a credited structure. The same group
+// contributes at most one proof per seat, even if several towers fall.
+func creditPush(group []killRecord, pushes []pushEvent, end float64, dst *[10]pushProof) {
+	first, last := group[0], group[len(group)-1]
+	var teams, victims [2]uint16
+	var once, twice uint16
+	for _, e := range group {
+		if e.killer == 0 {
+			return
+		}
+		side := 0
+		if e.killer >= 32 {
+			side = 1
+		}
+		teams[side] |= e.participants
+		victims[side] |= e.victim
+		twice |= once & e.participants
+		once |= e.participants
+	}
+	for _, p := range pushes {
+		if p.at <= last.at || p.at > min(end, last.at+quietSeconds) {
+			continue
+		}
+		side := 0
+		if p.participants >= 32 {
+			side = 1
+		}
+		if bits.OnesCount16(teams[side]) < 3 || bits.OnesCount16(victims[side]) < 2 {
+			continue
+		}
+		for i := range dst {
+			if twice&p.participants&(1<<i) != 0 {
+				dst[i] = pushProof{first.id, last.id, p.id, p.at}
+			}
+		}
+	}
+}

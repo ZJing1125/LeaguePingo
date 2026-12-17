@@ -75,6 +75,7 @@ func (r *Runner) Observe(s core.Snapshot) {
 	champion, gamePatch := selfChampion(s), patch(s.GameVersion)
 	if active && r.cancel != nil && r.connection == s.ConnectionID && r.game == s.GameID && r.queue == s.QueueID && r.owner == owner(s) && r.gamePatch == gamePatch && r.champion == champion {
 		r.observeOpeningLocked(s)
+		r.refreshFocus()
 		return
 	}
 	if r.cancel != nil {
@@ -165,7 +166,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	}
 	if changed || len(r.history.frames) == 0 {
 		if r.queue == 420 || r.queue == 440 {
-			r.contributions.observe(&r.history, r.generation, r.frameRevision+1, raw.kills)
+			r.contributions.observe(&r.history, r.generation, r.frameRevision+1, raw)
 		}
 		var next Summary
 		if m, ok := r.history.measure(previewSeconds, now); ok {
@@ -184,6 +185,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	if r.quick.Recent.End > r.quick.Recent.Start {
 		r.quick.Build = r.prepareBuild(s, now)
 	}
+	r.prepareFocus(s.GameTime)
 	before := r.hold.frame
 	r.hold.withdraw(now, r.quick)
 	r.trimNative(before)

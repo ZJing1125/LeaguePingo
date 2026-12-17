@@ -31,3 +31,19 @@ test('sidecar quick payloads reject invalid windows, extra row types and malform
   assert.ok(readEvent({seq:2,topic:'hold.trim',payload:{press:1,keys:['self']}}));
   assert.throws(()=>readEvent({seq:2,topic:'hold.trim',payload:{press:1,keys:['unknown']}}));
 });
+
+test('focus accepts anonymous champion codes only and binds feedback to self',()=>{
+  assert.ok(validQuick({...packet,rows:{self:'2 / 0',feedback:'clean',allies:'push:103sb,99',opponents:'seed4:22'}}));
+  for (const rows of [{allies:'seed3:1,2,3'},{allies:'push:1,1b'},{opponents:'push:12s'},{allies:'seed4:22b'},{feedback:'clean'},{allies:'push:private'}]) {
+    assert.equal(validQuick({...packet,rows}),false);
+  }
+});
+
+test('a full focus snapshot can be trimmed without breaking the bridge',()=>{
+  const trim=(keys:string[])=>readEvent({seq:2,topic:'hold.trim',payload:{press:1,keys}});
+  const keys=['self','share','allies','opponents','feedback','levels','kills','build','gold'];
+  assert.ok(trim(keys));
+  assert.ok(trim(keys.slice(0,8)));
+  assert.throws(()=>trim(['self','self']));
+  assert.throws(()=>trim(['build','reference']));
+});

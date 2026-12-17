@@ -63,7 +63,7 @@ module.exports=async function quickSmoke(desktop,main,hud){
       press(press,ttl=3900){
         publish('hold.state',{...scope,visible:true,available:true,warning:'',
           quick:{press,expires:Date.now()+ttl,buildUntil:0,start:10,end:130,
-            rows:{self:press+' / 1',share:'50%'}}});
+            rows:press===4?{allies:'push:103sb,99',opponents:'push:22',feedback:'clean',self:'4 / 0',share:'75%',levels:'+4 : +1',kills:'6 : 2'}:{self:press+' / 1',share:'50%'}}});
       },
       live(active){
         publish('live.snapshot',{...scope,queueId:420,seq:active?900001:900002,capturedAtMs:Date.now(),
@@ -145,6 +145,10 @@ module.exports=async function quickSmoke(desktop,main,hud){
     await until(s=>!s.visible);
     await probe.evaluate(p=>{p.release();p.press(4);});
     await shown(3);
+    const focus=await hud.locator('.quick-frame').innerText();
+    assert.match(focus,/阿狸.*黑马候选/s);
+    assert.match(focus,/保持零阵亡/);
+    assert.ok((await status()).focused);
     await probe.evaluate(p=>p.blur());
     const last=await until(s=>!s.visible);
     assert.ok(last.focused,JSON.stringify(last));

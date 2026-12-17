@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUpdate, ref, watch } from 'vue';
 import { acknowledgeQuick } from '../desktop';
+import { gameAsset, championName } from '../gameAssets';
 import { uiText } from '../uiText';
 
 export interface QuickView {
@@ -11,9 +12,22 @@ export interface QuickView {
 const props=defineProps<{view:QuickView}>();
 const panel=ref<HTMLElement>();
 const copy=uiText.quick;
-const order=['self','share','kills','levels','build','reference','gold'] as const;
+const order=['allies','opponents','feedback','self','share','kills','levels','build','reference','gold'] as const;
 // Keep the original grid tracks when a dependent fact is withdrawn.
-const present=order.filter(key=>props.view.frame.rows[key]!==undefined);
+const initial={...props.view.frame.rows};
+const present=order.filter(key=>initial[key]!==undefined);
+const dense=present.length>6;
+const crowded=[initial.allies,initial.opponents].some(v=>v && v.split(',').length>2);
+const hasPush=[initial.allies,initial.opponents].some(v=>v?.startsWith('push:'));
+function entries(value:string) {
+  return (value.split(':')[1]??'').split(',').filter(Boolean).map(token=>{
+    const id=parseInt(token,10);
+    return {id, hero:gameAsset('champions',id)?.title || championName(id), self:token.includes('s'), surprise:token.includes('b')};
+  });
+}
+function feedback(value:string) {
+  return value==='clean'||value==='steady'||value==='deaths'?copy[value]:'';
+}
 // A long build name may span several lines. Retain only its measured
 // height on withdrawal so centering the panel cannot move other facts.
 onBeforeUpdate(() => {
@@ -40,13 +54,24 @@ watch(()=>props.view, (view,_,cancel)=>{
 </script>
 
 <template>
-  <section ref="panel" :class="{anchored:view.anchored}" class="quick-frame lp-surface lp-u3-surface" :aria-label="copy.title">
+  <section ref="panel" :class="{anchored:view.anchored,dense,crowded}" class="quick-frame lp-surface lp-u3-surface" :aria-label="copy.title">
     <header><strong>{{ copy.title }}</strong><time>{{ clock(view.frame.start) }} – {{ clock(view.frame.end) }}</time></header>
     <dl>
-      <div v-for="key in present" :key="key" :data-fact="key" :class="{withdrawn: !view.frame.rows[key]}">
-        <dt>{{ copy[key] }}</dt><dd>{{ view.frame.rows[key] }}</dd>
+      <div v-for="key in present" :key="key" :data-fact="key" :class="{withdrawn: !view.frame.rows[key], caution:key==='feedback' && initial.feedback==='deaths'}">
+        <template v-if="key==='allies' || key==='opponents'">
+          <dt>{{ copy[key] }} · {{ initial[key]!.startsWith('seed') ? copy.seed(initial[key]![4]!) : copy.push }}</dt>
+          <dd class="candidates">
+            <span v-for="entry in entries(view.frame.rows[key]??'')" :key="entry.id">
+              <small v-if="entry.self">{{ copy.me }}</small>{{ entry.hero }}<b v-if="entry.surprise">{{ copy.surprise }}</b>
+            </span>
+          </dd>
+        </template>
+        <template v-else>
+          <dt>{{ copy[key] }}</dt><dd>{{ key==='feedback'?feedback(view.frame.rows[key]??''):view.frame.rows[key] }}</dd>
+        </template>
       </div>
     </dl>
+    <footer v-if="hasPush" :class="{withdrawn:![view.frame.rows.allies,view.frame.rows.opponents].some(v=>v?.startsWith('push:'))}">{{ copy.evidence }}</footer>
   </section>
 </template>
 
@@ -74,4 +99,23 @@ dt { color: var(--lp-ink-2); font-size: .92em; flex-shrink: 0; }
 dd { margin: 0; font-weight: 650; text-align: right; overflow-wrap: anywhere; }
 [data-fact="share"] dd, [data-fact="self"] dd { color: var(--lp-ally); }
 [data-fact="build"] dd, [data-fact="reference"] dd, [data-fact="gold"] dd { color: var(--lp-gold); }
+footer {color:var(--lp-ink-2);font-size:.85em;text-align:right}
+.dense dl div {padding-block:.16em;min-height:1.8em}
+.candidates {display:flex;flex-wrap:wrap;gap:3px 10px;justify-content:flex-end}
+.candidates small,.candidates b {font-size:.83em;padding:1px 4px;border-radius:4px;background:var(--lp-ally-soft);margin-right:3px}
+.candidates b {color:var(--lp-gold);margin:0 0 0 4px}
+[data-fact="allies"] dd,[data-fact="feedback"] dd {color:var(--lp-ally)}
+[data-fact="opponents"] dd {color:var(--lp-enemy)}
+@media(max-height:380px) {
+  .dense {font-size:13px;padding:8px 11px}
+  .dense dl div {min-height:1.55em;padding-block:.08em}
+}
+[data-fact="feedback"].caution dd {color:var(--lp-ink)}
+@media(max-width:540px) {
+ .crowded .candidates {gap:2px 6px;font-size:12px}
+ .crowded .candidates span {white-space:nowrap}
+ .crowded.dense dl {display:grid;grid-template-columns:1fr 1fr;column-gap:10px;font-size:12px}
+ .crowded.dense dl div {grid-column:1/-1;gap:4px}
+ .crowded.dense dl :is([data-fact="self"],[data-fact="share"],[data-fact="kills"],[data-fact="levels"]) {grid-column:auto}
+}
 </style>

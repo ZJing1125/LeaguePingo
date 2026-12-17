@@ -18,8 +18,8 @@ func (r *Runner) observeOpeningLocked(s core.Snapshot) {
 		r.opening.invalidate()
 		return
 	}
-	// Current reports only. No cached draft or experimental scoring policy.
-	pair := projectOpening(core.Snapshot{}, s, r.generation, carryPolicy{}, 0, 0)
+	// Candidate V5 grouping from plan 18. No lane or nickname fallback.
+	pair := projectOpening(core.Snapshot{}, s, r.generation, carryPolicy{}, 10, 8)
 	if pair == nil {
 		r.opening.invalidate()
 		return

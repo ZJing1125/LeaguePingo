@@ -17,6 +17,7 @@ type wireEvent struct {
 }
 
 type killRecord struct {
+	id                           int
 	at                           float64
 	killer, victim, participants uint16 // bits refer to the sorted ten-seat roster
 }
@@ -25,6 +26,10 @@ func projectKills(events []wireEvent, players []wirePlayer, seats *roster) []kil
 	if len(events) == 0 || len(events) > 2048 {
 		return nil
 	}
+	return projectKillList(events, seatAliases(players, seats))
+}
+
+func seatAliases(players []wirePlayer, seats *roster) map[string]uint16 {
 	aliases := make(map[string]uint16, 20)
 	for _, p := range players {
 		id := championIDs[strings.TrimPrefix(p.Champion, "game_character_displayname_")]
@@ -38,6 +43,10 @@ func projectKills(events []wireEvent, players []wirePlayer, seats *roster) []kil
 			}
 		}
 	}
+	return aliases
+}
+
+func projectKillList(events []wireEvent, aliases map[string]uint16) []killRecord {
 	out := make([]killRecord, 0)
 	seen := make(map[int]bool, len(events))
 	for _, e := range events {
@@ -51,7 +60,9 @@ func projectKills(events []wireEvent, players []wirePlayer, seats *roster) []kil
 		if e.Time <= 0 {
 			return nil
 		}
-		out = append(out, matchKill(e, aliases))
+		v := matchKill(e, aliases)
+		v.id = *e.ID
+		out = append(out, v)
 	}
 	return out
 }

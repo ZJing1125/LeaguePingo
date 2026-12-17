@@ -1,0 +1,203 @@
+package livegame
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+)
+
+func conversionEvents(base int) string {
+	return fmt.Sprintf(`{"EventID":%d,"EventName":"ChampionKill","EventTime":%d,"KillerName":"private0#X","VictimName":"private5#X","Assisters":["private1#X","private2#X"]},
+ {"EventID":%d,"EventName":"ChampionKill","EventTime":%d,"KillerName":"private1#X","VictimName":"private6#X","Assisters":["private0#X"]},
+ {"EventID":%d,"EventName":"TurretKilled","EventTime":%d,"KillerName":"private0#X","Assisters":["private1#X"]}`, base+1, base+32, base+2, base+38, base+3, base+47)
+}
+
+func TestCandidateFromOpeningThroughPushAndWithdrawal(t *testing.T) {
+	r, _, game := bindingFixture(t)
+	r.history = timeline{}
+	r.emit = func(string, any) {}
+	scores := openingRows(92, 71, 65, 58, 50)
+	for i, p := range game.Participants {
+		v := scores[1].Scout
+		if p.ChampionID == championIDs["Jinx"] {
+			v = scores[0].Scout
+		}
+		game.Participants[i].Scout = v
+	}
+	r.observeOpeningLocked(game)
+	raw := readTen(t, tenRows(true))
+	live := normalize(raw, game.QueueID, nil)
+	now := time.Now()
+	for sec := 0; sec <= 361; sec++ {
+		*raw.Game.Time = float64(sec)
+		live.GameTime = sec
+		if sec == 38 || sec == 158 {
+			for i, v := range raw.roster {
+				scores := &raw.roster[i].scores
+				switch bundledItems.Champions[v.champion] {
+				case "Ahri", "Jinx", "Ekko":
+					if v.team == 1 {
+						scores.Kills++
+						scores.Assists++
+					} else {
+						scores.Deaths++
+					}
+				case "Ashe":
+					scores.Assists++
+				}
+			}
+		}
+		raw.kills, raw.pushes = nil, nil
+		if r.needsKillEvents(sec - 1) {
+			events := conversionEvents(0)
+			if sec > 240 {
+				events += "," + conversionEvents(120)
+			}
+			detail := killSample(t, tenRows(false), events)
+			raw.kills, raw.pushes = detail.kills, detail.pushes
+		}
+		r.recordLocked(raw, live, now)
+		switch sec {
+		case 15:
+			if r.quick.Focus[0] != "seed5:222" {
+				t.Fatal("opening", r.quick.Focus)
+			}
+		case 121:
+			if r.quick.Focus[0] != "" || r.quick.Feedback != "clean" {
+				t.Fatal("single episode promoted", r.quick)
+			}
+		case 241:
+			if r.quick.Focus[0] != "push:103sb,222" || r.quick.Focus[1] != "" {
+				t.Fatal("expected two cores including local surprise", r.quick.Focus)
+			}
+			h, ok := r.QuickWhileHeld(game, true)
+			if !ok || h.packet(7).Rows["allies"] != r.quick.Focus[0] {
+				t.Fatal("missing first frame")
+			}
+			for i := range game.Participants {
+				if game.Participants[i].Key == game.SelfKey {
+					game.Participants[i].Scout = nil
+				}
+			}
+			r.observeOpeningLocked(game)
+			r.refreshFocus()
+			if r.quick.Focus[0] != "push:103s,222" || r.hold.frame.Facts.Focus[0] != "" {
+				t.Fatal("lost history did not revoke comparison", r.quick.Focus)
+			}
+			r.QuickWhileHeld(game, false)
+		case 361:
+			if r.quick.Focus != [2]string{} {
+				t.Fatal("stale candidates")
+			}
+		}
+	}
+}
+
+func TestPressureRequiresTwoIndependentConversions(t *testing.T) {
+	events := conversionEvents(0) + "," + conversionEvents(120)
+	for _, tc := range []struct {
+		name, body string
+		expected   bool
+	}{
+		{"verified", events, true},
+		{"minion", strings.ReplaceAll(events, `"KillerName":"private0#X","Assisters"`, `"KillerName":"minion","Assisters"`), false},
+		{"no objective", strings.ReplaceAll(events, "TurretKilled", "DragonKill"), false},
+		{"bad assist", strings.ReplaceAll(events, `"Assisters":["private1#X"]`, `"Assisters":["private5#X"]`), false},
+		{"late", strings.ReplaceAll(events, `"EventTime":167`, `"EventTime":219`), false},
+		{"one victim", strings.ReplaceAll(events, "private6#X", "private5#X"), false},
+		{"one group across boundary", events + "," + strings.Join([]string{
+			strings.ReplaceAll(conversionEvents(28), `"TurretKilled"`, `"Other"`),
+			conversionEvents(56), conversionEvents(84), conversionEvents(110)}, ","), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := killSample(t, tenRows(true), tc.body)
+			var c contributionWindows
+			c.latest.recentKills.known = true
+			c.updatePressure(raw, 0, 120)
+			c.latest.previousKills.known = true
+			c.updatePressure(raw, 120, 240)
+			if (c.pressure.candidates != 0) != tc.expected {
+				t.Fatal(c.pressure)
+			}
+		})
+	}
+}
+
+func TestCorrectionWithdrawsPressure(t *testing.T) {
+	raw := killSample(t, tenRows(false), conversionEvents(0)+","+conversionEvents(120))
+	for _, change := range []string{"counter", "old structure", "same event"} {
+		c := contributionWindows{}
+		c.latest.recentKills.known = true
+		c.updatePressure(raw, 0, 120)
+		corrected := raw
+		corrected.pushes = append([]pushEvent(nil), raw.pushes...)
+		c.latest.previousKills.known = change != "counter"
+		if change == "old structure" {
+			corrected.pushes[0].at++
+		}
+		if change == "same event" {
+			corrected.pushes[1].id = raw.pushes[0].id
+		}
+		c.updatePressure(corrected, 120, 240)
+		if c.pressure.candidates != 0 {
+			t.Fatal(change)
+		}
+	}
+}
+
+func TestPressureRotationAndSideIsolation(t *testing.T) {
+	// An apparent new lead in a single interval is insufficient. A+B, then
+	// B+C, then C alone have two consecutive conversions for each cited seat.
+	var raw Raw
+	var c contributionWindows
+	c.latest.recentKills.known = true
+	for i, mask := range []uint16{3, 3, 7, 6, 4} {
+		at := float64(i * 120)
+		raw.kills = append(raw.kills,
+			killRecord{id: 10*i + 1, at: at + 34, killer: 1, victim: 32, participants: 7},
+			killRecord{id: 10*i + 2, at: at + 39, killer: 2, victim: 64, participants: 7})
+		raw.pushes = append(raw.pushes, pushEvent{id: 10*i + 3, at: at + 50, participants: mask})
+		c.latest.previousKills.known = i > 0
+		c.previousStart = at - 120
+		c.updatePressure(raw, at, at+120)
+		if got := c.pressure.candidates; got != []uint16{0, 3, 3, 6, 4}[i] {
+			t.Fatalf("window %d: %d", i, got)
+		}
+	}
+	c.anchor = 600
+	seats := readTen(t, tenRows(false)).roster
+	if c.focusSide(seats, 2, true, nil, 602) != "" || !strings.HasPrefix(c.focusSide(seats, 2, false, nil, 602), "push:") {
+		t.Fatal("perspective crossed sides")
+	}
+	if c.focusSide(seats, 1, true, nil, 721) != "" {
+		t.Fatal("expired")
+	}
+}
+
+func TestQuickFeedbackScopeAndTrim(t *testing.T) {
+	r, _, _ := bindingFixture(t)
+	r.quick = QuickFacts{Recent: QuickWindow{Start: 280, End: 400, Self: QuickActivity{Known: true, Takedowns: 2, Deaths: 1}}, SelfChangeKnown: true, HasPrevious: true, SelfChange: RateChange{DeathsPerMinute: -1}}
+	r.prepareFocus(400)
+	if r.quick.Feedback != "steady" {
+		t.Fatal("steady participation")
+	}
+	r.quick.SelfChangeKnown = false
+	r.quick.Recent.Self.Deaths = 2
+	r.prepareFocus(400)
+	if r.quick.Feedback != "deaths" {
+		t.Fatal("death observation")
+	}
+	hold := quickHold{down: true, frame: HeldQuick{Facts: r.quick, ExpiresAt: time.Now().Add(time.Second)}}
+	r.quick.Recent.Self.Deaths = 0
+	r.prepareFocus(400)
+	hold.withdraw(time.Now(), r.quick)
+	if hold.frame.Facts.Feedback != "" || r.quick.Feedback != "clean" {
+		t.Fatal("updated in place")
+	}
+	r.queue = 2400
+	r.prepareFocus(400)
+	if r.quick.Feedback != "" || r.quick.Focus != [2]string{} {
+		t.Fatal("ranked hints in entertainment mode")
+	}
+}

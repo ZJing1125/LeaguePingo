@@ -16,9 +16,9 @@ type AuditEvent = wireEvent
 
 // AuditSample retains only anonymous seats and events, including game-local event numbers.
 type AuditSample struct {
-	seats     *roster
-	kills     []killRecord
-	ids       []int
+	seats *roster
+	kills []killRecord
+
 	validFeed bool
 }
 
@@ -46,13 +46,6 @@ func ProjectAudit(rows []AuditSeat, self int, events []AuditEvent) AuditSample {
 	}
 	kills := projectKills(events, players[:], seats)
 	out := AuditSample{seats: seats, kills: kills, validFeed: events != nil && (len(events) == 0 || kills != nil)}
-	if len(kills) > 0 {
-		for _, event := range events {
-			if event.Name == "ChampionKill" {
-				out.ids = append(out.ids, *event.ID)
-			}
-		}
-	}
 	return out
 }
 
@@ -96,7 +89,7 @@ func (a *ParticipationAudit) Observe(sample AuditSample, clock float64, patch st
 	}
 	a.revision++
 	old := a.windows.segment
-	a.windows.observe(&a.history, 1, a.revision, sample.kills)
+	a.windows.observe(&a.history, 1, a.revision, Raw{kills: sample.kills})
 	if a.windows.latest.Revision != a.revision {
 		return AuditResult{Reset: old != 0 && old != a.windows.segment}
 	}
@@ -117,17 +110,17 @@ func (a *ParticipationAudit) auditResult(sample AuditSample, end float64) AuditR
 	if a.counted == nil {
 		a.counted = make(map[int]struct{})
 	}
-	for i, e := range sample.kills {
+	for _, e := range sample.kills {
 		if e.at > c.previousStart && e.at <= end {
-			if _, seen := a.counted[sample.ids[i]]; seen {
+			if _, seen := a.counted[e.id]; seen {
 				out.Outcome = "retimed"
 				return out
 			}
 		}
 	}
-	for i, e := range sample.kills {
+	for _, e := range sample.kills {
 		if e.at > c.previousStart && e.at <= end {
-			a.counted[sample.ids[i]] = struct{}{}
+			a.counted[e.id] = struct{}{}
 			out.Events++
 			if e.killer != 0 {
 				out.Matched++

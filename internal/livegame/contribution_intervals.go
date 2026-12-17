@@ -16,6 +16,7 @@ type ClosedContribution struct {
 }
 
 type contributionWindows struct {
+	pressure      pressureState
 	anchor        int
 	segment       uint64
 	previous      Period
@@ -25,7 +26,7 @@ type contributionWindows struct {
 
 // Called only on changed observations under Runner.mu. The newest game
 // second can still be corrected; seal its predecessor on clock advance.
-func (c *contributionWindows) observe(h *timeline, generation, revision uint64, kills []killRecord) {
+func (c *contributionWindows) observe(h *timeline, generation, revision uint64, raw Raw) {
 	n := len(h.frames)
 	if n == 0 || h.mode != "rift" {
 		*c = contributionWindows{}
@@ -46,11 +47,12 @@ func (c *contributionWindows) observe(h *timeline, generation, revision uint64, 
 	}
 	m := Measurements{Recent: w.measure(), Previous: c.previous, HasPrevious: c.previous.Samples > 0}
 	c.latest = ClosedContribution{Generation: generation, Segment: c.segment, Revision: revision, Summary: m.summary(h.mode)}
-	c.latest.recentKills = checkedGroups(kills, &m.Recent, w.start.sampled, w.end.sampled)
+	c.latest.recentKills = checkedGroups(raw.kills, &m.Recent, w.start.sampled, w.end.sampled)
 	// Recheck the preceding window against this same event feed, including corrections.
 	if m.HasPrevious {
-		c.latest.previousKills = checkedGroups(kills, &m.Previous, c.previousStart, w.start.sampled)
+		c.latest.previousKills = checkedGroups(raw.kills, &m.Previous, c.previousStart, w.start.sampled)
 	}
+	c.updatePressure(raw, w.start.sampled, w.end.sampled)
 	c.previousStart = w.start.sampled
 	c.previous = m.Recent
 	c.anchor = end

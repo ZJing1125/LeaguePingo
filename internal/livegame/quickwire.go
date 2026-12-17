@@ -23,6 +23,14 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 	w := h.Facts.Recent
 	rows := make(map[string]string, 6)
 	p := &NativeQuick{Press: id, Expires: h.ExpiresAt.UnixMilli(), Start: w.Start, End: w.End, Rows: rows}
+	for i, key := range []string{"allies", "opponents"} {
+		if v := h.Facts.Focus[i]; v != "" {
+			rows[key] = v
+		}
+	}
+	if h.Facts.Feedback != "" {
+		rows["feedback"] = h.Facts.Feedback
+	}
 	if w.Self.Known {
 		rows["self"] = fmt.Sprintf("%d / %d", w.Self.Takedowns, w.Self.Deaths)
 	}

@@ -3,8 +3,16 @@ export interface QuickPacket {
   rows:Record<string,string>;
 }
 
-const keys = new Set(['self','share','kills','levels','build','reference','gold']);
+const keys = new Set(['allies','opponents','feedback','self','share','kills','levels','build','reference','gold']);
 export const quickKey = (key:unknown) => typeof key === 'string' && keys.has(key);
+
+function validFocus(raw:string, allied:boolean) {
+  if (!/^(seed[345]|push):[1-9]\d{0,3}s?b?(,[1-9]\d{0,3}s?b?){0,4}$/.test(raw)) return false;
+  const [kind,list]=raw.split(':') as [string,string];
+  const ids=list.split(',').map(v=>parseInt(v,10));
+  if (kind!=='push' && (list.includes('b') || ids.length>=Number(kind.at(-1)))) return false;
+  return new Set(ids).size===ids.length && (list.match(/s/g)?.length??0)<=(allied?1:0);
+}
 
 export function validQuick(input:unknown): input is QuickPacket {
   if (!input || typeof input !== 'object') return false;
@@ -13,6 +21,9 @@ export function validQuick(input:unknown): input is QuickPacket {
       !p.press || p.start>=p.end || !p.rows || typeof p.rows!=='object' || Array.isArray(p.rows)) return false;
   const names=Object.keys(p.rows);
   return names.length>0 && names.every(k=>quickKey(k) && typeof p.rows[k]==='string' && p.rows[k].length<=160)
+    && (p.rows.allies===undefined || validFocus(p.rows.allies,true))
+    && (p.rows.opponents===undefined || validFocus(p.rows.opponents,false))
+    && (p.rows.feedback===undefined || !!p.rows.self && ['clean','steady','deaths'].includes(p.rows.feedback))
     && !(p.rows.build && p.rows.reference) && (!p.rows.gold || !!(p.rows.build || p.rows.reference))
     && (!(p.rows.build || p.rows.reference) || p.buildUntil>0 && p.buildUntil<=p.expires);
 }
@@ -59,6 +70,7 @@ export class QuickGate {
       delete p.rows.build; delete p.rows.reference;
     }
     if (!p.rows.build && !p.rows.reference) delete p.rows.gold;
+    if (!p.rows.self) delete p.rows.feedback;
     if (now>=p.expires || p.expires-now>4000 || !Object.keys(p.rows).length) {
       this.clear();
       this.expire();

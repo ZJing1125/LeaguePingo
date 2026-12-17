@@ -39,7 +39,7 @@ func TestRunnerOpeningArrivalOrders(t *testing.T) {
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			pair := r.opening.active
-			if pair == nil || pair.enemies.coverage != want || pair.enemies.hasOpening || pair.allies.coverage != 0 {
+			if pair == nil || pair.enemies.coverage != want || pair.enemies.hasOpening != (want == 5) || pair.allies.coverage != 0 {
 				t.Fatal("unexpected coverage", want)
 			}
 		}
