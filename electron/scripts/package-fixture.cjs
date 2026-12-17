@@ -51,7 +51,7 @@ async function fixture(t,mutate=()=>{},version='0.2.0-dev') {
   return {root,stage,output,unpacked,receipt};
 }
 const {archiveHash,compressorHash}=require('./nsis-tools.cjs');
-const {guid,policy}=require('./installer-policy.cjs');
+const {guid,policy,buildInstallReceipt,installReceiptName}=require('./installer-policy.cjs');
 const {withLock,create,seal}=require('./candidate-workspace.cjs');
 async function ready(t,commit,project,options={}) {
   const f=await fixture(t,()=>{},options.version);project??=f.root;
@@ -61,7 +61,9 @@ async function ready(t,commit,project,options={}) {
     fs.cpSync(f.unpacked,path.join(output,'win-unpacked'),{recursive:true});
     fs.copyFileSync(path.join(f.unpacked,'resources/leaguepingo-core.exe'),path.join(output,'leaguepingo-core.exe'));
     const receipt={...f.receipt,commit};write(output,'CANDIDATE.json',JSON.stringify(receipt));
-    write(output,'installer/candidate-policy.nsh','\ufeff'+policy(receipt));
+    const installReceiptPath=path.join(output,'installer',installReceiptName);
+    write(output,'installer/'+installReceiptName,JSON.stringify(buildInstallReceipt(receipt),null,2)+'\n');
+    write(output,'installer/candidate-policy.nsh','\ufeff'+policy(receipt,installReceiptPath));
     write(output,'installer/leaguepingo-candidate-setup.exe',options.setupBytes??'Synthetic fixture; never execute');
     await require('app-builder-lib/out/targets/blockmap/blockmap').buildBlockMap(path.join(output,'installer/leaguepingo-candidate-setup.exe'),'gzip',path.join(output,'installer/leaguepingo-candidate-setup.exe.blockmap'));
     const installer={schemaVersion:2,differentialPackage:true,kind:'electron-nsis-candidate',commit,version:receipt.version,guid,

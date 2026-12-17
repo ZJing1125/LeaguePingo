@@ -2,7 +2,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {createHash}=require('node:crypto');
 const {safeName,auditCandidate}=require('./package-files.cjs');
-const {auditInstaller,policy}=require('./installer-policy.cjs');
+const {auditInstaller,buildInstallReceipt,installReceiptName,policy}=require('./installer-policy.cjs');
 const {plain,ancestors,tree,fingerprint,readJSON,parentDirectories,exactNames}=require('./candidate-tree.cjs');
 const ownerName='WORKSPACE-OWNER.json',stateName='WORKSPACE.json',pinName='.retention.json';
 const kind='electron-candidate-workspace',locks=new WeakSet();
@@ -75,7 +75,9 @@ function expectedFiles(output,receipt,installer) {
   expected.set('leaguepingo-core.exe',{bytes:core.bytes,sha256:core.sha256});
   for(const name of [ownerName,'CANDIDATE.json','installer/INSTALLER.json'])expected.set(name,fingerprint(path.join(output,name)));
   expected.set('installer/'+installer.file.name,{bytes:installer.file.bytes,sha256:installer.file.sha256});
-  expected.set('installer/candidate-policy.nsh',bytesFingerprint(Buffer.from('\ufeff'+policy(receipt))));
+  const installReceiptPath=path.join(output,'installer',installReceiptName);
+  expected.set('installer/'+installReceiptName,bytesFingerprint(Buffer.from(JSON.stringify(buildInstallReceipt(receipt),null,2)+'\n')));
+  expected.set('installer/candidate-policy.nsh',bytesFingerprint(Buffer.from('\ufeff'+policy(receipt,installReceiptPath))));
   for(const name of ['builder-debug.yml','builder-effective-config.yaml','installer/builder-debug.yml','installer/builder-effective-config.yaml']) {
     if(fs.existsSync(path.join(output,name))) {
       if(plain(path.join(output,name)).size>4194304)throw new Error('Builder metadata budget exceeded');
