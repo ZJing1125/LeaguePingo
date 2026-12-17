@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import type { Snapshot } from '../../bindings/leaguepingo/internal/core/models';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import type { MatchTimeline, Snapshot } from '../../bindings/leaguepingo/internal/core/models';
 import type { MatchStage } from '../design/matchWorkspaceContract';
+import { acquireTimeline, analysisCache } from '../analysisCache';
+import { clock } from '../analysisData';
+import * as Service from '../apiClient';
 import { useGuide } from '../useGuide';
-import { draftPhase, formatKda, heroInfo, prepItems, reviewSummary } from '../design/workspace';
+import { draftPhase, formatKda, goldDiffSeries, heroInfo, prepItems, reviewSummary } from '../design/workspace';
 import { championSplash } from '../gameAssets';
-import { playerName } from '../presentation';
+import { errorMessage, playerName } from '../presentation';
 import { scoutStats } from '../scoutStats';
 import { uiText } from '../uiText';
 import GameIcon from './GameIcon.vue';
@@ -20,6 +23,74 @@ const review = computed(() => props.stage === 'review' ? reviewSummary(props.sna
 const scoutQueue = computed(() => props.stage === 'review'
   ? (props.snapshot?.review?.scoutQueue ?? props.snapshot?.scoutQueue ?? 0)
   : (props.snapshot?.scoutQueue ?? 0));
+
+const timeline = ref<MatchTimeline | null>(null);
+const timelineBusy = ref(false);
+const timelineError = ref('');
+const selectedIdx = ref(0);
+let timelineRevision = 0;
+let releaseTimeline: (() => void) | undefined;
+
+const reviewKey = computed(() => {
+  const rev = props.snapshot?.review;
+  if (props.stage !== 'review' || !props.snapshot?.connected || !rev || !rev.result) return '';
+  if (rev.connectionId !== props.snapshot.connectionId) return '';
+  if (props.snapshot.gameId && rev.gameId !== props.snapshot.gameId) return '';
+  const selfKey = rev.selfKey || props.snapshot.selfKey;
+  return selfKey && rev.gameId ? `${rev.connectionId}:${selfKey}:${rev.gameId}` : '';
+});
+
+watch(reviewKey, (key) => {
+  timelineRevision++;
+  releaseTimeline?.();
+  releaseTimeline = undefined;
+  timelineBusy.value = false;
+  timelineError.value = '';
+  timeline.value = key ? analysisCache.timeline(key) : null;
+  selectedIdx.value = 0;
+}, { immediate: true });
+
+onBeforeUnmount(() => {
+  timelineRevision++;
+  releaseTimeline?.();
+});
+
+async function loadGoldCurve() {
+  const key = reviewKey.value;
+  const rev = props.snapshot?.review;
+  if (!key || !rev || timelineBusy.value) return;
+  const selfKey = rev.selfKey || props.snapshot?.selfKey || '';
+  if (!selfKey) return;
+  const current = ++timelineRevision;
+  timelineBusy.value = true;
+  timelineError.value = '';
+  try {
+    const task = acquireTimeline(key, () => Service.MatchTimeline(selfKey, rev.connectionId, rev.gameId));
+    releaseTimeline = task.release;
+    const result = await task.promise;
+    if (current !== timelineRevision) return;
+    timeline.value = result;
+    selectedIdx.value = Math.max(0, goldSeries.value.points.length - 1);
+  } catch (err) {
+    if (current === timelineRevision) timelineError.value = errorMessage(err);
+  } finally {
+    if (current === timelineRevision) timelineBusy.value = false;
+  }
+}
+
+const goldSeries = computed(() => goldDiffSeries(
+  timeline.value,
+  props.snapshot?.review?.result ?? null,
+  review.value?.allyTeamId ?? null,
+));
+const chartX = (t: number) => goldSeries.value.maxTimeMs ? (t / goldSeries.value.maxTimeMs) * 510 + 15 : 15;
+const chartY = (v: number) => 46 - (v / goldSeries.value.maxAbs) * 34;
+const chartPolyline = computed(() => goldSeries.value.points.map(p => `${chartX(p.timeMs).toFixed(1)},${chartY(p.diff).toFixed(1)}`).join(' '));
+const activePoint = computed(() => {
+  const pts = goldSeries.value.points;
+  return pts.length ? pts[Math.min(selectedIdx.value, pts.length - 1)] : null;
+});
+const signedGold = (v: number) => `${v > 0 ? '+' : ''}${v.toLocaleString()}`;
 
 const teams = computed(() => {
   const s = props.snapshot;
@@ -96,9 +167,28 @@ const outcomeLabel = computed(() => {
           <span v-if="review.selfParticipationPct != null" class="meta">{{ copy.participation(review.selfParticipationPct) }}</span>
           <span v-if="review.allyObjectives" class="meta obj">{{ copy.objectives(review.allyObjectives.dragons,review.allyObjectives.barons,review.allyObjectives.towers) }}</span>
         </div>
-        <div v-if="review.selfItems.length" class="review-items">
+        <div class="review-items">
           <GameIcon v-for="(id,i) in review.selfItems" :key="i" :id="id" kind="items" :size="24"/>
           <span class="compare-hint">{{ copy.reviewCompare }}</span>
+          <button v-if="reviewKey && !timeline" class="load-curve" :disabled="timelineBusy" @click="loadGoldCurve">
+            {{ timelineBusy ? copy.loadingGoldCurve : copy.loadGoldCurve }}
+          </button>
+        </div>
+        <p v-if="timelineError" class="curve-error" role="status">{{ timelineError }}</p>
+        <div v-if="timeline" class="gold-curve">
+          <div class="curve-head">
+            <strong>{{ copy.goldCurveTitle }}</strong>
+            <span v-if="goldSeries.peakLead" class="meta lead">{{ copy.goldPeakLead(clock(goldSeries.peakLead.timeMs), signedGold(goldSeries.peakLead.diff)) }}</span>
+            <span v-if="goldSeries.peakDeficit" class="meta deficit">{{ copy.goldPeakDeficit(clock(goldSeries.peakDeficit.timeMs), signedGold(goldSeries.peakDeficit.diff)) }}</span>
+            <b v-if="activePoint" :class="activePoint.diff < 0 ? 'deficit' : 'lead'">{{ clock(activePoint.timeMs) }} · {{ signedGold(activePoint.diff) }}</b>
+          </div>
+          <svg v-if="goldSeries.points.length > 1" viewBox="0 0 540 92" role="img" :aria-label="copy.goldCurveTitle">
+            <line class="zero-line" x1="15" x2="525" y1="46" y2="46"/>
+            <polyline :points="chartPolyline"/>
+            <circle v-if="activePoint" :cx="chartX(activePoint.timeMs)" :cy="chartY(activePoint.diff)" r="4"/>
+          </svg>
+          <input v-if="goldSeries.points.length > 1" v-model.number="selectedIdx" type="range" :min="0" :max="goldSeries.points.length - 1" :aria-label="copy.goldCurveTitle"/>
+          <p v-else class="meta">{{ copy.goldCurveEmpty }}</p>
         </div>
       </template>
     </section>
@@ -138,17 +228,27 @@ h2 {margin:0 0 10px}
 .build {padding:12px 28px;background:var(--lp-solid);color:var(--lp-ally);font-size:12px;border-bottom:1px solid var(--lp-line)}
 .review-summary {padding:14px 28px;background:var(--lp-solid);border-bottom:1px solid var(--lp-line);display:flex;flex-direction:column;gap:8px;font-size:12.5px}
 .review-pending {color:var(--lp-ink-2)}
-.review-head,.review-items,.title-line,.row-right,.actions,.phase,article,.build {display:flex;align-items:center;gap:9px}
-.review-head {flex-wrap:wrap}
+.review-head,.review-items,.curve-head,.title-line,.row-right,.actions,.phase,article,.build {display:flex;align-items:center;gap:9px}
+.review-head,.curve-head {flex-wrap:wrap}
 .outcome {padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:750;background:var(--lp-ally-soft);color:var(--lp-ally)}
 .outcome[data-outcome="loss"] {background:var(--lp-enemy-soft);color:var(--lp-enemy)}
 .outcome[data-outcome="remake"] {background:var(--lp-elev);color:var(--lp-ink-2)}
 .meta,.compare-hint,.muted {color:var(--lp-ink-2);font-size:12px}
-.obj,.compare-hint {margin-left:auto}
+.obj,.compare-hint,.curve-head b {margin-left:auto}
+.load-curve {padding:4px 10px;font-size:12px;background:var(--lp-ally-soft);color:var(--lp-ally);border-color:var(--lp-line-hi)}
+.curve-error {color:var(--lp-enemy);font-size:12px;margin:0}
+.gold-curve {padding:10px 12px;border-radius:9px;background:var(--lp-elev);border:1px solid var(--lp-line);display:flex;flex-direction:column;gap:6px}
+.gold-curve svg {width:100%;height:82px;display:block}
+.gold-curve .zero-line {stroke:var(--lp-line-hi);stroke-dasharray:4 4;stroke-width:1}
+.gold-curve polyline {fill:none;stroke:var(--lp-ally);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.gold-curve circle {fill:var(--lp-ally)}
+.gold-curve input {width:100%;accent-color:var(--lp-ally)}
+.lead {color:var(--lp-ally)}
+.deficit {color:var(--lp-enemy)}
 .phase {gap:4px;min-height:22px}
 .actions {margin-top:18px}
 button {border:1px solid var(--lp-line-hi);color:var(--lp-ink);background:var(--lp-solid);border-radius:7px;padding:7px 15px;cursor:pointer}
-button:first-child {background:var(--lp-ally);color:var(--lp-ally-ink);font-weight:650}
+.actions button:first-child {background:var(--lp-ally);color:var(--lp-ally-ink);font-weight:650}
 .teams {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:24px;padding:20px 28px}
 .enemy h2 {color:var(--lp-enemy)}
 article {min-height:54px;padding:6px 8px;border-bottom:1px solid var(--lp-line);border-radius:6px}

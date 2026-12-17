@@ -27,6 +27,10 @@ export const uiText = {
     autoDock:'自动化状态', autoOn:'已开启', autoOff:'关闭', autoManage:'配置自动化 →',
     autoSummary:(n:number)=>n>0?`${n} 项开启`:'全部关闭',
     autoAcceptLabel:'自动接受对局', autoPostLabel:'赛后返回与排队', autoBriefLabel:'选人五马简报',
+    loadGoldCurve:'读取经济差走势', loadingGoldCurve:'正在读取时间线…',
+    goldCurveTitle:'己方经济差走势', goldCurveEmpty:'本场时间线未包含完整双方经济帧',
+    goldPeakLead:(t:string,v:string)=>`最大领先 ${t} (${v})`,
+    goldPeakDeficit:(t:string,v:string)=>`最大落后 ${t} (${v})`,
   },
   quick: {
     allies:'我方', opponents:'敌方', feedback:'我的状态',

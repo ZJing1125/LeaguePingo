@@ -1,4 +1,5 @@
-import type { Snapshot, Participant, MatchPlayer } from '../../bindings/leaguepingo/internal/core/models';
+import type { Snapshot, Participant, MatchDetail, MatchPlayer, MatchTimeline } from '../../bindings/leaguepingo/internal/core/models';
+import { teamGold } from '../analysisData';
 import { championName } from '../gameAssets';
 import { hostBridge } from '../hostBridge';
 import { roleNames } from '../scoutStats';
@@ -98,4 +99,45 @@ export function reviewSummary(snapshot: Snapshot | null): ReviewActualSummary | 
     allyObjectives,
     byTeamAndChamp,
   };
+}
+
+export interface GoldDiffPoint {
+  timeMs: number;
+  diff: number;
+}
+
+export interface GoldDiffSeries {
+  points: GoldDiffPoint[];
+  maxAbs: number;
+  maxTimeMs: number;
+  peakLead: GoldDiffPoint | null;
+  peakDeficit: GoldDiffPoint | null;
+}
+
+export function goldDiffSeries(
+  timeline: MatchTimeline | null,
+  detail: MatchDetail | null,
+  allyTeamId: number | null,
+): GoldDiffSeries {
+  const frames = timeline?.frames ?? [];
+  const ally = allyTeamId === 200 ? 200 : 100;
+  const enemy = ally === 100 ? 200 : 100;
+  const points: GoldDiffPoint[] = [];
+  if (detail) {
+    for (const frame of frames) {
+      const a = teamGold(frame, detail, ally);
+      const b = teamGold(frame, detail, enemy);
+      if (a != null && b != null) points.push({ timeMs: frame.timestamp, diff: a - b });
+    }
+  }
+  let peakLead: GoldDiffPoint | null = null;
+  let peakDeficit: GoldDiffPoint | null = null;
+  let maxAbs = 1000;
+  for (const pt of points) {
+    if (Math.abs(pt.diff) > maxAbs) maxAbs = Math.abs(pt.diff);
+    if (pt.diff > 0 && (!peakLead || pt.diff > peakLead.diff)) peakLead = pt;
+    if (pt.diff < 0 && (!peakDeficit || pt.diff < peakDeficit.diff)) peakDeficit = pt;
+  }
+  const maxTimeMs = points.at(-1)?.timeMs ?? frames.at(-1)?.timestamp ?? 0;
+  return { points, maxAbs, maxTimeMs, peakLead, peakDeficit };
 }

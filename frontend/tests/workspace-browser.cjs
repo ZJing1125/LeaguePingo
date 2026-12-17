@@ -58,8 +58,12 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         participants:players,
         result:{
           connectionId:3,gameId:42,partial:false,fetchedAt:'2026-12-17T00:32:18Z',mapId:11,
-          players:[{participantId:3,displayName:'模拟玩家 2',teamId:100,target:true,damageShare:0.31,participation:0.78,
-            summary:{gameId:42,playedAt:null,queueId:420,championId:103,win:true,kills:8,deaths:4,assists:11,duration:1938,items:[6655,3157]}}],
+          players:[1,2,3,4,5,6,7,8,9,10].map(id=>({
+            participantId:id,displayName:id===3?'模拟玩家 2':`模拟成员 ${id}`,teamId:id<=5?100:200,target:id===3,
+            damageShare:id===3?0.31:0.17,participation:id===3?0.78:0.55,
+            summary:{gameId:42,playedAt:null,queueId:420,championId:id===3?103:id===8?81:23,win:id<=5,
+              kills:id===3?8:3,deaths:id===3?4:5,assists:id===3?11:4,duration:1938,items:[6655,3157]},
+          })),
           teams:[{teamId:100,dragons:2,barons:1,towers:7,inhibitors:1,heralds:1,hordes:3}],
         },
       } : null;
@@ -71,6 +75,23 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         assert.match(revText,/8 \/ 4 \/ 11/);
         assert.match(revText,/伤害占比 31%/);
         assert.match(revText,/小龙 2 · 大龙 1 · 防御塔 7/);
+        await page.evaluate(() => {
+          const orig = window.leaguepingo.call;
+          window.leaguepingo.call = (method, ...args) => method === 'MatchTimeline'
+            ? Promise.resolve({ ok: true, value: {
+                connectionId: 3, gameId: 42, partial: false, fetchedAt: '2026-12-17T00:32:18Z',
+                frames: [
+                  { timestamp: 0, players: [1,2,3,4,5,6,7,8,9,10].map(id => ({ participantId: id, gold: 500 })) },
+                  { timestamp: 600000, players: [1,2,3,4,5,6,7,8,9,10].map(id => ({ participantId: id, gold: id <= 5 ? 2500 : 2240 })) },
+                  { timestamp: 1200000, players: [1,2,3,4,5,6,7,8,9,10].map(id => ({ participantId: id, gold: id <= 5 ? 4420 : 4000 })) },
+                ],
+                events: [],
+              } })
+            : orig(method, ...args);
+        });
+        await stage.locator('.load-curve').click();
+        await stage.locator('.gold-curve svg polyline').waitFor({ timeout: 2000 });
+        assert.match(await stage.locator('.gold-curve').innerText(), /\+2,100/);
       }
     }
     await page.getByRole('button',{name:'设置与诊断',exact:true}).click();

@@ -21,8 +21,8 @@ import {
   type U3SchedulerState,
   type WorkspaceParticipant,
 } from '../../src/design/matchWorkspaceContract';
-import { formatKda, reviewSummary } from '../../src/design/workspace';
-import type { Snapshot } from '../../bindings/leaguepingo/internal/core/models';
+import { formatKda, goldDiffSeries, reviewSummary } from '../../src/design/workspace';
+import type { MatchDetail, MatchTimeline, Snapshot } from '../../bindings/leaguepingo/internal/core/models';
 
 const PREP_REGISTRY: Record<number, ChampionPrepProfile> = {
   103: {
@@ -259,5 +259,35 @@ describe('cross-window match workspace contract', () => {
 
     // Mismatched gameId must not leak old review into a new game
     expect(reviewSummary({ ...snap, gameId: 99 } as Snapshot)).toBeNull();
+  });
+
+  it('computes signed ally gold diff series with peak lead and deficit from real 5v5 frames', () => {
+    const players = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((id) => ({
+      participantId: id,
+      teamId: id <= 5 ? 100 : 200,
+    }));
+    const detail = { players, partial: false } as unknown as MatchDetail;
+    const framePlayers = (allyEach: number, enemyEach: number) =>
+      players.map((p) => ({ participantId: p.participantId, gold: p.teamId === 100 ? allyEach : enemyEach }));
+    const tl = {
+      frames: [
+        { timestamp: 0, players: framePlayers(500, 500) },
+        { timestamp: 600000, players: framePlayers(2400, 2160) },
+        { timestamp: 1200000, players: framePlayers(4000, 4360) },
+      ],
+    } as unknown as MatchTimeline;
+    const s = goldDiffSeries(tl, detail, 100);
+    expect(s.points).toEqual([
+      { timeMs: 0, diff: 0 },
+      { timeMs: 600000, diff: 1200 },
+      { timeMs: 1200000, diff: -1800 },
+    ]);
+    expect(s.peakLead).toEqual({ timeMs: 600000, diff: 1200 });
+    expect(s.peakDeficit).toEqual({ timeMs: 1200000, diff: -1800 });
+    expect(s.maxAbs).toBe(1800);
+
+    // Partial (<5v5) detail must NOT fabricate team gold totals.
+    const partial = { players: players.slice(0, 2), partial: true } as unknown as MatchDetail;
+    expect(goldDiffSeries(tl, partial, 100).points).toEqual([]);
   });
 });
