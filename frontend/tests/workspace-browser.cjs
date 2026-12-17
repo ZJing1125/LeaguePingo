@@ -49,8 +49,25 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     }
     await swap();
     for(const [phase,expected] of [['GameStart','loading'],['InProgress','live'],['EndOfGame','review'],['Lobby','lobby']]) {
-      await push({phase,stage:phase==='Lobby'?'party':'in-game'});
+      const reviewPayload = phase === 'EndOfGame' ? {
+        connectionId:3,gameId:42,region:'HN1',selfKey:'slot2',queueId:420,scoutQueue:420,capturedAt:'2026-12-17T00:00:00Z',state:'ready',
+        participants:players,
+        result:{
+          connectionId:3,gameId:42,partial:false,fetchedAt:'2026-12-17T00:32:18Z',mapId:11,
+          players:[{participantId:3,displayName:'模拟玩家 2',teamId:100,target:true,damageShare:0.31,participation:0.78,
+            summary:{gameId:42,playedAt:null,queueId:420,championId:103,win:true,kills:8,deaths:4,assists:11,duration:1938,items:[6655,3157]}}],
+          teams:[{teamId:100,dragons:2,barons:1,towers:7,inhibitors:1,heralds:1,hordes:3}],
+        },
+      } : null;
+      await push({phase,stage:phase==='Lobby'?'party':'in-game',review:reviewPayload});
       assert.equal(await stage.getAttribute('data-stage'),expected);
+      if (phase === 'EndOfGame') {
+        const revText = await stage.locator('.review-summary').innerText();
+        assert.match(revText,/胜利/);
+        assert.match(revText,/8 \/ 4 \/ 11/);
+        assert.match(revText,/伤害占比 31%/);
+        assert.match(revText,/小龙 2 · 大龙 1 · 防御塔 7/);
+      }
     }
     await page.getByRole('button',{name:'设置与诊断',exact:true}).click();
     await page.locator('#settings-tab-game').click();

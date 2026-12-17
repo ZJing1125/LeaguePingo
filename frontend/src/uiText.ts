@@ -20,6 +20,10 @@ export const uiText = {
     opponents:'敌方已选英雄', unknown:'等待公开选择', idle:'等待客户端连接', empty:'等待队伍成员',
     guidePending:'等待英雄选择', live:'局内快览可在游戏中按住快捷键查看', searchHint:'搜索已打开的会话，或输入游戏名#标签查询',
     searchKey:'Ctrl K', home:'个人主页', me:'本人', select:'查看本局选择', review:'查看本局复盘',
+    reviewWaiting:'等待结算数据同步，保留赛前预期对照', reviewWin:'胜利', reviewLoss:'失利', reviewRemake:'重开',
+    reviewSelf:'本局个人表现', reviewCompare:'赛前预期 · 实际表现',
+    damageShare:(pct:number)=>`伤害占比 ${pct}%`, participation:(pct:number)=>`参团 ${pct}%`,
+    objectives:(d:number,b:number,t:number)=>`小龙 ${d} · 大龙 ${b} · 防御塔 ${t}`,
   },
   quick: {
     allies:'我方', opponents:'敌方', feedback:'我的状态',

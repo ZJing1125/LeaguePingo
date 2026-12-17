@@ -21,6 +21,8 @@ import {
   type U3SchedulerState,
   type WorkspaceParticipant,
 } from '../../src/design/matchWorkspaceContract';
+import { formatKda, reviewSummary } from '../../src/design/workspace';
+import type { Snapshot } from '../../bindings/leaguepingo/internal/core/models';
 
 const PREP_REGISTRY: Record<number, ChampionPrepProfile> = {
   103: {
@@ -213,5 +215,49 @@ describe('cross-window match workspace contract', () => {
     // Abnormal blur / pointercancel force-releases immediately
     expect(hold.forceRelease()).toBe(true);
     expect(hold.isHeld()).toBe(false);
+  });
+
+  it('extracts factual post-game review summary and rejects mismatched game scope', () => {
+    expect(formatKda(8, 4, 11)).toBe('8 / 4 / 11');
+    expect(formatKda(null, 4, 11)).toBe('');
+
+    const snap = {
+      connected: true,
+      connectionId: 3,
+      gameId: 42,
+      review: {
+        connectionId: 3,
+        gameId: 42,
+        selfKey: 'slot2',
+        scoutQueue: 420,
+        state: 'ready',
+        participants: [{ key: 'slot2', team: 'ally', championId: 103 }],
+        result: {
+          players: [{
+            participantId: 3,
+            displayName: '云上拾星',
+            teamId: 100,
+            target: true,
+            damageShare: 0.312,
+            participation: 0.784,
+            summary: { championId: 103, win: true, earlyEnd: false, kills: 8, deaths: 4, assists: 11, duration: 1938, items: [6655, 3157, 0] },
+          }],
+          teams: [{ teamId: 100, dragons: 2, barons: 1, towers: 7 }],
+        },
+      },
+    } as unknown as Snapshot;
+
+    const sum = reviewSummary(snap);
+    expect(sum).not.toBeNull();
+    expect(sum?.outcome).toBe('win');
+    expect(sum?.duration).toBe('32:18');
+    expect(sum?.selfKda).toBe('8 / 4 / 11');
+    expect(sum?.selfDamagePct).toBe(31);
+    expect(sum?.selfParticipationPct).toBe(78);
+    expect(sum?.selfItems).toEqual([6655, 3157]);
+    expect(sum?.allyObjectives).toEqual({ dragons: 2, barons: 1, towers: 7 });
+
+    // Mismatched gameId must not leak old review into a new game
+    expect(reviewSummary({ ...snap, gameId: 99 } as Snapshot)).toBeNull();
   });
 });

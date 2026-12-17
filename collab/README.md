@@ -21,6 +21,8 @@
 
 ## 2. 下一步行动（Next Action）
 
+- 2026-12-17 **B3–B5 视觉与赛后复盘落差补齐**。[MatchStage.vue](../frontend/src/components/MatchStage.vue) 已接入各阶段真实五马 `RatingBadge`/隐藏态、本人行高亮及 `review` 阶段的**赛前五马预期 vs 赛后真实战绩/胜负/伤害占比/资源对照**（通过 [workspace.ts](../frontend/src/design/workspace.ts) 的 `reviewSummary` 纯函数严格按 `connectionId/gameId` 隔离，无虚构字段）；[QuickFrame.vue](../frontend/src/components/QuickFrame.vue) 候选英雄补齐本地 `GameIcon` 与本人/黑马分层徽章（400×320 拥挤十人回归通过）；[U3Caption.vue](../frontend/src/components/U3Caption.vue) 补齐资源/装备语义左细边。`check-copy`、`check-styles`、90 项 Vitest 单测、双模式构建与 `test:electron` 全部通过；下一步仍待国服实机评审 B3–B5 及 Schema 3 排位采样。
+
 - 2026-12-17 **B3 排位快览**。[推进候选与本人反馈](../docs/LIVEGAME.md#u3-排位推进候选)接入 Electron 候选首帧。合成回放、竞态、编译后浏览器和 Linux 原生离线验证通过。下一步用[离线复核](../docs/LIVEGAME_PROBE.md#离线复核单局报告)分队列统计真实样本，另核建筑归属、独立交战边界和 Windows 输入。无国服报告，匹配率未知。多途径核心评分仍限回放。
 
 - 2026-12-17 **B3 事件可信度验证工具**。[Schema 3 采样与解读](../docs/LIVEGAME_PROBE.md#schema-3--十人击杀参与核对)已接匿名事件匹配、十人 KDA 核对和不可用区间分类。仅开发工具按声明补丁及 420/440 队列记录，未新增产品请求。未获取国服现场样本。下一步可先做匿名报告的离线质量复核，实际匹配率、计数延迟和独立团战证据仍待验证。

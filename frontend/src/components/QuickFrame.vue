@@ -3,6 +3,7 @@ import { onBeforeUpdate, ref, watch } from 'vue';
 import { acknowledgeQuick } from '../desktop';
 import { gameAsset, championName } from '../gameAssets';
 import { uiText } from '../uiText';
+import GameIcon from './GameIcon.vue';
 
 export interface QuickView {
   anchored?: boolean;
@@ -61,7 +62,8 @@ watch(()=>props.view, (view,_,cancel)=>{
         <template v-if="key==='allies' || key==='opponents'">
           <dt>{{ copy[key] }} · {{ initial[key]!.startsWith('seed') ? copy.seed(initial[key]![4]!) : copy.push }}</dt>
           <dd class="candidates">
-            <span v-for="entry in entries(view.frame.rows[key]??'')" :key="entry.id">
+            <span v-for="entry in entries(view.frame.rows[key]??'')" :key="entry.id" class="candidate" :class="{me:entry.self}">
+              <GameIcon v-if="entry.id" :id="entry.id" :size="crowded ? 16 : 20"/>
               <small v-if="entry.self">{{ copy.me }}</small>{{ entry.hero }}<b v-if="entry.surprise">{{ copy.surprise }}</b>
             </span>
           </dd>
@@ -101,9 +103,11 @@ dd { margin: 0; font-weight: 650; text-align: right; overflow-wrap: anywhere; }
 [data-fact="build"] dd, [data-fact="reference"] dd, [data-fact="gold"] dd { color: var(--lp-gold); }
 footer {color:var(--lp-ink-2);font-size:.85em;text-align:right}
 .dense dl div {padding-block:.16em;min-height:1.8em}
-.candidates {display:flex;flex-wrap:wrap;gap:3px 10px;justify-content:flex-end}
-.candidates small,.candidates b {font-size:.83em;padding:1px 4px;border-radius:4px;background:var(--lp-ally-soft);margin-right:3px}
-.candidates b {color:var(--lp-gold);margin:0 0 0 4px}
+.candidates {display:flex;flex-wrap:wrap;gap:3px 8px;justify-content:flex-end}
+.candidate {display:inline-flex;align-items:center;gap:4px}
+.candidate.me {padding:0 4px 0 2px;border-radius:5px;background:var(--lp-ally-soft);box-shadow:inset 0 0 0 1px rgb(116 235 198 / 32%)}
+.candidates small,.candidates b {font-size:.82em;padding:0 4px;border-radius:4px;background:var(--lp-ally-soft)}
+.candidates b {color:var(--lp-gold);background:var(--lp-gold-soft)}
 [data-fact="allies"] dd,[data-fact="feedback"] dd {color:var(--lp-ally)}
 [data-fact="opponents"] dd {color:var(--lp-enemy)}
 @media(max-height:380px) {

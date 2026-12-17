@@ -74,8 +74,10 @@ watch(() => [props.resident,objective.value,item.value], () => {
 .u3-caption div {
   display: flex; align-items: baseline; gap: max(6px, .52cqw); width: fit-content;
   padding: 0 1.25cqw 0 .55cqw;
+  border-left: 2px solid var(--lp-ally);
   background: linear-gradient(90deg, #06131796, #06131778 82%, transparent);
 }
+.u3-caption .item { border-left-color: var(--lp-gold); }
 .second { margin-top: 1.75em; }
 strong { color: var(--lp-ally); }
 .item strong { color: var(--lp-gold); }

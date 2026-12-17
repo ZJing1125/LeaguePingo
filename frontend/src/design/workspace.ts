@@ -1,4 +1,4 @@
-import type { Snapshot, Participant } from '../../bindings/leaguepingo/internal/core/models';
+import type { Snapshot, Participant, MatchPlayer } from '../../bindings/leaguepingo/internal/core/models';
 import { championName } from '../gameAssets';
 import { hostBridge } from '../hostBridge';
 import { roleNames } from '../scoutStats';
@@ -39,4 +39,63 @@ export function prepItems(s:Snapshot|null, g:import('../../bindings/leaguepingo/
   if (!guide || guide.query.champion !== g.query.champion ||
       (guide.buildsStatus && guide.buildsStatus.state !== 'ready')) return [];
   return guide.builds?.find(b=>b.label===uiText.guidePanel.coreItems)?.options?.[0]?.ids?.slice(0,4) ?? [];
+}
+
+export interface ReviewActualSummary {
+  outcome: 'win' | 'loss' | 'remake' | 'pending';
+  duration: string;
+  allyTeamId: number | null;
+  selfKda: string;
+  selfChampionId: number;
+  selfDamagePct: number | null;
+  selfParticipationPct: number | null;
+  selfItems: number[];
+  allyObjectives: { dragons: number; barons: number; towers: number } | null;
+  byTeamAndChamp: Map<string, MatchPlayer>;
+}
+
+export function formatKda(k: number | null | undefined, d: number | null | undefined, a: number | null | undefined) {
+  if (k == null || d == null || a == null) return '';
+  return `${k} / ${d} / ${a}`;
+}
+
+export function reviewSummary(snapshot: Snapshot | null): ReviewActualSummary | null {
+  const review = snapshot?.review;
+  if (!snapshot?.connected || !review || review.connectionId !== snapshot.connectionId) return null;
+  if (snapshot.gameId && review.gameId !== snapshot.gameId) return null;
+  const players = review.result?.players ?? [];
+  const byTeamAndChamp = new Map<string, MatchPlayer>();
+  for (const player of players) {
+    if (player.teamId && player.summary?.championId) {
+      byTeamAndChamp.set(`${player.teamId}:${player.summary.championId}`, player);
+    }
+  }
+  const selfPart = review.participants?.find(p => p.team === 'ally' && p.key === review.selfKey);
+  const selfPlayer = players.find(p => p.target)
+    ?? (selfPart?.championId ? players.find(p => p.summary?.championId === selfPart.championId) : undefined);
+  if (!selfPlayer?.summary) {
+    return {
+      outcome: 'pending', duration: '', allyTeamId: null, selfKda: '', selfChampionId: selfPart?.championId ?? 0,
+      selfDamagePct: null, selfParticipationPct: null, selfItems: [], allyObjectives: null, byTeamAndChamp,
+    };
+  }
+  const sum = selfPlayer.summary;
+  const outcome = sum.earlyEnd ? 'remake' : sum.win === true ? 'win' : sum.win === false ? 'loss' : 'pending';
+  const dur = sum.duration && sum.duration > 0
+    ? `${Math.floor(sum.duration / 60)}:${String(sum.duration % 60).padStart(2, '0')}` : '';
+  const allyTeam = review.result?.teams?.find(t => t.teamId === selfPlayer.teamId);
+  const allyObjectives = allyTeam && allyTeam.dragons != null && allyTeam.barons != null && allyTeam.towers != null
+    ? { dragons: allyTeam.dragons, barons: allyTeam.barons, towers: allyTeam.towers } : null;
+  return {
+    outcome,
+    duration: dur,
+    allyTeamId: selfPlayer.teamId || null,
+    selfKda: formatKda(sum.kills, sum.deaths, sum.assists),
+    selfChampionId: sum.championId || selfPart?.championId || 0,
+    selfDamagePct: selfPlayer.damageShare != null ? Math.round(selfPlayer.damageShare * 100) : null,
+    selfParticipationPct: selfPlayer.participation != null ? Math.round(selfPlayer.participation * 100) : null,
+    selfItems: (sum.items ?? []).filter((id): id is number => typeof id === 'number' && id > 0).slice(0, 6),
+    allyObjectives,
+    byTeamAndChamp,
+  };
 }
