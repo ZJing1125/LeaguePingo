@@ -334,7 +334,8 @@ onUnmounted(() => {
       :collapsed="railCollapsed"
       :automation-count="automationCount" :automation-warning="automationWarning"
       :accept-enabled="automationAccept" :post-enabled="automationPost" :brief-enabled="!!automationBrief?.enabled"
-      @navigate="navigate" @player="activeKey=$event; navigate('players')" @search="query=$event; submitSearch()"
+      @navigate="navigate" @player="activeKey=$event; navigate('players')" @close-tab="closeTab"
+      @search="query=$event; submitSearch()"
       @toggle-collapse="railCollapsed=!railCollapsed"/>
     <div
       ref="mainElement"
@@ -386,7 +387,7 @@ onUnmounted(() => {
           <button @click="navigate('match')">{{ uiText.workspace.returnToStage(uiText.workspace.stages[phase]) }}</button>
         </div>
         <PlayerTabs
-          v-if="tabs.length"
+          v-if="!workbench && tabs.length"
           :players="tabs"
           :active-key="activeKey"
           @select="activeKey = $event"
@@ -797,9 +798,9 @@ onUnmounted(() => {
 </style>
 
 <style scoped>
-.query-context {display:flex;justify-content:space-between;align-items:center;padding:4px 14px;border-bottom:1px solid var(--lp-line)}
-.query-context button {display:flex;align-items:center;gap:6px;color:var(--lp-ink-2);padding:5px 9px;border-radius:6px}
-.query-context button:hover,.query-context button[aria-pressed=true] {background:var(--lp-ally-soft);color:var(--lp-ally)}
+.query-context {display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 16px;background:var(--lp-bg);border-bottom:1px solid var(--lp-line)}
+.query-context button {display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:8px;border:1px solid var(--lp-line);background:var(--lp-solid);color:var(--lp-ink-2);font-size:12px;font-weight:500;cursor:pointer}
+.query-context button:hover:not(:disabled),.query-context button[aria-pressed=true] {background:var(--lp-brand-soft);border-color:var(--lp-brand-border);color:var(--lp-brand)}
 .desktop-app.workbench {display:grid;grid-template-columns:var(--lp-rail-w) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);background:var(--lp-bg)}
 .desktop-app.workbench.rail-collapsed {grid-template-columns:var(--lp-rail-compact-w) minmax(0,1fr)}
 .workbench :deep(.theme-select) {margin-left:auto}
