@@ -631,6 +631,7 @@ h2::before { content: ""; width: 3px; height: 12px; border-radius: 99px; backgro
   white-space: nowrap;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
 }
+.rank-pill :deep(.rank-emblem) { width: 28px; height: 28px; flex: none; }
 :root[data-theme="light"] .rank-pill { text-shadow: none; }
 .sub-line { display: flex; align-items: center; gap: 10px; margin-top: 2px; font-size: 12px; color: var(--lp-ink-2); }
 .row-arrow { color: var(--lp-ink-3); flex: none; transition: transform 140ms ease, color 140ms ease; }
