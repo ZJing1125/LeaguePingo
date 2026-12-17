@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+
+	"leaguepingo/internal/livegame"
 )
 
 const maxBody = 2 << 20
@@ -75,7 +77,13 @@ func Decode(data []byte) (Observation, error) {
 	case "CLASSIC", "ARAM", "CHERRY", "TUTORIAL", "PRACTICETOOL", "URF", "ONEFORALL", "NEXUSBLITZ", "ULTBOOK", "KINGPORO":
 		o.Mode = wire.Game.Mode
 	}
-	o.Players, o.PlayersStatus = players(wire.Players, wire.Active.ID, wire.Active.Name)
-	o.Events, o.EventsStatus, o.UnknownEvents = events(wire.Events.Events)
+	var seats []livegame.AuditSeat
+	var self int
+	var feed []livegame.AuditEvent
+	o.Players, o.PlayersStatus, seats, self = players(wire.Players, wire.Active.ID, wire.Active.Name)
+	o.Events, o.EventsStatus, o.UnknownEvents, feed = events(wire.Events.Events)
+	if o.Mode == "CLASSIC" && *o.MapNumber.Value == 11 {
+		o.audit = livegame.ProjectAudit(seats, self, feed)
+	}
 	return o, nil
 }

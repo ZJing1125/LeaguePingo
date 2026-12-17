@@ -2,6 +2,8 @@
 // It is not imported by the application or used to enable production rules.
 package liveprobe
 
+import "leaguepingo/internal/livegame"
+
 type Status string
 
 const (
@@ -44,6 +46,7 @@ type Event struct {
 }
 
 type Observation struct {
+	audit         livegame.AuditSample
 	GameTime      Number  `json:"gameTime"`
 	MapNumber     Number  `json:"mapNumber"`
 	Mode          string  `json:"mode"`

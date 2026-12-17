@@ -76,3 +76,9 @@ func TestReportRejectsSymlinkEscape(t *testing.T) {
 		t.Fatal("symlink escaped report root")
 	}
 }
+
+func TestRatioRequiresEvidence(t *testing.T) {
+	if ratio(0, 0) != "N/A" || ratio(2, 3) != "2/3 (66.7%)" || ratio(0, 2) != "0/2 (0.0%)" {
+		t.Fatal("incorrect audit ratio")
+	}
+}

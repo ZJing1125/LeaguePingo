@@ -1,30 +1,41 @@
 package liveprobe
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"leaguepingo/internal/livegame"
+)
 
 type wirePlayer struct {
-	ID     string          `json:"riotId"`
-	Name   string          `json:"summonerName"`
-	Team   string          `json:"team"`
-	Level  json.RawMessage `json:"level"`
-	Scores struct {
+	Champion json.RawMessage `json:"rawChampionName"`
+	ID       string          `json:"riotId"`
+	Name     string          `json:"summonerName"`
+	Team     string          `json:"team"`
+	Level    json.RawMessage `json:"level"`
+	Scores   struct {
 		Kills, Deaths, Assists json.RawMessage
 		CS                     json.RawMessage `json:"creepScore"`
 	} `json:"scores"`
 	Items json.RawMessage `json:"items"`
 }
 
-func players(raw json.RawMessage, activeID, activeName string) ([]Slot, Status) {
+func players(raw json.RawMessage, activeID, activeName string) ([]Slot, Status, []livegame.AuditSeat, int) {
 	var result []Slot
 	rows, s := array[*wirePlayer](raw, 32)
 	if s != Present {
-		return nil, s
+		return nil, s, nil, -1
 	}
+	var seats []livegame.AuditSeat
 	self := uniqueSelf(rows, activeID, activeName)
 	for i, p := range rows {
 		if p == nil {
-			return nil, Invalid
+			return nil, Invalid, nil, -1
 		}
+		var champion string
+		if json.Unmarshal(p.Champion, &champion) != nil {
+			champion = ""
+		}
+		seats = append(seats, livegame.AuditSeat{RiotID: p.ID, Name: p.Name, Team: p.Team, Champion: champion, Kills: p.Scores.Kills, Deaths: p.Scores.Deaths, Assists: p.Scores.Assists})
 		team := "unknown"
 		if p.Team == "ORDER" || p.Team == "CHAOS" {
 			team = p.Team
@@ -44,7 +55,7 @@ func players(raw json.RawMessage, activeID, activeName string) ([]Slot, Status) 
 			Kills: number(p.Scores.Kills, 1e6, true), Deaths: number(p.Scores.Deaths, 1e6, true), Assists: number(p.Scores.Assists, 1e6, true),
 			CreepScore: number(p.Scores.CS, 1e6, true), ItemsStatus: itemStatus, Items: items})
 	}
-	return result, Present
+	return result, Present, seats, self
 }
 
 func uniqueSelf(rows []*wirePlayer, id, name string) int {

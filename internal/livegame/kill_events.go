@@ -38,7 +38,7 @@ func projectKills(events []wireEvent, players []wirePlayer, seats *roster) []kil
 			}
 		}
 	}
-	var out []killRecord
+	out := make([]killRecord, 0)
 	seen := make(map[int]bool, len(events))
 	for _, e := range events {
 		if e.ID == nil || *e.ID < 0 || seen[*e.ID] {

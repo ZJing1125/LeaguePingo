@@ -61,10 +61,22 @@ func run(ctx context.Context, args []string, out, errout io.Writer, goos, arch s
 		return 1
 	}
 	fmt.Fprintf(out, "Observed %d/%d responses. Rules and G4 remain NOT VERIFIED.\n", summary.Successes, summary.Attempts)
+	if stats := summary.Participation; stats != nil {
+		consistent := stats.Outcomes["consistent"]
+		fmt.Fprintf(out, "Closed windows: %d. Usable: %s. Matched kills: %s. Consistent ten-seat counts among comparable windows: %s.\n",
+			stats.Windows, ratio(consistent, stats.Windows), ratio(stats.Matched, stats.Events), ratio(consistent, consistent+stats.Outcomes["mismatch"]))
+	}
 	if summary.Successes == 0 {
 		return 1
 	}
 	return 0
+}
+
+func ratio(n, total int) string {
+	if total == 0 {
+		return "N/A"
+	}
+	return fmt.Sprintf("%d/%d (%.1f%%)", n, total, 100*float64(n)/float64(total))
 }
 
 func usage(out io.Writer) {

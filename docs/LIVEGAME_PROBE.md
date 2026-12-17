@@ -55,3 +55,36 @@ JSONL 第一行为 header，随后是 sample/failure，最后为 summary。heade
 ### Schema 2（D1）
 
 每席增加 kills、deaths、assists，沿用四种字段状态及 self/ally/enemy/unknown 汇总。summary.completeKDA / summary.observedSeats 仅表示成功解码的槽位观察中三项均有效的比例。分母为零时不可计算。缺席、重复采样与失败帧须结合 allPlayers、attempts、successes 另行核对。不能当作十人连续关联成功率。旧 schema 1 缺这些字段，不能按零补齐。报告不含跨帧身份，不能按数组下标拼接。
+
+### Schema 3 · 十人击杀参与核对
+
+仅显式声明实际补丁和排位队列（420 或 440）时，汇总增加 `participation`。场内还要求地图 11 和 CLASSIC。队列与补丁仍由操作者提供。其他队列不输出这项汇总。旧报告缺少该字段，不能补零。采样工具仍单独使用，不与运行中的助手叠加轮询。
+
+在 Windows 游戏电脑上，按实际补丁与队列替换下列示例。每局使用新文件。建议覆盖至少两个完整区间和一次真实击杀。默认一分钟不足以完成核对。
+
+```bash
+go run ./cmd/liveprobe -out artifacts/liveprobe/ranked-01.jsonl -duration 15m -patch 16.23 -queue 420
+```
+
+采样工具在解码期间将当帧的姓名和事件参与者临时匹配，后续只保留匿名席位计数与事件关联。复用候选引擎的十人名单校验、匿名匹配、时间线和区间结算。时间线连续达到至少 120 游戏秒后，等时钟再次推进才封存。事件归入实际采样时刻的左开右闭区间。报告的起止秒是整数展示值。中途启动不补计启动前事件。失败帧或十人关联失效会断开区间，窗口不足时不外推。
+
+每个已结算区间只在对应 sample 行增加一次 `participation`，包含 startSec、endSec、events、matched、outcome。即便某条事件已在普通事件列表显示过，结算也会按当前完整事件流重新核对。不会输出英雄、参与者姓名、席位关联、参与组合或原始报错。
+
+| outcome | 含义 |
+| --- | --- |
+| invalid-feed | 事件流缺失、字段无效、重复编号或超过 2048 条等情况，整段不计入事件分母 |
+| retimed | 已计数事件的编号经时间更正落入新段，新段整段排除，不改写已落盘的旧段 |
+| unmatched | 至少一次击杀不能完整匹配击杀者、受害者和助攻列表，包括重名或阵营冲突 |
+| incomplete-kda | 参与者可匹配，但至少一席的区间计数不完整 |
+| quiet | 无击杀事件且十人计数均未变化 |
+| mismatch | 事件能匹配且计数完整，但与十人增量不一致，含计数有变化而事件列表为空 |
+| consistent | 至少一次击杀，所有参与者和十人击杀、死亡、助攻增量全部一致 |
+
+**解读汇总**。先看 windows 与 outcomes 各类计数，再看三个比率。分母为零时终端显示 N/A。
+
+- 事件完整匹配率为 matched / events。每次击杀只计一次。可用事件流中未匹配的击杀仍在分母内。
+- 可比较区间的十人计数一致率为 consistent / (consistent + mismatch)。无击杀且无计数变化的区间、无可用事件流或缺失证据的区间不进入该比率。
+- 可用区间占比为 consistent / windows。仅 1 段可比较且成功，其余 9 段未匹配时，一致率为 100%，实际可用区间仅 1/10。不得把条件一致率当作实战覆盖率。
+- unsupportedFrames 与 missingRosterFrames 按响应帧计。continuityResets 记录连续时间线因间隔过长、名单变化或计数回退等发生的重建，失败响应和缺名单分别看 failure 和 missingRosterFrames。
+
+报告仅说明采样时的观察。跨区间更正需另行复核，不能用一次成功推断多次独立团战。Schema 3 不修改 HUD、五马、核心晋升或计时规则。[合成回归](../internal/liveprobe/participation_test.go)覆盖名单换序、空段、事件重复和改时、缺字段、断流、写入失败及脱敏。

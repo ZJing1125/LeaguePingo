@@ -7,6 +7,8 @@ import (
 	"io"
 	"regexp"
 	"time"
+
+	"leaguepingo/internal/livegame"
 )
 
 type Reader interface {
@@ -24,16 +26,19 @@ func (o Options) Valid() bool {
 }
 
 type Summary struct {
-	Seats       int                       `json:"observedSeats"`
-	CompleteKDA int                       `json:"completeKDA"`
-	Type        string                    `json:"type"`
-	Reason      string                    `json:"reason"`
-	Attempts    int                       `json:"attempts"`
-	Successes   int                       `json:"successes"`
-	Coverage    map[string]map[Status]int `json:"coverage"`
+	Participation *ParticipationStats       `json:"participation,omitempty"`
+	Seats         int                       `json:"observedSeats"`
+	CompleteKDA   int                       `json:"completeKDA"`
+	Type          string                    `json:"type"`
+	Reason        string                    `json:"reason"`
+	Attempts      int                       `json:"attempts"`
+	Successes     int                       `json:"successes"`
+	Coverage      map[string]map[Status]int `json:"coverage"`
 }
 
 type recorder struct {
+	audit    livegame.ParticipationAudit
+	patch    string
 	encoder  *json.Encoder
 	summary  Summary
 	seen     map[Event]bool
@@ -48,6 +53,10 @@ func Record(ctx context.Context, out io.Writer, reader Reader, opts Options) (Su
 		return Summary{}, errors.New("invalid probe options")
 	}
 	r := recorder{encoder: json.NewEncoder(out), summary: Summary{Type: "summary", Coverage: map[string]map[Status]int{}}, seen: map[Event]bool{}}
+	if opts.Patch != "" && (opts.Queue == 420 || opts.Queue == 440) {
+		r.patch = opts.Patch
+		r.summary.Participation = &ParticipationStats{Outcomes: make(map[string]int)}
+	}
 	header := struct {
 		Type          string `json:"type"`
 		Schema        int    `json:"schema"`
@@ -55,7 +64,7 @@ func Record(ctx context.Context, out io.Writer, reader Reader, opts Options) (Su
 		DurationMS    int64  `json:"durationMs"`
 		DeclaredPatch string `json:"declaredPatch,omitempty"`
 		DeclaredQueue int    `json:"declaredQueue"`
-	}{"header", 2, "unverified-observation", opts.Duration.Milliseconds(), opts.Patch, opts.Queue}
+	}{"header", 3, "unverified-observation", opts.Duration.Milliseconds(), opts.Patch, opts.Queue}
 	if r.encoder.Encode(header) != nil {
 		return r.summary, errors.New("probe write failed")
 	}
@@ -103,6 +112,7 @@ func (r *recorder) sample(elapsed int64, o Observation, err error) (string, erro
 			code = "invalid-response"
 		}
 		r.failures++
+		r.audit.Interrupt()
 		stop := ""
 		if r.previous != nil && r.failures >= 3 {
 			stop = "connection-lost"
@@ -134,12 +144,18 @@ func (r *recorder) sample(elapsed int64, o Observation, err error) (string, erro
 		fresh = append(fresh, event)
 	}
 	o.Events = fresh
+	check := r.inspect(o, elapsed)
+	o.audit = livegame.AuditSample{}
 	err = r.encoder.Encode(struct {
-		Type        string      `json:"type"`
-		Elapsed     int64       `json:"elapsedMs"`
-		Observation Observation `json:"observation"`
-	}{"sample", elapsed, o})
+		Type        string       `json:"type"`
+		Elapsed     int64        `json:"elapsedMs"`
+		Observation Observation  `json:"observation"`
+		Check       *WindowCheck `json:"participation,omitempty"`
+	}{"sample", elapsed, o, check})
 	if err == nil {
+		if check != nil {
+			r.summary.Participation.add(check)
+		}
 		r.summary.Successes++
 		r.cover(o)
 		previous := o
