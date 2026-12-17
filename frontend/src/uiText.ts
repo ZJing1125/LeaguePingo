@@ -31,6 +31,8 @@ export const uiText = {
     goldCurveTitle:'己方经济差走势', goldCurveEmpty:'本场时间线未包含完整双方经济帧',
     goldPeakLead:(t:string,v:string)=>`最大领先 ${t} (${v})`,
     goldPeakDeficit:(t:string,v:string)=>`最大落后 ${t} (${v})`,
+    railCollapse:'收起侧栏', railExpand:'展开侧栏',
+    shortLabels: { search:'搜索', match:'舞台', home:'主页', players:'战绩', automation:'辅助', auto:'自动', collapse:'收起', expand:'展开' },
   },
   quick: {
     allies:'我方', opponents:'敌方', feedback:'我的状态',

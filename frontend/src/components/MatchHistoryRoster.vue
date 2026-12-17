@@ -63,7 +63,7 @@ function moveWithinRoster(event: KeyboardEvent) {
 .roster-focus { color:var(--accent); font-size:11px; flex:none; }
 .roster-names { max-width:440px; gap:16px; }
 .roster-names .roster-peer { font-size:12px; line-height:18px; gap:6px; padding-block:2px; }
-@container (max-width:755px) {
+@container (max-width:580px) {
   .match-mini-roster:not(.roster-names) { grid-template-columns:1fr; gap:5px; }
   .match-mini-roster:not(.roster-names) .roster-team { display:flex; flex-wrap:wrap; gap:3px; }
   .match-mini-roster:not(.roster-names) .roster-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }

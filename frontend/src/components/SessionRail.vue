@@ -8,18 +8,21 @@ import AppIcon from './AppIcon.vue';
 type View = 'home' | 'players' | 'match' | 'automation';
 const props = defineProps<{
   view:View; tabs:Participant[]; active:string; pinned:string; stage:string;
+  collapsed?:boolean;
   automationCount?:number; automationWarning?:boolean;
   acceptEnabled?:boolean; postEnabled?:boolean; briefEnabled?:boolean;
 }>();
-const emit = defineEmits<{navigate:[view:View]; player:[key:string]; search:[query:string]}>();
+const emit = defineEmits<{navigate:[view:View]; player:[key:string]; search:[query:string]; toggleCollapse:[]}>();
 const copy = uiText.workspace;
 const dialog = ref<HTMLDialogElement>();
 const filter = ref('');
 const autoOpen = ref(false);
 const matches = computed(() => props.tabs.filter(p => playerName(p).toLowerCase().includes(filter.value.trim().toLowerCase())));
 const entries = [
-  ['match','match',copy.stage],['home','user',copy.home],['players','history',uiText.app.playerHistoryNav],
-  ['automation','shield',uiText.common.automation],
+  ['match','match',copy.stage,copy.shortLabels.match],
+  ['home','user',copy.home,copy.shortLabels.home],
+  ['players','history',uiText.app.playerHistoryNav,copy.shortLabels.players],
+  ['automation','shield',uiText.common.automation,copy.shortLabels.automation],
 ] as const;
 const autoItems = computed(() => [
   [copy.autoAcceptLabel, !!props.acceptEnabled],
@@ -54,26 +57,41 @@ defineExpose({open,close});
 </script>
 
 <template>
-  <nav class="sessions" :aria-label="uiText.app.workspace">
-    <button :title="copy.find" aria-keyshortcuts="Control+k" @click="open"><AppIcon name="search"/><span>{{ copy.find }}</span><kbd>{{ copy.searchKey }}</kbd></button>
-    <button v-for="[key,icon,label] in entries" :key="key" :aria-current="view===key ? 'page':undefined" :title="label" @click="autoOpen=false;emit('navigate',key)">
-      <AppIcon :name="icon"/><span>{{ label }}</span>
+  <nav class="sessions" :class="{ collapsed }" :aria-label="uiText.app.workspace">
+    <button class="rail-toggle" :aria-expanded="!collapsed" :title="collapsed ? copy.railExpand : copy.railCollapse" @click="autoOpen=false;emit('toggleCollapse')">
+      <AppIcon name="panel" :size="15"/>
+      <span class="label-full">{{ collapsed ? copy.railExpand : copy.railCollapse }}</span>
+      <span class="label-short">{{ collapsed ? copy.shortLabels.expand : copy.shortLabels.collapse }}</span>
+    </button>
+    <button :title="copy.find" aria-keyshortcuts="Control+k" @click="open">
+      <AppIcon name="search"/>
+      <span class="label-full">{{ copy.find }}</span>
+      <span class="label-short">{{ copy.shortLabels.search }}</span>
+    </button>
+    <button v-for="[key,icon,label,shortLabel] in entries" :key="key" :aria-current="view===key ? 'page':undefined" :title="label" @click="autoOpen=false;emit('navigate',key)">
+      <AppIcon :name="icon"/>
+      <span class="label-full">{{ label }}</span>
+      <span class="label-short">{{ shortLabel }}</span>
     </button>
     <section v-if="tabs.length">
       <h2>{{ copy.rooms }}</h2>
-      <button v-for="p in tabs" :key="p.key" :aria-pressed="view==='players' && p.key===active" @click="select(p.key)"><AppIcon v-if="p.key===pinned" name="pin" :size="14" :title="copy.pinned"/>{{ playerName(p) }}</button>
+      <button v-for="p in tabs" :key="p.key" :aria-pressed="view==='players' && p.key===active" :title="playerName(p)" @click="select(p.key)">
+        <AppIcon v-if="p.key===pinned" name="pin" :size="14" :title="copy.pinned"/>
+        <span class="label-full">{{ playerName(p) }}</span>
+      </button>
     </section>
     <footer class="rail-dock">
-      <div v-if="autoOpen" class="auto-popover" role="region" :aria-label="copy.autoDock">
+      <div v-if="autoOpen && !collapsed" class="auto-popover" role="region" :aria-label="copy.autoDock">
         <div v-for="[label,enabled] in autoItems" :key="label" class="auto-row">
           <span>{{ label }}</span>
           <b :class="{on:enabled}">{{ enabled ? copy.autoOn : copy.autoOff }}</b>
         </div>
         <button class="auto-manage" @click="openAutomation">{{ copy.autoManage }}</button>
       </div>
-      <button class="auto-dock" :class="{warn:automationWarning}" :aria-expanded="autoOpen" :title="copy.autoDock" @click="autoOpen=!autoOpen">
+      <button class="auto-dock" :class="{warn:automationWarning}" :aria-expanded="autoOpen && !collapsed" :title="`${copy.autoDock} · ${copy.autoSummary(automationCount ?? 0)}`" @click="collapsed ? openAutomation() : (autoOpen=!autoOpen)">
         <i class="dock-dot" :class="{on:(automationCount ?? 0) > 0, warn:automationWarning}" aria-hidden="true"></i>
-        <span>{{ copy.autoDock }}</span>
+        <span class="label-full">{{ copy.autoDock }}</span>
+        <span class="label-short">{{ copy.shortLabels.auto }}</span>
         <small>{{ copy.autoSummary(automationCount ?? 0) }}</small>
       </button>
     </footer>
@@ -91,12 +109,14 @@ defineExpose({open,close});
 </template>
 
 <style scoped>
-.sessions {display:flex;flex-direction:column;gap:3px;padding:14px 10px 12px;overflow:auto;background:var(--lp-rail);color:var(--lp-ink-2);border-right:1px solid var(--lp-line)}
+.sessions {display:flex;flex-direction:column;gap:3px;padding:12px 10px 12px;overflow:auto;background:var(--lp-rail);color:var(--lp-ink-2);border-right:1px solid var(--lp-line)}
 button {display:flex;width:100%;align-items:center;gap:10px;padding:8px 10px;min-height:36px;text-align:left;border:0;border-radius:8px;color:inherit;background:none;font:500 13px var(--lp-font-sans);cursor:pointer;overflow-wrap:anywhere;transition:background var(--lp-motion-hover) ease,color var(--lp-motion-hover) ease,transform var(--lp-motion-press) var(--lp-motion-spring)}
 button:hover {background:var(--lp-elev);color:var(--lp-ink)}
 button:active {transform:scale(0.975)}
 button[aria-current],button[aria-pressed=true] {background:var(--lp-brand-soft);color:var(--lp-brand);font-weight:600;box-shadow:inset 3px 0 0 var(--lp-brand)}
-kbd {margin-left:auto;font-family:var(--lp-font-mono);font-size:10.5px;padding:1px 5px;border-radius:4px;border:1px solid var(--lp-line-hi);background:var(--lp-solid);color:var(--lp-muted)}
+.rail-toggle {color:var(--lp-muted);font-size:12px;min-height:32px;margin-bottom:4px;border:1px solid var(--lp-line);background:var(--lp-solid)}
+.rail-toggle:hover {border-color:var(--lp-line-hi);color:var(--lp-ink)}
+.label-short {display:none;font-size:10px;line-height:1.1;white-space:nowrap}
 section {margin-top:12px;padding-top:4px;border-top:1px solid var(--lp-line)}
 h2,p {font-size:11px;font-weight:600;letter-spacing:0.03em;margin:8px 10px;color:var(--lp-muted)}
 .rail-dock {margin-top:auto;padding-top:10px;border-top:1px solid var(--lp-line);display:flex;flex-direction:column;gap:6px;position:relative}
@@ -118,6 +138,18 @@ form {display:flex;align-items:center;gap:6px}
 input {flex:1;min-width:0;color:inherit;background:var(--lp-elev);border:1px solid var(--lp-line-hi);padding:9px 11px;border-radius:8px;outline:none}
 input:focus {border-color:var(--lp-brand)}
 form button {width:auto}
-@media(max-width:1080px){.sessions>button,.auto-dock {justify-content:center}.sessions>button span,kbd,section,.auto-dock span,.auto-dock small,.auto-popover {display:none}}
+
+/* Compact/collapsed rail: keep every button crystal clear with icon + 2-char label */
+.sessions.collapsed {padding-inline:6px}
+.sessions.collapsed>button,.sessions.collapsed .auto-dock {flex-direction:column;justify-content:center;gap:3px;padding:7px 4px;min-height:46px}
+.sessions.collapsed .label-full,.sessions.collapsed section,.sessions.collapsed .auto-dock small,.sessions.collapsed .auto-popover {display:none}
+.sessions.collapsed .label-short {display:block}
+
+@media(max-width:1080px){
+  .sessions {padding-inline:6px}
+  .sessions>button,.auto-dock {flex-direction:column;justify-content:center;gap:3px;padding:7px 4px;min-height:46px}
+  .label-full,section,.auto-dock small,.auto-popover {display:none}
+  .label-short {display:block}
+}
 @media(prefers-reduced-motion:reduce){button {transition-property:opacity,background-color,color,border-color;transition-duration:90ms}button:active {transform:none}}
 </style>

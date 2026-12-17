@@ -128,6 +128,8 @@ const historyMessage = computed(() => !props.snapshot?.connected ? uiText.homeVi
 :where(.home-session):is(.home-session) :deep(strong){display:flex;align-items:center;gap:6px;font-size:13px;}
 :where(.home-session):is(.home-session) :deep(p){font-size:12px;line-height:1.6;color:var(--muted);}
 :where(.home-session):is(.home-session) :deep(button){display:flex;justify-content:space-between;align-items:center;font-size:12px;}
+:where(.home-session):is(.home-session) :deep(button.primary){background:var(--lp-brand-soft,var(--badge-bg));color:var(--lp-brand,var(--accent));border:1px solid var(--lp-brand-border,var(--border));font-weight:600;}
+:where(.home-session):is(.home-session) :deep(button.primary:hover){filter:brightness(1.08);}
 :where(.home-analysis-main):is(.home-analysis-main){display:flex;flex-direction:column;gap:12px;min-width:0;container-type:inline-size;}
 :where(.home-recent):is(.home-recent){display:flex;flex-direction:column;min-height:0;}
 :where(.home-match-list):is(.home-match-list){min-height:0;overflow:visible;}

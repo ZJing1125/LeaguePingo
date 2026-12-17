@@ -78,6 +78,7 @@ const homeModalOpen = ref(false);
 const matchModalOpen = computed(() => view.value === "match" && reviewModalOpen.value || view.value === "home" && homeModalOpen.value);
 const workbench = workspaceEnabled();
 const rail = ref<InstanceType<typeof SessionRail>>();
+const railCollapsed = ref(false);
 const detail = ref(false);
 const phase = computed(() => mapLcuPhaseToMatchStage(snapshot.value?.phase ?? ''));
 const stageVisible = computed(() => workbench && view.value === 'match' && !detail.value);
@@ -247,7 +248,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="desktop-app" :class="{workbench, 'lp-surface':workbench}" :data-lp-theme="workbench ? resolvedTheme : undefined">
+  <main class="desktop-app" :class="{workbench, 'lp-surface':workbench, 'rail-collapsed': workbench && railCollapsed}" :data-lp-theme="workbench ? resolvedTheme : undefined">
     <DesktopTitleBar :modal-open="settingsOpen || matchModalOpen">
         <span class="nav-wordmark window-brand"
           ><BrandIcon />League<span>Pingo</span></span
@@ -330,9 +331,11 @@ onUnmounted(() => {
     </DesktopTitleBar>
     <SessionRail v-if="workbench" ref="rail" :inert="settingsOpen || matchModalOpen" :tabs="tabs"
       :pinned="pinnedKey" :stage="uiText.workspace.stages[phase]" :active="activeKey" :view="view"
+      :collapsed="railCollapsed"
       :automation-count="automationCount" :automation-warning="automationWarning"
       :accept-enabled="automationAccept" :post-enabled="automationPost" :brief-enabled="!!automationBrief?.enabled"
-      @navigate="navigate" @player="activeKey=$event; navigate('players')" @search="query=$event; submitSearch()"/>
+      @navigate="navigate" @player="activeKey=$event; navigate('players')" @search="query=$event; submitSearch()"
+      @toggle-collapse="railCollapsed=!railCollapsed"/>
     <div
       ref="mainElement"
       class="app-main"
@@ -798,6 +801,7 @@ onUnmounted(() => {
 .query-context button {display:flex;align-items:center;gap:6px;color:var(--lp-ink-2);padding:5px 9px;border-radius:6px}
 .query-context button:hover,.query-context button[aria-pressed=true] {background:var(--lp-ally-soft);color:var(--lp-ally)}
 .desktop-app.workbench {display:grid;grid-template-columns:var(--lp-rail-w) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);background:var(--lp-bg)}
+.desktop-app.workbench.rail-collapsed {grid-template-columns:var(--lp-rail-compact-w) minmax(0,1fr)}
 .workbench :deep(.theme-select) {margin-left:auto}
 .workbench>.app-main {grid-column:2;grid-row:2}
 @media(max-width:1080px){.desktop-app.workbench {grid-template-columns:var(--lp-rail-compact-w) minmax(0,1fr)}}
