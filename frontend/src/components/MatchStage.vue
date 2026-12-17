@@ -38,6 +38,8 @@ const review = computed(() => props.stage === 'review' ? reviewSummary(props.sna
 const scoutQueue = computed(() => props.stage === 'review'
   ? (props.snapshot?.review?.scoutQueue ?? props.snapshot?.scoutQueue ?? 0)
   : (props.snapshot?.scoutQueue ?? 0));
+const stageOrder: MatchStage[] = ['lobby', 'select', 'loading', 'live', 'review'];
+const stageIndex = computed(() => stageOrder.indexOf(props.stage));
 const queueLabel = computed(() => {
   const q = props.stage === 'review'
     ? (props.snapshot?.review?.queueId ?? props.snapshot?.queueId ?? 0)
@@ -138,7 +140,7 @@ const teams = computed(() => {
         const soloData = visible && !opponent ? rankPresentation(p, 'RANKED_SOLO_5x5') : null;
         const soloTier = soloData?.rank?.tier;
         const solo = soloData?.rank && soloTier && !['NONE', 'UNRANKED'].includes(soloTier)
-          ? { tier: soloTier, label: soloData.label, lp: soloData.rank.lp }
+          ? { tier: soloTier, label: soloData.label }
           : null;
         const tid = side === 'ally' ? allyTeamId : enemyTeamId;
         const actualPlayer = props.stage === 'review' && tid && hero.id
@@ -149,6 +151,7 @@ const teams = computed(() => {
           hero,
           stats,
           solo,
+          avatar: visible && !opponent ? (p.profile?.profileIconData || '') : '',
           level: visible && !opponent ? p.profile?.level : undefined,
           splash: hero.id ? championSplash(hero.id) : (props.stage === 'lobby' && recentHeroId ? championSplash(recentHeroId) : ''),
           recentHeroId,
@@ -226,6 +229,19 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
       </div>
     </header>
 
+    <nav v-if="snapshot?.connected" class="stage-rail" :aria-label="copy.stage">
+      <ol>
+        <li
+          v-for="(step, idx) in stageOrder"
+          :key="step"
+          :class="{ active: step === stage, passed: idx < stageIndex }"
+        >
+          <span class="step-dot" aria-hidden="true">{{ idx + 1 }}</span>
+          <span class="step-name">{{ copy.stages[step] }}</span>
+        </li>
+      </ol>
+    </nav>
+
     <div v-if="items.length" class="build">
       <strong>{{ guide?.reference ? uiText.liveHUD.reference : copy.prepare }}</strong>
       <GameIcon v-for="(id, i) in items" :key="i" :id="id" kind="items" :size="26" />
@@ -286,7 +302,10 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
             @keydown.enter="inspectRow(row)"
           >
             <img v-if="row.splash" class="row-art" :src="row.splash" alt="" />
-            <GameIcon v-if="row.recentHeroId" :id="row.recentHeroId" :size="40" />
+            <div class="summoner-avatar">
+              <img v-if="row.avatar" :src="row.avatar" alt="" />
+              <AppIcon v-else name="user" :size="20" />
+            </div>
             <div class="identity">
               <div class="title-line">
                 <strong>{{ row.name }}</strong>
@@ -301,7 +320,7 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
             <div class="row-right">
               <div v-if="row.solo" class="rank-pill">
                 <RankEmblem :tier="row.solo.tier" :size="22" />
-                <span>{{ row.solo.label }}<small v-if="row.solo.lp != null"> {{ row.solo.lp }} LP</small></span>
+                <span>{{ row.solo.label }}</span>
               </div>
               <RatingBadge
                 v-if="!row.privateProfile && row.stats?.analysis?.score != null"
@@ -463,6 +482,74 @@ h2::before { content: ""; width: 3px; height: 12px; border-radius: 99px; backgro
 }
 .actions .primary-btn:hover { background: color-mix(in srgb, var(--lp-brand) 22%, transparent); }
 .phase { display: flex; align-items: center; gap: 6px; min-height: 24px; font-size: 12.5px; color: var(--lp-ink-2); }
+.stage-rail {
+  padding: 9px 30px;
+  background: var(--lp-solid);
+  border-bottom: 1px solid var(--lp-line);
+}
+.stage-rail ol {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex-wrap: wrap;
+}
+.stage-rail li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--lp-ink-3);
+}
+.stage-rail li:not(:last-child)::after {
+  content: "";
+  display: inline-block;
+  width: 22px;
+  height: 1px;
+  margin-left: 4px;
+  background: var(--lp-line);
+}
+.stage-rail li.passed:not(:last-child)::after {
+  background: var(--lp-brand-border);
+}
+.step-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  border: 1px solid var(--lp-line);
+  background: var(--lp-bg);
+  color: var(--lp-ink-3);
+}
+.stage-rail li.passed { color: var(--lp-ink-2); }
+.stage-rail li.passed .step-dot {
+  border-color: var(--lp-brand-border);
+  color: var(--lp-brand);
+}
+.stage-rail li.active { color: var(--lp-brand); font-weight: 600; }
+.stage-rail li.active .step-dot {
+  background: var(--lp-brand-soft);
+  border-color: var(--lp-brand);
+  color: var(--lp-brand);
+}
+.summoner-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  overflow: hidden;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--lp-bg);
+  border: 1px solid var(--lp-line);
+  color: var(--lp-ink-3);
+}
+.summoner-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .build {
   display: flex;
   align-items: center;

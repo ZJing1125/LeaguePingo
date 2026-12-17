@@ -1059,7 +1059,7 @@ export const uiText = {
     scaleHint: "横条统一以本场该项最高值为基准；未记录的数据保留为 —。",
   },
   hextechView: {
-    badge: "棱彩娱乐 · 队列 2400",
+    badge: "棱彩娱乐模式",
     title: "海克斯大乱斗",
     subtitle: "汇总你近期海克斯大乱斗的实选强化频率、搭配英雄与完整组合，点击任意强化即可反查历次搭配。",
     statGames: "已读场次",
