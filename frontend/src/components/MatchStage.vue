@@ -623,17 +623,15 @@ h2::before { content: ""; width: 3px; height: 12px; border-radius: 99px; backgro
 .rank-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border-radius: 7px;
-  background: var(--lp-bg);
-  border: 1px solid var(--lp-line);
-  font-size: 12px;
+  gap: 7px;
+  padding: 0 2px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--lp-ink);
   white-space: nowrap;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
 }
-.rank-pill small { color: var(--lp-ink-2); font-size: 11px; font-weight: 500; }
+:root[data-theme="light"] .rank-pill { text-shadow: none; }
 .sub-line { display: flex; align-items: center; gap: 10px; margin-top: 2px; font-size: 12px; color: var(--lp-ink-2); }
 .row-arrow { color: var(--lp-ink-3); flex: none; transition: transform 140ms ease, color 140ms ease; }
 .clickable:hover .row-arrow { color: var(--lp-brand); transform: translateX(2px); }
