@@ -21,12 +21,6 @@
 
 ## 2. 下一步行动（Next Action）
 
-- 2026-12-17 **绿地独立 V2 前端（`frontend/src/v2/` + `LEAGUEPINGO_UI_V2=1`）全闭环落地**：
-  - 物理隔离双入口：[main.ts](../frontend/src/main.ts) 新增 `v2Main` / `v2Hud` 懒加载分支（`?v2=1`），[application.ts](../electron/src/application.ts) 接入 `LEAGUEPINGO_UI_V2=1`（324/44 DIP 停靠宽度），确保 V2 零字节混入旧版紫灰 CSS 与旧组件，默认 Wails 与旧版 Electron 交付零破坏。
-  - 预留 7 大分析引擎契约与纯适配器：[analysisEngine.ts](../frontend/src/v2/contracts/analysisEngine.ts)、[analysisAdapter.ts](../frontend/src/v2/store/analysisAdapter.ts) 及 [v2AnalysisAdapter.test.ts](../frontend/tests/unit/v2AnalysisAdapter.test.ts)（明确 `verified / warming_up / restricted / unverified_rule` 边界，严禁虚构数据）。
-  - 完整桌面工作台与统一伴侣：[DesktopWorkbenchApp.vue](../frontend/src/v2/DesktopWorkbenchApp.vue)（无边框 38px 顶部操控条 + 218→62px 左侧会话轨 + `Ctrl+K` 命令中心 + 抽屉式设置诊断）、[MatchStageWorkspace.vue](../frontend/src/v2/stage/MatchStageWorkspace.vue)（5 阶段 + 可展开五维事实 + 真实经济差曲线）、[ArchiveWorkspace.vue](../frontend/src/v2/archive/ArchiveWorkspace.vue) + [MatchAnatomyPane.vue](../frontend/src/v2/archive/MatchAnatomyPane.vue)（320px 主从分栏 + 原地 4 标签剖析）、[HextechAtlasView.vue](../frontend/src/v2/hextech/HextechAtlasView.vue)、[ClientCompanionView.vue](../frontend/src/v2/companion/ClientCompanionView.vue)（324px 大厅默认展开 + 选人 5 子阶段 `0px` 外高稳定 + 44px 窄轨）与 [HudCompanionApp.vue](../frontend/src/v2/HudCompanionApp.vue)。
-  - 自动化验证：`check-copy`（80 组件）、`check-styles`（80 组件）、Vitest 94/94、全量 `vue-tsc`、production/electron 双构建、`electron-csp`、Electron 82/82、`test:electron` 及无头 Edge V2 烟测（零旧 CSS、62px 窄轨、`0px` 伴侣高变）全部通过；已启动本地 `LEAGUEPINGO_UI_V2=1` Electron 供用户实机视觉验收。
-
 - 2026-12-17 **Windows CI 阻断修复 + P4 第三步（NSIS 安装器写入完整目录回执）**：
   - CI 阻断修复：查明 `91f0bfb`（`50050977421`）全部自动化测试与 EXE 构建通过后在 `artifacts.mjs` 失败于 `Not managed evidence: artifacts/leaguepingo-ci/workspace.png-1080.png`（因 `scripts/build.sh` 传入 `workspace.png` 而 `workspace-browser.cjs` 直接拼接 `-${width}.png` 产生双 `.png` 后缀）；已修复 [workspace-browser.cjs](../frontend/tests/workspace-browser.cjs) 去除 `.png` 后缀再拼接尺寸名，以恢复 Windows CI、预发布与官网分发。
   - P4 第三步：[installer-policy.cjs](../electron/scripts/installer-policy.cjs)、[installer.cjs](../electron/scripts/installer.cjs)、[installer-smoke.cjs](../electron/scripts/installer-smoke.cjs) 与 [installer.test.cjs](../electron/scripts/installer.test.cjs) 已接通 `.leaguepingo-install-receipt.json`（与 Go `candidateupdate.InstallReceipt` 完全同构）：打包生成、NSIS 安装写入、卸载精确删除与安装后烟测核验；Electron 84 项测试（82 通过 / 2 平台跳过）、`cmd/functioncheck`、`go test -race ./internal/candidateupdate` 与 `test:electron` 均通过。

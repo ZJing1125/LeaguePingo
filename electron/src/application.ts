@@ -156,7 +156,6 @@ function installIPC() {
 const captionPreview = process.env.LEAGUEPINGO_U3_CAPTION === '1';
 const residentCaption = process.env.LEAGUEPINGO_U3_CAPTION === 'resident';
 const workspacePreview = process.env.LEAGUEPINGO_WORKSPACE === '1';
-const v2UI = process.env.LEAGUEPINGO_UI_V2 === '1';
 
 function createWindows() {
   const preload = path.join(__dirname,'preload.js');
@@ -176,7 +175,7 @@ function createWindows() {
     },
     captionPreview, residentCaption,
     gameHUD:(rect,mode) => gameHUD(screen,rect,mode),
-    emit:send,place:(rect,width,collapsed) => dock(screen,rect,(workspacePreview || v2UI) ? 324 : width,collapsed,(workspacePreview || v2UI) ? 44 : 28),panel:() => panelBounds ? fit(screen,panelBounds) : panel(screen),
+    emit:send,place:(rect,width,collapsed) => dock(screen,rect,workspacePreview ? 324 : width,collapsed,workspacePreview ? 44 : 28),panel:() => panelBounds ? fit(screen,panelBounds) : panel(screen),
     fit:(rect,main) => fit(screen,rect,main ? {width:880,height:640} : undefined),
     focusGame:(own,connection,game,revision,signal) => core.request('/api/v1/window/focus-game',[own,connection,game,revision],signal ? AbortSignal.any([signal,AbortSignal.timeout(800)]) : AbortSignal.timeout(800)),
     authorizeGame:(own,connection,game,revision,signal) => core.request('/api/v1/window/authorize-game',[own,connection,game,revision],signal ? AbortSignal.any([signal,AbortSignal.timeout(800)]) : AbortSignal.timeout(800)),
@@ -243,10 +242,8 @@ async function start() {
   const query: Record<string, string> = { view: 'companion' };
   if (captionPreview) query.caption = '1';
   if (workspacePreview) query.workspace = '1';
-  if (v2UI) query.v2 = '1';
   const mainQuery: Record<string,string> = {};
   if (workspacePreview) mainQuery.workspace = '1';
-  if (v2UI) mainQuery.v2 = '1';
   if (residentCaption) mainQuery.resident = '1';
   await Promise.all([
     mainWindow.loadFile(path.join(root,'index.html'),{query:mainQuery}),
