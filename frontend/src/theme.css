@@ -63,3 +63,68 @@
 }
 :root[data-theme="dark"] :is(.desktop-app, .drawer-floating) .error-banner,
 :root[data-theme="dark"] :is(.desktop-app, .drawer-floating) .quality-warning { background: var(--warning-bg); color: var(--warning-text); border-color: var(--warning-border); }
+
+/* Electron Desktop Workbench (M2 Locked Hextech Midnight Ice-Cyan & Ivory Deep-Teal)
+ * Keeps original HomeView/PlayerView layout & information density intact while
+ * unifying every surface, button, border, and semantic color with tokens.css. */
+:root[data-host="electron"][data-theme="light"] {
+  --surface: #f6f5f1;
+  --panel: #ffffff;
+  --raised: #f8f7f3;
+  --surface-2: #edebe4;
+  --border: rgba(17, 25, 23, 0.09);
+  --text: #111917;
+  --muted: #566660;
+  --accent: #117087;
+  --accent-art: #117087;
+  --primary-bg: #117087;
+  --on-accent: #ffffff;
+  --button-bg: #edebe4;
+  --button-text: #1f2e2a;
+  --hover: rgba(17, 25, 23, 0.055);
+  --input-bg: #ffffff;
+  --search-bg: #f8f7f3;
+  --badge-bg: rgba(17, 112, 135, 0.10);
+  --badge-text: #117087;
+  --titlebar-bg: #f6f5f1;
+  --page-glow: #f6f5f1;
+  --ally: #117087;
+  --enemy: #c74630;
+  --win: #117087;
+  --loss: #c74630;
+  --win-bg: rgba(17, 112, 135, 0.08);
+  --loss-bg: rgba(199, 70, 48, 0.08);
+  --match-bg: #ffffff;
+}
+:root[data-host="electron"][data-theme="dark"] {
+  color: #f3f7fb;
+  background: #070b12;
+  --surface: #070b12;
+  --panel: #101827;
+  --raised: #141f32;
+  --surface-2: #18253a;
+  --border: rgba(255, 255, 255, 0.085);
+  --text: #f3f7fb;
+  --muted: #8ea0b2;
+  --accent: #54d2e8;
+  --accent-art: #54d2e8;
+  --primary-bg: #54d2e8;
+  --on-accent: #041d24;
+  --button-bg: #141f32;
+  --button-text: #e4eef7;
+  --hover: rgba(255, 255, 255, 0.065);
+  --input-bg: #101827;
+  --search-bg: #141f32;
+  --badge-bg: rgba(84, 210, 232, 0.14);
+  --badge-text: #54d2e8;
+  --titlebar-bg: #070b12;
+  --page-glow: #0b111c;
+  --ally: #54d2e8;
+  --enemy: #ff8e7a;
+  --win: #54d2e8;
+  --loss: #ff8e7a;
+  --win-bg: rgba(84, 210, 232, 0.10);
+  --loss-bg: rgba(255, 142, 122, 0.10);
+  --match-bg: #101827;
+  --selection: rgba(84, 210, 232, 0.16);
+}

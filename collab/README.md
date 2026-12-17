@@ -21,6 +21,11 @@
 
 ## 2. 下一步行动（Next Action）
 
+- 2026-12-17 **M1–M5 视觉交互定稿 + M6 第一批正式组件化工程落地**：
+  - 视觉与动效定稿：锁定「海克斯冰青（深色 `#070B12` / `#101827` + 冰川青 `#54D2E8` + 克制香槟金 `#C9B07A`；浅色象牙纸 `#F6F5F1` + 深海青 `#117087`）」双主题、物理弹簧微交互与减少动效（保留 90ms 柔和透明度过渡）；确认**档案与战绩沿用原版排版设计与信息展示**。
+  - M6 第一批正式代码：[tokens.css](../frontend/src/design/tokens.css)、[theme.css](../frontend/src/theme.css)（`:root[data-host="electron"]` 统一双主题色板，消除旧紫灰割裂且零破坏原版 `HomeView`/`PlayerView` 排版）、[SessionRail.vue](../frontend/src/components/SessionRail.vue)（弹簧按压 + 毛玻璃自动化轻浮层 + 精致 `Ctrl+K` 弹窗）与 [MatchStage.vue](../frontend/src/components/MatchStage.vue)（通栏原画氛围光晕 + 细分割线语义标题 + 物理微交互）。
+  - 自动化验证：`check-copy`（68 组件）、`check-styles`（68 组件）、Vitest 91/91、全量 `vue-tsc`、production/electron 双构建、`electron-csp`、`test:electron` 与 `workspace-browser.cjs`（1280/1080/880 实图核验）全部通过。
+
 - 2026-12-17 **Windows CI 阻断修复 + P4 第三步（NSIS 安装器写入完整目录回执）**：
   - CI 阻断修复：查明 `91f0bfb`（`50050977421`）全部自动化测试与 EXE 构建通过后在 `artifacts.mjs` 失败于 `Not managed evidence: artifacts/leaguepingo-ci/workspace.png-1080.png`（因 `scripts/build.sh` 传入 `workspace.png` 而 `workspace-browser.cjs` 直接拼接 `-${width}.png` 产生双 `.png` 后缀）；已修复 [workspace-browser.cjs](../frontend/tests/workspace-browser.cjs) 去除 `.png` 后缀再拼接尺寸名，以恢复 Windows CI、预发布与官网分发。
   - P4 第三步：[installer-policy.cjs](../electron/scripts/installer-policy.cjs)、[installer.cjs](../electron/scripts/installer.cjs)、[installer-smoke.cjs](../electron/scripts/installer-smoke.cjs) 与 [installer.test.cjs](../electron/scripts/installer.test.cjs) 已接通 `.leaguepingo-install-receipt.json`（与 Go `candidateupdate.InstallReceipt` 完全同构）：打包生成、NSIS 安装写入、卸载精确删除与安装后烟测核验；Electron 84 项测试（82 通过 / 2 平台跳过）、`cmd/functioncheck`、`go test -race ./internal/candidateupdate` 与 `test:electron` 均通过。

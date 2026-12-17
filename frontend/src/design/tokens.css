@@ -1,42 +1,45 @@
 /* ==========================================================================
- * LeaguePingo Unified Design Tokens & Motion Baseline
- * Source of truth: collab/plans/34-frontend-architecture.md (Unified Master)
- *
- * Scoped under .lp-surface / [data-lp-theme] so new refactored modules can
- * adopt the design system incrementally without breaking legacy Wails views.
+ * LeaguePingo Unified Design Tokens & Motion Baseline (M2 Locked)
+ * Palette: Hextech Midnight Ice-Cyan (Dark) & Ivory Deep-Teal (Light)
  * ========================================================================== */
 
 .lp-surface,
+:root[data-theme="dark"],
 :root[data-lp-theme="dark"] {
-  /* Core Surfaces (Obsidian-Teal Dark) */
-  --lp-bg: #090d12;
-  --lp-rail: rgba(12, 17, 24, 0.88);
-  --lp-panel: rgba(16, 23, 32, 0.82);
-  --lp-solid: #111720;
+  /* Core Surfaces (Hextech Midnight Dark) */
+  --lp-bg: #070b12;
+  --lp-rail: #0b111c;
+  --lp-panel: rgba(16, 24, 39, 0.88);
+  --lp-solid: #101827;
   --lp-elev: rgba(255, 255, 255, 0.055);
   --lp-line: rgba(255, 255, 255, 0.08);
-  --lp-line-hi: rgba(255, 255, 255, 0.15);
-  --lp-rim: inset 0 1px 0 rgba(255, 255, 255, 0.13);
+  --lp-line-hi: rgba(255, 255, 255, 0.16);
+  --lp-rim: inset 0 1px 0 rgba(255, 255, 255, 0.10);
 
   /* Ink & Hierarchy */
   --lp-ink: #f3f7fb;
-  --lp-ink-2: #c0ccd8;
-  --lp-muted: #7c8d9e;
+  --lp-ink-2: #b3c1ce;
+  --lp-muted: #6f8091;
 
-  /* Semantic Camp & Signal Colors */
-  --lp-ally: #74ebc6;
-  --lp-ally-soft: rgba(116, 235, 198, 0.14);
-  --lp-ally-ink: #04221a;
+  /* Semantic Camp & Signal Colors (Strictly Stable) */
+  --lp-brand: #54d2e8;
+  --lp-brand-soft: rgba(84, 210, 232, 0.14);
+  --lp-brand-border: rgba(84, 210, 232, 0.30);
+  --lp-brand-ink: #041d24;
+
+  --lp-ally: #54d2e8;
+  --lp-ally-soft: rgba(84, 210, 232, 0.13);
+  --lp-ally-ink: #041d24;
   --lp-enemy: #ff8e7a;
-  --lp-enemy-soft: rgba(255, 142, 122, 0.14);
-  --lp-gold: #f5cd78;
-  --lp-gold-soft: rgba(245, 205, 120, 0.15);
+  --lp-enemy-soft: rgba(255, 142, 122, 0.13);
+  --lp-gold: #c9b07a;
+  --lp-gold-soft: rgba(201, 176, 122, 0.13);
   --lp-prism: #b69cff;
-  --lp-prism-soft: rgba(182, 156, 255, 0.16);
+  --lp-prism-soft: rgba(182, 156, 255, 0.15);
 
   /* Typography & Radii */
-  --lp-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI Variable Display",
-    "PingFang SC", "Microsoft YaHei", sans-serif;
+  --lp-font-sans: "Segoe UI Variable Display", "PingFang SC", "Microsoft YaHei",
+    -apple-system, BlinkMacSystemFont, sans-serif;
   --lp-font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
   --lp-radius-sm: 6px;
   --lp-radius-md: 10px;
@@ -53,33 +56,43 @@
   --lp-u3-caption-left: 1.4%;
   --lp-u3-quick-width: 58cqw;
 
-  /* Motion Curves (0ms high-frequency actions, crisp physical press) */
+  /* Motion Curves (0ms high-frequency actions, springy tactile feedback) */
   --lp-motion-instant: 0ms;
-  --lp-motion-press: 140ms;
-  --lp-motion-panel: 180ms;
-  --lp-motion-ease: cubic-bezier(0.2, 0, 0, 1);
+  --lp-motion-hover: 110ms;
+  --lp-motion-press: 120ms;
+  --lp-motion-panel: 200ms;
+  --lp-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --lp-motion-spring: cubic-bezier(0.32, 1.28, 0.64, 1);
 }
 
 .lp-surface[data-lp-theme="light"],
+:root[data-theme="light"],
 :root[data-lp-theme="light"] {
-  --lp-bg: #f3f2ed;
-  --lp-rail: rgba(238, 237, 231, 0.92);
-  --lp-panel: rgba(255, 255, 255, 0.88);
+  --lp-bg: #f6f5f1;
+  --lp-rail: #edebe4;
+  --lp-panel: rgba(255, 255, 255, 0.90);
   --lp-solid: #ffffff;
-  --lp-elev: rgba(15, 26, 22, 0.048);
-  --lp-line: rgba(15, 26, 22, 0.085);
-  --lp-line-hi: rgba(15, 26, 22, 0.15);
+  --lp-elev: rgba(17, 25, 23, 0.045);
+  --lp-line: rgba(17, 25, 23, 0.085);
+  --lp-line-hi: rgba(17, 25, 23, 0.16);
   --lp-rim: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+
   --lp-ink: #111917;
-  --lp-ink-2: #3b4a44;
-  --lp-muted: #6c7a74;
-  --lp-ally: #0d7e62;
-  --lp-ally-soft: rgba(13, 126, 98, 0.11);
+  --lp-ink-2: #46554f;
+  --lp-muted: #7a8882;
+
+  --lp-brand: #117087;
+  --lp-brand-soft: rgba(17, 112, 135, 0.10);
+  --lp-brand-border: rgba(17, 112, 135, 0.28);
+  --lp-brand-ink: #ffffff;
+
+  --lp-ally: #117087;
+  --lp-ally-soft: rgba(17, 112, 135, 0.10);
   --lp-ally-ink: #ffffff;
   --lp-enemy: #c74630;
-  --lp-enemy-soft: rgba(199, 70, 48, 0.1);
-  --lp-gold: #9a6508;
-  --lp-gold-soft: rgba(154, 101, 8, 0.11);
+  --lp-enemy-soft: rgba(199, 70, 48, 0.10);
+  --lp-gold: #8e7438;
+  --lp-gold-soft: rgba(142, 116, 56, 0.11);
   --lp-prism: #6b4ce6;
   --lp-prism-soft: rgba(107, 76, 230, 0.11);
 }
@@ -103,17 +116,19 @@
 
 .lp-pressable {
   transition:
-    transform var(--lp-motion-press) var(--lp-motion-ease),
-    background-color var(--lp-motion-press) ease,
-    color var(--lp-motion-press) ease;
+    transform var(--lp-motion-press) var(--lp-motion-spring),
+    background-color var(--lp-motion-hover) ease,
+    color var(--lp-motion-hover) ease;
 }
 .lp-pressable:active {
-  transform: scale(0.97);
+  transform: scale(0.965);
 }
 
+/* Reduced motion: disable spatial displacement, keep soft 90ms opacity/color response */
 @media (prefers-reduced-motion: reduce) {
   .lp-pressable {
-    transition: none;
+    transition-property: opacity, background-color, color, border-color;
+    transition-duration: 90ms;
   }
   .lp-pressable:active {
     transform: none;

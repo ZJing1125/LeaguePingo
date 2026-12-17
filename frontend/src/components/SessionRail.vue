@@ -91,29 +91,33 @@ defineExpose({open,close});
 </template>
 
 <style scoped>
-.sessions {display:flex;flex-direction:column;gap:5px;padding:18px 10px 12px;overflow:auto;background:var(--lp-rail);color:var(--lp-ink-2);border-right:1px solid var(--lp-line)}
-button {display:flex;width:100%;align-items:center;gap:10px;padding:10px;min-height:40px;text-align:left;border:0;border-radius:8px;color:inherit;background:none;font:500 13px var(--lp-font-sans);cursor:pointer;overflow-wrap:anywhere}
-button:hover {background:var(--lp-elev)}
-button[aria-current],button[aria-pressed=true] {background:var(--lp-ally-soft);color:var(--lp-ally)}
-kbd {margin-left:auto;font-size:11px;color:var(--lp-ink-2)}
-section {margin-top:14px;border-top:1px solid var(--lp-line)}
-h2,p {font-size:12px;margin:12px;color:var(--lp-ink-2)}
-.rail-dock {margin-top:auto;padding-top:10px;border-top:1px solid var(--lp-line);display:flex;flex-direction:column;gap:6px}
-.auto-dock {background:var(--lp-panel);border:1px solid var(--lp-line);min-height:36px;padding:7px 10px;font-size:12px}
+.sessions {display:flex;flex-direction:column;gap:3px;padding:14px 10px 12px;overflow:auto;background:var(--lp-rail);color:var(--lp-ink-2);border-right:1px solid var(--lp-line)}
+button {display:flex;width:100%;align-items:center;gap:10px;padding:8px 10px;min-height:36px;text-align:left;border:0;border-radius:8px;color:inherit;background:none;font:500 13px var(--lp-font-sans);cursor:pointer;overflow-wrap:anywhere;transition:background var(--lp-motion-hover) ease,color var(--lp-motion-hover) ease,transform var(--lp-motion-press) var(--lp-motion-spring)}
+button:hover {background:var(--lp-elev);color:var(--lp-ink)}
+button:active {transform:scale(0.975)}
+button[aria-current],button[aria-pressed=true] {background:var(--lp-brand-soft);color:var(--lp-brand);font-weight:600;box-shadow:inset 3px 0 0 var(--lp-brand)}
+kbd {margin-left:auto;font-family:var(--lp-font-mono);font-size:10.5px;padding:1px 5px;border-radius:4px;border:1px solid var(--lp-line-hi);background:var(--lp-solid);color:var(--lp-muted)}
+section {margin-top:12px;padding-top:4px;border-top:1px solid var(--lp-line)}
+h2,p {font-size:11px;font-weight:600;letter-spacing:0.03em;margin:8px 10px;color:var(--lp-muted)}
+.rail-dock {margin-top:auto;padding-top:10px;border-top:1px solid var(--lp-line);display:flex;flex-direction:column;gap:6px;position:relative}
+.auto-dock {background:var(--lp-solid);border:1px solid var(--lp-line);min-height:34px;padding:6px 10px;font-size:12px}
+.auto-dock:hover {border-color:var(--lp-line-hi)}
 .auto-dock.warn {border-color:var(--lp-enemy)}
-.auto-dock small {margin-left:auto;color:var(--lp-muted);font-size:11px}
+.auto-dock small {margin-left:auto;color:var(--lp-brand);font-size:11px;font-weight:600}
 .dock-dot {width:7px;height:7px;border-radius:50%;background:var(--lp-muted);flex:none}
-.dock-dot.on {background:var(--lp-ally)}
+.dock-dot.on {background:var(--lp-brand);box-shadow:0 0 0 3px var(--lp-brand-soft)}
 .dock-dot.warn {background:var(--lp-enemy)}
-.auto-popover {padding:8px;border-radius:10px;background:var(--lp-solid);border:1px solid var(--lp-line-hi);display:flex;flex-direction:column;gap:5px;font-size:12px}
-.auto-row {display:flex;align-items:center;justify-content:space-between;padding:4px 6px;border-radius:6px;background:var(--lp-elev)}
+.auto-popover {padding:10px;border-radius:12px;background:var(--lp-panel);backdrop-filter:blur(18px) saturate(135%);-webkit-backdrop-filter:blur(18px) saturate(135%);border:1px solid var(--lp-line-hi);box-shadow:0 18px 44px rgba(0,0,0,0.34);display:flex;flex-direction:column;gap:5px;font-size:12px}
+.auto-row {display:flex;align-items:center;justify-content:space-between;padding:5px 8px;border-radius:7px;background:var(--lp-elev)}
 .auto-row b {font-size:11px;font-weight:650;color:var(--lp-muted)}
-.auto-row b.on {color:var(--lp-ally)}
-.auto-manage {min-height:30px;padding:5px 8px;justify-content:center;font-size:12px;color:var(--lp-ally);background:var(--lp-ally-soft)}
-dialog {margin:auto;padding:16px;width:min(480px,90vw);max-height:65vh;overflow:auto;background:var(--lp-solid);color:var(--lp-ink);border:1px solid var(--lp-line-hi);border-radius:14px}
-dialog::backdrop {background:#04080fa8}
-form {display:flex;align-items:center;gap:4px}
-input {flex:1;min-width:0;color:inherit;background:var(--lp-elev);border:1px solid var(--lp-line-hi);padding:10px;border-radius:7px}
+.auto-row b.on {color:var(--lp-brand)}
+.auto-manage {min-height:30px;padding:5px 8px;justify-content:center;font-size:12px;color:var(--lp-brand);background:var(--lp-brand-soft)}
+dialog {margin:auto;padding:16px;width:min(500px,90vw);max-height:65vh;overflow:auto;background:var(--lp-solid);color:var(--lp-ink);border:1px solid var(--lp-line-hi);border-radius:14px;box-shadow:0 24px 64px rgba(0,0,0,0.48)}
+dialog::backdrop {background:rgba(7,11,18,0.56);backdrop-filter:blur(6px)}
+form {display:flex;align-items:center;gap:6px}
+input {flex:1;min-width:0;color:inherit;background:var(--lp-elev);border:1px solid var(--lp-line-hi);padding:9px 11px;border-radius:8px;outline:none}
+input:focus {border-color:var(--lp-brand)}
 form button {width:auto}
 @media(max-width:1080px){.sessions>button,.auto-dock {justify-content:center}.sessions>button span,kbd,section,.auto-dock span,.auto-dock small,.auto-popover {display:none}}
+@media(prefers-reduced-motion:reduce){button {transition-property:opacity,background-color,color,border-color;transition-duration:90ms}button:active {transform:none}}
 </style>
