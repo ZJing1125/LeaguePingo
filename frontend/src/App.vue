@@ -23,6 +23,7 @@ import DesktopTitleBar from "./components/DesktopTitleBar.vue";
 import HomeView from "./components/HomeView.vue";
 import MatchRoom from "./components/MatchRoom.vue";
 import AutomationView from "./components/AutomationView.vue";
+import HextechView from "./components/HextechView.vue";
 import { useAutomation } from "./composables/useAutomation";
 import { useTransientMessages } from "./transientMessages";
 import { errorMessage, normalizeRiotIDInput } from "./presentation";
@@ -522,6 +523,9 @@ onUnmounted(() => {
       </section>
       <section v-if="view === 'automation'" class="automation-host">
         <AutomationView :overlay-state="overlay" @settings="settingsOpen = true" />
+      </section>
+      <section v-if="view === 'hextech'" class="automation-host">
+        <HextechView :player="homePlayer" />
       </section>
     </div>
     <SettingsPanel

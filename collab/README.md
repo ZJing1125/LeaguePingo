@@ -21,6 +21,11 @@
 
 ## 2. 下一步行动（Next Action）
 
+- 2026-12-18 **前端 M6 收尾 + P4 Electron 升级事务第四步（载荷暂存与退出协调器）**：
+  - 前端 M6 收尾：桌面工作台完成全套视觉与交互统一——右上角 `48px` 极细分割线标题栏与日/夜滑动开关、左侧会话树（个人主页 → 当前对局 → 玩家战绩 → 游戏辅助 → 海克斯专项 + 底部独立内联搜索与自动化浮层 + 侧栏收起/展开）、[PlayerProfileHeader.vue](../frontend/src/components/PlayerProfileHeader.vue) 内联完整「近期分析」+ 递进查询返回栈（支持鼠标侧键/`Alt+←`）、队列 `480`（快速模式）前后端映射、[AutomationView.vue](../frontend/src/components/AutomationView.vue) 三分类整合（对局自动化 / 浮窗与攻略 / 快捷键）、[SettingsPanel.vue](../frontend/src/components/SettingsPanel.vue) 收口为诊断与关于、[MatchStage.vue](../frontend/src/components/MatchStage.vue) 五阶段进度条与原画氛围切片、以及新增棱彩紫 [HextechView.vue](../frontend/src/components/HextechView.vue)（海克斯大乱斗/竞技场本地图鉴与近期实选强化记录）。
+  - P4 第四步：新增 [coordinator.go](../internal/candidateupdate/coordinator.go) 与 [coordinator_test.go](../internal/candidateupdate/coordinator_test.go)，落实同卷独占载荷暂存（`StagePayloadDir`）、显式用户确认与非局内门禁、单实例锁（`O_CREATE|O_EXCL`）、受保护正常退出协调（`ExitCoordinator`）与健康检查失败自动隔离回滚；四个产品更新入口继续保持禁用，待后续真实跨版本与公开清单来源核验后再独立评估开放。
+  - 验证：`go test -race ./internal/candidateupdate ./internal/releaseversion ./internal/updatecheck`、`cmd/functioncheck`、`check-copy`/`check-styles`（69 组件）、Vitest 91/91、production/electron 双构建、CSP 与 `test:electron` 全部通过；下一步进入 **M7 / B3–B5 国服实机验收与性能采样**。
+
 - 2026-12-17 **M1–M5 视觉交互定稿 + M6 第一批正式组件化工程落地**：
   - 视觉与动效定稿：锁定「海克斯冰青（深色 `#070B12` / `#101827` + 冰川青 `#54D2E8` + 克制香槟金 `#C9B07A`；浅色象牙纸 `#F6F5F1` + 深海青 `#117087`）」双主题、物理弹簧微交互与减少动效（保留 90ms 柔和透明度过渡）；确认**档案与战绩沿用原版排版设计与信息展示**。
   - M6 第一批正式代码：[tokens.css](../frontend/src/design/tokens.css)、[theme.css](../frontend/src/theme.css)（`:root[data-host="electron"]` 统一双主题色板，消除旧紫灰割裂且零破坏原版 `HomeView`/`PlayerView` 排版）、[SessionRail.vue](../frontend/src/components/SessionRail.vue)（弹簧按压 + 毛玻璃自动化轻浮层 + 精致 `Ctrl+K` 弹窗）与 [MatchStage.vue](../frontend/src/components/MatchStage.vue)（通栏原画氛围光晕 + 细分割线语义标题 + 物理微交互）。

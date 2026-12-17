@@ -10,7 +10,7 @@ export function usePlayerWorkspace(
   snapshot: Ref<SnapshotModel | null>,
   onClose?: (player: Participant) => void,
 ) {
-  const view = ref<"home" | "players" | "match" | "automation">("home");
+  const view = ref<"home" | "players" | "match" | "automation" | "hextech">("home");
   const tabs = ref<Participant[]>([]),
     pinnedKey = ref(""),
     activeKey = ref(""),

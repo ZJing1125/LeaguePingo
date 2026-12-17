@@ -5,7 +5,7 @@ import { uiText } from '../uiText';
 import { playerName } from '../presentation';
 import AppIcon from './AppIcon.vue';
 
-type View = 'home' | 'players' | 'match' | 'automation';
+type View = 'home' | 'players' | 'match' | 'automation' | 'hextech';
 const props = defineProps<{
   view:View; tabs:Participant[]; active:string; pinned:string; stage:string;
   collapsed?:boolean;
@@ -84,6 +84,12 @@ defineExpose({open,close});
       <AppIcon name="shield"/>
       <span class="label-full">{{ uiText.common.automation }}</span>
       <span class="label-short">{{ copy.shortLabels.automation }}</span>
+    </button>
+
+    <button :aria-current="view==='hextech' ? 'page':undefined" :title="uiText.hextechView.title" @click="close();emit('navigate','hextech')">
+      <AppIcon name="sparkles"/>
+      <span class="label-full">{{ uiText.hextechView.title }}</span>
+      <span class="label-short">{{ copy.shortLabels.hextech }}</span>
     </button>
 
     <!-- 已打开的玩家查询会话（替代重复的顶部 PlayerTabs，内置单行关闭按钮） -->

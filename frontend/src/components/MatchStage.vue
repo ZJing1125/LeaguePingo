@@ -8,7 +8,8 @@ import * as Service from '../apiClient';
 import { useGuide } from '../useGuide';
 import { draftPhase, formatKda, goldDiffSeries, heroInfo, prepItems, reviewSummary } from '../design/workspace';
 import { championSplash } from '../gameAssets';
-import { errorMessage, playerName } from '../presentation';
+import { errorMessage, percent, playerName, queueName } from '../presentation';
+import { sampleStats } from '../matchStats';
 import { scoutStats } from '../scoutStats';
 import { uiText } from '../uiText';
 import GameIcon from './GameIcon.vue';
@@ -19,6 +20,12 @@ defineEmits<{details:[];companion:[]}>();
 const copy = uiText.workspace;
 const guide = useGuide();
 const items = computed(() => prepItems(props.snapshot,guide.value));
+const stageOrder: MatchStage[] = ['lobby', 'select', 'loading', 'live', 'review'];
+const stageIndex = computed(() => stageOrder.indexOf(props.stage));
+const queueLabel = computed(() => {
+  const q = props.stage === 'review' ? (props.snapshot?.review?.queueId ?? props.snapshot?.queueId ?? 0) : (props.snapshot?.queueId ?? 0);
+  return q > 0 ? queueName(q) : '';
+});
 const review = computed(() => props.stage === 'review' ? reviewSummary(props.snapshot) : null);
 const scoutQueue = computed(() => props.stage === 'review'
   ? (props.snapshot?.review?.scoutQueue ?? props.snapshot?.scoutQueue ?? 0)
@@ -110,11 +117,16 @@ const teams = computed(() => {
       const visible = p.identityState === 'known';
       if (opponent) hero.role = '';
       const stats = visible && !opponent ? scoutStats(p,scoutQueue.value) : null;
+      const recent = visible && !opponent && p.privacyState !== 'private' && p.history?.length ? sampleStats(p.history) : null;
+      const recentHeroId = visible && !opponent ? (p.history?.[0]?.championId || p.scout?.champions?.[0]?.championId || 0) : 0;
       const tid = side === 'ally' ? allyTeamId : enemyTeamId;
       const actualPlayer = props.stage === 'review' && tid && hero.id
         ? review.value?.byTeamAndChamp.get(`${tid}:${hero.id}`) : undefined;
       return {
         key:p.key, hero, stats,
+        splash: hero.id ? championSplash(hero.id) : '',
+        recentHeroId,
+        recentWinRate: recent?.outcomeGames ? percent(recent.winRate) : '',
         privateProfile: visible && !opponent && p.privacyState === 'private',
         actualKda: actualPlayer ? formatKda(actualPlayer.summary.kills,actualPlayer.summary.deaths,actualPlayer.summary.assists) : '',
         actualDamagePct: actualPlayer?.damageShare != null ? Math.round(actualPlayer.damageShare * 100) : null,
@@ -124,9 +136,10 @@ const teams = computed(() => {
     }).filter(row => side !== 'enemy' || props.stage !== 'select' || row.hero.id),
   }));
 });
-const artwork = computed(() => championSplash(
-  teams.value[0]?.rows.find(p => p.self)?.hero.id || review.value?.selfChampionId || 0,
-));
+const artwork = computed(() => {
+  const selfRow = teams.value[0]?.rows.find(p => p.self);
+  return championSplash(selfRow?.hero.id || review.value?.selfChampionId || selfRow?.recentHeroId || 0);
+});
 const outcomeLabel = computed(() => {
   const o = review.value?.outcome;
   if (o === 'win') return copy.reviewWin;
@@ -140,7 +153,15 @@ const outcomeLabel = computed(() => {
   <section class="match-stage" :data-stage="stage">
     <header>
       <img v-if="artwork" :src="artwork" alt=""/>
-      <small>{{ copy.stage }}</small>
+      <div class="stage-top">
+        <small>{{ copy.stage }}</small>
+        <span v-if="snapshot?.connected && queueLabel" class="queue-pill">{{ queueLabel }}</span>
+        <ol v-if="snapshot?.connected" class="stage-steps" :aria-label="copy.stage">
+          <li v-for="(step, idx) in stageOrder" :key="step" :class="{ active: step === stage, passed: idx < stageIndex }">
+            {{ copy.stages[step] }}
+          </li>
+        </ol>
+      </div>
       <h1>{{ snapshot?.connected ? copy.stages[stage] : copy.idle }}</h1>
       <div v-if="stage==='select' && snapshot?.connected" class="phase">
         {{ copy.phases[draftPhase(snapshot)] }}
@@ -195,8 +216,9 @@ const outcomeLabel = computed(() => {
     <div class="teams">
       <section v-for="{side,rows} in teams" :key="side" :class="side">
         <h2>{{ stage==='select' && side==='enemy' ? copy.opponents : uiText.common[side] }}</h2>
-        <article v-for="row in rows" :key="row.key" :class="{self:row.self}">
-          <GameIcon v-if="row.hero.id" :id="row.hero.id" :size="34"/>
+        <article v-for="row in rows" :key="row.key" :class="{self:row.self, 'has-art': !!row.splash}">
+          <img v-if="row.splash" class="row-art" :src="row.splash" alt="" />
+          <GameIcon v-if="row.hero.id || (stage==='lobby' && row.recentHeroId)" :id="row.hero.id || row.recentHeroId" :size="34"/>
           <div class="identity">
             <div class="title-line">
               <strong>{{ stage==='lobby' ? row.name : row.hero.label }}</strong>
@@ -206,8 +228,11 @@ const outcomeLabel = computed(() => {
           </div>
           <div class="row-right">
             <small v-if="row.privateProfile" class="muted">{{ copy.private }}</small>
-            <RatingBadge v-else-if="row.stats?.analysis?.score != null" compact :analysis="row.stats.analysis"
-              :rating="row.stats.rating?.queueId === scoutQueue ? row.stats.rating : undefined"/>
+            <template v-else>
+              <span v-if="row.recentWinRate && stage==='lobby'" class="recent-wr">{{ row.recentWinRate }}</span>
+              <RatingBadge v-if="row.stats?.analysis?.score != null" compact :analysis="row.stats.analysis"
+                :rating="row.stats.rating?.queueId === scoutQueue ? row.stats.rating : undefined"/>
+            </template>
             <b v-if="row.actualKda" class="kda">{{ row.actualKda }}</b>
             <em v-else-if="row.hero.role">{{ row.hero.role }}</em>
           </div>
@@ -247,18 +272,26 @@ h2::before {content:"";width:3px;height:12px;border-radius:99px;background:curre
 .lead {color:var(--lp-ally)}
 .deficit {color:var(--lp-enemy)}
 .phase {gap:5px;min-height:22px;font-size:12.5px;color:var(--lp-ink-2)}
+.stage-top {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.queue-pill {padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:var(--lp-elev);border:1px solid var(--lp-line);color:var(--lp-ink-2)}
+.stage-steps {display:flex;align-items:center;gap:4px;list-style:none;margin:0 0 0 auto;padding:0;flex-wrap:wrap}
+.stage-steps li {padding:2px 8px;border-radius:999px;font-size:11px;color:var(--lp-ink-3);border:1px solid transparent}
+.stage-steps li.passed {color:var(--lp-ink-2)}
+.stage-steps li.active {color:var(--lp-brand);background:var(--lp-brand-soft);border-color:var(--lp-brand-border);font-weight:600}
 .actions {margin-top:14px}
-button {border:1px solid var(--lp-line-hi);color:var(--lp-ink);background:var(--lp-solid);border-radius:8px;padding:7px 14px;font-size:12.5px;font-weight:500;cursor:pointer;transition:background var(--lp-motion-hover) ease,filter var(--lp-motion-hover) ease,transform var(--lp-motion-press) var(--lp-motion-spring)}
+button {border:1px solid var(--lp-line-hi);color:var(--lp-ink);background:var(--lp-solid);border-radius:8px;padding:7px 14px;font-size:12.5px;font-weight:500;cursor:pointer;transition:background var(--lp-motion-hover) ease,border-color var(--lp-motion-hover) ease,transform var(--lp-motion-press) var(--lp-motion-spring)}
 button:hover {background:var(--lp-elev)}
 button:active {transform:scale(0.965)}
-.actions button:first-child {background:var(--lp-brand);color:var(--lp-brand-ink);border-color:transparent;font-weight:650;box-shadow:0 4px 14px var(--lp-brand-soft)}
-.actions button:first-child:hover {filter:brightness(1.07);transform:translateY(-1px)}
+.actions button:first-child {background:var(--lp-brand-soft);color:var(--lp-brand);border-color:var(--lp-brand-border);font-weight:600}
+.actions button:first-child:hover {background:color-mix(in srgb,var(--lp-brand) 22%,transparent);transform:translateY(-1px)}
 .teams {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:26px;padding:22px 30px 28px}
 .enemy h2 {color:var(--lp-enemy)}
-article {min-height:52px;padding:8px 10px;border-bottom:1px solid var(--lp-line);border-radius:8px;transition:background var(--lp-motion-hover) ease,transform 150ms var(--lp-motion-ease)}
+article {position:relative;isolation:isolate;overflow:hidden;min-height:54px;padding:8px 12px;border-bottom:1px solid var(--lp-line);border-radius:8px;transition:background var(--lp-motion-hover) ease,transform 150ms var(--lp-motion-ease)}
 article:last-of-type {border-bottom:0}
 article:hover {background:var(--lp-elev);transform:translateX(3px)}
 article.self {background:var(--lp-ally-soft);box-shadow:inset 2px 0 0 var(--lp-ally)}
+.row-art {position:absolute;z-index:-1;right:0;top:0;width:54%;height:100%;object-fit:cover;object-position:70% 22%;opacity:0.22;pointer-events:none;mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,0.4) 45%,rgba(0,0,0,0.9) 100%)}
+.recent-wr {font-size:12px;font-weight:600;color:var(--lp-brand);font-variant-numeric:tabular-nums}
 .identity {min-width:0;flex:1}
 .title-line strong,.identity span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .title-line small {padding:1px 6px;border-radius:4px;background:var(--lp-brand-soft);color:var(--lp-brand);font-size:10.5px}
