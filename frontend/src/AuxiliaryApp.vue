@@ -44,6 +44,7 @@ async function queue(value:number){try{acceptSnapshot(await Service.SetScoutQueu
 </script>
 <template>
   <QuickFrame v-if="quick" :key="quick.frame.press" :view="quick" />
+  <U3Caption v-else-if="overlay?.mode === 'caption' && overlay.visible" :live="live" :resident="overlay.revision" />
   <template v-else-if="captionPreview && overlay?.mode === 'preview' && overlay.visible">
     <U3Caption v-if="live" :live="live" />
   </template>

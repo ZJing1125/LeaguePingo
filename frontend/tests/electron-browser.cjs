@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 async function run() {
   const browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_EXECUTABLE});
   try {
-    for(const entry of ['index.html','hud.html?view=companion','hud.html?view=companion&caption=1']) {
+    for(const entry of ['index.html?workspace=1','hud.html?view=companion&workspace=1','hud.html?view=companion&caption=1','index.html','hud.html?view=companion']) {
       const context=await browser.newContext({viewport:{width:1280,height:800}});
       const page=await context.newPage(),errors=[],calls=[],urls=[];
       const snapshot={connected:false,connectionId:0,generation:1,selfKey:'',phase:'None',stage:'idle',gameId:0,region:'',updatedAt:'2026-12-02T00:00:00Z',participants:[]};
@@ -27,7 +27,7 @@ async function run() {
       await page.addInitScript(()=>{
         const listeners=new Set();
         window.testCalls=[];window.testControlDone=0;
-        window.quickAcks=[];window.leaguepingo={quickReady:id=>window.quickAcks.push(id),call:(method,args)=>{window.testCalls.push(method);return window.testCall(method,args);},cancel:()=>{},control:action=>window.testControl(action).finally(()=>{window.testControlDone++;}),subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn);}};
+        window.quickAcks=[];window.empty=[];window.leaguepingo={captionEmpty:id=>window.empty.push(id),quickReady:id=>window.quickAcks.push(id),call:(method,args)=>{window.testCalls.push(method);return window.testCall(method,args);},cancel:()=>{},control:action=>window.testControl(action).finally(()=>{window.testControlDone++;}),subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn);}};
         window.testEmit=(name,data)=>{for(const listener of listeners)listener({name,data});};
       });
       await page.route('**/*',async route=>{
@@ -41,6 +41,12 @@ async function run() {
       });
       await page.goto('http://127.0.0.1:43211/'+entry);
       await page.waitForSelector(entry.startsWith('index')?'.desktop-app':'.overlay-shell');
+      if(entry.includes('workspace=1')) {
+        await require('./workspace-browser.cjs')(page,entry.startsWith('index'),snapshot,overlay);
+        assert.deepEqual(errors,[]);
+        await context.close();
+        continue;
+      }
       if(entry.startsWith('index')) {
         await page.evaluate(()=>window.testEmit('leaguepingo:sleep',true));
         assert.equal(await page.locator('html').getAttribute('data-sleep'),'true');
@@ -125,6 +131,19 @@ async function run() {
           await push({...live,seq:5,playerGold:undefined});
           assert.doesNotMatch(await caption.innerText(),/还差|金币足够/);
           await page.evaluate(()=>window.testEmit('leaguepingo:sleep',true));
+          assert.equal(await caption.count(),0);
+          await page.evaluate(()=>window.testEmit('leaguepingo:sleep',false));
+          await push({...live,seq:6,rulesStatus:'configured'});
+          await page.evaluate(o=>window.testEmit('leaguepingo:overlay',{...o,mode:'caption',visible:true,revision:3}),overlay);
+          assert.match(await caption.innerText(),/小龙/);
+          const y=(await caption.locator('.item').boundingBox()).y;
+          await push({...live,seq:7,playerGold:1500,timers:[]});
+          assert.match(await caption.innerText(),/金币足够/);
+          assert.equal((await caption.locator('.item').boundingBox()).y,y);
+          await push({...live,seq:8,rulesStatus:'configured',buildAdvice:{status:'complete',suggestions:[]}});
+          assert.equal(await caption.count(),0);
+          assert.deepEqual(await page.evaluate(()=>window.empty),[3]);
+          await push({...live,seq:9,rulesStatus:'configured'});
           assert.equal(await caption.count(),0);
           assert.deepEqual(errors,[]);
           await context.close();

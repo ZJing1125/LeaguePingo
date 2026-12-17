@@ -81,3 +81,18 @@ func TestSameLobbySwitchUpdatesModeFromPollAndIgnoresLateResult(t *testing.T) {
 		t.Fatal("verified room mode did not reach the selection reader")
 	}
 }
+
+func TestDraftMetadataStopsAtLoading(t *testing.T) {
+	e := &Engine{}
+	e.session = source.SessionMetadata{DraftPhase: "last10", DraftBans: [10]int{55, 23}}
+	e.snapshot.Stage = string(StagePreparing)
+	e.applySessionLocked()
+	if e.snapshot.DraftPhase != "last10" || len(e.snapshot.DraftBans) != 2 {
+		t.Fatal("draft evidence missing")
+	}
+	e.snapshot.Stage = string(StageInGame)
+	e.applySessionLocked()
+	if e.snapshot.DraftPhase != "" || len(e.snapshot.DraftBans) != 0 {
+		t.Fatal("draft survived loading")
+	}
+}

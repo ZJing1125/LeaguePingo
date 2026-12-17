@@ -28,6 +28,7 @@ export interface Ports {
   panel(): Rectangle;
   gameHUD?(physical: Rectangle, mode: 'hold' | 'caption'): Rectangle | undefined;
   captionPreview?: boolean;
+  residentCaption?: boolean;
   fit?(bounds: Rectangle, main: boolean): Rectangle;
 }
 
@@ -62,6 +63,10 @@ export class DesktopController {
 
   quickReady(token:number) {
     if (this.held && this.holdTargetReady() && this.quick.ready(token)) this.show('hold');
+  }
+
+  captionEmpty(revision:number) {
+    if (this.state.mode === 'caption' && revision === this.state.revision) this.hide(false);
   }
 
   trimQuick(press:number,keys:string[]) { this.quick.trim(press,keys); }
@@ -104,12 +109,12 @@ export class DesktopController {
 
   refreshDisplays() {
     if (this.disposed) return;
-    if (this.quick.active || this.state.mode === 'preview' && this.ports.captionPreview) this.hide(false);
+    if (this.quick.active || this.state.mode === 'caption' || this.state.mode === 'preview' && this.ports.captionPreview) this.hide(false);
     if (this.ports.fit) {
       this.ports.main.setBounds(this.ports.fit(this.ports.main.getBounds(),true));
       if (this.state.visible && !['sidebar','rail'].includes(this.state.mode)) this.ports.hud.setBounds(this.ports.fit(this.ports.hud.getBounds(),false));
     }
-    if (this.state.visible) this.ports.hud.setAlwaysOnTop(this.state.pinned || ['hold','preview'].includes(this.state.mode),'screen-saver');
+    if (this.state.visible) this.ports.hud.setAlwaysOnTop(this.state.pinned || ['hold','preview','caption'].includes(this.state.mode),'screen-saver');
     this.reconcile();
   }
 
@@ -150,7 +155,7 @@ export class DesktopController {
     const moved = prev?.x !== next?.x || prev?.y !== next?.y ||
       prev?.width !== next?.width || prev?.height !== next?.height;
     this.frame = frame;
-    if ((moved || changed) && (this.quick.active || this.state.mode === 'preview' && this.ports.captionPreview)) {
+    if ((moved || changed) && (this.quick.active || this.state.mode === 'caption' || this.state.mode === 'preview' && this.ports.captionPreview)) {
       this.hide(false);
       return;
     }
@@ -159,7 +164,7 @@ export class DesktopController {
       return;
     }
     if (this.snapshot.connectionId !== frame.connectionId) {
-      if (['sidebar','rail','preview'].includes(this.state.mode)) this.hide(false);
+      if (['sidebar','rail','preview','caption'].includes(this.state.mode)) this.hide(false);
       return;
     }
     if (inGame.has(this.snapshot.phase) && (!frame.gameAvailable || frame.gameId !== this.snapshot.gameId || changed && this.state.mode === 'persistent')) this.hide(false);
@@ -192,7 +197,15 @@ export class DesktopController {
       if (!bounds) return;
       this.ports.hud.setBounds(bounds);
       this.quick.start(value.quick);
-    } else if (!allowed && this.quick.active) this.hide(false);
+    } else if (!allowed && this.quick.active) {
+      // Only a real release of an acknowledged quick frame can open the
+      // read-only caption. Never surprise a player after a failed press.
+      const resume = this.ports.residentCaption && !value.visible && this.state.mode === 'hold'
+        && value.gameRevision === this.frame?.gameRevision && this.holdTargetReady();
+      const bounds = resume && this.gameBounds('caption');
+      if (bounds) this.show('caption', bounds);
+      else this.hide(false);
+    }
     else this.publish();
   }
 
@@ -216,7 +229,7 @@ export class DesktopController {
       if (changed && oldMode === this.state.mode) this.publish();
     } else if (['sidebar','rail'].includes(this.state.mode) && !this.ports.hud.isFocused()) this.hide(false);
     const key = `${this.snapshot.region}:${this.snapshot.gameId}`;
-    if (!this.quick.active && currentFrame && this.snapshot.connected && inGame.has(this.snapshot.phase) && this.snapshot.gameId > 0 && this.frame?.gameId === this.snapshot.gameId && this.frame.gameAvailable === true && this.frame.gameActive && this.state.previewEnabled && !this.entrySuppressed && !this.previewed.has(key) && Date.now() >= this.gameEntered && Date.now()-this.gameEntered <= 45000 && this.snapshot.participants?.length && this.state.mode === 'hidden') {
+    if (!this.ports.residentCaption && !this.quick.active && currentFrame && this.snapshot.connected && inGame.has(this.snapshot.phase) && this.snapshot.gameId > 0 && this.frame?.gameId === this.snapshot.gameId && this.frame.gameAvailable === true && this.frame.gameActive && this.state.previewEnabled && !this.entrySuppressed && !this.previewed.has(key) && Date.now() >= this.gameEntered && Date.now()-this.gameEntered <= 45000 && this.snapshot.participants?.length && this.state.mode === 'hidden') {
       const bounds = this.ports.captionPreview ? this.gameBounds('caption') : this.ports.panel();
       if (!bounds) return;
       this.consumePreview(); this.show('preview', bounds);
@@ -230,7 +243,7 @@ export class DesktopController {
     if (this.disposed || this.transportPaused || this.ports.hud.isDestroyed()) return;
     if (this.state.mode === mode && this.state.visible) return;
     this.focusRevision++;
-    const readonly = mode === 'hold' || mode === 'preview';
+    const readonly = ['hold','preview','caption'].includes(mode);
     this.state.mode = mode; this.state.visible = true;
     const hud = this.ports.hud;
     if (!['sidebar','rail','hold'].includes(mode)) hud.setBounds(bounds ?? this.ports.panel());
@@ -241,7 +254,8 @@ export class DesktopController {
     // show. IPC dispatch alone does not guarantee a Chromium paint.
     this.publish();
     this.ports.prepareHUD();
-    hud.showInactive();
+    // A resident caption inherits the already visible read-only hold window.
+    if (mode !== 'caption') hud.showInactive();
     if (mode === 'persistent') hud.focus();
   }
 
@@ -304,7 +318,7 @@ export class DesktopController {
     this.state.sidebarEnabled = info.sidebarEnabled;
     this.state.previewEnabled = info.previewEnabled;
     this.state.sidebarWidth = info.sidebarWidth;
-    if (revokeHold) this.hide(false);
+    if (revokeHold || this.state.mode === 'caption' && !info.holdEnabled) this.hide(false);
   }
 
   call(name: string, args: unknown[], signal?: AbortSignal): Promise<unknown> {
@@ -325,6 +339,10 @@ export class DesktopController {
       case 'ToggleOverlay':
         this.consumePreview();
         if (['sidebar','rail'].includes(this.state.mode)) { this.userCollapsed = !this.userCollapsed; this.reconcile(); }
+        else if (this.state.mode === 'caption') {
+          this.hide(false);
+          return this.openGame(signal);
+        }
         else if (this.state.visible) this.hide(true);
         else if (inGame.has(this.snapshot.phase)) return this.openGame(signal);
         else this.show('persistent');
@@ -357,7 +375,7 @@ export class DesktopController {
       } catch (error) { if (key !== old) this.ports.unregister(key); throw error; }
     }
     const value = await this.ports.call(name, args);
-    if (name === 'SetOverlayPinned') { this.state.pinned = value === true; this.ports.hud.setAlwaysOnTop(this.state.pinned || ['hold','preview'].includes(this.state.mode),'screen-saver');this.publish();return this.getStatus(); }
+    if (name === 'SetOverlayPinned') { this.state.pinned = value === true; this.ports.hud.setAlwaysOnTop(this.state.pinned || ['hold','preview','caption'].includes(this.state.mode),'screen-saver');this.publish();return this.getStatus(); }
     if (['ConfigureCompanion','ConfigureHold'].includes(name)) { this.applyConfig(value); this.publish(); this.reconcile(); }
     return value;
   }

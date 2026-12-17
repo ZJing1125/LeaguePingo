@@ -987,6 +987,7 @@ func sameCellID(left, right *int) bool {
 
 func clone(in core.Snapshot) core.Snapshot {
 	out := in
+	out.DraftBans = append([]int(nil), in.DraftBans...)
 	out.KnownCount, out.ReadyCount = 0, 0
 	for _, p := range in.Participants {
 		if core.IsKnownPUUID(p.PUUID) {

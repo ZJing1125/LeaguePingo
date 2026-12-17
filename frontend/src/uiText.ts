@@ -4,6 +4,16 @@ import { toDisplayString } from "vue";
 // Native template formatters preserve JS interpolation; text formatters preserve Vue display semantics.
 // Compatibility fragments (lookup tokens, role keys, selectors) must change together with their consumers.
 export const uiText = {
+  workspace: {
+    phases: { ban:'禁用阶段', hover:'预选阶段', pick:'选择英雄', lock:'已锁定', last10:'最后十秒', unknown:'英雄选择' },
+    stages: { lobby:'组队大厅', select:'英雄选择', loading:'游戏载入', live:'对局中', review:'赛后复盘' },
+    close:'关闭搜索', stage:'本局舞台', rooms:'会话', find:'搜索玩家', back:'回到本局', self:'我', open:'查看详情',
+    hidden:'身份暂不可用', private:'生涯未公开', banned:'预选被禁', waiting:'待预选', bans:'已禁用',
+    prepare:'本局备战', check:'确认符文与召唤师技能', guide:'查看攻略', details:'队员详情',
+    opponents:'敌方已选英雄', unknown:'等待公开选择', idle:'等待客户端连接', empty:'等待队伍成员',
+    guidePending:'等待英雄选择', live:'局内快览可在游戏中按住快捷键查看', searchHint:'搜索已打开的会话，或输入游戏名#标签查询',
+    searchKey:'Ctrl K', home:'个人主页', me:'本人', select:'查看本局选择', review:'查看本局复盘',
+  },
   quick: {
     title: '对局快览', self: '参与击杀 / 死亡', share: '参团率',
     kills: '击杀 · 我方 / 敌方', levels: '等级增量 · 我方 / 敌方',

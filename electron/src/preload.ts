@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('leaguepingo', {
   call: (method: string, args: unknown[], id: string) => ipcRenderer.invoke('core:call', method, args, id),
+  captionEmpty: (revision:number) => ipcRenderer.send('hud:caption-empty',revision),
   quickReady: (token:number) => ipcRenderer.send('hud:ready',token),
   cancel: (id: string) => ipcRenderer.send('core:cancel', id),
   control: (action: string) => ipcRenderer.invoke('window:control', action),

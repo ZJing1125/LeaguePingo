@@ -117,6 +117,11 @@ function verify(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent) {
 }
 
 function installIPC() {
+  ipcMain.on('hud:caption-empty',(event,revision:unknown)=>{
+    try {
+      if (verify(event)===hud && typeof revision==='number' && Number.isSafeInteger(revision)) controller.captionEmpty(revision);
+    } catch { /* Ignore stale windows and foreign frames. */ }
+  });
   ipcMain.on('hud:ready',(event,token:unknown)=>{
     try {
       if (verify(event)===hud && typeof token==='number' && Number.isSafeInteger(token)) controller.quickReady(token);
@@ -149,6 +154,8 @@ function installIPC() {
 }
 
 const captionPreview = process.env.LEAGUEPINGO_U3_CAPTION === '1';
+const residentCaption = process.env.LEAGUEPINGO_U3_CAPTION === 'resident';
+const workspacePreview = process.env.LEAGUEPINGO_WORKSPACE === '1';
 
 function createWindows() {
   const preload = path.join(__dirname,'preload.js');
@@ -166,9 +173,9 @@ function createWindows() {
       hudMessages.flush(value => hud.webContents.send('core:event',value));
       hud.webContents.send('core:event',{name:'leaguepingo:sleep',data:false});
     },
-    captionPreview,
+    captionPreview, residentCaption,
     gameHUD:(rect,mode) => gameHUD(screen,rect,mode),
-    emit:send,place:(rect,width,collapsed) => dock(screen,rect,width,collapsed),panel:() => panelBounds ? fit(screen,panelBounds) : panel(screen),
+    emit:send,place:(rect,width,collapsed) => dock(screen,rect,workspacePreview ? 324 : width,collapsed,workspacePreview ? 44 : 28),panel:() => panelBounds ? fit(screen,panelBounds) : panel(screen),
     fit:(rect,main) => fit(screen,rect,main ? {width:880,height:640} : undefined),
     focusGame:(own,connection,game,revision,signal) => core.request('/api/v1/window/focus-game',[own,connection,game,revision],signal ? AbortSignal.any([signal,AbortSignal.timeout(800)]) : AbortSignal.timeout(800)),
     authorizeGame:(own,connection,game,revision,signal) => core.request('/api/v1/window/authorize-game',[own,connection,game,revision],signal ? AbortSignal.any([signal,AbortSignal.timeout(800)]) : AbortSignal.timeout(800)),
@@ -234,7 +241,8 @@ async function start() {
   tray.on('click',showMain);
   const query: Record<string, string> = { view: 'companion' };
   if (captionPreview) query.caption = '1';
-  await Promise.all([mainWindow.loadFile(path.join(root,'index.html')),hud.loadFile(path.join(root,'hud.html'),{query})]);
+  if (workspacePreview) query.workspace = '1';
+  await Promise.all([mainWindow.loadFile(path.join(root,'index.html'),workspacePreview ? {query:{workspace:'1'}} : undefined),hud.loadFile(path.join(root,'hud.html'),{query})]);
   core.on('snapshot',(event: HostEvent) => {
     if (event.topic === 'transport.ready') { void resynchronize(); return; }
     if (syncing) { if (replay.length < 64) replay.push(event); else disconnected(); }

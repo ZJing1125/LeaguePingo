@@ -96,6 +96,15 @@ func (e *Engine) modeDiscoveredLocked() bool {
 
 func (e *Engine) applySessionLocked() {
 	mode := e.session
+	e.snapshot.DraftPhase, e.snapshot.DraftBans = "", nil
+	if snapshotStage(e.snapshot.Stage) == StagePreparing {
+		e.snapshot.DraftPhase = mode.DraftPhase
+		for _, id := range mode.DraftBans {
+			if id > 0 {
+				e.snapshot.DraftBans = append(e.snapshot.DraftBans, id)
+			}
+		}
+	}
 	// The optional legacy queue reader also supports sources that supply no
 	// stage metadata. Tencent always uses the checked result above.
 	if _, scoped := e.client.(source.SessionRosterSource); scoped {

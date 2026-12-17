@@ -441,6 +441,8 @@ export interface ScoutSeason {
 }
 
 export interface Snapshot {
+    "draftPhase"?: string;
+    "draftBans"?: number[] | null;
     "analysisBrief"?: AnalysisBriefState | null;
     "groupCoverage": number;
     "groupStatus": string;

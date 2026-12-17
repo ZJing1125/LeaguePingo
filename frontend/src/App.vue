@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import './design/tokens.css';
+import { workspaceEnabled } from './design/workspace';
+import { mapLcuPhaseToMatchStage } from './design/matchWorkspaceContract';
+import SessionRail from './components/SessionRail.vue';
+import MatchStage from './components/MatchStage.vue';
 import { uiText } from "./uiText";
 import { useGuide } from "./useGuide";
 import AutoAcceptNotice from "./components/AutoAcceptNotice.vue";
@@ -64,6 +69,24 @@ const {
 const reviewModalOpen = ref(false);
 const homeModalOpen = ref(false);
 const matchModalOpen = computed(() => view.value === "match" && reviewModalOpen.value || view.value === "home" && homeModalOpen.value);
+const workbench = workspaceEnabled();
+const rail = ref<InstanceType<typeof SessionRail>>();
+const detail = ref(false);
+const phase = computed(() => mapLcuPhaseToMatchStage(snapshot.value?.phase ?? ''));
+const stageVisible = computed(() => workbench && view.value === 'match' && !detail.value);
+function navigate(target:typeof view.value) {
+  detail.value = false;
+  view.value = target;
+}
+if (workbench) {
+  navigate('match');
+  watch(phase, next => {
+    if (next === 'select' && !matchModalOpen.value && !settingsOpen.value) {
+      rail.value?.close();
+      navigate('match');
+    }
+  });
+}
 function acceptSnapshot(next: SnapshotModel) {
   if (league.acceptSnapshot(next)) workspace.acceptSnapshot(next);
 }
@@ -138,6 +161,11 @@ async function showCompanion() {
   } else await toggleOverlay();
 }
 function onKey(event: KeyboardEvent) {
+  if (workbench && event.ctrlKey && event.key.toLowerCase() === 'k' && !settingsOpen.value && !matchModalOpen.value) {
+    event.preventDefault();
+    if (!event.repeat) rail.value?.open();
+    return;
+  }
   if (event.key === "Escape") {
     if (settingsOpen.value) {
       settingsOpen.value = false;
@@ -199,12 +227,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="desktop-app">
+  <main class="desktop-app" :class="{workbench, 'lp-surface':workbench}" :data-lp-theme="workbench ? resolvedTheme : undefined">
     <DesktopTitleBar :modal-open="settingsOpen || matchModalOpen">
         <span class="nav-wordmark window-brand"
           ><BrandIcon />League<span>Pingo</span></span
         >
-        <nav class="workspace-nav" :aria-label="uiText.app.workspace">
+        <nav v-if="!workbench" class="workspace-nav" :aria-label="uiText.app.workspace">
           <button
             :class="{ active: view === 'home' }"
             :aria-current="view === 'home' ? 'page' : undefined"
@@ -232,7 +260,7 @@ onUnmounted(() => {
             <span class="nav-full">{{ uiText.common.automation }}</span><span class="nav-short">{{ uiText.app.automationShort }}</span>
           </button>
         </nav>
-        <form class="global-search" @submit.prevent="submitSearch()" :aria-busy="searching || queuedSearch" :title="queuedSearch ? uiText.app.queuedSearchHint : manualBusy && !searching ? uiText.app.busySearchHint : uiText.app.searchHint">
+        <form v-if="!workbench || searching || queuedSearch" class="global-search" @submit.prevent="submitSearch()" :aria-busy="searching || queuedSearch" :title="queuedSearch ? uiText.app.queuedSearchHint : manualBusy && !searching ? uiText.app.busySearchHint : uiText.app.searchHint">
           <AppIcon name="search" :size="16" />
           <input
             v-model="query"
@@ -280,6 +308,9 @@ onUnmounted(() => {
           <AppIcon name="panel" />
         </button>
     </DesktopTitleBar>
+    <SessionRail v-if="workbench" ref="rail" :inert="settingsOpen || matchModalOpen" :tabs="tabs"
+      :stage="uiText.workspace.stages[phase]" :active="activeKey" :view="view" @navigate="navigate"
+      @player="activeKey=$event; navigate('players')" @search="query=$event; submitSearch()"/>
     <div
       ref="mainElement"
       class="app-main"
@@ -304,6 +335,7 @@ onUnmounted(() => {
       />
       <AutoAcceptNotice class="workspace-message" />
       <PostGameNotice class="workspace-message" />
+      <MatchStage v-if="stageVisible" :snapshot="snapshot" :stage="phase" @details="detail=true" @companion="showCompanion"/>
       <HomeView
         v-show="view === 'home'"
         :active="view === 'home'"
@@ -351,8 +383,8 @@ onUnmounted(() => {
           <button class="secondary" @click="view = 'match'">{{ uiText.app.openMatchRoom }}</button>
         </div>
       </section>
-      <section v-show="view === 'match'" class="match-workspace review-host">
-        <MatchRoom :snapshot="snapshot" :active="view === 'match'" @snapshot="acceptSnapshot" @modal="reviewModalOpen = $event" @companion="showCompanion"/>
+      <section v-show="view === 'match' && !stageVisible" class="match-workspace review-host">
+        <MatchRoom :snapshot="snapshot" :active="view === 'match' && !stageVisible" @snapshot="acceptSnapshot" @modal="reviewModalOpen = $event" @companion="showCompanion"/>
       </section>
       <section v-if="view === 'automation'" class="automation-host">
         <AutomationView @settings="settingsOpen = true" />
@@ -728,4 +760,11 @@ onUnmounted(() => {
 :where(.match-workspace.review-host):is(.match-workspace.review-host) {padding:0;overflow:hidden;}
 .settings-trigger { position: relative; }
 .update-dot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+</style>
+
+<style scoped>
+.desktop-app.workbench {display:grid;grid-template-columns:var(--lp-rail-w) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);background:var(--lp-bg)}
+.workbench :deep(.theme-select) {margin-left:auto}
+.workbench>.app-main {grid-column:2;grid-row:2}
+@media(max-width:1080px){.desktop-app.workbench {grid-template-columns:var(--lp-rail-compact-w) minmax(0,1fr)}}
 </style>

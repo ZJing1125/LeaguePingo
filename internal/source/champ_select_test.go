@@ -66,3 +66,21 @@ func TestSelectionVerificationRejectsChangedSelection(t *testing.T) {
 		}
 	}
 }
+
+func TestDraftSharesExistingSelectionRequest(t *testing.T) {
+	c := lcu.NewClient(lcu.Credentials{Port: 12345})
+	calls := 0
+	c.HTTP.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		calls++
+		if r.Method != "GET" || r.URL.Path != champSelectSession {
+			t.Fatal("unexpected selection request")
+		}
+		return jsonResponse(`{"gameId":42,"queueId":420,"myTeam":[{"cellId":0,"championPickIntent":55}],"theirTeam":[],
+			"timer":{"phase":"FINALIZATION","adjustedTimeLeftInPhase":9000},
+			"bans":{"theirTeamBans":[55]}}`), nil
+	})
+	_, players, mode, err := (&TencentLCU{client: c}).ReadSelection(context.Background(), SessionMetadata{})
+	if err != nil || len(players) != 1 || calls != 1 || mode.DraftPhase != "last10" || mode.DraftBans[0] != 55 {
+		t.Fatal("draft and selection did not share the same response", err)
+	}
+}

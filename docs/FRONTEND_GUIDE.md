@@ -1,5 +1,27 @@
 # 前端迭代与组件预览
 
+## 路线 B 候选预览
+
+两个环境变量仅在 Electron 启动时读取，取消设置并重启即可恢复。默认交付及用户偏好不迁移。对局中主窗继续休眠，桌面舞台供用户主动查看，实际游戏内入口仍为 U3。
+
+| 启动设置 | 验证范围 |
+| --- | --- |
+| `LEAGUEPINGO_U3_CAPTION=1` | 保留原有六秒入局轻字幕 |
+| `LEAGUEPINGO_U3_CAPTION=resident` | [手动常驻双槽](LIVEGAME.md#u3-手动常驻双槽)，替代入局预览 |
+| `LEAGUEPINGO_WORKSPACE=1` | 324 DIP 选人伴侣与桌面本局舞台联动预览，可与任一字幕选项共用 |
+
+### 选人阶段与备战
+
+[选人读取](../internal/source/draft.go)在原有会话响应中识别规划、进行中的禁用或选择动作、本人完成选取及最终确认。仅在最终确认剩余时间大于零且不超过十秒时提示最后十秒。沿用局部刷新和约三秒轮询，不自行倒数。缺证据时显示普通选人提示。只合并已确认的禁用，最多十个不同英雄，未区分阵营。离开选人清空阶段与禁用数据。预选被禁仅在同帧仍有预选 ID 且命中禁用时成立。
+
+[伴侣](../frontend/src/components/DraftCompanion.vue)固定顶部阶段条及底部备战区。队员详情、攻略和折叠沿用现有入口。[舞台](../frontend/src/components/MatchStage.vue)和伴侣共用[备战筛选](../frontend/src/design/workspace.ts)，校验连接、账号、场次、英雄、攻略状态和版本。换英雄立即撤回不匹配的核心装备，不执行游戏写操作。未公开身份不展示名字与评级，选人期敌方只展示已选择的英雄。
+
+### 桌面预览
+
+进入选人时优先回到本局，设置或详情模态框打开时不强制跳转。五阶段使用同一桌面壳层，本局详情仍复用现有对局室及复盘。会话保留在左侧，窗口宽度不超过 1080 DIP 时导航折叠。Ctrl+K 打开搜索，可过滤已打开会话或提交玩家查询，Esc 关闭。用户未确认的新增桌面页不切换默认入口。
+
+[编译后回归](../frontend/tests/workspace-browser.cjs)用合成选人数据覆盖两个窗口、阶段、队员详情、隐藏身份、换人撤回、明暗主题和 880 × 620 布局。真实国服字段、不同用户缩放、长时间对局表现和 UI 审批另行记录。
+
 2026-12-17 统一设计基础（`c24ca08`）：新增 `frontend/src/design/tokens.css`、`tokens.ts` 与 `matchWorkspaceContract.ts`，将已锁定前端设计母版的深浅双主题 Token、动效曲线（`prefers-reduced-motion` 兜底）、U3 几何/禁模糊约束、小窗口断点、正式快捷键冲突策略与跨窗口单一状态契约（LCU 五阶段映射、单屏局内休眠、原子换英雄同步、双槽调度与战斗冻结、压力态合并徽章、异常释放安全状态机）固化为可测试工程基线。样式限定在 `.lp-surface` / `[data-lp-theme]` 作用域内，零新增运行时依赖，不破坏既有 Wails 页面与 `Q6` 样式门禁；`npm --prefix frontend run test:unit` 现覆盖 17 个文件 / 89 项单元用例（含 `tests/unit/designFoundation.test.ts`）。
 
 BUG-0138：scoutStats/Status与Go读取同一scout_modes.json；英雄stats在排位表示本季、其他受支持模式表示近30天。ScoutQueue.coverage优先于全报告覆盖/时间，兼容旧报告。QueueSwitch的current用于自动/参考选择，0恢复跟随；当前主窗/侧栏/快览同步，归档筛选局部处理。非排位不再按“非440即单双排”决定表现、分路或段位标题。companion-browser与scout-stats覆盖海克斯无赛季、无分路、模式隔离与缓存切换；Windows实机另验。

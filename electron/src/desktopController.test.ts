@@ -405,3 +405,34 @@ test('caption waits for verified bounds, stays read-only and retires on geometry
   assert.equal(f.controller.getStatus().visible,false);
   f.controller.close();
 });
+
+test('resident captions require an acknowledged hold, retire on empty and reject late retirement',async()=>{
+  const f=fixture({...cfg,previewEnabled:true},false);
+  f.ports.residentCaption=true;
+  f.ports.gameHUD=rect=>rect;
+  await f.controller.call('AuxiliaryReady',[]);
+  f.controller.observe({...snapshot,phase:'InProgress',generation:2});
+  f.controller.frameChanged(viewportFrame);
+  const release=()=>f.controller.holdChanged({...press,visible:false});
+  assert.equal(f.controller.getStatus().visible,false);
+  f.controller.holdChanged(press);
+  release();
+  f.controller.quickReady(1);
+  assert.equal(f.controller.getStatus().visible,false);
+  f.controller.holdChanged(press);
+  f.controller.quickReady(2);
+  release();
+  const first=f.controller.getStatus();
+  assert.equal(first.mode,'caption');
+  assert.equal(f.operations.includes('focus'),false);
+  f.controller.holdChanged(press);
+  f.controller.quickReady(3);
+  f.controller.captionEmpty(first.revision);
+  assert.equal(f.controller.getStatus().mode,'hold');
+  release();
+  f.controller.captionEmpty(first.revision);
+  assert.equal(f.controller.getStatus().mode,'caption');
+  f.controller.captionEmpty(f.controller.getStatus().revision);
+  assert.equal(f.controller.getStatus().visible,false);
+  f.controller.close();
+});

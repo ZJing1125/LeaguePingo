@@ -53,7 +53,7 @@ module.exports=async function quickSmoke(desktop,main,hud){
       painted(){return initialPaint;},
       geometry(){return {area,bounds:overlay.getBounds()};},
       start(){
-        publish('engine.snapshot',{...scope,connected:true,phase:'InProgress',region:'test',
+        publish('engine.snapshot',{...scope,connected:true,phase:'InProgress',region:'test',queueId:420,
           generation:900000,updatedAt:new Date().toISOString(),participants:[]});
         frame(true);
         owner.show();owner.focus();
@@ -64,6 +64,12 @@ module.exports=async function quickSmoke(desktop,main,hud){
         publish('hold.state',{...scope,visible:true,available:true,warning:'',
           quick:{press,expires:Date.now()+ttl,buildUntil:0,start:10,end:130,
             rows:{self:press+' / 1',share:'50%'}}});
+      },
+      live(active){
+        publish('live.snapshot',{...scope,queueId:420,seq:active?900001:900002,capturedAtMs:Date.now(),
+          status:active?'active':'idle',modeKind:'rift',gameTimeSec:810,playerGold:100,
+          timers:[{key:'d',label:'小龙',state:'respawning',urgent:true,remainingSec:17}],
+          rulesStatus:'configured',buildAdvice:{status:'complete',reference:false,suggestions:[]}});
       },
       release(){publish('hold.state',{...scope,visible:false,available:true,warning:''});},
       trim(){publish('hold.trim',{press:2,keys:['self']});},
@@ -113,7 +119,18 @@ module.exports=async function quickSmoke(desktop,main,hud){
     await probe.evaluate(p=>p.trim());
     await until(s=>s.events.some(e=>e[0]===3));
     assert.deepEqual(await values(),['2 / 1','']);
-    await probe.evaluate(p=>p.release());
+    if(process.env.LEAGUEPINGO_U3_CAPTION==='resident'){
+      await probe.evaluate(p=>{p.live(true);p.release();});
+      const caption=hud.locator('.u3-caption');
+      await caption.waitFor({timeout:2000});
+      assert.match(await caption.innerText(),/00:17/);
+      const anchored=await probe.evaluate(p=>p.geometry());
+      const text=await caption.boundingBox();
+      assert.ok(Math.abs(anchored.bounds.x+text.x-area.x-area.width*.014)<=2);
+      assert.ok(Math.abs(anchored.bounds.y+text.y-area.y-area.height*.19)<=2);
+      assert.ok((await status()).focused);
+      await probe.evaluate(p=>p.live(false));
+    } else await probe.evaluate(p=>p.release());
     await until(s=>!s.visible);
     await probe.evaluate(p=>p.press(3,1200));
     await shown(2);

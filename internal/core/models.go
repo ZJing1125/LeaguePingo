@@ -223,6 +223,8 @@ type Stats struct {
 }
 
 type Snapshot struct {
+	DraftPhase       string              `json:"draftPhase,omitempty"`
+	DraftBans        []int               `json:"draftBans,omitempty"`
 	AnalysisBrief    *AnalysisBriefState `json:"analysisBrief,omitempty"`
 	GroupCoverage    int                 `json:"groupCoverage"`
 	GroupStatus      string              `json:"groupStatus"`

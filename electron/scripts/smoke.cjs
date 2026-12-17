@@ -70,7 +70,7 @@ async function run(options={}) {
     if(options.whileRunning)await options.whileRunning(main);
     await require('./quick-smoke.cjs')(desktop,main,hud);
     await main.evaluate(()=>window.leaguepingo.control('Close'));
-    assert.equal(await desktop.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(window=>window.webContents.getURL().endsWith('index.html')).isVisible()),false);
+    assert.equal(await desktop.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(window=>new URL(window.webContents.getURL()).pathname.endsWith('/index.html')).isVisible()),false);
     assert.deepEqual(errors,[]);
     console.log('PASS: native Electron sandbox, Vue main/HUD, Go bridge, whitelist and close-to-tray (offline).');
     if (packaged) console.log('PASS: packaged ASAR and external Go core launch with exact build identity; no source-tree/LP_CORE_PATH fallback.');

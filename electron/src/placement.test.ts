@@ -10,6 +10,7 @@ test('docking fits work area and recovers from forced rail on resize',()=>{
   const screen=display();
   const cramped=dock(screen,{x:0,y:0,width:1900,height:1080},320,false);
   assert.equal(cramped.collapsed,true);assert.equal(cramped.bounds.width,28);
+  assert.equal(dock(screen,{x:400,y:0,width:1100,height:700},324,true,44).bounds.width,44);
   const normal=dock(screen,{x:400,y:300,width:1100,height:900},320,false);
   assert.equal(normal.side,'left');assert.equal(normal.collapsed,false);
   assert.equal(normal.bounds.y+normal.bounds.height,1040);
