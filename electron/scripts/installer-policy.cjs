@@ -6,12 +6,27 @@ const appId='top.lolpingo.candidate';
 const guid='5b9e2aba-d1b9-42a6-898d-a13495f864d7';
 const uninstaller='Uninstall LeaguePingoCandidate.exe';
 const marker='.leaguepingo-candidate.ini';
+const installReceiptName='.leaguepingo-install-receipt.json';
+const installReceiptKind='electron-candidate-install';
+function buildInstallReceipt(receipt) {
+  if(!/^[a-f0-9]{40}$/.test(receipt.commit))throw new Error('Invalid installer commit');
+  if(!receipt.version || typeof receipt.version!=='string')throw new Error('Invalid installer version');
+  return {
+    schemaVersion:1,
+    kind:installReceiptKind,
+    appId,
+    version:receipt.version,
+    commit:receipt.commit,
+    files:receipt.files.map(f=>({name:safeName(f.name),bytes:f.bytes,sha256:f.sha256})),
+    auxiliary:[marker,uninstaller,'uninstallerIcon.ico',installReceiptName],
+  };
+}
 function nsisName(name) {
   safeName(name);
   if(!/^[A-Za-z0-9_. /@+-]+$/.test(name))throw new Error('Unsupported NSIS file name');
   return name.replaceAll('/','\\');
 }
-function policy(receipt) {
+function policy(receipt,installReceiptFile) {
   if(!/^[a-f0-9]{40}$/.test(receipt.commit))throw new Error('Invalid installer commit');
   const names=receipt.files.map(f=>f.name);
   if(new Set(names).size!==names.length)throw new Error('Duplicate installer files');
@@ -32,13 +47,14 @@ function policy(receipt) {
   \${EndIf}`).join('\n');
   const rmdir=[...directories].sort((a,b)=>b.split('/').length-a.split('/').length || b.localeCompare(a))
     .map(name=>`  RMDir "$INSTDIR\\${nsisName(name)}"`).join('\n');
-  const links=['',...directories,...names].map(name=>`  !insertmacro CandidateNoLink "$INSTDIR${name?'\\'+nsisName(name):''}"`).join('\n');
-  const auxiliary=[uninstaller,'uninstallerIcon.ico',marker].map(name=>`  ClearErrors
+  const links=['',...directories,...names,installReceiptName].map(name=>`  !insertmacro CandidateNoLink "$INSTDIR${name?'\\'+nsisName(name):''}"`).join('\n');
+  const auxiliary=[uninstaller,'uninstallerIcon.ico',marker,installReceiptName].map(name=>`  ClearErrors
   Delete "$INSTDIR\\${name}"
   \${If} \${Errors}
     SetErrorLevel 33
     Quit
   \${EndIf}`).join('\n');
+  const installReceiptStep=installReceiptFile?`\n  SetOutPath "$INSTDIR"\n  File "/oname=${installReceiptName}" "${installReceiptFile.replaceAll('/','\\')}"`:'';
   return `; Generated from the audited candidate. No recursive deletion or process kill.
 ${cachePolicy(receipt.commit,appId)}
 !macro CandidateReject Code Text
@@ -142,7 +158,7 @@ ${links}
 !macro customInstall
   ClearErrors
   WriteINIStr "$INSTDIR\\${marker}" Candidate AppId "${appId}"
-  WriteINIStr "$INSTDIR\\${marker}" Candidate Commit "${receipt.commit}"
+  WriteINIStr "$INSTDIR\\${marker}" Candidate Commit "${receipt.commit}"${installReceiptStep}
   \${If} \${Errors}
     !insertmacro CandidateReject 33 "无法记录安装目录归属，已停止安装。"
   \${EndIf}
@@ -184,4 +200,4 @@ function auditInstaller(candidate,receipt) {
   require('./blockmap.cjs').verifyBlockmap(path.join(candidate,'installer',value.file.name),path.join(candidate,'installer',value.blockmap.name));
   return value;
 }
-module.exports={appId,guid,marker,uninstaller,nsisName,policy,installerConfig,auditInstaller};
+module.exports={appId,guid,marker,installReceiptName,uninstaller,nsisName,buildInstallReceipt,policy,installerConfig,auditInstaller};

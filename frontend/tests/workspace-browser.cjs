@@ -12,6 +12,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
   const draft={...snapshot,connected:true,connectionId:3,gameId:42,queueId:420,scoutQueue:420,selfKey:'slot2',
     phase:'ChampSelect',stage:'preparing',participants:players,draftBans:[103,55],draftPhase:'ban'};
   const push=(values={})=>emit('snapshot',{...draft,...values,generation:++generation});
+  const shotPrefix=process.env.WORKSPACE_SCREENSHOT?process.env.WORKSPACE_SCREENSHOT.replace(/\.png$/i,''):'';
   const swap=async()=>{
     const selected=players.map(p=>p.key==='slot2'?{...p,championId:99,championState:'selected'}:p);
     await push({draftPhase:'lock',draftBans:[],participants:selected});
@@ -20,11 +21,11 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     await emit('guide',{revision:99,scope:'3:slot2:42',query,base,status:'ready'});
     const icons=page.locator(desktop?'.match-stage .build .game-icon':'.draft .items .game-icon');
     assert.equal(await icons.count(),2);
-    if(process.env.WORKSPACE_SCREENSHOT && desktop){
+    if(shotPrefix && desktop){
       await page.setViewportSize({width:1280,height:800});
       await page.locator('.theme-select').selectOption('dark');
       await page.evaluate(()=>Promise.all([...document.querySelectorAll('.match-stage img')].map(i=>i.decode())));
-      await page.screenshot({path:process.env.WORKSPACE_SCREENSHOT+'-stage.png'});
+      await page.screenshot({path:shotPrefix+'-stage.png'});
     }
     await push({draftPhase:'pick',draftBans:[],participants:players});
     assert.equal(await icons.count(),0);
@@ -49,7 +50,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
       await page.setViewportSize({width,height});
       assert.equal((await page.locator('.sessions').boundingBox()).width,expected);
       assert.ok((await stage.boundingBox()).height>400);
-      if(process.env.WORKSPACE_SCREENSHOT)await page.screenshot({path:process.env.WORKSPACE_SCREENSHOT+'-'+width+'.png'});
+      if(shotPrefix)await page.screenshot({path:shotPrefix+'-'+width+'.png'});
     }
     await swap();
     for(const [phase,expected] of [['GameStart','loading'],['InProgress','live'],['EndOfGame','review'],['Lobby','lobby']]) {
@@ -152,7 +153,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     assert.equal(await panel.getAttribute('data-phase'),draftPhase);
     assert.deepEqual(await panel.locator('footer').boundingBox(),initial);
     assert.doesNotMatch(await panel.innerText(),/预选被禁/);
-    if(process.env.WORKSPACE_SCREENSHOT && draftPhase==='lock')await page.screenshot({path:process.env.WORKSPACE_SCREENSHOT+'-draft.png'});
+    if(shotPrefix && draftPhase==='lock')await page.screenshot({path:shotPrefix+'-draft.png'});
   }
   assert.match(await panel.innerText(),/确认符文/);
   await swap();

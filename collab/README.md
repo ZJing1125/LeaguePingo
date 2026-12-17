@@ -21,6 +21,10 @@
 
 ## 2. 下一步行动（Next Action）
 
+- 2026-12-17 **Windows CI 阻断修复 + P4 第三步（NSIS 安装器写入完整目录回执）**：
+  - CI 阻断修复：查明 `91f0bfb`（`50050977421`）全部自动化测试与 EXE 构建通过后在 `artifacts.mjs` 失败于 `Not managed evidence: artifacts/leaguepingo-ci/workspace.png-1080.png`（因 `scripts/build.sh` 传入 `workspace.png` 而 `workspace-browser.cjs` 直接拼接 `-${width}.png` 产生双 `.png` 后缀）；已修复 [workspace-browser.cjs](../frontend/tests/workspace-browser.cjs) 去除 `.png` 后缀再拼接尺寸名，以恢复 Windows CI、预发布与官网分发。
+  - P4 第三步：[installer-policy.cjs](../electron/scripts/installer-policy.cjs)、[installer.cjs](../electron/scripts/installer.cjs)、[installer-smoke.cjs](../electron/scripts/installer-smoke.cjs) 与 [installer.test.cjs](../electron/scripts/installer.test.cjs) 已接通 `.leaguepingo-install-receipt.json`（与 Go `candidateupdate.InstallReceipt` 完全同构）：打包生成、NSIS 安装写入、卸载精确删除与安装后烟测核验；Electron 84 项测试（82 通过 / 2 平台跳过）、`cmd/functioncheck`、`go test -race ./internal/candidateupdate` 与 `test:electron` 均通过。
+
 - 2026-12-17 **P4 第二步 Go 事务引擎 + MatchStage 赛后真实经济差曲线**：
   - P4 事务引擎：新增 [transaction.go](../internal/candidateupdate/transaction.go) 与 [transaction_test.go](../internal/candidateupdate/transaction_test.go)，按 [04-upgrade-transaction.md](plans/04-upgrade-transaction.md) 落实同卷校验、每边界同步持久化可恢复日志（`.leaguepingo-upgrade-tx.json`）、双步目录交换、健康检查失败自动隔离回退、全中断点幂等恢复及用户 Roaming 配置零触碰保护；`cmd/functioncheck` 与 `go test -race ./internal/candidateupdate` 通过，四个产品更新入口继续禁用。
   - 前端路线 B：[MatchStage.vue](../frontend/src/components/MatchStage.vue) 赛后复盘接入按需读取的真实 `MatchTimeline` 己方经济差曲线（`.gold-curve`，复用 `analysisCache` / `acquireTimeline` 与 `teamGold` 严格 5v5 校验、SVG 折线与时间滑块、最大领先/落后实测节点，不自动发请求），通过 91 项 Vitest 单测、`check-copy`/`check-styles` 与 `test:electron`。

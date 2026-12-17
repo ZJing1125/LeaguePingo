@@ -3,7 +3,7 @@ const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const {fingerprint,auditCandidate}=require('./package-files.cjs');
 const {readTools,readCompressor,archiveHash,compressorHash}=require('./nsis-tools.cjs');
-const {guid,policy,installerConfig,auditInstaller}=require('./installer-policy.cjs');
+const {guid,installReceiptName,buildInstallReceipt,policy,installerConfig,auditInstaller}=require('./installer-policy.cjs');
 const {fail}=require('./package.cjs');
 const {cacheProtocol}=require('./installer-cache.cjs');
 const {withLock}=require('./candidate-workspace.cjs');
@@ -27,8 +27,10 @@ async function main() {
   process.env.ELECTRON_BUILDER_NSIS_RESOURCES_DIR=tools;
   const output=path.join(candidate,'installer');
   fs.mkdirSync(output);
+  const installReceiptPath=path.join(output,installReceiptName);
+  fs.writeFileSync(installReceiptPath,JSON.stringify(buildInstallReceipt(receipt),null,2)+'\n',{flag:'wx'});
   const include=path.join(output,'candidate-policy.nsh');
-  fs.writeFileSync(include,'\ufeff'+policy(receipt),{flag:'wx'});
+  fs.writeFileSync(include,'\ufeff'+policy(receipt,installReceiptPath),{flag:'wx'});
   const {build,Platform,Arch}=require('electron-builder');
   await build({projectDir:path.join(candidate,'app'),prepackaged:path.join(candidate,'win-unpacked'),
     publish:'never',targets:Platform.WINDOWS.createTarget(['nsis'],Arch.x64),

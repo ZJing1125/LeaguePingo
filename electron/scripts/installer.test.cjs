@@ -6,7 +6,7 @@ const os=require('node:os');
 const {spawnSync}=require('node:child_process');
 const tar=require('tar');
 const {sha256,fingerprint}=require('./package-files.cjs');
-const {policy,installerConfig,auditInstaller,nsisName,guid}=require('./installer-policy.cjs');
+const {policy,installerConfig,auditInstaller,nsisName,guid,installReceiptName,buildInstallReceipt}=require('./installer-policy.cjs');
 const {archiveHash,compressorHash,selected,extractTools,readTools,selectedCompressor,extractCompressor,readCompressor}=require('./nsis-tools.cjs');
 function temporary(t) {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'leaguepingo-installer-'));
@@ -34,6 +34,14 @@ test('generated removal policy contains exact managed paths and rejects overwrit
   assert.match(value,/FindFirst \$R0 \$R1[^\n]+\n    IfErrors candidate_enumeration_failed/);
   assert.match(value,/FindNext \$R0 \$R1\n      IfErrors candidate_empty/);
   assert.ok(value.includes('CandidateIdentity'));assert.ok(value.includes(source.commit));
+  assert.ok(value.includes('Delete "$INSTDIR\\'+installReceiptName+'"'));
+  const withReceipt=policy(source,'C:/tmp/.leaguepingo-install-receipt.json');
+  assert.ok(withReceipt.includes('File "/oname=.leaguepingo-install-receipt.json" "C:\\tmp\\.leaguepingo-install-receipt.json"'));
+  const built=buildInstallReceipt({...source,files:source.files.map(f=>({...f,bytes:10,sha256:'a'.repeat(64)}))});
+  assert.equal(built.schemaVersion,1);
+  assert.equal(built.kind,'electron-candidate-install');
+  assert.equal(built.commit,source.commit);
+  assert.ok(built.auxiliary.includes(installReceiptName));
   assert.ok(!/RMDir \/r|taskkill|Stop-Process|KillProcess|FindProcDLL/.test(value));
   assert.equal(nsisName('resources/app.asar'),'resources\\app.asar');
   for(const name of ['../outside','/absolute','C:/outside','a/../b','a\\b','a$var','a"b','*.*','a\nb'])

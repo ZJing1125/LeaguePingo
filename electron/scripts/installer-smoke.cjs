@@ -6,7 +6,7 @@ const path=require('node:path');
 const os=require('node:os');
 const {execFileSync}=require('node:child_process');
 const {auditCandidate,auditInstalled,fingerprint}=require('./package-files.cjs');
-const {guid,marker,uninstaller,auditInstaller}=require('./installer-policy.cjs');
+const {guid,marker,installReceiptName,buildInstallReceipt,uninstaller,auditInstaller}=require('./installer-policy.cjs');
 const {run}=require('./smoke.cjs');
 const {withLock,seal}=require('./candidate-workspace.cjs');
 const {sweep}=require('./candidate-retention.cjs');
@@ -76,6 +76,7 @@ async function main() {
     assert.equal(fs.existsSync(cacheLeaf),false,'Successful install must remove its verified cached copy');
     preserved(cacheNote,cacheNoteHash);preserved(oldCache,oldCacheHash);preserved(cacheSentinel,cacheSentinelHash);
     auditInstalled(target,receipt);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(target,installReceiptName),'utf8')),buildInstallReceipt(receipt));
     assert.ok(fs.existsSync(path.join(target,uninstaller)));
     assert.ok(fs.existsSync(shortcut));
     assert.equal(registryExists(installKey),true);assert.equal(registryExists(uninstallKey),true);
