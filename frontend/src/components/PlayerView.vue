@@ -19,13 +19,13 @@ import AppIcon from "./AppIcon.vue";
 import MatchDetails from "./MatchDetails.vue";
 
 import TransientNotice from "./TransientNotice.vue";
+import OverviewPerformance from './OverviewPerformance.vue';
 import PlayerAnalysisPanel from './PlayerAnalysisPanel.vue';
 import RankPanel from './RankPanel.vue';
 import ChampionAnalysis from './ChampionAnalysis.vue';
 import PlaystylePanel from './PlaystylePanel.vue';
 import MasteryPanel from './MasteryPanel.vue';
 
-import { isArena } from '../matchStats';
 import { scoutStats, roleNames } from "../scoutStats";
 import {
   HISTORY_PAGE_SIZE,
@@ -74,7 +74,6 @@ const {
   goPage,
   fill,
 } = useHistoryBrowser(props, historyScroll);
-const arenaOnly = computed(() => analysisMatches.value.length > 0 && analysisMatches.value.every(isArena));
 const stats = computed(() => sampleStats(analysisMatches.value));
 const modes = computed(() => [
   ...new Set([420, 440, 450, 2400, ...allMatches.value.map((m) => m.queueId)]),
@@ -95,18 +94,7 @@ function toggle(id: number) {
       :hide-ranks="!compact"
     >
       <template v-if="!compact" #summary>
-        <div class="header-analysis">
-          <div class="ha-stat">
-            <span class="ha-label">{{ uiText.playerView.recentAnalysis }}</span>
-            <strong class="ha-val is-accent">{{ percent(arenaOnly ? stats.arena?.firstPlaceRate : stats.winRate) }}</strong>
-            <small class="ha-sub">{{ arenaOnly ? uiText.arena.firstRate : stats.outcomeGames ? uiText.playerView.outcomes(stats.wins, stats.losses) : uiText.playerView.pendingOutcome }}</small>
-          </div>
-          <div class="ha-stat">
-            <span class="ha-label">KDA</span>
-            <strong class="ha-val">{{ decimal(stats.kda) }}</strong>
-            <small class="ha-sub">{{ sampleLabel }}</small>
-          </div>
-        </div>
+        <OverviewPerformance :matches="analysisMatches" :scope="sampleLabel" inline />
       </template>
       <template v-if="$slots['header-actions']" #actions>
         <slot name="header-actions" />
@@ -819,12 +807,6 @@ function toggle(id: number) {
 </style>
 <style scoped>
 .scout-explanation { padding: 7px 0; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); flex: none; }
-.header-analysis { display: flex; align-items: center; gap: 20px; font-variant-numeric: tabular-nums; }
-.ha-stat { display: flex; align-items: baseline; gap: 7px; white-space: nowrap; }
-.ha-label { font-size: 11px; color: var(--muted); font-weight: 500; }
-.ha-val { font-size: 15px; font-weight: 700; color: var(--text); }
-.ha-val.is-accent { color: var(--accent); }
-.ha-sub { font-size: 11px; color: var(--muted); }
 .scout-explanation summary { cursor: pointer; color: var(--text); }
 .scout-explanation p { margin: 8px 0; line-height: 1.6; }
 .profile-toggle { white-space: nowrap; font-size: 12px; }

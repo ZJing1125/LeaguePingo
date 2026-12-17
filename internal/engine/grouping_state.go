@@ -159,7 +159,7 @@ func (g *groupingState) merge(key string, members []core.Participant) (bool, boo
 }
 
 func groupingQueueSupported(queue int) bool {
-	return queue == 420 || queue == 440 || queue == 450 || queue == 400 || queue == 430 || queue == 490
+	return queue == 420 || queue == 440 || queue == 450 || queue == 400 || queue == 430 || queue == 480 || queue == 490
 }
 
 func clearGroupPresentation(players []core.Participant) {

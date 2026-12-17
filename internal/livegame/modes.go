@@ -12,7 +12,7 @@ func mode(mapID int, gameMode string, queue int) string {
 	}
 	if mapID == 11 && gameMode == "CLASSIC" {
 		switch queue {
-		case 400, 420, 430, 440, 490, 830, 840, 850:
+		case 400, 420, 430, 440, 480, 490, 830, 840, 850:
 			return "rift"
 		}
 	}

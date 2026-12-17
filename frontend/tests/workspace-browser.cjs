@@ -127,7 +127,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     await push({phase:'Lobby',stage:'party'});
     await push();
     assert.ok(await page.locator('.query-context').isVisible());
-    await page.locator('.query-context button').last().click();
+    await page.locator('.query-context .return-stage').click();
     assert.ok(await stage.isVisible());
     await tab.click();
     await page.getByRole('button',{name:'取消固定',exact:true}).click();

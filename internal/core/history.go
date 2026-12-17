@@ -290,7 +290,7 @@ func historyPosition(game historyGame, p historyParticipant) string {
 		return ""
 	}
 	switch game.QueueID {
-	case 400, 420, 430, 440, 490:
+	case 400, 420, 430, 440, 480, 490:
 	default:
 		return ""
 	}

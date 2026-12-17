@@ -445,8 +445,8 @@ async function copyID() {
 :where(.identity-title):is(.players-workspace .analysis-layout:not(.compact) .identity-title) :deep(h1){font-size:21px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 :where(.profile-meta):is(.players-workspace .analysis-layout:not(.compact) .profile-meta){font-size:12px;color:var(--muted);margin-top:5px;}
 @media(max-width:940px){:where(.identity-title):is(.players-workspace .analysis-layout:not(.compact) .identity-title) :deep(h1){font-size:18px;}}
-:where(.player-profile):is(.players-workspace .analysis-layout:not(.compact)>.player-profile){padding:10px 16px;min-height:68px;gap:16px;flex-wrap:wrap;}
+:where(.player-profile):is(.players-workspace .analysis-layout:not(.compact)>.player-profile){padding:10px 16px;min-height:84px;gap:16px;flex-wrap:wrap;align-items:center;}
 :where(.identity-title):is(.players-workspace .analysis-layout:not(.compact) .identity-title) :deep(.square){width:28px;height:28px;min-height:28px;padding:0;}
-.profile-summary{display:flex;align-items:center;gap:16px;padding-left:16px;border-left:1px solid var(--border);min-width:0;flex-wrap:wrap;}
-.profile-actions{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none;}
+.profile-summary{display:flex;align-items:center;padding-left:16px;border-left:1px solid var(--border);min-width:0;flex:1 1 420px;}
+.profile-actions{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none;align-self:flex-start;}
 </style>

@@ -404,13 +404,14 @@ onUnmounted(() => {
         >
           <template v-if="workbench" #header-actions>
             <div class="query-context">
-              <button :aria-pressed="pinnedKey===activeKey" :title="uiText.workspace.pinnedHelp"
+              <button class="return-stage" @click="navigate('match')">{{ uiText.workspace.stage }}</button>
+              <button class="pin-btn" :aria-pressed="pinnedKey===activeKey"
+                :aria-label="pinnedKey===activeKey ? uiText.workspace.unpin : uiText.workspace.pin"
+                :title="`${pinnedKey===activeKey ? uiText.workspace.unpin : uiText.workspace.pin} · ${uiText.workspace.pinnedHelp}`"
                 :disabled="active.stale || !activeKey || activeKey.startsWith('query-')"
                 @click="pinnedKey=pinnedKey===activeKey?'':activeKey">
                 <AppIcon name="pin" :size="14"/>
-                {{ pinnedKey===activeKey ? uiText.workspace.unpin : uiText.workspace.pin }}
               </button>
-              <button @click="navigate('match')">{{ uiText.workspace.returnToStage(uiText.workspace.stages[phase]) }}</button>
             </div>
           </template>
         </PlayerView>
@@ -802,7 +803,8 @@ onUnmounted(() => {
 
 <style scoped>
 .query-context {display:inline-flex;align-items:center;gap:6px}
-.query-context button {display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:7px;border:1px solid var(--lp-line);background:var(--lp-bg);color:var(--lp-ink-2);font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap}
+.query-context button {display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:5px 10px;border-radius:7px;border:1px solid var(--lp-line);background:var(--lp-bg);color:var(--lp-ink-2);font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap}
+.query-context .pin-btn {width:28px;height:28px;padding:0}
 .query-context button:hover:not(:disabled),.query-context button[aria-pressed=true] {background:var(--lp-brand-soft);border-color:var(--lp-brand-border);color:var(--lp-brand)}
 .desktop-app.workbench {display:grid;grid-template-columns:var(--lp-rail-w) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);background:var(--lp-bg)}
 .desktop-app.workbench.rail-collapsed {grid-template-columns:var(--lp-rail-compact-w) minmax(0,1fr)}

@@ -67,6 +67,18 @@
     "guide": "ranked"
   },
   {
+    "queueId": 480,
+    "label": "快速模式",
+    "ranked": false,
+    "roles": true,
+    "mapId": 11,
+    "gameModes": [
+      "CLASSIC",
+      "SWIFTPLAY"
+    ],
+    "guide": "ranked"
+  },
+  {
     "queueId": 490,
     "label": "快速模式",
     "ranked": false,
