@@ -23,7 +23,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     assert.equal(await icons.count(),2);
     if(shotPrefix && desktop){
       await page.setViewportSize({width:1280,height:800});
-      await page.locator('.theme-select').selectOption('dark');
+      await page.evaluate(()=>document.documentElement.setAttribute('data-theme','dark'));
       await page.evaluate(()=>Promise.all([...document.querySelectorAll('.match-stage img')].map(i=>i.decode())));
       await page.screenshot({path:shotPrefix+'-stage.png'});
     }

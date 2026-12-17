@@ -369,7 +369,7 @@ onUnmounted(() => {
             {{ searching ? uiText.common.searching : queuedSearch ? uiText.app.cancelWait : manualBusy ? uiText.app.pleaseWait : uiText.common.search }}
           </button>
         </form>
-        <select class="theme-select" :aria-label="uiText.common.theme" :value="themePreference" @change="setTheme(($event.target as HTMLSelectElement).value as ThemePreference)">
+        <select v-if="!workbench" class="theme-select" :aria-label="uiText.common.theme" :value="themePreference" @change="setTheme(($event.target as HTMLSelectElement).value as ThemePreference)">
           <option value="light">{{ uiText.common.light }}</option><option value="dark">{{ uiText.common.dark }}</option><option value="system">{{ uiText.common.system }}</option>
         </select>
         <span class="toolbar-status" :title="status"
@@ -380,7 +380,7 @@ onUnmounted(() => {
           >{{ status.split(" · ")[0] }}</span
         >
         <button
-          v-if="automationCount > 0"
+          v-if="!workbench && automationCount > 0"
           class="automation-chip"
           :class="{ warn: automationWarning }"
           :aria-label="uiText.app.automationEnabledHint(automationCount)"

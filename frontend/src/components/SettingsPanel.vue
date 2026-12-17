@@ -18,7 +18,7 @@ const rows = ref(resident ? readCaptionRows() : {resource:true,item:true});
 const savedRows = ref({ ...rows.value });
 const props = defineProps<{ overlayState?: OverlayState | null; theme: ThemePreference; resolvedTheme: string; themeError: string; initialArea?: string; updateState?: UpdateState | null; updateError?: string }>();
 defineEmits<{ close: []; theme: [value: ThemePreference]; automation: []; checkUpdate: []; installUpdate: []; cancelUpdate: [] }>();
-const areas = [{ id: 'appearance', label: uiText.settingsPanel.appearance }, { id: 'game', label: uiText.common.automation }, { id: 'diagnostics', label: uiText.settingsPanel.about }];
+const areas = [{ id: 'appearance', label: uiText.settingsPanel.appearance }, { id: 'game', label: uiText.settingsPanel.overlayTab }, { id: 'diagnostics', label: uiText.settingsPanel.about }];
 const area = ref(props.initialArea || 'appearance');
 const updateBusy = computed(() => ['checking', 'downloading', 'verifying', 'applying'].includes(props.updateState?.status ?? ''));
 const updateTag = computed(() => props.updateState?.latestTag || props.updateState?.latestVersion || '');
@@ -133,7 +133,6 @@ onUnmounted(() => { alive = false; queueCheck?.cancel(); void nextTick(() => { i
           <p v-if="themeError" class="quality-warning" role="status">{{ themeError }}</p>
         </template>
         <form v-else-if="area === 'game'" class="settings-game" @submit.prevent="saveGame">
-          <section class="settings-group"><h2>{{ uiText.settingsPanel.automation }}</h2><p class="muted">{{ uiText.settingsPanel.automationHelp }}</p><div class="settings-actions"><button type="button" class="secondary" @click="$emit('automation')">{{ uiText.settingsPanel.openAutomation }}</button></div></section>
           <section class="settings-group"><h2>{{ uiText.settingsPanel.companion }}</h2><p class="muted">{{ uiText.settingsPanel.companionHelp }}</p><div class="settings-companion"><label><input v-model="sidebarEnabled" type="checkbox" :disabled="busy"/>{{ uiText.settingsPanel.enableSidebar }}</label><label v-if="!resident"><input v-model="previewEnabled" type="checkbox" :disabled="busy"/>{{ uiText.settingsPanel.autoPreview }}</label><small v-if="fixedWidth">{{ uiText.captionPreferences.width }}</small><label v-else>{{ uiText.settingsPanel.sidebarWidth }}<select v-model.number="sidebarWidth" :disabled="busy" :aria-label="uiText.settingsPanel.sidebarWidth"><option v-for="width in [280,300,320,340,360,380,400,420]" :key="width" :value="width">{{ width }} px</option></select></label></div></section>
           <section v-if="resident" class="settings-group caption-preferences">
             <h2>{{ uiText.captionPreferences.title }}</h2>
