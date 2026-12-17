@@ -107,9 +107,6 @@ async function verifyKeyboardAccess(page, player, calls, capture = async () => {
     const settings = page.getByRole('dialog', {name: '设置与诊断', exact: true}); await settings.waitFor();
     await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab');
     assert(await settings.evaluate(element => element.contains(document.activeElement)), 'settings focus escaped');
-    await tabTo(settings.getByRole('tab', {name: '外观', exact: true}));
-    await page.keyboard.press('End');
-    assert.equal(await settings.getByRole('tab', {name: '诊断与关于', exact: true}).getAttribute('aria-selected'), 'true');
     await page.keyboard.press('Escape'); await settings.waitFor({state: 'detached'});
     assert(await settingsButton.evaluate(element => element === document.activeElement), 'settings lost opener focus');
     await tabTo(nav.getByRole('button', {name: '对局室', exact: true})); await page.keyboard.press('Enter');

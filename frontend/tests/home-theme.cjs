@@ -162,17 +162,10 @@ async function main() {
     await page.emulateMedia({ colorScheme: "dark" }); await resolved("dark");
     await page.emulateMedia({ colorScheme: "light" }); await resolved("light");
     assert.equal(calls.length, before);
+    await theme.selectOption("dark"); await resolved("dark");
     await page.getByRole("button", { name: "设置与诊断", exact: true }).click();
     const settings = page.getByRole("dialog", { name: "设置与诊断", exact: true });
-    await settings.getByRole("radio", { name: /深色/ }).check(); await resolved("dark");
-    assert.equal(await theme.inputValue(), "dark");
     await screenshot("settings");
-    await settings.getByRole('tab', { name: '外观', exact: true }).focus();
-    await page.keyboard.press('ArrowRight');
-    assert.equal(await settings.getByRole('tab', { name: '游戏辅助' }).getAttribute('aria-selected'), 'true');
-    await page.keyboard.press('ArrowLeft');
-    assert.equal(await settings.getByRole('tab', { name: '外观', exact: true }).getAttribute('aria-selected'), 'true');
-    await settings.getByRole('tab',{name:'诊断与关于',exact:true}).click();
     const entered=new Promise(resolve=>{queueEntered=resolve;});
     await settings.getByRole('button',{name:'核验海克斯模式查询',exact:true}).click();
     await entered;
@@ -199,7 +192,7 @@ async function main() {
     await settings.getByText("主题已应用，本次无法保存选择。", { exact: true }).waitFor();
     await settings.press("Escape");
     await page.evaluate(() => { Storage.prototype.setItem = window.__themeSetItem; delete window.__themeSetItem; });
-    await page.locator(".home-heading button").click();
+    await page.locator(".home-refresh").click();
     await page.locator(".home-account").filter({ hasText: "等级 129" }).waitFor();
     assert.equal(calls.filter(c => c === "RefreshData").length, 1);
     await page.getByRole("textbox", { name: "玩家完整 ID" }).fill("其他账号#DEMO");
@@ -285,7 +278,7 @@ async function main() {
     await emit(); await nav.getByRole("button", { name: "对局室", exact: true }).click(); await nav.getByRole("button", { name: "首页", exact: true }).click();
     assert.equal(calls.filter(c => c === "CurrentPlayer").length, before);
     failHome = false; self = player("synthetic-new", 2);
-    await page.locator(".home-heading button").click();
+    await page.locator(".home-refresh").click();
     await page.locator(".home-account h2").filter({ hasText: self.displayName }).waitFor();
     // Missing rank and match outcomes remain unknown, rather than becoming zero
     // wins or an unranked claim. No automatic request is made in an active game.
@@ -318,7 +311,7 @@ async function main() {
       if (cancel) await page.getByRole('button', { name: '取消等待', exact: true }).click();
       deferHome = false; releaseHome();
       if (cancel) {
-        await page.locator('.home-heading button').filter({ hasText: '刷新数据' }).waitFor();
+        await page.locator('.home-refresh').filter({ hasText: '刷新数据' }).waitFor();
         assert.equal(calls.filter(c => c === 'Lookup').length, lookups, 'cancelled query ran after the home request');
       } else {
         await page.locator('.players-workspace .identity-title').filter({ hasText: '查询的其他玩家#DEMO' }).waitFor();

@@ -294,12 +294,12 @@ async function main(){
   assert.equal(await review.getByRole('combobox',{name:'对局统计模式'}).inputValue(),'440','switching room contexts erased review filter');
   await review.getByRole('button',{name:'本局结果',exact:true}).click();
   assert(await review.getByRole('button',{name:'同步结算',exact:true}).isDisabled(),'in-game review requested settlement');
-  await main.getByRole('button',{name:'设置与诊断',exact:true}).click();await main.getByRole('tab',{name:'游戏辅助',exact:true}).click();
+  await main.getByRole('button',{name:'游戏辅助',exact:true}).click();await main.locator('#assist-tab-overlay').click();
   await main.getByLabel('开局自动展示快览',{exact:true}).uncheck();await main.getByLabel('侧栏宽度',{exact:true}).selectOption('360');await main.getByLabel('启用 OP.GG 英雄攻略',{exact:true}).uncheck();
-  await main.getByRole('button',{name:'保存游戏辅助设置',exact:true}).click();await main.getByText('游戏辅助设置已保存。').waitFor();
+  await main.getByRole('button',{name:'保存浮窗与快捷键设置',exact:true}).click();await main.getByText('浮窗与快捷键设置已保存。').waitFor();
   assert.equal(info.previewEnabled,false);assert.equal(info.sidebarWidth,360);assert.equal(info.guidesEnabled,false);
   await shot(main,'settings-companion');
-  await main.keyboard.press('Escape');
+  await main.getByRole('button',{name:'对局室',exact:true}).click();
   snapshot={...snapshot,connectionId:2,selfKey:'new-synthetic-account',phase:'Lobby',stage:'party',gameId:0,participants:[],review:null};await publish();
   await main.getByRole('heading',{name:'当前对局',exact:true}).waitFor();
   assert.equal(await current.locator('.player-row').count(),0,'new account retained the previous live roster');

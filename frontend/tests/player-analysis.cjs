@@ -310,7 +310,6 @@ async function main(){
    await workspace.getByRole('heading',{name:`模式样例${index}#DEMO`,exact:true}).waitFor();
    const known = queue !== 9999 && !(queue === 2400 && map === 11);
    const lanes = queue === 420;
-   await workspace.locator('.analysis-overview summary').click();
    assert.equal(await workspace.locator('.performance-roles').count(), lanes?1:0, 'overview retained inapplicable lane distribution');
    assert.equal(await workspace.locator('.style-roles').count(), lanes?1:0, 'playstyle retained inapplicable lanes');
    assert.match(await workspace.locator('.champion-table thead').innerText(), lanes?/补刀/:/每分钟伤害/);

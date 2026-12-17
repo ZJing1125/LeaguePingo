@@ -1034,49 +1034,49 @@ async function main() {
         .evaluate((el) => el === document.activeElement),
       true,
     );
-    await page.getByRole("tab", { name: "诊断与关于" }).click();
     await page.getByText(/0.2.0-dev · synthetic/).waitFor();
-    await page.getByRole("tab", { name: "游戏辅助" }).click();
-    await page.getByText('只监听已配置的按键，不记录其他输入。不可用时，可使用主窗口或托盘的“显示／收起游戏助手”。', { exact: true }).waitFor();
-    await page
-      .getByLabel("快览快捷键", { exact: true })
-      .selectOption("Ctrl+Shift+X");
-    await page.getByRole("button", { name: "保存游戏辅助设置" }).click();
-    await page.getByRole("alert").filter({ hasText: "原设置保留" }).waitFor();
-    assert.equal(info.shortcut, "Ctrl+Shift+P");
-    await page
-      .getByLabel("快览快捷键", { exact: true })
-      .selectOption("Ctrl+Shift+L");
-    await page.getByRole("button", { name: "保存游戏辅助设置" }).click();
-    await page
-      .getByText("游戏辅助设置已保存。")
-      .waitFor();
-    await page.getByLabel("启用局内按住快览").uncheck();
-    await page.getByLabel("局内按住键").selectOption("F9");
-    await page.getByRole("button", { name: "保存游戏辅助设置" }).click();
-    await page
-      .getByRole("alert")
-      .filter({ hasText: messages.SettingsWriteFailed })
-      .waitFor();
-    assert.notEqual(info.holdKey, "F9");
-    rejectHold = false;
-    await page.getByRole("button", { name: "保存游戏辅助设置" }).click();
-    await page.getByText("游戏辅助设置已保存。").waitFor();
-    assert.equal(info.holdKey, "F9");
-    assert.equal(info.holdEnabled, false);
-    await page.getByRole("tab", { name: "诊断与关于" }).click();
     await page.getByRole("button", { name: "导出脱敏诊断" }).click();
     await page.getByText(/已保存本地诊断/).waitFor();
     await page.getByRole("button", { name: "关闭设置" }).click();
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute("aria-label") === "设置与诊断",
+    );
     assert.deepEqual(
       await page
         .locator(".window-controls button")
         .evaluateAll((buttons) => buttons.map((button) => button.tabIndex)),
       [0, 0, 0],
     );
-    await page.waitForFunction(
-      () => document.activeElement?.getAttribute("aria-label") === "设置与诊断",
-    );
+    await page.getByRole("button", { name: "游戏辅助", exact: true }).click();
+    await page.locator("#assist-tab-hotkeys").click();
+    await page.getByText('只监听已配置的按键，不记录其他输入。不可用时，可使用主窗口或托盘的“显示／收起游戏助手”。', { exact: true }).waitFor();
+    await page
+      .getByLabel("快览快捷键", { exact: true })
+      .selectOption("Ctrl+Shift+X");
+    await page.getByRole("button", { name: "保存浮窗与快捷键设置" }).click();
+    await page.getByRole("alert").filter({ hasText: "原设置保留" }).waitFor();
+    assert.equal(info.shortcut, "Ctrl+Shift+P");
+    await page
+      .getByLabel("快览快捷键", { exact: true })
+      .selectOption("Ctrl+Shift+L");
+    await page.getByRole("button", { name: "保存浮窗与快捷键设置" }).click();
+    await page
+      .getByText("浮窗与快捷键设置已保存。")
+      .waitFor();
+    await page.getByLabel("启用局内按住快览").uncheck();
+    await page.getByLabel("局内按住键").selectOption("F9");
+    await page.getByRole("button", { name: "保存浮窗与快捷键设置" }).click();
+    await page
+      .getByRole("alert")
+      .filter({ hasText: messages.SettingsWriteFailed })
+      .waitFor();
+    assert.notEqual(info.holdKey, "F9");
+    rejectHold = false;
+    await page.getByRole("button", { name: "保存浮窗与快捷键设置" }).click();
+    await page.getByText("浮窗与快捷键设置已保存。").waitFor();
+    assert.equal(info.holdKey, "F9");
+    assert.equal(info.holdEnabled, false);
+    await page.getByRole("button", { name: "对局室", exact: true }).click();
     await page.getByRole("button", { name: "设置与诊断", exact: true }).click();
     await page.getByRole("dialog", { name: "设置与诊断" }).press("Escape");
     await page.waitForFunction(

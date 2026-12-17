@@ -108,9 +108,8 @@ const {mockWindowRuntime,normalizeServiceRequest}=require('./window-runtime.cjs'
  assert(await side.locator('.post-game-notice').evaluate(el=>el.scrollWidth<=el.clientWidth));
  for(const width of [880,1280]){await page.setViewportSize({width,height:800});assert(await page.locator('.automation-chip').evaluate(el=>el.scrollWidth<=el.clientWidth));}
  await page.getByRole('combobox',{name:'界面主题',exact:true}).selectOption('light');
- // The settings game tab no longer duplicates automation switches.
- await page.getByRole('button',{name:'设置与诊断',exact:true}).click();await page.getByRole('tab',{name:'游戏辅助'}).click();
- await page.getByRole('button',{name:'打开游戏辅助页',exact:true}).click();await page.locator('.automation-workspace').waitFor();
+ // Automation switches live on the dedicated 游戏辅助 page.
+ await page.getByRole('button',{name:'游戏辅助',exact:true}).click();await page.locator('.automation-workspace').waitFor();
  await ret.uncheck();await page.getByText('手动返回房间后，才会开始排队倒计时。',{exact:true}).waitFor();
  await skip.uncheck();await page.getByRole('button',{name:'保存自动化设置'}).click();await page.getByText('自动化设置已保存。',{exact:true}).waitFor();await emit();
  assert.equal(info.autoSkipHonor,false);assert.equal(info.autoReturnEnabled,false);
