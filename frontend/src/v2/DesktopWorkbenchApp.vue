@@ -27,7 +27,7 @@ import HextechAtlasView from './hextech/HextechAtlasView.vue';
 import './styles/v2-base.css';
 
 const t = uiText.v2;
-const { preference: themePref, setTheme } = useTheme();
+const { preference: themePref, resolved: resolvedTheme, setTheme } = useTheme();
 const { snapshot, acceptSnapshot } = useLeagueSnapshot();
 const live = useLiveGame(snapshot);
 const automation = useAutomation();
@@ -78,7 +78,8 @@ const selfParticipant = computed<Participant | null>(() => {
 const selfRankLabel = computed(() => {
   const solo = selfParticipant.value?.profile?.ranks?.find(r => r.queue === 'RANKED_SOLO_5x5');
   if (!solo || !solo.tier) return t.common.pending;
-  return `${solo.tier}${solo.division ? ` ${solo.division}` : ''}`;
+  const tierName = (t.tiers as Record<string, string>)[solo.tier.toUpperCase()] ?? solo.tier;
+  return `${tierName}${solo.division ? ` ${solo.division}` : ''}`;
 });
 
 const activeArchivePlayer = computed<Participant | null>(() => {
@@ -196,7 +197,7 @@ async function refreshStage() {
 </script>
 
 <template>
-  <div class="v2-root" :class="{ 'is-compact': compactWindow }">
+  <div class="lp-v2-root lp-surface v2-root" :class="{ 'is-compact': compactWindow }" :data-lp-theme="resolvedTheme">
     <ActivityRail
       :route="activeRoute"
       :stage-tag="stageTag"

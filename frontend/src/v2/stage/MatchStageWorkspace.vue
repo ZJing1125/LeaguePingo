@@ -164,9 +164,10 @@ async function loadReviewTimeline() {
 function formatRank(ranks: Rank[] | null | undefined, queueKey: string): string {
   const r = (ranks ?? []).find(item => item.queue === queueKey);
   if (!r || !r.tier) return t.common.pending;
+  const tierName = (t.tiers as Record<string, string>)[r.tier.toUpperCase()] ?? r.tier;
   const div = r.division ? ` ${r.division}` : '';
   const lp = r.lp != null ? ` · ${r.lp} LP` : '';
-  return `${r.tier}${div}${lp}`;
+  return `${tierName}${div}${lp}`;
 }
 
 function playerWinRate(p: Participant): string {

@@ -78,9 +78,10 @@ const heroSplashId = computed(() =>
 function rankText(ranks: Rank[] | null | undefined, queue: string): string {
   const r = (ranks ?? []).find(item => item.queue === queue);
   if (!r || !r.tier) return t.common.pending;
+  const tierName = (t.tiers as Record<string, string>)[r.tier.toUpperCase()] ?? r.tier;
   const div = r.division ? ` ${r.division}` : '';
   const lp = r.lp != null ? ` · ${r.lp} LP` : '';
-  return `${r.tier}${div}${lp}`;
+  return `${tierName}${div}${lp}`;
 }
 
 function durationText(sec: number | null | undefined): string {

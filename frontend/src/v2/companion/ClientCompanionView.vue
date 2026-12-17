@@ -45,9 +45,10 @@ const skills = computed(() => (activeGuide.value?.skills ?? []).slice(0, 3).join
 function formatRank(ranks: Rank[] | null | undefined): string {
   const solo = (ranks ?? []).find(r => r.queue === 'RANKED_SOLO_5x5') ?? ranks?.[0];
   if (!solo || !solo.tier) return t.common.pending;
+  const tierName = (t.tiers as Record<string, string>)[solo.tier.toUpperCase()] ?? solo.tier;
   const div = solo.division ? ` ${solo.division}` : '';
   const lp = solo.lp != null ? ` · ${solo.lp}LP` : '';
-  return `${solo.tier}${div}${lp}`;
+  return `${tierName}${div}${lp}`;
 }
 
 function rowHeroId(p: Participant | null): number {

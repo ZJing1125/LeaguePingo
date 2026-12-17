@@ -16,7 +16,7 @@ import QuickFrame, { type QuickView } from '../components/QuickFrame.vue';
 import ClientCompanionView from './companion/ClientCompanionView.vue';
 import './styles/v2-base.css';
 
-useTheme();
+const { resolved: resolvedTheme } = useTheme();
 const { snapshot, acceptSnapshot } = useLeagueSnapshot();
 const { overlay, overlayError, acceptOverlay, hideOverlay } = useOverlayControls();
 const quick = shallowRef<QuickView | null>(null);
@@ -72,17 +72,19 @@ async function collapse(value: boolean) {
 </script>
 
 <template>
-  <QuickFrame v-if="quick" :key="quick.frame.press" :view="quick" />
-  <U3Caption v-else-if="overlay?.mode === 'caption' && overlay.visible" :live="live" :resident="overlay.revision" />
-  <template v-else-if="captionPreview && overlay?.mode === 'preview' && overlay.visible">
-    <U3Caption v-if="live" :live="live" />
-  </template>
-  <ClientCompanionView
-    v-else-if="isSidebar"
-    :snapshot="snapshot"
-    :state="overlay"
-    :guide="guide"
-    :error="overlayError"
-    @collapse="collapse"
-  />
+  <div class="lp-surface" :data-lp-theme="resolvedTheme">
+    <QuickFrame v-if="quick" :key="quick.frame.press" :view="quick" />
+    <U3Caption v-else-if="overlay?.mode === 'caption' && overlay.visible" :live="live" :resident="overlay.revision" />
+    <template v-else-if="captionPreview && overlay?.mode === 'preview' && overlay.visible">
+      <U3Caption v-if="live" :live="live" />
+    </template>
+    <ClientCompanionView
+      v-else-if="isSidebar"
+      :snapshot="snapshot"
+      :state="overlay"
+      :guide="guide"
+      :error="overlayError"
+      @collapse="collapse"
+    />
+  </div>
 </template>

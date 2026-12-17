@@ -1083,6 +1083,18 @@ export const uiText = {
   },
   v2: {
     brand: "LeaguePingo",
+    tiers: {
+      IRON: "黑铁",
+      BRONZE: "青铜",
+      SILVER: "白银",
+      GOLD: "黄金",
+      PLATINUM: "铂金",
+      EMERALD: "翡翠",
+      DIAMOND: "钻石",
+      MASTER: "大师",
+      GRANDMASTER: "宗师",
+      CHALLENGER: "王者",
+    },
     common: {
       pending: "待获取",
       loading: "正在读取…",
