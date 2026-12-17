@@ -19,7 +19,6 @@ import AppIcon from "./AppIcon.vue";
 import MatchDetails from "./MatchDetails.vue";
 
 import TransientNotice from "./TransientNotice.vue";
-import OverviewPerformance from './OverviewPerformance.vue';
 import PlayerAnalysisPanel from './PlayerAnalysisPanel.vue';
 import RankPanel from './RankPanel.vue';
 import ChampionAnalysis from './ChampionAnalysis.vue';
@@ -94,7 +93,25 @@ function toggle(id: number) {
       :connected="connected"
       :compact="compact"
       :hide-ranks="!compact"
-    />
+    >
+      <template v-if="!compact" #summary>
+        <div class="header-analysis">
+          <div class="ha-stat">
+            <span class="ha-label">{{ uiText.playerView.recentAnalysis }}</span>
+            <strong class="ha-val is-accent">{{ percent(arenaOnly ? stats.arena?.firstPlaceRate : stats.winRate) }}</strong>
+            <small class="ha-sub">{{ arenaOnly ? uiText.arena.firstRate : stats.outcomeGames ? uiText.playerView.outcomes(stats.wins, stats.losses) : uiText.playerView.pendingOutcome }}</small>
+          </div>
+          <div class="ha-stat">
+            <span class="ha-label">KDA</span>
+            <strong class="ha-val">{{ decimal(stats.kda) }}</strong>
+            <small class="ha-sub">{{ sampleLabel }}</small>
+          </div>
+        </div>
+      </template>
+      <template v-if="$slots['header-actions']" #actions>
+        <slot name="header-actions" />
+      </template>
+    </PlayerProfileHeader>
     <TransientNotice :message="error" banner-class="player-error" />
     <div class="player-columns">
       <aside v-if="!compact && !profileCollapsed" class="analysis-sidebar">
@@ -107,7 +124,6 @@ function toggle(id: number) {
       </aside>
       <div class="history-column">
         <PlayerAnalysisPanel v-if="compact && scouting.analysis && scouting.analysis.version>=2" :analysis="scouting.analysis" :rating="scouting.rating?.queueId === scouting.mode?.queueId ? scouting.rating ?? undefined : undefined" :mode="scouting.queueLabel"/>
- <details v-if="!compact" class="analysis-overview"><summary><strong>{{ uiText.playerView.recentAnalysis }}</strong><span>{{arenaOnly ? uiText.arena.firstRate : stats.outcomeGames?uiText.playerView.outcomes(stats.wins, stats.losses):uiText.playerView.pendingOutcome}} <b class="analysis-sample-win">{{percent(arenaOnly ? stats.arena?.firstPlaceRate : stats.winRate)}}</b></span><span>KDA <b class="analysis-sample-kda">{{decimal(stats.kda)}}</b></span><small class="analysis-scope">{{sampleLabel}}</small><span class="overview-expand">{{ uiText.playerView.expandAnalysis }}</span></summary><OverviewPerformance :matches="analysisMatches" :scope="sampleLabel"/></details>
         <div class="history-toolbar">
           <div class="history-filter">
             <strong class="history-count"
@@ -803,6 +819,12 @@ function toggle(id: number) {
 </style>
 <style scoped>
 .scout-explanation { padding: 7px 0; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); flex: none; }
+.header-analysis { display: flex; align-items: center; gap: 20px; font-variant-numeric: tabular-nums; }
+.ha-stat { display: flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+.ha-label { font-size: 11px; color: var(--muted); font-weight: 500; }
+.ha-val { font-size: 15px; font-weight: 700; color: var(--text); }
+.ha-val.is-accent { color: var(--accent); }
+.ha-sub { font-size: 11px; color: var(--muted); }
 .scout-explanation summary { cursor: pointer; color: var(--text); }
 .scout-explanation p { margin: 8px 0; line-height: 1.6; }
 .profile-toggle { white-space: nowrap; font-size: 12px; }

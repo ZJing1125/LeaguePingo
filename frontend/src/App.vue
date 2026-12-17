@@ -377,15 +377,6 @@ onUnmounted(() => {
         @recovered="home.accept"
       />
       <section v-show="view === 'players'" class="players-workspace">
-        <div v-if="workbench && active" class="query-context">
-          <button :aria-pressed="pinnedKey===activeKey" :title="uiText.workspace.pinnedHelp"
-            :disabled="active.stale || !activeKey || activeKey.startsWith('query-')"
-            @click="pinnedKey=pinnedKey===activeKey?'':activeKey">
-            <AppIcon name="pin" :size="15"/>
-            {{ pinnedKey===activeKey ? uiText.workspace.unpin : uiText.workspace.pin }}
-          </button>
-          <button @click="navigate('match')">{{ uiText.workspace.returnToStage(uiText.workspace.stages[phase]) }}</button>
-        </div>
         <PlayerTabs
           v-if="!workbench && tabs.length"
           :players="tabs"
@@ -410,7 +401,19 @@ onUnmounted(() => {
           :error="playerErrors[operationKey(active)] || active.error"
           @refresh="refreshPlayer"
           @recovered="workspace.acceptRecovery"
-        />
+        >
+          <template v-if="workbench" #header-actions>
+            <div class="query-context">
+              <button :aria-pressed="pinnedKey===activeKey" :title="uiText.workspace.pinnedHelp"
+                :disabled="active.stale || !activeKey || activeKey.startsWith('query-')"
+                @click="pinnedKey=pinnedKey===activeKey?'':activeKey">
+                <AppIcon name="pin" :size="14"/>
+                {{ pinnedKey===activeKey ? uiText.workspace.unpin : uiText.workspace.pin }}
+              </button>
+              <button @click="navigate('match')">{{ uiText.workspace.returnToStage(uiText.workspace.stages[phase]) }}</button>
+            </div>
+          </template>
+        </PlayerView>
         <div v-else class="empty-state initial-empty">
           <AppIcon name="search" :size="42" />
           <h1>{{ uiText.app.playerOverview }}</h1>
@@ -798,8 +801,8 @@ onUnmounted(() => {
 </style>
 
 <style scoped>
-.query-context {display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 16px;background:var(--lp-bg);border-bottom:1px solid var(--lp-line)}
-.query-context button {display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:8px;border:1px solid var(--lp-line);background:var(--lp-solid);color:var(--lp-ink-2);font-size:12px;font-weight:500;cursor:pointer}
+.query-context {display:inline-flex;align-items:center;gap:6px}
+.query-context button {display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:7px;border:1px solid var(--lp-line);background:var(--lp-bg);color:var(--lp-ink-2);font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap}
 .query-context button:hover:not(:disabled),.query-context button[aria-pressed=true] {background:var(--lp-brand-soft);border-color:var(--lp-brand-border);color:var(--lp-brand)}
 .desktop-app.workbench {display:grid;grid-template-columns:var(--lp-rail-w) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);background:var(--lp-bg)}
 .desktop-app.workbench.rail-collapsed {grid-template-columns:var(--lp-rail-compact-w) minmax(0,1fr)}

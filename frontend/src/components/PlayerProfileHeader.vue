@@ -112,6 +112,12 @@ async function copyID() {
         >
       </div>
     </div>
+    <div v-if="$slots.summary" class="profile-summary">
+      <slot name="summary" />
+    </div>
+    <div v-if="$slots.actions" class="profile-actions">
+      <slot name="actions" />
+    </div>
     <div v-if="!hideRanks" class="profile-ranks">
       <div
         v-for="item in rankCards"
@@ -439,6 +445,8 @@ async function copyID() {
 :where(.identity-title):is(.players-workspace .analysis-layout:not(.compact) .identity-title) :deep(h1){font-size:21px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 :where(.profile-meta):is(.players-workspace .analysis-layout:not(.compact) .profile-meta){font-size:12px;color:var(--muted);margin-top:5px;}
 @media(max-width:940px){:where(.identity-title):is(.players-workspace .analysis-layout:not(.compact) .identity-title) :deep(h1){font-size:18px;}}
-:where(.player-profile):is(.players-workspace .analysis-layout:not(.compact)>.player-profile){padding:8px 14px;min-height:66px;}
+:where(.player-profile):is(.players-workspace .analysis-layout:not(.compact)>.player-profile){padding:10px 16px;min-height:68px;gap:16px;flex-wrap:wrap;}
 :where(.identity-title):is(.players-workspace .analysis-layout:not(.compact) .identity-title) :deep(.square){width:28px;height:28px;min-height:28px;padding:0;}
+.profile-summary{display:flex;align-items:center;gap:16px;padding-left:16px;border-left:1px solid var(--border);min-width:0;flex-wrap:wrap;}
+.profile-actions{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none;}
 </style>
