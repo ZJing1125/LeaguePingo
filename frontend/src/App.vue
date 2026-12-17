@@ -369,7 +369,21 @@ onUnmounted(() => {
             {{ searching ? uiText.common.searching : queuedSearch ? uiText.app.cancelWait : manualBusy ? uiText.app.pleaseWait : uiText.common.search }}
           </button>
         </form>
-        <select v-if="!workbench" class="theme-select" :aria-label="uiText.common.theme" :value="themePreference" @change="setTheme(($event.target as HTMLSelectElement).value as ThemePreference)">
+        <button
+          v-if="workbench"
+          type="button"
+          class="theme-switch"
+          role="switch"
+          :aria-checked="resolvedTheme === 'dark'"
+          :aria-label="uiText.common.theme"
+          :title="resolvedTheme === 'dark' ? uiText.common.light : uiText.common.dark"
+          @click="setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')"
+        >
+          <span class="theme-switch-icon" :class="{ active: resolvedTheme !== 'dark' }"><AppIcon name="sun" :size="12" /></span>
+          <span class="theme-switch-icon" :class="{ active: resolvedTheme === 'dark' }"><AppIcon name="moon" :size="12" /></span>
+          <span class="theme-switch-thumb" :class="{ dark: resolvedTheme === 'dark' }" aria-hidden="true" />
+        </button>
+        <select v-else class="theme-select" :aria-label="uiText.common.theme" :value="themePreference" @change="setTheme(($event.target as HTMLSelectElement).value as ThemePreference)">
           <option value="light">{{ uiText.common.light }}</option><option value="dark">{{ uiText.common.dark }}</option><option value="system">{{ uiText.common.system }}</option>
         </select>
         <span class="toolbar-status" :title="status"
@@ -507,7 +521,7 @@ onUnmounted(() => {
         <MatchRoom :snapshot="snapshot" :active="view === 'match' && !stageVisible" @snapshot="acceptSnapshot" @modal="reviewModalOpen = $event" @companion="showCompanion"/>
       </section>
       <section v-if="view === 'automation'" class="automation-host">
-        <AutomationView @settings="settingsOpen = true" />
+        <AutomationView :overlay-state="overlay" @settings="settingsOpen = true" />
       </section>
     </div>
     <SettingsPanel
@@ -887,8 +901,15 @@ onUnmounted(() => {
 .query-context button {display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:5px 10px;border-radius:7px;border:1px solid var(--lp-line);background:var(--lp-bg);color:var(--lp-ink-2);font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap}
 .query-context .pin-btn {width:28px;height:28px;padding:0}
 .query-context button:hover:not(:disabled),.query-context button[aria-pressed=true] {background:var(--lp-brand-soft);border-color:var(--lp-brand-border);color:var(--lp-brand)}
-.desktop-app.workbench {display:grid;grid-template-columns:var(--lp-rail-w) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);background:var(--lp-bg)}
+.desktop-app.workbench {--titlebar-height:48px;display:grid;grid-template-columns:var(--lp-rail-w) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);background:var(--lp-bg)}
 .desktop-app.workbench.rail-collapsed {grid-template-columns:var(--lp-rail-compact-w) minmax(0,1fr)}
+.desktop-app.workbench :deep(.desktop-titlebar) {height:48px;background:var(--lp-rail);border-bottom:1px solid var(--lp-line)}
+.workbench :deep(.theme-switch) {margin-left:auto;position:relative;display:inline-flex;align-items:center;justify-content:space-between;width:52px;height:26px;padding:0 6px;border-radius:999px;border:1px solid var(--lp-line);background:var(--lp-bg);color:var(--lp-ink-3);cursor:pointer;flex:none;transition:border-color 140ms ease}
+.workbench :deep(.theme-switch:hover) {border-color:var(--lp-brand-border)}
+.workbench :deep(.theme-switch-icon) {position:relative;z-index:1;display:grid;place-items:center;width:14px;height:14px;transition:color 180ms ease}
+.workbench :deep(.theme-switch-icon.active) {color:var(--lp-brand)}
+.workbench :deep(.theme-switch-thumb) {position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--lp-brand-soft);border:1px solid var(--lp-brand-border);transform:translateX(0);transition:transform 200ms cubic-bezier(0.22,1,0.36,1)}
+.workbench :deep(.theme-switch-thumb.dark) {transform:translateX(26px)}
 .workbench :deep(.theme-select) {margin-left:auto}
 .workbench>.app-main {grid-column:2;grid-row:2}
 @media(max-width:1080px){.desktop-app.workbench {grid-template-columns:var(--lp-rail-compact-w) minmax(0,1fr)}}

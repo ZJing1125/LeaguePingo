@@ -95,14 +95,14 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         assert.match(await stage.locator('.gold-curve').innerText(), /\+2,100/);
       }
     }
-    await page.getByRole('button',{name:'设置与诊断',exact:true}).click();
-    await page.locator('#settings-tab-game').click();
-    const save=page.locator('.settings-game .settings-actions .primary');
+    await page.locator('.sessions>button').nth(3).click();
+    await page.locator('#assist-tab-overlay').click();
+    const save=page.locator('.assist-form .automation-actions .primary');
     await page.locator('.caption-preferences input').last().uncheck();
     await save.click();
     assert.equal(await page.evaluate(()=>localStorage.getItem('leaguepingo.caption.rows.v1')),'10');
     assert.ok(await save.isDisabled());
-    await page.getByRole('button',{name:'关闭设置',exact:true}).click();
+    await page.locator('.sessions>button').nth(1).click();
 
     // A result started in lobby must not navigate away from the new draft.
     await page.evaluate(()=>{

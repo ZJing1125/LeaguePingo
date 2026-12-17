@@ -1,7 +1,4 @@
 <script setup lang="ts">
-import { workspaceEnabled } from '../design/workspace';
-import { readCaptionRows, saveCaptionRows } from '../design/captionPreferences';
-import { hostBridge } from '../hostBridge';
 import { uiText } from "../uiText";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import * as Service from "../apiClient";
@@ -12,14 +9,8 @@ import { assetVersion } from "../gameAssets";
 import type { ThemePreference } from "../composables/useTheme";
 import AppIcon from "./AppIcon.vue";
 import HostDiagnostics from "./HostDiagnostics.vue";
-const fixedWidth = workspaceEnabled();
-const resident = !!hostBridge() && new URLSearchParams(location.search).get('resident') === '1';
-const rows = ref(resident ? readCaptionRows() : {resource:true,item:true});
-const savedRows = ref({ ...rows.value });
 const props = defineProps<{ overlayState?: OverlayState | null; theme: ThemePreference; resolvedTheme: string; themeError: string; initialArea?: string; updateState?: UpdateState | null; updateError?: string }>();
 defineEmits<{ close: []; theme: [value: ThemePreference]; automation: []; checkUpdate: []; installUpdate: []; cancelUpdate: [] }>();
-const areas = [{ id: 'appearance', label: uiText.settingsPanel.appearance }, { id: 'game', label: uiText.settingsPanel.overlayTab }, { id: 'diagnostics', label: uiText.settingsPanel.about }];
-const area = ref(props.initialArea || 'appearance');
 const updateBusy = computed(() => ['checking', 'downloading', 'verifying', 'applying'].includes(props.updateState?.status ?? ''));
 const updateTag = computed(() => props.updateState?.latestTag || props.updateState?.latestVersion || '');
 const updateStatusText = computed(() => {
@@ -34,11 +25,7 @@ const updateStatusText = computed(() => {
   if (s.status === 'error') return s.errorMessage || props.updateError || uiText.settingsPanel.updateUnavailable;
   return uiText.settingsPanel.updateUnavailable;
 });
-const holdEnabled = ref(true), holdKey = ref('Backquote'), shortcut = ref('Ctrl+Shift+P');
-const sidebarEnabled = ref(true), previewEnabled = ref(true), sidebarWidth = ref(320);
-const guidesEnabled = ref(true);
 const info = ref<AppInfo | null>(null), busy = ref(false), message = ref(''), error = ref('');
-const dirty = computed(() => !!info.value && (rows.value.resource !== savedRows.value.resource || rows.value.item !== savedRows.value.item || shortcut.value !== info.value.shortcut || holdEnabled.value !== (info.value.holdEnabled ?? true) || holdKey.value !== (info.value.holdKey || 'Backquote') || sidebarEnabled.value !== (info.value.sidebarEnabled ?? true) || previewEnabled.value !== (info.value.previewEnabled ?? true) || sidebarWidth.value !== (info.value.sidebarWidth || 320) || guidesEnabled.value !== (info.value.guidesEnabled ?? true)));
 const metrics = computed(() => Object.entries(info.value?.requests ?? {}).flatMap(([category, metric]) => metric ? [{ category, ...metric }] : []));
 const panel = ref<HTMLElement | null>(null);
 const hostDiagnostics = ref<InstanceType<typeof HostDiagnostics> | null>(null);
@@ -63,46 +50,15 @@ function trapFocus(event: KeyboardEvent) {
   if (event.shiftKey && (document.activeElement === first || document.activeElement === panel.value)) { event.preventDefault(); last?.focus(); }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
 }
-async function moveArea(event: KeyboardEvent, index: number) {
-  const next = event.key === 'Home' ? 0 : event.key === 'End' ? areas.length - 1 : event.key === 'ArrowRight' ? (index + 1) % areas.length : event.key === 'ArrowLeft' ? (index + areas.length - 1) % areas.length : -1;
-  if (next < 0) return;
-  event.preventDefault(); area.value = areas[next]!.id;
-  await nextTick(); panel.value?.querySelector<HTMLElement>(`#settings-tab-${area.value}`)?.focus();
-}
 async function load() {
   busy.value = true; error.value = '';
   try {
     const result = await Service.Info();
     if (!alive) return;
-    info.value = result; shortcut.value = result.shortcut;
-    holdEnabled.value = result.holdEnabled ?? true; holdKey.value = result.holdKey || 'Backquote';
-    sidebarEnabled.value=result.sidebarEnabled ?? true;previewEnabled.value=result.previewEnabled ?? true;sidebarWidth.value=result.sidebarWidth || 320;
-    guidesEnabled.value=result.guidesEnabled ?? true;
+    info.value = result;
   } catch (reason) { if (alive) error.value = errorMessage(reason); }
   finally { busy.value = false; void hostDiagnostics.value?.refresh(); }
 }
-async function saveGame() {
-  if (busy.value || !info.value) return;
-  busy.value = true; error.value = ''; message.value = '';
-  let applied = false;
-  try {
-    if (shortcut.value !== info.value.shortcut) { info.value = await Service.ConfigureShortcut(shortcut.value); applied = true; }
-    if (holdEnabled.value !== (info.value.holdEnabled ?? true) || holdKey.value !== (info.value.holdKey || 'Backquote')) {
-      info.value = await Service.ConfigureHold(holdEnabled.value, holdKey.value); applied = true;
-    }
-    if(sidebarEnabled.value !== (info.value.sidebarEnabled ?? true) || previewEnabled.value !== (info.value.previewEnabled ?? true) || sidebarWidth.value !== (info.value.sidebarWidth || 320)){
-      info.value=await Service.ConfigureCompanion(sidebarEnabled.value,previewEnabled.value,sidebarWidth.value);applied=true;
-    }
-    if(guidesEnabled.value !== (info.value.guidesEnabled ?? true)){info.value=await Service.ConfigureGuides(guidesEnabled.value);applied=true;}
-    if (resident) { saveCaptionRows(rows.value); savedRows.value = { ...rows.value }; }
-    message.value = uiText.settingsPanel.saved;
-  } catch (reason) { error.value = `${applied ? uiText.common.partiallyApplied : ''}${errorMessage(reason)}`; }
-  finally { busy.value = false; }
-}
-function defaults() { shortcut.value = 'Ctrl+Shift+P'; holdEnabled.value = true; holdKey.value = 'Backquote'; sidebarEnabled.value=true;
-  if (resident) rows.value={resource:true,item:true}; else previewEnabled.value=true;
-  if (!fixedWidth) sidebarWidth.value=320;
-  guidesEnabled.value=true; message.value = uiText.settingsPanel.defaults; }
 async function exportReport() {
   busy.value = true; error.value = ''; message.value = '';
   try { message.value = uiText.settingsPanel.diagnosticSaved(await Service.ExportDiagnostics()); }
@@ -115,62 +71,24 @@ onUnmounted(() => { alive = false; queueCheck?.cancel(); void nextTick(() => { i
 <template>
   <div class="settings-backdrop" @click.self="$emit('close')">
     <section ref="panel" tabindex="-1" class="settings-panel" role="dialog" aria-modal="true" :aria-label="uiText.common.settings" @keydown="trapFocus" @keydown.esc.stop="$emit('close')">
-      <header><h1>{{ uiText.common.settings }}</h1><button class="icon-button" :aria-label="uiText.settingsPanel.close" @click="$emit('close')"><AppIcon name="close" :size="18" /></button></header>
-      <nav class="settings-tabs" role="tablist" :aria-label="uiText.settingsPanel.categories">
-        <button v-for="(item, index) in areas" :id="`settings-tab-${item.id}`" :key="item.id" role="tab" :aria-selected="area === item.id" :aria-controls="`settings-area-${item.id}`" :tabindex="area === item.id ? 0 : -1" @click="area = item.id" @keydown="moveArea($event, index)">{{ item.label }}<span v-if="item.id === 'game' && dirty" class="settings-unsaved" :aria-label="uiText.settingsPanel.unsaved"> ·</span><span v-else-if="item.id === 'diagnostics' && updateState?.status === 'available'" class="settings-unsaved" :aria-label="uiText.settingsPanel.updateBadge"> ·</span></button>
-      </nav>
-      <div :id="`settings-area-${area}`" class="settings-area" role="tabpanel" :aria-labelledby="`settings-tab-${area}`">
-        <template v-if="area === 'appearance'">
-          <fieldset class="theme-choices">
-            <legend>{{ uiText.settingsPanel.theme }}</legend>
-            <label v-for="choice in [{ value: 'light', name: uiText.common.light, caption: uiText.settingsPanel.lightCaption }, { value: 'dark', name: uiText.common.dark, caption: uiText.settingsPanel.darkCaption }, { value: 'system', name: uiText.common.system, caption: uiText.settingsPanel.systemCaption }]" :key="choice.value" :class="{ selected: theme === choice.value }">
-              <input type="radio" name="theme" :value="choice.value" :checked="theme === choice.value" @change="$emit('theme', choice.value as ThemePreference)" />
-              <span class="theme-swatch" :class="choice.value" aria-hidden="true"><i /><i /><i /></span>
-              <strong>{{ choice.name }}</strong><small>{{ choice.caption }}</small>
-            </label>
-          </fieldset>
-          <p class="muted">{{ uiText.settingsPanel.previewTheme(theme === 'system' ? uiText.settingsPanel.systemTheme(resolvedTheme === 'dark' ? uiText.common.dark : uiText.common.light) : uiText.settingsPanel.themeSaved) }}</p>
-          <p v-if="themeError" class="quality-warning" role="status">{{ themeError }}</p>
-        </template>
-        <form v-else-if="area === 'game'" class="settings-game" @submit.prevent="saveGame">
-          <section class="settings-group"><h2>{{ uiText.settingsPanel.companion }}</h2><p class="muted">{{ uiText.settingsPanel.companionHelp }}</p><div class="settings-companion"><label><input v-model="sidebarEnabled" type="checkbox" :disabled="busy"/>{{ uiText.settingsPanel.enableSidebar }}</label><label v-if="!resident"><input v-model="previewEnabled" type="checkbox" :disabled="busy"/>{{ uiText.settingsPanel.autoPreview }}</label><small v-if="fixedWidth">{{ uiText.captionPreferences.width }}</small><label v-else>{{ uiText.settingsPanel.sidebarWidth }}<select v-model.number="sidebarWidth" :disabled="busy" :aria-label="uiText.settingsPanel.sidebarWidth"><option v-for="width in [280,300,320,340,360,380,400,420]" :key="width" :value="width">{{ width }} px</option></select></label></div></section>
-          <section v-if="resident" class="settings-group caption-preferences">
-            <h2>{{ uiText.captionPreferences.title }}</h2>
-            <p class="muted">{{ uiText.captionPreferences.help }}</p>
-            <div class="settings-companion">
-              <label><input v-model="rows.resource" type="checkbox" :disabled="busy"/>{{ uiText.captionPreferences.resource }}</label>
-              <label><input v-model="rows.item" type="checkbox" :disabled="busy"/>{{ uiText.captionPreferences.item }}</label>
-            </div>
-          </section>
-          <section class="settings-group"><h2>{{ uiText.common.guide }}</h2><p class="muted">{{ uiText.settingsPanel.guidesHelp }}</p><div class="settings-companion"><label><input v-model="guidesEnabled" type="checkbox" :disabled="busy"/>{{ uiText.settingsPanel.enableGuides }}</label></div></section>
-          <section class="settings-group"><h2>{{ uiText.settingsPanel.hold }}</h2><p class="muted">{{ uiText.settingsPanel.holdHelp }}</p>
-            <p class="muted">{{ uiText.settingsPanel.inputPrivacy }}</p>
-            <div class="settings-hold"><label><input v-model="holdEnabled" type="checkbox" :aria-label="uiText.settingsPanel.holdEnabledLabel" :disabled="busy" />{{ uiText.settingsPanel.holdEnabled }}</label><select v-model="holdKey" :aria-label="uiText.settingsPanel.holdKey" :disabled="busy"><option value="Backquote">{{ uiText.settingsPanel.backquote }}</option><option v-for="key in ['F8', 'F9', 'F10']" :key="key" :value="key">{{ key }}</option></select></div>
-            <p v-if="overlayState?.holdWarning" class="quality-warning" role="status">{{ overlayState.holdWarning }}</p>
-          </section>
-          <section class="settings-group"><h2>{{ uiText.settingsPanel.shortcut }}</h2><p class="muted">{{ uiText.settingsPanel.shortcutHelp }}</p><select v-model="shortcut" :aria-label="uiText.settingsPanel.shortcutLabel" :disabled="busy"><option v-for="letter in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')" :key="letter" :value="`Ctrl+Shift+${letter}`">Ctrl+Shift+{{ letter }}</option></select></section>
-          <p class="settings-applied muted" v-if="info">{{ uiText.settingsPanel.applied((info.holdEnabled ?? true) ? ((info.holdKey || 'Backquote') === 'Backquote' ? '~' : info.holdKey) : uiText.settingsPanel.holdDisabled, info.shortcut) }}</p>
-          <details class="settings-help"><summary>{{ uiText.settingsPanel.keyHelp }}</summary><p>{{ uiText.settingsPanel.keyHelpDescription }}</p></details>
-          <div class="settings-actions"><button type="button" class="secondary" :disabled="busy" @click="defaults">{{ uiText.settingsPanel.restore }}</button><span class="muted">{{ dirty ? uiText.common.unsaved : uiText.common.synced }}</span><button class="primary" :disabled="busy || !dirty">{{ busy ? uiText.common.saving : uiText.settingsPanel.save }}</button></div>
-        </form>
-        <template v-else>
-          <h2>LeaguePingo {{ info?.version ?? uiText.common.loading }} · {{ info?.commit ?? '—' }}</h2>
-          <p class="muted">{{ uiText.settingsPanel.build(info?.buildTime ?? '—', assetVersion) }}</p>
-          <p class="muted">{{ uiText.settingsPanel.disclaimer }}</p>
-          <div class="update-row">
-            <button v-if="updateState?.status === 'available' || updateState?.status === 'error'" type="button" class="primary" :disabled="updateBusy" @click="$emit('installUpdate')">{{ updateState?.status === 'error' ? uiText.settingsPanel.updateRetry : uiText.settingsPanel.installUpdate(updateTag) }}</button>
-            <button v-if="updateState?.status === 'downloading'" type="button" class="secondary" @click="$emit('cancelUpdate')">{{ uiText.settingsPanel.cancelUpdate }}</button>
-            <button v-else type="button" class="secondary" :disabled="updateBusy" @click="$emit('checkUpdate')">{{ updateState?.status === 'checking' ? uiText.settingsPanel.checkingUpdate : uiText.settingsPanel.checkUpdate }}</button>
-            <span v-if="updateStatusText" class="update-status" :class="{ 'is-error': updateState?.status === 'error' }" role="status">{{ updateStatusText }}</span>
-          </div>
-          <div v-if="updateState?.status === 'downloading' || updateState?.status === 'verifying'" class="update-progress" role="progressbar" :aria-valuenow="updateState.progress ?? 0" aria-valuemin="0" aria-valuemax="100"><span :style="{ width: `${updateState.progress ?? 0}%` }" /></div>
-          <section class="settings-validation" :aria-label="uiText.settingsPanel.validationLabel"><h2>{{ uiText.settingsPanel.validation }}</h2><p class="muted">{{ uiText.settingsPanel.validationHelp }}</p></section>
-          <h2>{{ uiText.settingsPanel.diagnostics }}</h2><p class="muted">{{ uiText.settingsPanel.diagnosticsHelp }}</p>
-          <HostDiagnostics ref="hostDiagnostics" :shortcut-available="overlayState?.shortcutAvailable" />
-          <div v-if="info" class="runtime-summary"><span>{{ uiText.settingsPanel.heap((info.goHeapBytes / 1048576).toFixed(1)) }}</span><span>{{ uiText.settingsPanel.goroutines(info.goroutines) }}</span><small>{{ info.performanceScope }}</small></div>
-          <table v-if="metrics.length" class="diagnostic-table"><thead><tr><th>{{ uiText.settingsPanel.category }}</th><th>{{ uiText.settingsPanel.requests }}</th><th>{{ uiText.settingsPanel.latency }}</th></tr></thead><tbody><tr v-for="metric in metrics" :key="metric.category"><td>{{ metric.category }}</td><td>{{ metric.calls }} / {{ metric.failed }}</td><td>{{ metric.calls ? Math.round(metric.totalMs / metric.calls) : '—' }} / {{ metric.maxMs }}</td></tr></tbody></table>
-          <div class="settings-actions"><button class="secondary" :disabled="busy" @click="load">{{ uiText.settingsPanel.refreshDiagnostics }}</button><button class="secondary" :disabled="busy" @click="exportReport">{{ uiText.settingsPanel.exportDiagnostics }}</button><button type="button" class="secondary" :disabled="busy || queueChecking" @click="verifyQueue">{{ queueChecking ? uiText.settingsPanel.queueChecking : uiText.settingsPanel.verifyQueue }}</button><span v-if="queueResult" role="status">{{queueResult}}</span></div>
-        </template>
+      <header><h1>{{ uiText.settingsPanel.about }}</h1><button class="icon-button" :aria-label="uiText.settingsPanel.close" @click="$emit('close')"><AppIcon name="close" :size="18" /></button></header>
+      <div class="settings-area">
+        <h2>LeaguePingo {{ info?.version ?? uiText.common.loading }} · {{ info?.commit ?? '—' }}</h2>
+        <p class="muted">{{ uiText.settingsPanel.build(info?.buildTime ?? '—', assetVersion) }}</p>
+        <p class="muted">{{ uiText.settingsPanel.disclaimer }}</p>
+        <div class="update-row">
+          <button v-if="updateState?.status === 'available' || updateState?.status === 'error'" type="button" class="primary" :disabled="updateBusy" @click="$emit('installUpdate')">{{ updateState?.status === 'error' ? uiText.settingsPanel.updateRetry : uiText.settingsPanel.installUpdate(updateTag) }}</button>
+          <button v-if="updateState?.status === 'downloading'" type="button" class="secondary" @click="$emit('cancelUpdate')">{{ uiText.settingsPanel.cancelUpdate }}</button>
+          <button v-else type="button" class="secondary" :disabled="updateBusy" @click="$emit('checkUpdate')">{{ updateState?.status === 'checking' ? uiText.settingsPanel.checkingUpdate : uiText.settingsPanel.checkUpdate }}</button>
+          <span v-if="updateStatusText" class="update-status" :class="{ 'is-error': updateState?.status === 'error' }" role="status">{{ updateStatusText }}</span>
+        </div>
+        <div v-if="updateState?.status === 'downloading' || updateState?.status === 'verifying'" class="update-progress" role="progressbar" :aria-valuenow="updateState.progress ?? 0" aria-valuemin="0" aria-valuemax="100"><span :style="{ width: `${updateState.progress ?? 0}%` }" /></div>
+        <section class="settings-validation" :aria-label="uiText.settingsPanel.validationLabel"><h2>{{ uiText.settingsPanel.validation }}</h2><p class="muted">{{ uiText.settingsPanel.validationHelp }}</p></section>
+        <h2>{{ uiText.settingsPanel.diagnostics }}</h2><p class="muted">{{ uiText.settingsPanel.diagnosticsHelp }}</p>
+        <HostDiagnostics ref="hostDiagnostics" :shortcut-available="overlayState?.shortcutAvailable" />
+        <div v-if="info" class="runtime-summary"><span>{{ uiText.settingsPanel.heap((info.goHeapBytes / 1048576).toFixed(1)) }}</span><span>{{ uiText.settingsPanel.goroutines(info.goroutines) }}</span><small>{{ info.performanceScope }}</small></div>
+        <table v-if="metrics.length" class="diagnostic-table"><thead><tr><th>{{ uiText.settingsPanel.category }}</th><th>{{ uiText.settingsPanel.requests }}</th><th>{{ uiText.settingsPanel.latency }}</th></tr></thead><tbody><tr v-for="metric in metrics" :key="metric.category"><td>{{ metric.category }}</td><td>{{ metric.calls }} / {{ metric.failed }}</td><td>{{ metric.calls ? Math.round(metric.totalMs / metric.calls) : '—' }} / {{ metric.maxMs }}</td></tr></tbody></table>
+        <div class="settings-actions"><button class="secondary" :disabled="busy" @click="load">{{ uiText.settingsPanel.refreshDiagnostics }}</button><button class="secondary" :disabled="busy" @click="exportReport">{{ uiText.settingsPanel.exportDiagnostics }}</button><button type="button" class="secondary" :disabled="busy || queueChecking" @click="verifyQueue">{{ queueChecking ? uiText.settingsPanel.queueChecking : uiText.settingsPanel.verifyQueue }}</button><span v-if="queueResult" role="status">{{queueResult}}</span></div>
         <p v-if="info?.settingsWarning" class="quality-warning" role="status">{{ info.settingsWarning }}</p>
         <p v-if="error" class="error-banner" role="alert">{{ error }}</p><p v-if="message" class="settings-message" role="status">{{ message }}</p>
       </div>

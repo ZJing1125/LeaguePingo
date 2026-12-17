@@ -1,15 +1,26 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import * as Service from "../apiClient";
-import type { AppInfo } from "../../bindings/leaguepingo/models";
+import type { AppInfo, OverlayState } from "../../bindings/leaguepingo/models";
 import { errorMessage } from "../presentation";
 import { applyBriefConfiguration, useAutomation } from "../composables/useAutomation";
-import AppIcon from "./AppIcon.vue";
+import { workspaceEnabled } from "../design/workspace";
+import { readCaptionRows, saveCaptionRows } from "../design/captionPreferences";
+import { hostBridge } from "../hostBridge";
 import ExperimentalBadge from "./ExperimentalBadge.vue";
 import { uiText } from "../uiText";
 import {applyAnalysisBrief} from "../analysisBriefState";
 
+defineProps<{ overlayState?: OverlayState | null }>();
 const emit = defineEmits<{ settings: [] }>();
+const fixedWidth = workspaceEnabled();
+const resident = !!hostBridge() && new URLSearchParams(location.search).get('resident') === '1';
+const tab = ref<'flow' | 'overlay' | 'hotkeys'>('flow');
+const tabs = [
+  { id: 'flow' as const, label: uiText.settingsPanel.assistTabs.flow },
+  { id: 'overlay' as const, label: uiText.settingsPanel.assistTabs.overlay },
+  { id: 'hotkeys' as const, label: uiText.settingsPanel.assistTabs.hotkeys },
+];
 const info = ref<AppInfo | null>(null);
 const busy = ref(false);
 const loading = ref(true);
@@ -20,6 +31,11 @@ const error = ref("");
 const acceptEnabled = ref(false), acceptDelay = ref(1);
 const briefEnabled = ref(false), briefAudience = ref("team"), briefSelf = ref(true), briefPreview = ref("");
 const skipHonor = ref(false), returnEnabled = ref(false), queueEnabled = ref(false), queueDelay = ref(10);
+const rows = ref(resident ? readCaptionRows() : { resource: true, item: true });
+const savedRows = ref({ ...rows.value });
+const holdEnabled = ref(true), holdKey = ref("Backquote"), shortcut = ref("Ctrl+Shift+P");
+const sidebarEnabled = ref(true), previewEnabled = ref(true), sidebarWidth = ref(320);
+const guidesEnabled = ref(true);
 const live = useAutomation();
 async function muteBrief() {try {applyAnalysisBrief(await Service.MuteAnalysisBrief());} catch(reason) {error.value=errorMessage(reason);} }
 const { acceptText, postText, acceptVisible, postVisible, accept, post, skipAccept, cancelPost, error: liveError, activeCount, warning } = live;
@@ -48,6 +64,13 @@ function apply(next: AppInfo) {
   returnEnabled.value = next.autoReturnEnabled ?? false;
   queueEnabled.value = next.autoQueueEnabled ?? false;
   queueDelay.value = next.autoQueueDelay ?? 10;
+  shortcut.value = next.shortcut;
+  holdEnabled.value = next.holdEnabled ?? true;
+  holdKey.value = next.holdKey || 'Backquote';
+  sidebarEnabled.value = next.sidebarEnabled ?? true;
+  previewEnabled.value = next.previewEnabled ?? true;
+  sidebarWidth.value = next.sidebarWidth || 320;
+  guidesEnabled.value = next.guidesEnabled ?? true;
 }
 function currentDraft(): AutomationDraft {
   return {
@@ -89,6 +112,17 @@ const dirty = computed(() => !!info.value && (
   returnEnabled.value !== (info.value.autoReturnEnabled ?? false) ||
   queueEnabled.value !== (info.value.autoQueueEnabled ?? false) ||
   queueDelay.value !== (info.value.autoQueueDelay ?? 10)
+));
+const overlayDirty = computed(() => !!info.value && (
+  rows.value.resource !== savedRows.value.resource ||
+  rows.value.item !== savedRows.value.item ||
+  shortcut.value !== info.value.shortcut ||
+  holdEnabled.value !== (info.value.holdEnabled ?? true) ||
+  holdKey.value !== (info.value.holdKey || 'Backquote') ||
+  sidebarEnabled.value !== (info.value.sidebarEnabled ?? true) ||
+  previewEnabled.value !== (info.value.previewEnabled ?? true) ||
+  sidebarWidth.value !== (info.value.sidebarWidth || 320) ||
+  guidesEnabled.value !== (info.value.guidesEnabled ?? true)
 ));
 const anyEnabled = computed(() => !!info.value && (
   briefEnabled.value || (info.value.autoAnalysisBrief ?? false) || acceptEnabled.value || skipHonor.value || returnEnabled.value || queueEnabled.value ||
@@ -148,6 +182,41 @@ async function disableAll() {
   target.queueEnabled = false;
   await persist(target, uiText.automationView.disabledAll);
 }
+async function saveOverlay() {
+  if (busy.value || loading.value || !info.value || !overlayDirty.value) return;
+  busy.value = true; error.value = ""; message.value = "";
+  let applied = false;
+  let latest = info.value;
+  try {
+    if (shortcut.value !== latest.shortcut) { latest = await Service.ConfigureShortcut(shortcut.value); applied = true; }
+    if (holdEnabled.value !== (latest.holdEnabled ?? true) || holdKey.value !== (latest.holdKey || 'Backquote')) {
+      latest = await Service.ConfigureHold(holdEnabled.value, holdKey.value); applied = true;
+    }
+    if (sidebarEnabled.value !== (latest.sidebarEnabled ?? true) || previewEnabled.value !== (latest.previewEnabled ?? true) || sidebarWidth.value !== (latest.sidebarWidth || 320)) {
+      latest = await Service.ConfigureCompanion(sidebarEnabled.value, previewEnabled.value, sidebarWidth.value); applied = true;
+    }
+    if (guidesEnabled.value !== (latest.guidesEnabled ?? true)) {
+      latest = await Service.ConfigureGuides(guidesEnabled.value); applied = true;
+    }
+    if (resident) { saveCaptionRows(rows.value); savedRows.value = { ...rows.value }; }
+    apply(latest);
+    message.value = uiText.settingsPanel.saved;
+  } catch (reason) {
+    if (applied) apply(latest);
+    error.value = `${applied ? uiText.common.partiallyApplied : ""}${errorMessage(reason)}`;
+  } finally { busy.value = false; }
+}
+function resetOverlayDefaults() {
+  shortcut.value = 'Ctrl+Shift+P';
+  holdEnabled.value = true;
+  holdKey.value = 'Backquote';
+  sidebarEnabled.value = true;
+  if (resident) rows.value = { resource: true, item: true };
+  else previewEnabled.value = true;
+  if (!fixedWidth) sidebarWidth.value = 320;
+  guidesEnabled.value = true;
+  message.value = uiText.settingsPanel.defaults;
+}
 async function previewBrief() {
   error.value = '';
   const revision = ++previewRevision;
@@ -171,6 +240,19 @@ onMounted(() => { void load(); });
       </span>
     </header>
 
+    <nav class="assist-tabs" role="tablist" :aria-label="uiText.settingsPanel.assistTabs.label">
+      <button
+        v-for="item in tabs"
+        :id="`assist-tab-${item.id}`"
+        :key="item.id"
+        type="button"
+        role="tab"
+        :aria-selected="tab === item.id"
+        @click="tab = item.id"
+      >{{ item.label }}<span v-if="(item.id === 'flow' && dirty) || (item.id !== 'flow' && overlayDirty)" class="tab-dot" /></button>
+    </nav>
+
+    <template v-if="tab === 'flow'">
     <article class="automation-card" :class="{ on: acceptEnabled }">
       <header>
         <h2>{{ uiText.automationView.acceptHeading }}<ExperimentalBadge :feature="uiText.automationView.acceptTitle" /></h2>
@@ -219,11 +301,93 @@ onMounted(() => { void load(); });
     </article>
 
     <footer class="automation-actions">
-      <button class="secondary" type="button" @click="emit('settings')"><AppIcon name="settings" :size="14" />{{ uiText.automationView.otherSettings }}</button>
       <button class="secondary stop-all" type="button" :disabled="unavailable || !anyEnabled" @click="disableAll">{{ uiText.automationView.stopAll }}</button>
       <span class="muted">{{ loading ? text.loading : !info ? text.unavailable : dirty ? uiText.common.unsaved : uiText.common.synced }}</span>
       <button class="primary" type="button" :disabled="unavailable || !dirty" @click="save">{{ busy ? uiText.common.saving : uiText.automationView.save }}</button>
     </footer>
+    </template>
+
+    <form v-else-if="tab === 'overlay'" class="assist-form" @submit.prevent="saveOverlay">
+      <article class="automation-card" :class="{ on: sidebarEnabled }">
+        <header>
+          <h2>{{ uiText.settingsPanel.companion }}</h2>
+          <label class="automation-switch"><input v-model="sidebarEnabled" type="checkbox" :disabled="unavailable" />{{ uiText.settingsPanel.enableSidebar }}</label>
+        </header>
+        <p class="muted">{{ uiText.settingsPanel.companionHelp }}</p>
+        <div class="automation-rows">
+          <label v-if="!resident" class="automation-switch"><input v-model="previewEnabled" type="checkbox" :disabled="unavailable" />{{ uiText.settingsPanel.autoPreview }}</label>
+          <small v-if="fixedWidth" class="muted">{{ uiText.captionPreferences.width }}</small>
+          <label v-else class="automation-field">{{ uiText.settingsPanel.sidebarWidth }}
+            <select v-model.number="sidebarWidth" :disabled="unavailable" :aria-label="uiText.settingsPanel.sidebarWidth">
+              <option v-for="width in [280,300,320,340,360,380,400,420]" :key="width" :value="width">{{ width }} px</option>
+            </select>
+          </label>
+        </div>
+      </article>
+
+      <article v-if="resident" class="automation-card caption-preferences" :class="{ on: rows.resource || rows.item }">
+        <header><h2>{{ uiText.captionPreferences.title }}</h2></header>
+        <p class="muted">{{ uiText.captionPreferences.help }}</p>
+        <div class="automation-rows">
+          <label class="automation-switch"><input v-model="rows.resource" type="checkbox" :disabled="unavailable" />{{ uiText.captionPreferences.resource }}</label>
+          <label class="automation-switch"><input v-model="rows.item" type="checkbox" :disabled="unavailable" />{{ uiText.captionPreferences.item }}</label>
+        </div>
+      </article>
+
+      <article class="automation-card" :class="{ on: guidesEnabled }">
+        <header>
+          <h2>{{ uiText.common.guide }}</h2>
+          <label class="automation-switch"><input v-model="guidesEnabled" type="checkbox" :disabled="unavailable" />{{ uiText.settingsPanel.enableGuides }}</label>
+        </header>
+        <p class="muted">{{ uiText.settingsPanel.guidesHelp }}</p>
+      </article>
+
+      <footer class="automation-actions">
+        <button class="secondary" type="button" :disabled="unavailable" @click="resetOverlayDefaults">{{ uiText.settingsPanel.restore }}</button>
+        <span class="muted">{{ loading ? text.loading : !info ? text.unavailable : overlayDirty ? uiText.common.unsaved : uiText.common.synced }}</span>
+        <button class="primary" type="submit" :disabled="unavailable || !overlayDirty">{{ busy ? uiText.common.saving : uiText.settingsPanel.save }}</button>
+      </footer>
+    </form>
+
+    <form v-else class="assist-form" @submit.prevent="saveOverlay">
+      <article class="automation-card" :class="{ on: holdEnabled }">
+        <header>
+          <h2>{{ uiText.settingsPanel.hold }}</h2>
+          <label class="automation-switch"><input v-model="holdEnabled" type="checkbox" :aria-label="uiText.settingsPanel.holdEnabledLabel" :disabled="unavailable" />{{ uiText.settingsPanel.holdEnabled }}</label>
+        </header>
+        <p class="muted">{{ uiText.settingsPanel.holdHelp }}</p>
+        <p class="muted">{{ uiText.settingsPanel.inputPrivacy }}</p>
+        <div class="automation-rows">
+          <label class="automation-field">{{ uiText.settingsPanel.holdKey }}
+            <select v-model="holdKey" :aria-label="uiText.settingsPanel.holdKey" :disabled="unavailable">
+              <option value="Backquote">{{ uiText.settingsPanel.backquote }}</option>
+              <option v-for="key in ['F8', 'F9', 'F10']" :key="key" :value="key">{{ key }}</option>
+            </select>
+          </label>
+        </div>
+        <p v-if="overlayState?.holdWarning" class="quality-warning" role="status">{{ overlayState.holdWarning }}</p>
+      </article>
+
+      <article class="automation-card">
+        <header><h2>{{ uiText.settingsPanel.shortcut }}</h2></header>
+        <p class="muted">{{ uiText.settingsPanel.shortcutHelp }}</p>
+        <div class="automation-rows">
+          <label class="automation-field">{{ uiText.settingsPanel.shortcutLabel }}
+            <select v-model="shortcut" :aria-label="uiText.settingsPanel.shortcutLabel" :disabled="unavailable">
+              <option v-for="letter in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')" :key="letter" :value="`Ctrl+Shift+${letter}`">Ctrl+Shift+{{ letter }}</option>
+            </select>
+          </label>
+        </div>
+        <p class="muted assist-applied" v-if="info">{{ uiText.settingsPanel.applied((info.holdEnabled ?? true) ? ((info.holdKey || 'Backquote') === 'Backquote' ? '~' : info.holdKey) : uiText.settingsPanel.holdDisabled, info.shortcut) }}</p>
+        <details class="assist-help"><summary>{{ uiText.settingsPanel.keyHelp }}</summary><p class="muted">{{ uiText.settingsPanel.keyHelpDescription }}</p></details>
+      </article>
+
+      <footer class="automation-actions">
+        <button class="secondary" type="button" :disabled="unavailable" @click="resetOverlayDefaults">{{ uiText.settingsPanel.restore }}</button>
+        <span class="muted">{{ loading ? text.loading : !info ? text.unavailable : overlayDirty ? uiText.common.unsaved : uiText.common.synced }}</span>
+        <button class="primary" type="submit" :disabled="unavailable || !overlayDirty">{{ busy ? uiText.common.saving : uiText.settingsPanel.save }}</button>
+      </footer>
+    </form>
     <p v-if="error" class="error-banner" role="alert">{{ error }}</p>
     <p v-else-if="message" class="settings-message" role="status">{{ message }}</p>
     <button v-if="!info && !loading" class="secondary" type="button" @click="load">{{ text.retry }}</button>
@@ -257,5 +421,14 @@ onMounted(() => { void load(); });
 .automation-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
 .automation-actions .muted { margin-left: auto; font-size: 12px; }
 .automation-actions .stop-all:not(:disabled) { color: var(--danger, #e06c6c); border-color: currentColor; }
+.assist-tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); margin-bottom: 16px; }
+.assist-tabs button { position: relative; border: 0; border-radius: 7px; padding: 6px 14px; font-size: 13px; font-weight: 500; color: var(--muted); background: transparent; cursor: pointer; transition: background 140ms ease, color 140ms ease; }
+.assist-tabs button:hover { color: var(--text); }
+.assist-tabs button[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
+.tab-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-left: 6px; vertical-align: middle; }
+.assist-applied { margin-top: 10px; font-size: 12px; }
+.assist-help { margin-top: 10px; font-size: 12px; }
+.assist-help summary { cursor: pointer; color: var(--text); }
+.assist-help p { margin: 6px 0 0; line-height: 1.6; }
 @media (max-width: 880px) { .automation-workspace { padding: 16px; } .automation-head { flex-direction: column; gap: 10px; } }
 </style>

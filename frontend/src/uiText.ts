@@ -944,6 +944,12 @@ export const uiText = {
     queueResult: (state:string,compared:number) => state==="verified" ? `已核对 ${compared} 场，本次连接已启用海克斯直查` : state==="insufficient" ? "海克斯样本不足21场，继续使用现有查询" : "对照结果未通过，继续使用现有查询",
     appearance: "外观",
     overlayTab: "浮窗与快捷键",
+    assistTabs: {
+      label: "游戏辅助分类",
+      flow: "对局自动化",
+      overlay: "浮窗与攻略",
+      hotkeys: "快捷键",
+    },
     about: "诊断与关于",
     saved: "浮窗与快捷键设置已保存。",
     defaults: "已恢复默认选项，保存后生效。",

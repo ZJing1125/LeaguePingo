@@ -54,7 +54,6 @@ async function run() {
         assert.equal(await page.locator('html').getAttribute('data-sleep'),'false');
         assert.ok(calls.some(value=>value.method==='Snapshot'));
         await page.getByRole('button',{name:'设置与诊断',exact:true}).click();
-        await page.locator('#settings-tab-diagnostics').click();
         await page.waitForSelector('.host-diagnostics');
         await page.getByText('客户端或游戏以管理员权限运行。若快捷键异常，可手动以管理员方式重启助手。',{exact:true}).waitFor();
         assert.ok(controls.includes('HostStatus'));
