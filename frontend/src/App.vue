@@ -181,7 +181,82 @@ async function showCompanion() {
     catch (reason) {setMessage('search',errorMessage(reason));}
   } else await toggleOverlay();
 }
+type BackEntry = { view: 'home' } | { view: 'players'; key: string };
+const playerBackStack = ref<BackEntry[]>([]);
+let navigatingBack = false;
+let lastResolvedPlayerKey = '';
+function pushBackEntry(entry: BackEntry) {
+  const top = playerBackStack.value[playerBackStack.value.length - 1];
+  if (top && top.view === entry.view && (entry.view === 'home' || (top.view === 'players' && top.key === entry.key))) return;
+  playerBackStack.value.push(entry);
+  if (playerBackStack.value.length > 24) playerBackStack.value.shift();
+}
+watch([view, activeKey], ([nextView, nextKey], [prevView, prevKey]) => {
+  if (navigatingBack) return;
+  if (prevView === 'home' && nextView === 'players') {
+    pushBackEntry({ view: 'home' });
+    if (nextKey && !nextKey.startsWith('query-')) lastResolvedPlayerKey = nextKey;
+    return;
+  }
+  if (nextView === 'players' && nextKey && !nextKey.startsWith('query-')) {
+    const prev = prevView === 'players' && prevKey && !prevKey.startsWith('query-') ? prevKey : lastResolvedPlayerKey;
+    if (prev && prev !== nextKey && tabs.value.some(t => t.key === prev)) {
+      pushBackEntry({ view: 'players', key: prev });
+    }
+    lastResolvedPlayerKey = nextKey;
+  }
+});
+watch(tabs, (list) => {
+  const keys = new Set(list.map(t => t.key));
+  playerBackStack.value = playerBackStack.value.filter(e => e.view === 'home' || keys.has(e.key));
+});
+const nextBackTarget = computed<BackEntry | null>(() => {
+  for (let i = playerBackStack.value.length - 1; i >= 0; i--) {
+    const e = playerBackStack.value[i];
+    if (e.view === 'home') return e;
+    if (e.key !== activeKey.value && tabs.value.some(t => t.key === e.key)) return e;
+  }
+  return null;
+});
+const canGoBackPlayer = computed(() => !!nextBackTarget.value);
+const backPlayerTitle = computed(() => {
+  const target = nextBackTarget.value;
+  if (!target) return uiText.workspace.backPlayer;
+  if (target.view === 'home') return uiText.workspace.previousPlayer(uiText.workspace.home);
+  const p = tabs.value.find(t => t.key === target.key);
+  return uiText.workspace.previousPlayer(p?.displayName || target.key);
+});
+function goBackPlayer() {
+  while (playerBackStack.value.length) {
+    const entry = playerBackStack.value.pop()!;
+    if (entry.view === 'home') {
+      navigatingBack = true;
+      navigate('home');
+      void nextTick(() => { navigatingBack = false; });
+      return;
+    }
+    if (entry.key !== activeKey.value && tabs.value.some(t => t.key === entry.key)) {
+      navigatingBack = true;
+      lastResolvedPlayerKey = entry.key;
+      activeKey.value = entry.key;
+      navigate('players');
+      void nextTick(() => { navigatingBack = false; });
+      return;
+    }
+  }
+}
+function onMouseBack(event: MouseEvent) {
+  if (event.button === 3 && view.value === 'players' && canGoBackPlayer.value && !settingsOpen.value && !matchModalOpen.value) {
+    event.preventDefault();
+    goBackPlayer();
+  }
+}
 function onKey(event: KeyboardEvent) {
+  if (event.altKey && event.key === 'ArrowLeft' && view.value === 'players' && canGoBackPlayer.value && !settingsOpen.value && !matchModalOpen.value) {
+    event.preventDefault();
+    goBackPlayer();
+    return;
+  }
   if (workbench && event.ctrlKey && event.key.toLowerCase() === 'k' && !settingsOpen.value && !matchModalOpen.value) {
     event.preventDefault();
     if (!event.repeat) rail.value?.open();
@@ -218,6 +293,7 @@ let stopSnapshot: (() => void) | undefined,
   stopOverlay: (() => void) | undefined;
 onMounted(async () => {
   window.addEventListener("keydown", onKey);
+  window.addEventListener("mouseup", onMouseBack);
   stopPlayer=Events.On('leaguepingo:player-updated',event=>{
     const p=event.data as import('../bindings/leaguepingo/internal/core/models').Participant;
     playerUpdate(p);
@@ -244,6 +320,7 @@ onUnmounted(() => {
   stopPlayer?.();
   stopOverlay?.();
   window.removeEventListener("keydown", onKey);
+  window.removeEventListener("mouseup", onMouseBack);
 });
 </script>
 
@@ -402,10 +479,14 @@ onUnmounted(() => {
           @refresh="refreshPlayer"
           @recovered="workspace.acceptRecovery"
         >
-          <template v-if="workbench" #header-actions>
+          <template v-if="workbench || canGoBackPlayer" #header-actions>
             <div class="query-context">
-              <button class="return-stage" @click="navigate('match')">{{ uiText.workspace.stage }}</button>
-              <button class="pin-btn" :aria-pressed="pinnedKey===activeKey"
+              <button v-if="canGoBackPlayer" class="back-btn" :title="backPlayerTitle" @click="goBackPlayer">
+                <AppIcon name="arrow-left" :size="14"/>
+                {{ uiText.workspace.backPlayer }}
+              </button>
+              <button v-if="workbench" class="return-stage" @click="navigate('match')">{{ uiText.workspace.stage }}</button>
+              <button v-if="workbench" class="pin-btn" :aria-pressed="pinnedKey===activeKey"
                 :aria-label="pinnedKey===activeKey ? uiText.workspace.unpin : uiText.workspace.pin"
                 :title="`${pinnedKey===activeKey ? uiText.workspace.unpin : uiText.workspace.pin} · ${uiText.workspace.pinnedHelp}`"
                 :disabled="active.stale || !activeKey || activeKey.startsWith('query-')"

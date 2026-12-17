@@ -12,6 +12,7 @@ withDefaults(
       | "copy"
       | "refresh"
       | "chevron"
+      | "arrow-left"
       | "close"
       | "minimise"
       | "maximise"
@@ -72,6 +73,7 @@ const paths: Record<string, string[]> = {
     "M8 16H3v5",
   ],
   chevron: ["m9 18 6-6-6-6"],
+  "arrow-left": ["m12 19-7-7 7-7", "M19 12H5"],
   close: ["M18 6 6 18", "m6 6 12 12"],
   minimise: ["M5 12h14"],
   maximise: ["M5 5h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"],
