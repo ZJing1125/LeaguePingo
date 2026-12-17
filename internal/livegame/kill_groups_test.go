@@ -1,0 +1,166 @@
+package livegame
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+)
+
+const sharedKills = `{"EventID":10,"EventName":"ChampionKill","EventTime":60.5,"KillerName":"private0#X","VictimName":"private5#X","Assisters":["private1#X","private2#X"]},
+{"EventID":11,"EventName":"ChampionKill","EventTime":120.4,"KillerName":"private0#X","VictimName":"private5#X","Assisters":[]}`
+
+func killSample(t testing.TB, body, events string) Raw {
+	t.Helper()
+	raw, err := decodeFrame(strings.NewReader(strings.Replace(body, `"gameData":`, `"events":{"Events":[`+events+`]},"gameData":`, 1)), true)
+	if err != nil || raw.roster == nil {
+		t.Fatal("missing sample")
+	}
+	return raw
+}
+
+func TestClosedKillGroups(t *testing.T) {
+	separate := strings.Replace(strings.Replace(sharedKills, `,"private2#X"`, "", 1), `"Assisters":[]`, `"Assisters":["private2#X"]`, 1)
+	for _, flip := range []bool{true, false} {
+		for _, events := range []string{sharedKills, separate} {
+			r, s := summaryFixture(t, timeline{})
+			r.emit = func(string, any) {}
+			body := tenRows(flip)
+			if flip {
+				body = strings.Replace(body, "private0#X", "private5#X", 1)
+			}
+			raw := readTen(t, body)
+			detail := false
+			live := normalize(raw, s.QueueID, nil)
+			now := time.Now()
+			for sec := 0; sec <= 241; sec++ {
+				*raw.Game.Time = float64(sec) + 0.5
+				live.GameTime = sec
+				if sec == 60 || sec == 120 {
+					for i, v := range raw.roster {
+						score := &raw.roster[i].scores
+						switch bundledItems.Champions[v.champion] {
+						case "Ahri":
+							if v.team == 1 {
+								score.Kills++
+							} else {
+								score.Deaths++
+							}
+						case "Jinx":
+							if sec == 60 {
+								score.Assists++
+							}
+						case "Ashe":
+							if (events == sharedKills) == (sec == 60) {
+								score.Assists++
+							}
+						}
+					}
+				}
+				raw.kills = nil
+				if detail {
+					raw.kills = killSample(t, body, events).kills
+				}
+				r.recordLocked(raw, live, now)
+				detail = r.needsKillEvents(sec)
+				if r.needsKillEvents(sec) != (sec == 120 || sec == 240) {
+					t.Fatal("unexpected detail request", sec)
+				}
+				if sec != 121 && sec != 241 {
+					continue
+				}
+				c, ok := r.ContributionAfter(s, 0)
+				if !ok {
+					t.Fatal("no closed contribution")
+				}
+				a, b := championIDs["Jinx"], championIDs["Ashe"]
+				got, matched := c.GroupCoverage(sec == 241, !flip, a, b)
+				want := 1
+				if events == separate {
+					want = 2
+				}
+				if !matched || got != (KillCoverage{2, want, want, true, false}) {
+					t.Fatal(sec, flip, got, matched)
+				}
+				if _, ok := c.GroupCoverage(sec == 241, flip, a, b); ok {
+					t.Fatal("wrong side")
+				}
+				if _, ok := c.GroupCoverage(sec == 241, !flip, a, a); ok {
+					t.Fatal("duplicate")
+				}
+				if sec == 241 {
+					period := r.contributions.previous
+					if current, exact := c.GroupCoverage(false, !flip, a, b); !exact || current.TeamKills != 0 || period.Start != 120 {
+						t.Fatal("boundary replayed")
+					}
+				}
+				if sec == 121 {
+					if _, ok := c.GroupCoverage(true, !flip, a, b); ok {
+						t.Fatal("missing previous")
+					}
+					for _, bad := range []string{
+						"",
+						strings.Replace(sharedKills, "private1", "unknown", 1),
+						strings.Replace(sharedKills, "private2", "private1", 1),
+						strings.Replace(sharedKills, `"EventID":11`, `"EventID":10`, 1),
+						strings.Replace(sharedKills, `"EventID":11,`, "", 1),
+						strings.Replace(sharedKills, `"Assisters":[]`, `"Assisters":false`, 1),
+						strings.Replace(sharedKills, "120.4", "120.6", 1),
+						strings.Replace(sharedKills, "private2", "private6", 1),
+						strings.Replace(sharedKills, "private1", "private3", 1),
+					} {
+						rawBad := killSample(t, body, bad)
+						period := r.contributions.previous
+						c.recentKills = checkedGroups(rawBad.kills, &period, 0.5, 120.5)
+						bounds, exact := c.GroupCoverage(false, !flip, a, b)
+						if exact || bounds != (KillCoverage{2, 1, 2, true, false}) {
+							t.Fatal("unreliable evidence", bounds)
+						}
+					}
+				}
+			}
+			encoded, _ := json.Marshal(raw)
+			if strings.Contains(string(encoded), "private") {
+				t.Fatal("identity escaped")
+			}
+		}
+	}
+}
+
+func TestRecheckClosedKills(t *testing.T) {
+	r, s := summaryFixture(t, timeline{})
+	r.emit = func(string, any) {}
+	raw := killSample(t, tenRows(false), sharedKills)
+	live := normalize(raw, s.QueueID, nil)
+	now := time.Now()
+	for sec := 0; sec <= 241; sec++ {
+		live.GameTime = sec
+		*raw.Game.Time = float64(sec) + 0.5
+		if sec == 120 {
+			for i, v := range raw.roster {
+				score := &raw.roster[i].scores
+				if v.self {
+					score.Kills += 2
+				}
+				if v.champion == championIDs["Ahri"] && !v.self {
+					score.Deaths += 2
+				}
+				if v.champion == championIDs["Ashe"] || v.champion == championIDs["Jinx"] {
+					score.Assists++
+				}
+			}
+		}
+		if sec == 241 {
+			body := strings.Replace(tenRows(false), `"riotId":"private3#X"`, `"riotId":"private3#X","summonerName":"private1#X"`, 1)
+			raw.kills = killSample(t, body, sharedKills).kills
+		}
+		r.recordLocked(raw, live, now)
+		if sec == 121 || sec == 241 {
+			c, ok := r.ContributionAfter(s, 0)
+			bounds, matched := c.GroupCoverage(sec == 241, true, championIDs["Ashe"], championIDs["Jinx"])
+			if !ok || !bounds.Known || matched != (sec == 121) || bounds.Max != sec/120 {
+				t.Fatal("incorrect revalidation", sec, bounds, matched)
+			}
+		}
+	}
+}

@@ -13,6 +13,10 @@ type Reader interface {
 	Read(context.Context) (Raw, error)
 }
 
+type contributionReader interface {
+	readContribution(context.Context) (Raw, error)
+}
+
 type Runner struct {
 	mu               sync.Mutex
 	reader           Reader
@@ -106,8 +110,10 @@ func (r *Runner) Observe(s core.Snapshot) {
 
 func (r *Runner) run(ctx context.Context, generation uint64, queue int) {
 	defer r.workers.Done()
+	detail, canReadEvents := r.reader.(contributionReader)
+	read := r.reader.Read
 	for ctx.Err() == nil {
-		raw, err := r.reader.Read(ctx)
+		raw, err := read(ctx)
 		s := Snapshot{Status: "unavailable", Mode: "other", Timers: []ObjectiveCard{}, RulesStatus: "unverified"}
 		if err == nil {
 			s = normalize(raw, queue, nil)
@@ -121,6 +127,12 @@ func (r *Runner) run(ctx context.Context, generation uint64, queue int) {
 			s.Builds = bundledItems.advise(raw, s, r.gamePatch, r.baseline)
 		}
 		r.recordLocked(raw, s, time.Now())
+		// The next response seals the current interval only if its clock advances.
+		// Ordinary polls keep the original identity-free event projection.
+		read = r.reader.Read
+		if canReadEvents && r.needsKillEvents(s.GameTime) {
+			read = detail.readContribution
+		}
 		r.mu.Unlock()
 		delay := time.Second
 		if err != nil {
@@ -153,7 +165,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	}
 	if changed || len(r.history.frames) == 0 {
 		if r.queue == 420 || r.queue == 440 {
-			r.contributions.observe(&r.history, r.generation, r.frameRevision+1)
+			r.contributions.observe(&r.history, r.generation, r.frameRevision+1, raw.kills)
 		}
 		var next Summary
 		if m, ok := r.history.measure(previewSeconds, now); ok {
@@ -257,4 +269,8 @@ func (r *Runner) Close() {
 	r.quick = QuickFacts{}
 	r.mu.Unlock()
 	r.workers.Wait()
+}
+
+func (r *Runner) needsKillEvents(second int) bool {
+	return (r.queue == 420 || r.queue == 440) && r.history.mode == "rift" && r.contributions.segment != 0 && second-r.contributions.anchor >= previewSeconds
 }

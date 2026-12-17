@@ -115,8 +115,9 @@ func projectRoster(rows []wirePlayer, self *wirePlayer) *roster {
 }
 
 type moment struct {
-	at    int
-	seats roster
+	sampled float64
+	at      int
+	seats   roster
 }
 
 const capacityFrames = 301
@@ -160,6 +161,10 @@ func (h *timeline) observe(raw Raw, s Snapshot, champion, gamePatch string, now 
 		}
 	}
 	at := s.GameTime
+	sampled := float64(at)
+	if raw.Game.Time != nil && int(*raw.Game.Time) == at {
+		sampled = *raw.Game.Time
+	}
 	if len(h.frames) > 0 {
 		last := &h.frames[(h.next+len(h.frames)-1)%len(h.frames)]
 		switch {
@@ -176,6 +181,7 @@ func (h *timeline) observe(raw Raw, s Snapshot, champion, gamePatch string, now 
 				*h = timeline{}
 				break
 			}
+			last.sampled = sampled
 			last.seats = *raw.roster
 			return true
 		}
@@ -183,7 +189,7 @@ func (h *timeline) observe(raw Raw, s Snapshot, champion, gamePatch string, now 
 	if h.frames == nil {
 		h.frames = make([]moment, 0, capacityFrames)
 	}
-	frame := moment{at, *raw.roster}
+	frame := moment{at: at, sampled: sampled, seats: *raw.roster}
 	if len(h.frames) < capacityFrames {
 		h.frames = append(h.frames, frame)
 	} else {

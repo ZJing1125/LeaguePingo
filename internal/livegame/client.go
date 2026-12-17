@@ -22,6 +22,14 @@ func NewClient() *Client {
 }
 
 func (c *Client) Read(ctx context.Context) (Raw, error) {
+	return c.read(ctx, false)
+}
+
+func (c *Client) readContribution(ctx context.Context) (Raw, error) {
+	return c.read(ctx, true)
+}
+
+func (c *Client) read(ctx context.Context, contribution bool) (Raw, error) {
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return Raw{}, errors.New("live data unavailable")
@@ -34,10 +42,14 @@ func (c *Client) Read(ctx context.Context) (Raw, error) {
 	if response.StatusCode != http.StatusOK {
 		return Raw{}, errors.New("live data unavailable")
 	}
-	return decode(io.LimitReader(response.Body, (2<<20)+1))
+	return decodeFrame(io.LimitReader(response.Body, (2<<20)+1), contribution)
 }
 
 func decode(reader io.Reader) (Raw, error) {
+	return decodeFrame(reader, false)
+}
+
+func decodeFrame(reader io.Reader, contribution bool) (Raw, error) {
 	data, err := io.ReadAll(reader)
 	if err != nil || len(data) > 2<<20 {
 		return Raw{}, errors.New("invalid live data")
@@ -45,7 +57,11 @@ func decode(reader io.Reader) (Raw, error) {
 	var raw Raw
 	// The custom decoder already calls json.Unmarshal on its wire projection;
 	// calling json.Unmarshal on Raw first would scan the full payload twice.
-	if raw.UnmarshalJSON(data) != nil || raw.Game.Time == nil || *raw.Game.Time < 0 || *raw.Game.Time > 7*24*60*60 || raw.Game.MapNumber <= 0 || raw.Game.Mode == "" {
+	parse := raw.UnmarshalJSON
+	if contribution {
+		parse = raw.decodeContribution
+	}
+	if parse(data) != nil || raw.Game.Time == nil || *raw.Game.Time < 0 || *raw.Game.Time > 7*24*60*60 || raw.Game.MapNumber <= 0 || raw.Game.Mode == "" {
 		return Raw{}, errors.New("invalid live data")
 	}
 	return raw, nil

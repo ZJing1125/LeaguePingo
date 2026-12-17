@@ -27,21 +27,58 @@ type wirePlayer struct {
 	Items    *[]wireItem `json:"items"`
 }
 
+type wireFrame struct {
+	Active struct {
+		Gold   *float64 `json:"currentGold"`
+		RiotID string   `json:"riotId"`
+		Name   string   `json:"summonerName"`
+	} `json:"activePlayer"`
+	Players []wirePlayer `json:"allPlayers"`
+	Game    rawGame      `json:"gameData"`
+}
+
 func (r *Raw) UnmarshalJSON(data []byte) error {
 	var wire struct {
-		Active struct {
-			Gold   *float64 `json:"currentGold"`
-			RiotID string   `json:"riotId"`
-			Name   string   `json:"summonerName"`
-		} `json:"activePlayer"`
-		Players []wirePlayer `json:"allPlayers"`
-		Events  rawEvents    `json:"events"`
-		Game    rawGame      `json:"gameData"`
+		wireFrame
+		Events rawEvents `json:"events"`
 	}
 	if err := json.Unmarshal(data, &wire); err != nil {
 		return err
 	}
-	*r = Raw{Active: rawActive{Gold: wire.Active.Gold}, Events: wire.Events, Game: wire.Game}
+	r.join(&wire.wireFrame)
+	r.Events = wire.Events
+	return nil
+}
+
+func (r *Raw) decodeContribution(data []byte) error {
+	var wire struct {
+		wireFrame
+		Events struct {
+			Events []wireEvent `json:"Events"`
+		} `json:"events"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	r.join(&wire.wireFrame)
+	if r.roster != nil {
+		r.kills = projectKills(wire.Events.Events, wire.Players, r.roster)
+	}
+	if wire.Events.Events != nil {
+		r.Events.Events = make([]Event, len(wire.Events.Events))
+	}
+	for i, e := range wire.Events.Events {
+		event := Event{Name: e.Name, Time: e.Time}
+		if e.ID != nil {
+			event.ID = *e.ID
+		}
+		r.Events.Events[i] = event
+	}
+	return nil
+}
+
+func (r *Raw) join(wire *wireFrame) {
+	*r = Raw{Active: rawActive{Gold: wire.Active.Gold}, Game: wire.Game}
 	var self *wirePlayer
 	for i := range wire.Players {
 		p := &wire.Players[i]
@@ -53,7 +90,7 @@ func (r *Raw) UnmarshalJSON(data []byte) error {
 			continue
 		}
 		if self != nil { // Ambiguous names never select the first player.
-			return nil
+			return
 		}
 		self = p
 	}
@@ -61,7 +98,6 @@ func (r *Raw) UnmarshalJSON(data []byte) error {
 		r.inventory = parseInventory(*self)
 		r.roster = projectRoster(wire.Players, self)
 	}
-	return nil
 }
 
 func parseInventory(p wirePlayer) *inventory {
