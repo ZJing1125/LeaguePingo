@@ -242,8 +242,9 @@ onMounted(() => { void load(); });
 .automation-state.busy .dot { background: var(--accent); }
 .automation-state.warn { color: var(--danger, #e06c6c); border-color: currentColor; }
 .automation-state.warn .dot { background: currentColor; }
-.automation-card { border: 1px solid var(--border); border-radius: 8px; padding: 16px 18px; margin-bottom: 14px; background: var(--raised); }
-.automation-card.on { border-color: var(--accent); }
+.automation-card { border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; background: var(--panel); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05); transition: border-color 140ms ease, box-shadow 140ms ease; }
+.automation-card:hover { border-color: color-mix(in srgb, var(--accent) 34%, var(--border)); }
+.automation-card.on { border-color: color-mix(in srgb, var(--accent) 48%, var(--border)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.07); }
 .automation-card header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .automation-card h2 { font-size: 15px; margin: 0; display: flex; align-items: center; gap: 8px; }
 .automation-card > p { margin: 8px 0 12px; }

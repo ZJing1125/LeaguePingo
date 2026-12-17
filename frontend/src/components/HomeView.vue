@@ -115,7 +115,8 @@ const historyMessage = computed(() => !props.snapshot?.connected ? uiText.homeVi
 :where(.home-form-summary):is(.home-form-summary) :deep(small) { color: var(--muted); font-size: 11px; }
 :where(.home-form-last):is(.home-form-last) { align-self: stretch; justify-content: center; }
 :where(.home-grid):is(.home-grid) {display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;margin-top:16px;align-items:start;}
-:where(.home-panel):is(.home-panel) {background:var(--panel);border:1px solid var(--border);border-radius:8px;min-width:0;overflow:hidden;}
+:where(.home-panel):is(.home-panel) {background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.04);min-width:0;overflow:hidden;transition:border-color 140ms ease;}
+:where(.home-panel):is(.home-panel):hover {border-color:color-mix(in srgb,var(--accent) 26%,var(--border));}
 :where(.home-panel):is(.home-panel) :deep(>header) {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;min-height:42px;border-bottom:1px solid var(--border);}
 :where(.home-panel):is(.home-panel) :deep(>header h2) {font-size:14px;}
 :where(.home-panel):is(.home-panel) :deep(header .text-button) {font-size:12px;padding:0;}

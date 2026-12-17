@@ -207,19 +207,19 @@ onUnmounted(() => { alive = false; queueCheck?.cancel(); void nextTick(() => { i
 :where(.theme-choices):is(.theme-choices) :deep(small) { color: var(--muted); font-size: 11px; }
 :where(.theme-swatch):is(.theme-swatch) { position: relative; width: 100%; height: 76px; padding: 28px 8px 8px; display: flex; gap: 5px; background: #f2f1eb; border: 1px solid #8883; border-radius: 4px; }
 :where(.theme-swatch):is(.theme-swatch) :deep(i) { width: 24%; height: 100%; background: #d75530; border-radius: 2px; }
-:where(.theme-swatch):is(.theme-swatch) :deep(i+i) { background: #d6d9cd; }
-:where(.theme-swatch.dark):is(.theme-swatch.dark) { background: #1c1c1f; }
-:where(.theme-swatch.dark):is(.theme-swatch.dark) :deep(i) { background: #7145db; }
-:where(.theme-swatch.dark):is(.theme-swatch.dark) :deep(i+i) { background: #3b3b44; }
-:where(.theme-swatch.system):is(.theme-swatch.system) { background: linear-gradient(90deg, #f2f1eb 50%, #1c1c1f 50%); }
-:where(.theme-swatch.system):is(.theme-swatch.system) :deep(i) { background: #d75530; }
-:where(.theme-swatch.system):is(.theme-swatch.system) :deep(i+i) { background: #7145db; }
-:where(.theme-swatch):is(.theme-swatch)::before { content: ""; position: absolute; inset: 7px 8px auto; height: 12px; background: #dddeda; border-bottom: 2px solid #bf4724; }
-:where(.theme-swatch.dark):is(.theme-swatch.dark)::before { background: #29292e; border-bottom-color: #9876ff; }
-:where(.theme-swatch.system):is(.theme-swatch.system)::before { background: #a8a8b6; border-bottom-color: #7145db; }
-:where(.theme-swatch):is(.theme-swatch) :deep(i) { width: 33.333%; background: #e8e8e0; border: 1px solid #0002; }
-:where(.theme-swatch):is(.theme-swatch) :deep(i+i) { background: #e8e8e0; }
-:where(.theme-swatch.dark):is(.theme-swatch.dark) :deep(i) { background: #344052; border-color: #fff1; }
+:where(.theme-swatch):is(.theme-swatch) :deep(i+i) { background: #e2e0d8; }
+:where(.theme-swatch.dark):is(.theme-swatch.dark) { background: #070b12; }
+:where(.theme-swatch.dark):is(.theme-swatch.dark) :deep(i) { background: #54d2e8; }
+:where(.theme-swatch.dark):is(.theme-swatch.dark) :deep(i+i) { background: #141f32; }
+:where(.theme-swatch.system):is(.theme-swatch.system) { background: linear-gradient(90deg, #f6f5f1 50%, #070b12 50%); }
+:where(.theme-swatch.system):is(.theme-swatch.system) :deep(i) { background: #117087; }
+:where(.theme-swatch.system):is(.theme-swatch.system) :deep(i+i) { background: #54d2e8; }
+:where(.theme-swatch):is(.theme-swatch)::before { content: ""; position: absolute; inset: 7px 8px auto; height: 12px; background: #edebe4; border-bottom: 2px solid #117087; }
+:where(.theme-swatch.dark):is(.theme-swatch.dark)::before { background: #101827; border-bottom-color: #54d2e8; }
+:where(.theme-swatch.system):is(.theme-swatch.system)::before { background: #7a8882; border-bottom-color: #54d2e8; }
+:where(.theme-swatch):is(.theme-swatch) :deep(i) { width: 33.333%; background: #edebe4; border: 1px solid #0002; }
+:where(.theme-swatch):is(.theme-swatch) :deep(i+i) { background: #edebe4; }
+:where(.theme-swatch.dark):is(.theme-swatch.dark) :deep(i) { background: #141f32; border-color: #fff1; }
 </style>
 <style scoped>
 /* Component-owned rules, retaining foundation/style cascade order. */
@@ -285,12 +285,20 @@ onUnmounted(() => { alive = false; queueCheck?.cancel(); void nextTick(() => { i
   color: var(--muted);
 }
 .settings-backdrop {
-  background: #1d282f88;
+  background: rgba(7, 11, 18, 0.58);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 .settings-panel {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 14px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  animation: settingsIn 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes settingsIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .runtime-summary {
   background: var(--raised);
