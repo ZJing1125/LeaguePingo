@@ -3,11 +3,12 @@ import { Events } from '../desktop';
 import { hostBridge } from '../hostBridge';
 import { hostSleeping } from '../hostActivity';
 
+type Trend = "up" | "down" | "flat";
 interface Scope { connectionId:number; gameId:number; queueId:number }
 interface Session extends Scope { connected:boolean; phase:string }
 export interface LiveSnapshot extends Scope {
   seq:number; capturedAtMs:number; status:string; modeKind:string; gameTimeSec:number;
-  focus?:{generation:number;start:number;end:number;allies?:string;opponents?:string;feedback?:'clean'|'steady'|'deaths'};
+  focus?:{role?:'top'|'jungle'|'mid'|'adc'|'support';activityTrend?:Trend;deathTrend?:Trend;repeatedKiller?:number;exposureStart?:number;exposureEnd?:number;generation:number;start:number;end:number;allies?:string;opponents?:string;feedback?:'clean'|'steady'|'deaths'};
   playerGold?:number; rulesStatus:string;
   timers:{key:string;label:string;state:string;remainingSec:number;urgent:boolean}[];
   buildAdvice:{status:string; reference:boolean; suggestions:{

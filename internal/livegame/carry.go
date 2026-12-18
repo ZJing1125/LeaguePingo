@@ -27,6 +27,7 @@ const (
 	splitPush
 	objectiveControl
 	setupOpportunity
+	protection
 	routeCount
 )
 

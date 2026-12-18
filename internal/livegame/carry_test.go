@@ -36,7 +36,7 @@ func TestCarryCannotSubstituteForFinish(t *testing.T) {
 
 func TestCarryRoutesNeverAddPoints(t *testing.T) {
 	p, w := trialCarry()
-	for code := 0; code < 81; code++ {
+	for code := 0; code < 243; code++ {
 		n := code
 		want := noRoute
 		for i := range w.proofs {

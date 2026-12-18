@@ -121,19 +121,45 @@ func (c *contributionWindows) focusSide(live *roster, team optionalTeam, allied 
 // The enclosing live snapshot supplies scope, sequence and observation time.
 // Absence on a newer frame withdraws all previous conclusions.
 type FocusSnapshot struct {
-	Generation uint64 `json:"generation"`
-	Start      int    `json:"start"`
-	End        int    `json:"end"`
-	Allies     string `json:"allies,omitempty"`
-	Opponents  string `json:"opponents,omitempty"`
-	Feedback   string `json:"feedback,omitempty"`
+	Role           string `json:"role,omitempty"`
+	ActivityTrend  string `json:"activityTrend,omitempty"`
+	DeathTrend     string `json:"deathTrend,omitempty"`
+	RepeatedKiller int    `json:"repeatedKiller,omitempty"`
+	ExposureStart  int    `json:"exposureStart"`
+	ExposureEnd    int    `json:"exposureEnd"`
+	Generation     uint64 `json:"generation"`
+	Start          int    `json:"start"`
+	End            int    `json:"end"`
+	Allies         string `json:"allies,omitempty"`
+	Opponents      string `json:"opponents,omitempty"`
+	Feedback       string `json:"feedback,omitempty"`
 }
 
 func (r *Runner) focusSnapshot(s Snapshot) *FocusSnapshot {
 	q := r.quick
+	killer, start, end := r.contributions.exposureAt(s.GameTime)
 	if s.Status != "active" || s.Mode != "rift" || (r.queue != 420 && r.queue != 440) || q.Recent.Start >= q.Recent.End ||
-		q.Recent.End != s.GameTime || (q.Focus == [2]string{} && q.Feedback == "") {
+		q.Recent.End != s.GameTime || (killer == 0 && q.Focus == [2]string{} && q.Feedback == "") {
 		return nil
 	}
-	return &FocusSnapshot{Generation: r.generation, Start: q.Recent.Start, End: q.Recent.End, Allies: q.Focus[0], Opponents: q.Focus[1], Feedback: q.Feedback}
+	out := &FocusSnapshot{RepeatedKiller: killer, ExposureStart: start, ExposureEnd: end, Generation: r.generation, Start: q.Recent.Start, End: q.Recent.End, Allies: q.Focus[0], Opponents: q.Focus[1], Feedback: q.Feedback}
+
+	if r.opening.active != nil {
+		out.Role = r.opening.active.role
+	}
+	if a := r.prepared.Activity(); a.TakedownRate.Known && a.DeathRate.Known && r.prepared.Recent.End == q.Recent.End {
+		out.ActivityTrend = focusDirection(a.TakedownRate.Sign)
+		out.DeathTrend = focusDirection(a.DeathRate.Sign)
+	}
+	return out
+}
+func focusDirection(change int) string {
+	switch {
+	case change > 0:
+		return "up"
+	case change < 0:
+		return "down"
+	default:
+		return "flat"
+	}
 }

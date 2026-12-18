@@ -64,8 +64,17 @@ function liveFocus(s:Fields) {
   if (s.status!=='active' || s.modeKind!=='rift' || (s.queueId!==420 && s.queueId!==440) ||
       !fields(f) || !count(f.generation) || !f.generation || !count(f.start) || !count(f.end) ||
       f.start>=f.end || f.end!==s.gameTimeSec) return false;
-  return Object.keys(f).every(k=>['generation','start','end','allies','opponents','feedback'].includes(k))
-    && (f.allies!==undefined || f.opponents!==undefined || f.feedback!==undefined)
+  if (f.repeatedKiller!==undefined) {
+    if (!count(f.repeatedKiller) || !f.repeatedKiller || f.repeatedKiller>9999 ||
+        !count(f.exposureStart) || !count(f.exposureEnd) || f.exposureEnd-f.exposureStart<240 ||
+        f.end<=f.exposureEnd || f.end-f.exposureEnd>120) return false;
+  } else if ((f.exposureStart??0)!==0 || (f.exposureEnd??0)!==0) return false;
+  if (f.role!==undefined && (!text(f.role) || !['top','jungle','mid','adc','support'].includes(f.role))) return false;
+  if (f.activityTrend!==undefined || f.deathTrend!==undefined) {
+    if (f.end<240 || ![f.activityTrend,f.deathTrend].every(v=>text(v) && ['up','down','flat'].includes(v))) return false;
+  }
+  return Object.keys(f).every(k=>['role','activityTrend','deathTrend','repeatedKiller','exposureStart','exposureEnd','generation','start','end','allies','opponents','feedback'].includes(k))
+    && (f.repeatedKiller!==undefined || f.allies!==undefined || f.opponents!==undefined || f.feedback!==undefined)
     && validFocusRows(f,f.start,f.end);
 }
 function live(v: unknown) {

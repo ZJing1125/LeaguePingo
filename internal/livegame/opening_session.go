@@ -76,5 +76,7 @@ func (o *openingSession) reconcile(live *roster) {
 	if o.active.allies.binding.revision != next.allies.binding.revision ||
 		!o.active.allies.mergeOpening(next.allies) || !o.active.enemies.mergeOpening(next.enemies) {
 		o.invalidate()
+		return
 	}
+	o.active.role = next.role
 }

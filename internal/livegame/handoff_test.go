@@ -180,3 +180,35 @@ func TestEnemyCoreWithoutHistory(t *testing.T) {
 		}
 	}
 }
+
+func TestCoreRotationAndRetractableSurprise(t *testing.T) {
+	h := trialOpening(openingRows(92, 71, 65, 58, 50))
+	// A leads, B joins, A loses support while C emerges, then B fades.
+	for n, mask := range []int{1, 3, 6, 6, 4, 4} {
+		var batch []carryWindow
+		for id := 1; id <= 3; id++ {
+			score := 20
+			if mask&(1<<(id-1)) != 0 {
+				score = 90
+			}
+			batch = append(batch, replayCarry(id, n, score))
+		}
+		h.advance(1, n*120, (n+1)*120, batch)
+		var got int
+		for id, s := range h.seats {
+			if s.current {
+				got |= 1 << (id - 1)
+			}
+		}
+		if got != []int{0, 1, 3, 6, 6, 4}[n] {
+			t.Fatalf("window %d mask %d", n, got)
+		}
+		if h.reviewSurprise(1) || h.reviewSurprise(2) != (n == 2 || n == 3) || h.reviewSurprise(3) != (n >= 3) {
+			t.Fatalf("surprise %d", n)
+		}
+	}
+	h.advance(1, 720, 840, nil)
+	if h.reviewSurprise(3) || h.seats[3].current || h.seats[3].weak {
+		t.Fatal("interruption treated as weakness or retained stale lead")
+	}
+}

@@ -16,6 +16,7 @@ type ClosedContribution struct {
 }
 
 type contributionWindows struct {
+	exposure      exposure
 	pressure      pressureState
 	anchor        int
 	segment       uint64
@@ -52,6 +53,7 @@ func (c *contributionWindows) observe(h *timeline, generation, revision uint64, 
 	if m.HasPrevious {
 		c.latest.previousKills = checkedGroups(raw.kills, &m.Previous, c.previousStart, w.start.sampled)
 	}
+	c.observeExposure(raw.kills, m.Recent, w.start.sampled, w.end.sampled)
 	c.updatePressure(raw, w.start.sampled, w.end.sampled)
 	c.previousStart = w.start.sampled
 	c.previous = m.Recent

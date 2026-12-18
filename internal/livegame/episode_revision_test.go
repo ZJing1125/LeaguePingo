@@ -62,3 +62,26 @@ func TestEpisodeRevisionRejectsBrokenClip(t *testing.T) {
 		t.Fatal("published a partial replay across a discontinuity")
 	}
 }
+
+func TestEveryRouteRequiresIndependentAttributionAndSupportsWithdrawal(t *testing.T) {
+	for path := route(0); path < routeCount; path++ {
+		r, f, a := episodeFixture(t)
+		review := newEpisodeReview(r.team, f[:2], [][]carryWindow{atFrame(f[0], a), atFrame(f[1], a)})
+		claims := []episodeClaim{annotate(f[0], a[0], 1, 80, 109), annotate(f[1], a[0], 2, 170, 201)}
+		claims[0].path, claims[1].path = path, path
+		check := func(version uint64, set []episodeClaim, want bool) {
+			t.Helper()
+			if !review.replace(f[0].Generation, f[0].Segment, version, set) || review.result.seats[a[0].champion].current != want {
+				t.Fatalf("path %d revision %d", path, version)
+			}
+		}
+		check(1, claims, true)
+		check(2, claims[:1], false)
+		claims[1].path = (path + 1) % routeCount
+		check(3, claims, false)
+		claims[1].path = path
+		claims[1].complete = false
+		check(4, claims, false)
+		check(5, []episodeClaim{}, false)
+	}
+}

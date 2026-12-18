@@ -31,6 +31,7 @@ func (r *Runner) bindOpening(draft, game core.Snapshot, allied bool, policy carr
 }
 
 type openingPair struct {
+	role            string
 	allies, enemies *handoff
 	self            int
 }
@@ -70,6 +71,7 @@ func projectOpening(draft, game core.Snapshot, generation uint64, policy carryPo
 	seen := map[string]bool{}
 	var allies, enemies []core.Participant
 	var self int
+	var role string
 	for _, p := range game.Participants {
 		if p.Team != "ally" && p.Team != "enemy" || p.ChampionState != "selected" || p.ChampionID <= 0 ||
 			p.ConnectionID != 0 && p.ConnectionID != game.ConnectionID {
@@ -91,6 +93,12 @@ func projectOpening(draft, game core.Snapshot, generation uint64, policy carryPo
 		}
 		if isSelf {
 			self = p.ChampionID
+			if !p.Stale {
+				switch p.Position {
+				case "top", "jungle", "mid", "adc", "support":
+					role = p.Position
+				}
+			}
 		}
 		// No fallback for a hidden identity, stale report or a current
 		// negative result. Neither cell nor nickname participates in the join.
@@ -110,7 +118,7 @@ func projectOpening(draft, game core.Snapshot, generation uint64, policy carryPo
 	if self == 0 {
 		return nil
 	}
-	pair := &openingPair{self: self, allies: opening(allies, game.QueueID, generation, true, policy, gap, span), enemies: opening(enemies, game.QueueID, generation, false, policy, gap, span)}
+	pair := &openingPair{role: role, self: self, allies: opening(allies, game.QueueID, generation, true, policy, gap, span), enemies: opening(enemies, game.QueueID, generation, false, policy, gap, span)}
 	if pair.allies == nil || pair.enemies == nil {
 		return nil
 	}
