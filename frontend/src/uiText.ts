@@ -38,6 +38,7 @@ export const uiText = {
     shortLabels: { search:'搜索', match:'对局', home:'主页', players:'战绩', automation:'辅助', hextech:'海克斯', auto:'自动', collapse:'收起', expand:'展开' },
   },
   rankedEvidence: {
+    continuing:'连续入选', pushRange:(a:string,b:string)=>`团战后推进 · ${a} – ${b}`,
     title:'本局观察', levels:'双方总等级差', kills:'双方击杀差', resource:'资源事件', structure:'建筑事件',
     scaling:'阵容成长', unknown:'暂无可靠数据', unverified:'缺少版本依据',
     range:(a:string,b:string)=>a+' – '+b, change:(a:string,b:string)=>a+' 至 '+b,

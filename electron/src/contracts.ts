@@ -72,6 +72,23 @@ function rankedEvidence(v:unknown,start:number,end:number) {
     event(v.resource,v.resourceAt,['DragonKill','BaronKill','HeraldKill','HordeKill','VoidGrubKill']) &&
     event(v.structure,v.structureAt,['TurretKilled','InhibKilled']);
 }
+// A push comparison spans two sealed windows. It must not be confused
+// with the rolling recent activity range on the same live frame.
+function pushWindow(v:unknown, focus:Fields, now:number) {
+  if (!fields(v) || !Object.keys(v).every(k=>['start','end','continuing'].includes(k)) ||
+      !count(v.start) || !count(v.end) || v.end-v.start<240 || v.end>=now || now-v.end>120) return false;
+  const heroes = new Set<string>();
+  for (const row of [focus.allies,focus.opponents]) {
+    if (typeof row==='string' && row.startsWith('push:')) {
+      for (const token of row.slice(5).split(',')) heroes.add(token.replace(/[sb]+$/, ''));
+    }
+  }
+  if (!heroes.size) return false;
+  if (v.continuing===undefined) return true;
+  if (v.start<120 || typeof v.continuing!=='string' || !/^[1-9]\d{0,3}(,[1-9]\d{0,3}){0,9}$/.test(v.continuing)) return false;
+  const retained = v.continuing.split(',');
+  return new Set(retained).size===retained.length && retained.every(id=>heroes.has(id));
+}
 function liveFocus(s:Fields) {
   const f=s.focus;
   if (f===undefined) return true;
@@ -89,9 +106,10 @@ function liveFocus(s:Fields) {
   if (f.activityTrend!==undefined || f.deathTrend!==undefined) {
     if (f.end<240 || ![f.activityTrend,f.deathTrend].every(v=>text(v) && ['up','down','flat'].includes(v))) return false;
   }
-  return Object.keys(f).every(k=>['evidence','expiresAtMs','role','activityTrend','deathTrend','repeatedKiller','exposureStart','exposureEnd','generation','start','end','allies','opponents','feedback'].includes(k))
+  return Object.keys(f).every(k=>['push','evidence','expiresAtMs','role','activityTrend','deathTrend','repeatedKiller','exposureStart','exposureEnd','generation','start','end','allies','opponents','feedback'].includes(k))
     && (f.evidence!==undefined || f.repeatedKiller!==undefined || f.allies!==undefined || f.opponents!==undefined || f.feedback!==undefined)
-    && validFocusRows(f,f.start,f.end);
+    && validFocusRows(f,f.start,f.end)
+    && (f.push===undefined || pushWindow(f.push,f,f.end));
 }
 function live(v: unknown) {
   return fields(v) && count(v.seq) && count(v.connectionId) && count(v.gameId)

@@ -102,6 +102,9 @@ test('real Go sidecar handshake, snapshot stream and shutdown', { skip: !process
     const focus={expiresAtMs:4000,generation:3,start:121,end:241,allies:'push:103sb,222',feedback:'clean'};
     const ranked={...data.live,queueId:420,status:'active',modeKind:'rift',gameTimeSec:241,focus};
     readEvent({seq:2,topic:'live.snapshot',payload:ranked});
+    const push={start:120,end:360,continuing:'103'};
+    const rotation={...ranked,gameTimeSec:361,focus:{...focus,start:241,end:361,push}};
+    readEvent({seq:3,topic:'live.snapshot',payload:rotation});
     const exposure={expiresAtMs:4000,generation:3,start:121,end:241,role:"adc",activityTrend:"flat",deathTrend:"down",repeatedKiller:22,exposureStart:0,exposureEnd:240};
     readEvent({seq:3,topic:"live.snapshot",payload:{...ranked,focus:exposure}});
     const gap={known:true,comparable:true,start:-1,end:2};
@@ -109,6 +112,10 @@ test('real Go sidecar handshake, snapshot stream and shutdown', { skip: !process
     const onlyFacts={expiresAtMs:4000,generation:3,start:121,end:241,evidence};
     readEvent({seq:4,topic:"live.snapshot",payload:{...ranked,focus:onlyFacts}});
     for (const invalid of [
+      ...[{...push,continuing:'22'}, {...push,continuing:'103,103'}, {...push,continuing:'PRIVATE'},
+        {...push,start:121}, {...push,end:361}, {...push,start:0,end:240}, {...push,extra:true}]
+        .map(push=>({live:{...rotation,focus:{...rotation.focus,push}}})),
+      {live:{...rotation,focus:{...rotation.focus,allies:undefined}}},
       {live:{...ranked,queueId:2400}},
       {live:{...ranked,focus:{...onlyFacts,evidence:{...evidence,resource:"PRIVATE"}}}},
       {live:{...ranked,focus:{...onlyFacts,evidence:{...evidence,resourceAt:242}}}},

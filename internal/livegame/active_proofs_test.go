@@ -9,7 +9,7 @@ func TestActiveEvidenceCorrections(t *testing.T) {
 	raw := killSample(t, tenRows(false), conversionEvents(0)+","+conversionEvents(120))
 	for _, tc := range []string{"reorder", "future", "kill", "building", "missing", "assist", "duplicate", "duplicateTower"} {
 		var c contributionWindows
-		c.pressure.candidates = 3
+		c.rotation.visible = 3
 		c.exposure.champion = 103
 		c.guardProofs(raw, 240)
 		next := Raw{kills: slices.Clone(raw.kills), pushes: slices.Clone(raw.pushes)}
@@ -34,7 +34,7 @@ func TestActiveEvidenceCorrections(t *testing.T) {
 		}
 		c.checkProofs(next)
 		c.checkProofs(raw)
-		if (c.pressure.candidates != 0) != (tc == "reorder" || tc == "future") || (c.exposure.champion != 0) != (tc == "reorder" || tc == "future" || tc == "building" || tc == "duplicateTower") {
+		if (c.rotation.visible != 0) != (tc == "reorder" || tc == "future") || (c.exposure.champion != 0) != (tc == "reorder" || tc == "future" || tc == "building" || tc == "duplicateTower") {
 			t.Fatal(tc)
 		}
 	}

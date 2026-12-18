@@ -87,21 +87,23 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
       await push({phase,stage:phase==='Lobby'?'party':'in-game',review:reviewPayload});
       assert.equal(await stage.getAttribute('data-stage'),expected);
       if (phase === 'InProgress') {
-        const frame={connectionId:3,gameId:42,queueId:420,gameTimeSec:241,status:'active',modeKind:'rift',capturedAtMs:Date.now()};
+        const frame={connectionId:3,gameId:42,queueId:420,gameTimeSec:361,status:'active',modeKind:'rift',capturedAtMs:Date.now()};
         const gap={known:true,comparable:true,start:-2,end:1};
-        const focus={generation:1,start:121,end:241,expiresAtMs:frame.capturedAtMs+4000,role:'adc',feedback:'clean',
-          allies:'push:103sb',evidence:{levels:gap,kills:gap,resource:'BaronKill',resourceAt:235}};
+        const focus={generation:1,start:241,end:361,push:{start:120,end:360,continuing:'103'},expiresAtMs:frame.capturedAtMs+4000,role:'adc',feedback:'clean',
+          allies:'push:103sb,222',evidence:{levels:gap,kills:gap,resource:'BaronKill',resourceAt:335}};
         await emit('live',{...frame,seq:1,focus});
         const panel=stage.locator('.ranked-evidence');
         await panel.locator('summary').focus({timeout:2000});
         await page.keyboard.press('Enter');
         assert.match(await panel.innerText(),/黑马候选/);
+        assert.match(await panel.innerText(),/团战后推进.*0?2:00.*0?6:00/);
+        assert.equal(await panel.getByText('连续入选',{exact:true}).count(),1);
         assert.match(await panel.innerText(),/大龙/);
         assert.match(await panel.innerText(),/-2 至 \+1/);
         assert.ok(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth));
-        await emit('live',{...frame,seq:2,focus:{...focus,allies:undefined,evidence:{levels:gap,kills:gap}}});
+        await emit('live',{...frame,seq:2,focus:{...focus,allies:undefined,push:undefined,evidence:{levels:gap,kills:gap}}});
         assert.ok(await panel.evaluate(e=>e.open));
-        assert.doesNotMatch(await panel.innerText(),/黑马候选|大龙/);
+        assert.doesNotMatch(await panel.innerText(),/黑马候选|大龙|连续入选|团战后推进/);
         await emit('live',{...frame,seq:3});
         assert.equal(await panel.count(),0);
       }

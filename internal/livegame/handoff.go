@@ -7,7 +7,7 @@ import (
 	"leaguepingo/internal/core"
 )
 
-// A replay is bound to one side of a single continuous ranked game.
+// A handoff is bound to one side of a single continuous ranked game.
 // Only anonymous champion keys survive the opening projection.
 type coreSeat struct {
 	seeded                           bool
@@ -17,6 +17,7 @@ type coreSeat struct {
 }
 
 type handoff struct {
+	pushOnly      bool // Live push candidates never get synthetic carry scores.
 	binding       openingBinding
 	settled       bool
 	observedEarly bool
@@ -107,18 +108,7 @@ func (h *handoff) advance(generation uint64, start, end int, batch []carryWindow
 	}
 	for _, w := range batch {
 		s := h.seats[w.champion]
-		result := h.policy.assess(w)
-		s.reasons = h.policy.sustained(s.previous, w)
-		weak := result.state == noRoute || result.state == belowCutoff && result.low == result.high
-		// Stable contribution can retain a projected or existing core only.
-		if s.current || s.expected {
-			if s.previous.generation != 0 && h.policy.holds(s.previous) && h.policy.holds(w) {
-				s.reasons = continuingRoutes(s.previous, w)
-			}
-		}
-		if w.steady {
-			weak = false
-		}
+		weak := h.evaluate(&s, w)
 		if s.reasons != ([routeCount]bool{}) {
 			s.current = true
 		} else if weak && s.weak {
@@ -146,4 +136,27 @@ func (h *handoff) reviewSurprise(id int) bool {
 func (p carryPolicy) holds(w carryWindow) bool {
 	r := p.assess(w)
 	return r.state == eligible || w.steady && r.state == belowCutoff && r.low == r.high && w.factors.finish.value > 0
+}
+
+// A verified conversion can support a push candidate only. A complete
+// counter showing fewer than two takedowns excludes this route for the
+// interval. Unattributed structures or missing counters prove nothing.
+func (h *handoff) evaluate(s *coreSeat, w carryWindow) bool {
+	if h.pushOnly {
+		s.reasons = [routeCount]bool{}
+		if s.previous.generation == w.generation && s.previous.end == w.start {
+			s.reasons[teamfight] = continuingRoutes(s.previous, w)[teamfight]
+		}
+		return w.proofs[teamfight].ruledOut
+	}
+	result := h.policy.assess(w)
+	s.reasons = h.policy.sustained(s.previous, w)
+	weak := result.state == noRoute || result.state == belowCutoff && result.low == result.high
+	// Stable contribution can retain a projected or existing core only.
+	if s.current || s.expected {
+		if s.previous.generation != 0 && h.policy.holds(s.previous) && h.policy.holds(w) {
+			s.reasons = continuingRoutes(s.previous, w)
+		}
+	}
+	return weak && !w.steady
 }

@@ -21,10 +21,13 @@ function gap(fact:GapFact) {
     <summary>{{ copy.title }} · {{ copy.range(time(focus.start),time(focus.end)) }}
       <span>{{ focus.role ? copy.roles[focus.role] : '' }} {{ focus.feedback ? quick[focus.feedback] : '' }}</span>
     </summary>
+    <p v-if="focus.push"><small>{{ copy.pushRange(time(focus.push.start),time(focus.push.end)) }}</small></p>
     <template v-for="side in sides" :key="side">
       <p v-if="focus[side]">
         <strong>{{ quick[side] }} · {{ focus[side]!.startsWith('seed') ? quick.seed(focus[side]![4]!) : quick.push }}</strong>
-        <span v-for="hero in entries(focus[side]!)" :key="hero.id">{{ hero.hero }} {{ hero.self ? quick.me : '' }} {{ hero.surprise ? quick.surprise : '' }}</span>
+        <span v-for="hero in entries(focus[side]!)" :key="hero.id">{{ hero.hero }} {{ hero.self ? quick.me : '' }} {{ hero.surprise ? quick.surprise : '' }}
+          <small v-if="focus.push?.continuing?.split(',').includes(String(hero.id))">{{ copy.continuing }}</small>
+        </span>
       </p>
     </template>
     <p v-if="focus.activityTrend && focus.deathTrend">{{ copy.activity(copy.trend[focus.activityTrend],copy.trend[focus.deathTrend]) }}</p>

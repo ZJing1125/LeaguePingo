@@ -38,6 +38,7 @@ type routeProof struct {
 	ruledOut bool
 }
 
+// Scored replays carry factors. Live windows carry only route proofs.
 type carryWindow struct {
 	steady               bool // Independent replay annotation, never inferred from missing scores.
 	mode                 string

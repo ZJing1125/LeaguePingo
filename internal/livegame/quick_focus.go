@@ -88,7 +88,7 @@ func (c *contributionWindows) focusSide(live *roster, team optionalTeam, allied 
 	if opening && (h == nil || !h.hasOpening || h.settled) {
 		return ""
 	}
-	if !opening && (c.pressure.candidates == 0 || second-c.anchor > previewSeconds) {
+	if !opening && (c.rotation.visible == 0 || second-c.anchor > previewSeconds) {
 		return ""
 	}
 	var entries []string
@@ -100,7 +100,7 @@ func (c *contributionWindows) focusSide(live *roster, team optionalTeam, allied 
 		if h != nil {
 			seat = h.seats[v.champion]
 		}
-		if opening && !seat.expected || !opening && c.pressure.candidates&(1<<i) == 0 {
+		if opening && !seat.expected || !opening && c.rotation.visible&(1<<i) == 0 {
 			continue
 		}
 		value := strconv.Itoa(v.champion)
@@ -126,6 +126,7 @@ func (c *contributionWindows) focusSide(live *roster, team optionalTeam, allied 
 // The enclosing live snapshot supplies scope, sequence and observation time.
 // Absence on a newer frame withdraws all previous conclusions.
 type FocusSnapshot struct {
+	Push           PushWindow     `json:"push,omitzero"`
 	Evidence       RankedEvidence `json:"evidence,omitzero"`
 	ExpiresAt      int64          `json:"expiresAtMs"`
 	Role           string         `json:"role,omitempty"`
@@ -159,6 +160,9 @@ func (r *Runner) focusWithEvidence(s Snapshot, evidence RankedEvidence) *FocusSn
 	}
 	out := &FocusSnapshot{Evidence: evidence, ExpiresAt: r.history.last.Add(observationLifetime).UnixMilli(), RepeatedKiller: killer, ExposureStart: start, ExposureEnd: end, Generation: r.generation, Start: q.Recent.Start, End: q.Recent.End, Allies: q.Focus[0], Opponents: q.Focus[1], Feedback: q.Feedback}
 
+	if strings.HasPrefix(out.Allies, "push:") || strings.HasPrefix(out.Opponents, "push:") {
+		out.Push = r.contributions.rotation.window
+	}
 	// The desktop projection already includes the killer and both bounds.
 	if strings.HasPrefix(out.Feedback, "repeat:") {
 		out.Feedback = ""

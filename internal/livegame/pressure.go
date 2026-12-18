@@ -58,8 +58,8 @@ type pushProof struct {
 }
 
 type pressureState struct {
-	proofs     [10]pushProof
-	candidates uint16
+	proofs [10]pushProof
+	paired uint16 // provisional only, subject to episode deduplication
 }
 
 func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
@@ -100,7 +100,7 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 			continue
 		}
 		if prev.structure == old.proofs[i].structure && slices.Equal(prev.kills, old.proofs[i].kills) {
-			c.pressure.candidates |= 1 << i
+			c.pressure.paired |= 1 << i
 		}
 	}
 }

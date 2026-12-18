@@ -142,7 +142,7 @@ func TestPressureRequiresTwoIndependentConversions(t *testing.T) {
 			c.updatePressure(raw, 0, 120)
 			c.latest.previousKills.known = true
 			c.updatePressure(raw, 120, 240)
-			if (c.pressure.candidates != 0) != tc.expected {
+			if (c.pressure.paired != 0) != tc.expected {
 				t.Fatal(c.pressure)
 			}
 		})
@@ -175,7 +175,7 @@ func TestCorrectionWithdrawsPressure(t *testing.T) {
 			corrected.pushes[1].id = raw.pushes[0].id
 		}
 		c.updatePressure(corrected, 120, 240)
-		if c.pressure.candidates != 0 {
+		if c.pressure.paired != 0 {
 			t.Fatal(change)
 		}
 	}
@@ -196,10 +196,12 @@ func TestPressureRotationAndSideIsolation(t *testing.T) {
 		c.latest.previousKills.known = i > 0
 		c.previousStart = at - 120
 		c.updatePressure(raw, at, at+120)
-		if got := c.pressure.candidates; got != []uint16{0, 3, 3, 6, 4}[i] {
+		if got := c.pressure.paired; got != []uint16{0, 3, 3, 6, 4}[i] {
 			t.Fatalf("window %d: %d", i, got)
 		}
 	}
+	// Test only the perspective filter here. Runner tests exercise admission.
+	c.rotation.visible = c.pressure.paired
 	c.anchor = 600
 	seats := readTen(t, tenRows(false)).roster
 	if c.focusSide(seats, 2, true, nil, 602) != "" || !strings.HasPrefix(c.focusSide(seats, 2, false, nil, 602), "push:") {
@@ -249,8 +251,8 @@ func TestQuietBoundaryAndReorderedFeed(t *testing.T) {
 			c.latest.previousKills.known = i > 0
 			c.updatePressure(raw, base, base+120)
 		}
-		if (c.pressure.candidates != 0) != (gap <= 30) {
-			t.Fatalf("gap %.0f mask %d", gap, c.pressure.candidates)
+		if (c.pressure.paired != 0) != (gap <= 30) {
+			t.Fatalf("gap %.0f mask %d", gap, c.pressure.paired)
 		}
 	}
 }
@@ -283,8 +285,8 @@ func TestPushRequiresConnectedParticipants(t *testing.T) {
 				c.latest.previousKills.known = i > 0
 				c.updatePressure(raw, base, base+120)
 			}
-			if c.pressure.candidates != tc.want*tc.side {
-				t.Fatalf("got %d want %d", c.pressure.candidates, tc.want*tc.side)
+			if c.pressure.paired != tc.want*tc.side {
+				t.Fatalf("got %d want %d", c.pressure.paired, tc.want*tc.side)
 			}
 		})
 	}
@@ -299,12 +301,12 @@ func TestFiveKillsAndMultipleTowersRemainOneProof(t *testing.T) {
 	var c contributionWindows
 	c.latest.recentKills.known = true
 	c.updatePressure(raw, 0, 120)
-	if c.pressure.candidates != 0 || len(c.pressure.proofs[0].kills) != 5 {
+	if c.pressure.paired != 0 || len(c.pressure.proofs[0].kills) != 5 {
 		t.Fatal("single fight must yield one proof only")
 	}
 	c.latest.previousKills.known = true
 	c.updatePressure(raw, 120, 240)
-	if c.pressure.candidates != 0 {
+	if c.pressure.paired != 0 {
 		t.Fatal("replay promoted one fight")
 	}
 }

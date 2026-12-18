@@ -42,7 +42,7 @@ func (r *episodeReview) replace(generation, segment, version uint64, claims []ep
 	}
 	h := r.opening
 	h.seats = maps.Clone(h.seats)
-	replay := episodeReplay{team: &h}
+	replay := episodeTracker{team: &h}
 	for i, c := range r.frames {
 		if !replay.apply(c, r.assessments[i], claims) {
 			return false

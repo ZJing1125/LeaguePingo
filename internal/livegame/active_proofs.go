@@ -1,6 +1,6 @@
 package livegame
 
-// Retain only the two sealed intervals backing a visible candidate. Raw
+// Guard a bounded interval backing a visible judgment. Raw
 // identities never enter the guard. A correction may withdraw, never promote.
 type activeProofs struct {
 	start, end float64
@@ -9,10 +9,28 @@ type activeProofs struct {
 }
 
 func (c *contributionWindows) activeEvidence() bool {
-	return c.pressure.candidates != 0 || c.exposure.champion != 0
+	return c.rotation.visible != 0 || c.exposure.champion != 0
 }
 
 func (c *contributionWindows) guardProofs(raw Raw, end float64) {
+	// A continued candidate also depends on the oldest interval in
+	// the prior pair. Keep that interval separately until the next seal.
+	c.rotation.prior = activeProofs{}
+	if c.rotation.window.Continuing != "" {
+		old := c.guard
+		old.end = c.previousStart
+		for id, e := range old.kills {
+			if e.at > old.end {
+				delete(old.kills, id)
+			}
+		}
+		for id, e := range old.pushes {
+			if e.at > old.end {
+				delete(old.pushes, id)
+			}
+		}
+		c.rotation.prior = old
+	}
 	c.guard = activeProofs{}
 	if !c.activeEvidence() {
 		return
@@ -25,7 +43,7 @@ func (c *contributionWindows) guardProofs(raw Raw, end float64) {
 			g.kills[e.id] = e
 		}
 	}
-	if c.pressure.candidates == 0 {
+	if c.rotation.visible == 0 {
 		return
 	}
 	g.pushes = make(map[int]pushEvent)
@@ -37,10 +55,33 @@ func (c *contributionWindows) guardProofs(raw Raw, end float64) {
 }
 
 func (c *contributionWindows) checkProofs(raw Raw) {
-	g := &c.guard
-	if g.kills == nil {
+	if c.guard.kills == nil {
 		return
 	}
+	killsOK, pushesOK := c.guard.matches(raw)
+	if !killsOK {
+		c.withdrawRotation()
+		c.exposure.champion = 0
+		c.guard = activeProofs{}
+		return
+	}
+	if !pushesOK {
+		c.withdrawRotation()
+		c.guard.pushes = nil
+		if !c.activeEvidence() {
+			c.guard = activeProofs{}
+		}
+		return
+	}
+	if c.rotation.window.Continuing != "" {
+		if k, p := c.rotation.prior.matches(raw); !k || !p {
+			c.rotation.window.Continuing = ""
+			c.rotation.prior = activeProofs{}
+		}
+	}
+}
+
+func (g *activeProofs) matches(raw Raw) (killsOK, pushesOK bool) {
 	seen := make(map[int]bool, len(g.kills)+len(g.pushes))
 	kills, pushes := 0, 0
 	for _, e := range raw.kills {
@@ -55,13 +96,10 @@ func (c *contributionWindows) checkProofs(raw Raw) {
 		kills++
 	}
 	if kills != len(g.kills) {
-		c.pressure.candidates = 0
-		c.exposure.champion = 0
-		c.guard = activeProofs{}
-		return
+		return false, false
 	}
 	if g.pushes == nil {
-		return
+		return true, true
 	}
 	for _, e := range raw.pushes {
 		if e.at <= g.start || e.at > g.end {
@@ -74,11 +112,5 @@ func (c *contributionWindows) checkProofs(raw Raw) {
 		seen[e.id] = true
 		pushes++
 	}
-	if pushes != len(g.pushes) {
-		c.pressure.candidates = 0
-		g.pushes = nil
-		if !c.activeEvidence() {
-			c.guard = activeProofs{}
-		}
-	}
+	return true, pushes == len(g.pushes)
 }

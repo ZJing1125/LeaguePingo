@@ -8,7 +8,7 @@ import (
 
 // Use the real ring and sealing logic. Only attribution and scores are
 // synthetic; the live feed has no verified fight group or end marker.
-func episodeFixture(t *testing.T) (*episodeReplay, []ClosedContribution, []carryWindow) {
+func episodeFixture(t *testing.T) (*episodeTracker, []ClosedContribution, []carryWindow) {
 	t.Helper()
 	r, d, g := bindingFixture(t)
 	p, _ := trialCarry()
@@ -43,7 +43,7 @@ func episodeFixture(t *testing.T) (*episodeReplay, []ClosedContribution, []carry
 		a.generation = h.generation
 		players = append(players, a)
 	}
-	return &episodeReplay{team: h}, frames, players
+	return &episodeTracker{team: h}, frames, players
 }
 
 func annotate(c ClosedContribution, a carryWindow, id uint64, start, end int) episodeClaim {

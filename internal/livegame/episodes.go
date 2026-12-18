@@ -1,8 +1,8 @@
 package livegame
 
-// episodeClaim is a replay annotation, not a 2999 event. A group spans the
-// entire fight, including records in earlier windows. Only a verified end
-// can assign it to (Start, End]. Group IDs are local to a continuous segment.
+// episodeClaim groups evidence from either offline annotations or the
+// conservative live push detector. A group spans the entire fight. Only its
+// closing window can use it. Group IDs are local to a continuous segment.
 type episodeClaim struct {
 	generation, segment, group uint64
 	start, end                 int
@@ -12,7 +12,7 @@ type episodeClaim struct {
 	path                       route
 }
 
-type episodeReplay struct {
+type episodeTracker struct {
 	team              *handoff
 	segment, revision uint64
 	consumed          map[uint64]bool
@@ -44,7 +44,7 @@ func closedGroups(c ClosedContribution, claims []episodeClaim) map[uint64]episod
 // polling, multiple participants and several routes share one episode.
 // A second, independent episode in the same window still counts only once
 // toward continuity for a given route.
-func (r *episodeReplay) apply(c ClosedContribution, assessments []carryWindow, claims []episodeClaim) bool {
+func (r *episodeTracker) apply(c ClosedContribution, assessments []carryWindow, claims []episodeClaim) bool {
 	h := r.team
 	w := &c.Summary.Recent
 	if h == nil || c.Generation != h.generation || c.Segment == 0 || c.Revision <= r.revision ||
