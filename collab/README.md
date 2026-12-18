@@ -21,13 +21,9 @@
 
 ## 2. 下一步行动（Next Action）
 
-**6051977** 已统一观测期限。继续核实五维数据来源、角色职责与正常排位采样，未授权自动播报。
+**7079fe2 · R1** 结算间复核、个人直接击杀反馈和桌面「本局观察」已接入 Electron 候选。下一步按 [35 清单](plans/35-review-actions.md) 采集 420、440 正常排位报告及独立标注。校准分阶段轮转、位置职责和双方五维，核查其他终结途径是否有可靠归属。无依据保持未知，不开启自动播报。
 
-**R1 后续**　d1ce5c4 新增五途径回放及个人风险。优先完成事件撤回全链路和五维依据，按清单 35 单独收集排位校准与复核样本。
-
-**R1.03 · 6fa3e31** 已隔离同一时间段内无共同参与者的击杀。接下来对齐候选判断与离线回放的撤回依据。
-
-**当前入口 · [35 审查后纠正与完善清单](plans/35-review-actions.md)**。R0 窄窗、复盘与统计已完成离线回归。下一批优先补 R1.02–04 的证据明细与撤回回放，接 R2.01、R2.03 的按键首帧。国服 480 和正常排位各自待采样。现场采样、页面评审、默认切换分别记录。此处 R0–R5 为清单编号，迁移看板仍沿用 P0–P4。
+**当前入口 · [35 审查后纠正与完善清单](plans/35-review-actions.md)**。R0 窄窗、复盘与统计已完成离线回归。R1 现场门槛独立记录。国服 480 和正常排位各自待采样。现场采样、页面评审、默认切换分别记录。此处 R0–R5 为清单编号，迁移看板仍沿用 P0–P4。
 
 - 2026-12-18 **前端 M6 候选工作台与 P4 升级事务第四步（历史交接，已校正验证范围）**
   - 前端 M6 记录的候选界面改动包括 `48px` 标题栏与日/夜滑动开关、左侧会话树（个人主页 → 当前对局 → 玩家战绩 → 游戏辅助 → 海克斯大乱斗 + 底部独立内联搜索与自动化浮层 + 侧栏收起/展开）；[HomeView.vue](../frontend/src/components/HomeView.vue) 移除原版「概览」顶栏并将「刷新数据」并入「最近战绩」栏；[PlayerProfileHeader.vue](../frontend/src/components/PlayerProfileHeader.vue) 内联完整「近期分析」与递进查询返回栈（支持鼠标侧键/`Alt+←`）；队列 `480`（快速模式）前后端映射；[AutomationView.vue](../frontend/src/components/AutomationView.vue) 三分类整合（对局自动化 / 浮窗与攻略 / 快捷键）；[SettingsPanel.vue](../frontend/src/components/SettingsPanel.vue) 收口为诊断与关于；[MatchStage.vue](../frontend/src/components/MatchStage.vue) 彻底去除跳转旧 `MatchRoom` 的套娃，改为原画下方独立五阶段步骤条、可点击查战绩的召唤师头像小队卡与右侧备战/自动化面板；[HextechView.vue](../frontend/src/components/HextechView.vue) 定名「海克斯大乱斗」并升级为个人高频强化聚合、实测胜率与组合联动反查；[RankEmblem.vue](../frontend/src/components/RankEmblem.vue) 移除自制矢量兜底，本机拉齐并 SHA-256 核验 10 张 Riot 官方段位 PNG。
@@ -137,6 +133,8 @@
 ---
 
 ## 3. 实时进度与实机验收看板
+
+**7079fe2** Linux Go 竞态、vet、staticcheck、portable、Vue 94 项、Electron 83 项通过（1 项跳过），Chromium 候选页面、7 项回放和 4 项校准工具测试通过。当前工作区正常排位报告 0 份。[上批 ab17c9e CI](https://github.com/ZJing1125/LeaguePingo/actions/runs/50288053925) Windows 和预发布成功，COS 失败，检查时官网仍为 0046d8b6。当前批次不切换默认宿主。
 
 **6051977** Linux Go 竞态、vet、staticcheck、Vue 94、Electron 83 通过 1 跳过，候选构建与 Chromium 浏览器通过。[1fb36f3 CI](https://github.com/ZJing1125/LeaguePingo/actions/runs/50277036048) Windows 和预发布通过，COS 校验失败，官网仍为 0046d8b6。
 
