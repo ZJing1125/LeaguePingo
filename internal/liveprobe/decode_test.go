@@ -99,3 +99,10 @@ func TestAnonymousKDACoverage(t *testing.T) {
 		t.Fatal("score denominators")
 	}
 }
+
+func TestSwiftplayObservedWithoutTreatingAsRanked(t *testing.T) {
+	o, err := Decode([]byte(strings.Replace(fixture, "CLASSIC", "SWIFTPLAY", 1)))
+	if err != nil || o.Mode != "SWIFTPLAY" {
+		t.Fatal("lost swiftplay mode")
+	}
+}

@@ -18,6 +18,12 @@ const searchOpen = ref(false);
 const searchInput = ref<HTMLInputElement>();
 const filter = ref('');
 const autoOpen = ref(false);
+const autoButton = ref<HTMLButtonElement>();
+function dismissAuto() {
+  if (!autoOpen.value) return;
+  autoOpen.value = false;
+  autoButton.value?.focus();
+}
 const matches = computed(() => props.tabs.filter(p => playerName(p).toLowerCase().includes(filter.value.trim().toLowerCase())));
 const autoItems = computed(() => [
   [copy.autoAcceptLabel, !!props.acceptEnabled],
@@ -51,6 +57,11 @@ function submit() {
   if (!q) return;
   close();
   emit('search',q);
+}
+function toggleAuto() {
+  searchOpen.value = false;
+  if (props.collapsed) openAutomation();
+  else autoOpen.value = !autoOpen.value;
 }
 function openAutomation() {
   autoOpen.value = false;
@@ -107,7 +118,7 @@ defineExpose({open,close});
     </section>
 
     <!-- 底部独立功能区：搜索玩家（与上方四导航隔离）+ 自动化状态与收起侧栏 -->
-    <footer class="rail-dock">
+    <footer class="rail-dock" @keydown.esc="dismissAuto">
       <div class="search-cluster">
         <div v-if="searchOpen && !collapsed && filter.trim() && matches.length" class="inline-matches">
           <button v-for="p in matches" :key="p.key" type="button" class="inline-match" @click="select(p.key)">{{ playerName(p) }}</button>
@@ -131,7 +142,7 @@ defineExpose({open,close});
         <button class="auto-manage" @click="openAutomation">{{ copy.autoManage }}</button>
       </div>
       <div class="dock-row">
-        <button class="auto-dock" :class="{warn:automationWarning}" :aria-expanded="autoOpen && !collapsed" :title="`${copy.autoDock} · ${copy.autoSummary(automationCount ?? 0)}`" @click="collapsed ? openAutomation() : (autoOpen=!autoOpen)">
+        <button ref="autoButton" class="auto-dock" :class="{warn:automationWarning}" :aria-expanded="autoOpen && !collapsed" :title="`${copy.autoDock} · ${copy.autoSummary(automationCount ?? 0)}`" @click="toggleAuto">
           <i class="dock-dot" :class="{on:(automationCount ?? 0) > 0, warn:automationWarning}" aria-hidden="true"></i>
           <span class="label-full">{{ copy.autoDock }}</span>
           <span class="label-short">{{ copy.shortLabels.auto }}</span>
@@ -203,7 +214,8 @@ h2 {font-size:11px;font-weight:600;letter-spacing:0.03em;margin:8px 10px;color:v
   .sessions {padding-inline:6px;overflow:visible}
   .sessions>button,.search-action,.auto-dock,.rail-toggle {flex-direction:column;justify-content:center;gap:3px;padding:7px 4px;min-height:46px;width:100%}
   .dock-row {flex-direction:column;gap:5px}
-  .label-full,section,.auto-dock small,.auto-popover {display:none}
+  .label-full,section,.auto-dock small {display:none}
+  .auto-popover {position:absolute;left:56px;bottom:0;width:210px;z-index:20;background:var(--lp-solid)}
   .label-short {display:block}
   .search-cluster {position:relative}
   .inline-search {position:absolute;left:56px;bottom:0;width:210px;z-index:20;box-shadow:0 12px 32px rgba(0,0,0,0.42)}

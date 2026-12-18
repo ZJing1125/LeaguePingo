@@ -21,11 +21,13 @@ import RatingBadge from './RatingBadge.vue';
 const props = defineProps<{
   snapshot: Snapshot | null;
   stage: MatchStage;
+  hasReview?: boolean;
   acceptEnabled?: boolean;
   postEnabled?: boolean;
   briefEnabled?: boolean;
 }>();
 const emit = defineEmits<{
+  review: [];
   companion: [];
   automation: [];
   openPlayer: [player: Participant];
@@ -217,6 +219,7 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
         <p v-else-if="stage === 'live' && snapshot?.connected" class="hero-sub">{{ copy.live }}</p>
         <p v-else-if="stage === 'lobby' && snapshot?.connected" class="hero-sub">{{ copy.lobbySubtitle }}</p>
         <div v-if="snapshot?.connected" class="actions">
+          <button v-if="hasReview" class="ghost-btn open-review" @click="$emit('review')">{{ stage === 'review' ? copy.review : uiText.matchRoom.review }}</button>
           <button v-if="['select', 'lobby'].includes(stage)" class="primary-btn" @click="$emit('companion')">
             <AppIcon name="panel" :size="14" />
             {{ uiText.clientSidebar.label }}

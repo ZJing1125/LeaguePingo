@@ -1,4 +1,5 @@
 import type { Snapshot, Participant, MatchDetail, MatchPlayer, MatchTimeline } from '../../bindings/leaguepingo/internal/core/models';
+import { isRemake } from '../matchStats';
 import { teamGold } from '../analysisData';
 import { championName } from '../gameAssets';
 import { hostBridge } from '../hostBridge';
@@ -72,8 +73,8 @@ export function reviewSummary(snapshot: Snapshot | null): ReviewActualSummary | 
     }
   }
   const selfPart = review.participants?.find(p => p.team === 'ally' && p.key === review.selfKey);
-  const selfPlayer = players.find(p => p.target)
-    ?? (selfPart?.championId ? players.find(p => p.summary?.championId === selfPart.championId) : undefined);
+  const targets = players.filter(p => p.target);
+  const selfPlayer = targets.length === 1 ? targets[0] : undefined;
   if (!selfPlayer?.summary) {
     return {
       outcome: 'pending', duration: '', allyTeamId: null, selfKda: '', selfChampionId: selfPart?.championId ?? 0,
@@ -81,7 +82,7 @@ export function reviewSummary(snapshot: Snapshot | null): ReviewActualSummary | 
     };
   }
   const sum = selfPlayer.summary;
-  const outcome = sum.earlyEnd ? 'remake' : sum.win === true ? 'win' : sum.win === false ? 'loss' : 'pending';
+  const outcome = isRemake(sum) ? 'remake' : sum.win === true ? 'win' : sum.win === false ? 'loss' : 'pending';
   const dur = sum.duration && sum.duration > 0
     ? `${Math.floor(sum.duration / 60)}:${String(sum.duration % 60).padStart(2, '0')}` : '';
   const allyTeam = review.result?.teams?.find(t => t.teamId === selfPlayer.teamId);

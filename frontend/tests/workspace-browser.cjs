@@ -50,9 +50,25 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
       await page.setViewportSize({width,height});
       assert.equal((await page.locator('.sessions').boundingBox()).width,expected);
       assert.ok((await stage.boundingBox()).height>400);
+      const dock = page.locator('.auto-dock');
+      await dock.click();
+      await page.locator('.auto-manage').click({trial:true,timeout:2000});
+      await dock.press('Escape');
+      assert.equal(await dock.getAttribute('aria-expanded'),'false');
+      assert.ok(await dock.evaluate(el=>el===document.activeElement));
       if(shotPrefix)await page.screenshot({path:shotPrefix+'-'+width+'.png'});
     }
+    await page.locator('.auto-dock').click();
+    await page.setViewportSize({width:1081,height:720});
+    await page.locator('.auto-manage').click({trial:true,timeout:2000});
+    await page.locator('.rail-toggle').click();
+    await page.locator('.auto-dock').click();
+    await page.locator('#assist-tab-overlay').waitFor({timeout:2000});
+    await page.locator('.rail-toggle').click();
+    await page.locator('.sessions>button').nth(1).click();
+    await page.setViewportSize({width:880,height:620});
     await swap();
+    let previous;
     for(const [phase,expected] of [['GameStart','loading'],['InProgress','live'],['EndOfGame','review'],['Lobby','lobby']]) {
       const reviewPayload = phase === 'EndOfGame' ? {
         connectionId:3,gameId:42,region:'HN1',selfKey:'slot2',queueId:420,scoutQueue:420,capturedAt:'2026-12-17T00:00:00Z',state:'ready',
@@ -71,6 +87,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
       await push({phase,stage:phase==='Lobby'?'party':'in-game',review:reviewPayload});
       assert.equal(await stage.getAttribute('data-stage'),expected);
       if (phase === 'EndOfGame') {
+        previous=reviewPayload;
         const revText = await stage.locator('.review-summary').innerText();
         assert.match(revText,/胜利/);
         assert.match(revText,/8 \/ 4 \/ 11/);
@@ -95,6 +112,29 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         assert.match(await stage.locator('.gold-curve').innerText(), /\+2,100/);
       }
     }
+    const reviewButton=page.locator('.open-review');
+    assert.equal(await reviewButton.count(),0);
+    await push({phase:'Lobby',gameId:0,review:{...previous,result:null,state:'unavailable'}});
+    await reviewButton.click({timeout:2000});
+    assert.ok(await page.locator('.review-room .review-status button').isEnabled());
+    await page.evaluate(() => {
+      const orig=window.leaguepingo.call;
+      window.leaguepingo.call=(method,...args)=>method==='RefreshReview'
+        ? new Promise(resolve=>{window.finishRefresh=resolve;}) : orig(method,...args);
+    });
+    await page.locator('.review-room .review-status button').click();
+    await page.waitForFunction(()=>!!window.finishRefresh);
+    await page.locator('.review-back').click();
+    await push({phase:'Lobby',gameId:0,review:{...previous,state:'waiting',result:null}});
+    await reviewButton.click();
+    assert.ok(await page.locator('.review-room .review-status button').isDisabled());
+    await push({phase:'Lobby',gameId:0,selfKey:'other',review:previous});
+    assert.equal(await page.locator('.review-back,.open-review').count(),0);
+    await page.evaluate(value=>window.finishRefresh({ok:true,value}),{...draft,generation:999,phase:'EndOfGame',review:previous});
+    assert.equal(await page.locator('.open-review').count(),0);
+    await push({phase:'InProgress',gameId:43,review:previous});
+    assert.equal(await reviewButton.count(),0);
+    await push({phase:'Lobby',gameId:0,review:null});
     await page.locator('.sessions>button').nth(3).click();
     await page.locator('#assist-tab-overlay').click();
     const save=page.locator('.assist-form .automation-actions .primary');

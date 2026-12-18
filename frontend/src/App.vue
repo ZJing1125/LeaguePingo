@@ -21,6 +21,7 @@ import AppIcon from "./components/AppIcon.vue";
 import BrandIcon from "./components/BrandIcon.vue";
 import DesktopTitleBar from "./components/DesktopTitleBar.vue";
 import HomeView from "./components/HomeView.vue";
+import ReviewRoom from "./components/ReviewRoom.vue";
 import MatchRoom from "./components/MatchRoom.vue";
 import AutomationView from "./components/AutomationView.vue";
 import HextechView from "./components/HextechView.vue";
@@ -81,6 +82,24 @@ const workbench = workspaceEnabled();
 const rail = ref<InstanceType<typeof SessionRail>>();
 const railCollapsed = ref(false);
 const detail = ref(false);
+const lastReview = computed(() => {
+  const s = snapshot.value;
+  const r = s?.review;
+  if (!workbench || !s?.connected || !r?.gameId || !s.selfKey || r.selfKey !== s.selfKey ||
+      r.connectionId !== s.connectionId || !['Lobby','None','Matchmaking','ReadyCheck','EndOfGame','PreEndOfGame','WaitingForStats'].includes(s.phase) ||
+      (s.gameId && r.gameId !== s.gameId)) return null;
+  return r;
+});
+const reviewScope = computed(() => {
+  const r = lastReview.value;
+  return r ? JSON.stringify([r.connectionId,r.selfKey,r.gameId]) : '';
+});
+watch([reviewScope,view], () => {
+  if (workbench) {
+    detail.value = false;
+    reviewModalOpen.value = false;
+  }
+}, { flush:'sync' });
 const phase = computed(() => mapLcuPhaseToMatchStage(snapshot.value?.phase ?? ''));
 const stageVisible = computed(() => workbench && view.value === 'match' && !detail.value);
 function navigate(target:typeof view.value) {
@@ -457,6 +476,8 @@ onUnmounted(() => {
         v-if="stageVisible"
         :snapshot="snapshot"
         :stage="phase"
+        :has-review="!!lastReview"
+        @review="detail = true"
         :accept-enabled="automationAccept"
         :post-enabled="automationPost"
         :brief-enabled="!!automationBrief?.enabled"
@@ -528,7 +549,12 @@ onUnmounted(() => {
           <button class="secondary" @click="view = 'match'">{{ uiText.app.openMatchRoom }}</button>
         </div>
       </section>
-      <section v-show="view === 'match' && !stageVisible" class="match-workspace review-host">
+      <section v-if="workbench && detail && lastReview && view === 'match'" class="match-workspace review-host">
+        <button class="secondary review-back" @click="detail = false">{{ uiText.workspace.back }}</button>
+        <ReviewRoom :key="reviewScope" :review="lastReview" connected active :in-game="false"
+          @snapshot="acceptSnapshot" @modal="reviewModalOpen = $event"/>
+      </section>
+      <section v-if="!workbench" v-show="view === 'match' && !stageVisible" class="match-workspace review-host">
         <MatchRoom :snapshot="snapshot" :active="view === 'match' && !stageVisible" @snapshot="acceptSnapshot" @modal="reviewModalOpen = $event" @companion="showCompanion"/>
       </section>
       <section v-if="view === 'automation'" class="automation-host">
@@ -557,6 +583,7 @@ onUnmounted(() => {
   </main>
 </template>
 <style scoped>
+.review-back {align-self:flex-start;margin:8px 18px 0}
 /* Scope inside :where and retain original specificity with :is; child boundaries use :deep. */
 :where(.workspace-message):is(.workspace-message) {
   margin: 8px 20px 0;

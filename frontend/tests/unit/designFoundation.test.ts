@@ -257,6 +257,15 @@ describe('cross-window match workspace contract', () => {
     expect(sum?.selfItems).toEqual([6655, 3157]);
     expect(sum?.allyObjectives).toEqual({ dragons: 2, barons: 1, towers: 7 });
 
+    const player = snap.review!.result!.players![0]!;
+    Object.assign(player.summary, { earlyEnd:true, win:false, duration:300 });
+    expect(reviewSummary(snap)?.outcome).toBe('remake');
+    for (const duration of [301,600,null]) {
+      Object.assign(player.summary,{duration});
+      expect(reviewSummary(snap)?.outcome).toBe('loss');
+    }
+    player.target = false;
+    expect(reviewSummary(snap)?.outcome).toBe('pending');
     // Mismatched gameId must not leak old review into a new game
     expect(reviewSummary({ ...snap, gameId: 99 } as Snapshot)).toBeNull();
   });

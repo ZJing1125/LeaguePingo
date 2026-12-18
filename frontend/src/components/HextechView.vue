@@ -4,6 +4,7 @@ import type { Match, Participant } from "../../bindings/leaguepingo/internal/cor
 import augmentCatalog from "../assets/game/match-augments.json";
 import { championName, championSplash } from "../gameAssets";
 import { matchAugmentName } from "../matchMode";
+import { augmentStats, hextechMatches } from "../hextechStats";
 import { decimal, percent, sampleStats } from "../presentation";
 import { uiText } from "../uiText";
 import AppIcon from "./AppIcon.vue";
@@ -18,55 +19,11 @@ const selectedAugmentId = ref<number | null>(null);
 const mayhemCatalog = (augmentCatalog as Record<string, Record<string, string>>)["aram-mayhem"] ?? {};
 
 const matches = computed<Match[]>(() =>
-  (props.player?.history ?? []).filter((m) => m.queueId === 2400),
+  hextechMatches(props.player?.history ?? []),
 );
 const stats = computed(() => sampleStats(matches.value));
 
-type AugmentStat = {
-  id: number;
-  name: string;
-  picks: number;
-  wins: number;
-  losses: number;
-  winRate: number | null;
-  champions: number[];
-};
-
-const usedAugments = computed<AugmentStat[]>(() => {
-  const map = new Map<number, { id: number; name: string; picks: number; wins: number; losses: number; champs: Map<number, number> }>();
-  for (const m of matches.value) {
-    const ids = new Set((m.augmentIds ?? []).filter((id) => id > 0));
-    for (const id of ids) {
-      let item = map.get(id);
-      if (!item) {
-        item = { id, name: matchAugmentName(m, id) ?? mayhemCatalog[String(id)] ?? `#${id}`, picks: 0, wins: 0, losses: 0, champs: new Map() };
-        map.set(id, item);
-      }
-      item.picks++;
-      if (m.win === true) item.wins++;
-      else if (m.win === false) item.losses++;
-      if (m.championId > 0) item.champs.set(m.championId, (item.champs.get(m.championId) ?? 0) + 1);
-    }
-  }
-  return [...map.values()]
-    .map((item) => {
-      const decided = item.wins + item.losses;
-      const champions = [...item.champs.entries()]
-        .sort((a, b) => b[1] - a[1] || a[0] - b[0])
-        .slice(0, 4)
-        .map(([cid]) => cid);
-      return {
-        id: item.id,
-        name: item.name,
-        picks: item.picks,
-        wins: item.wins,
-        losses: item.losses,
-        winRate: decided ? (item.wins * 100) / decided : null,
-        champions,
-      };
-    })
-    .sort((a, b) => b.picks - a.picks || (b.winRate ?? -1) - (a.winRate ?? -1) || a.name.localeCompare(b.name, "zh-CN"));
-});
+const usedAugments = computed(() => augmentStats(matches.value));
 
 const usedMap = computed(() => new Map(usedAugments.value.map((a) => [a.id, a])));
 

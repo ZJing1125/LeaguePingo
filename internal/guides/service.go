@@ -319,8 +319,13 @@ func (s *Service) load(ctx context.Context, token uint64, base, q Query, force b
 		}
 		s.updateFreshness()
 		s.publish()
+		// Ordinary failures retain the same cached pointer. Only persist new
+		// content or updated per-part fallback metadata.
+		changed := s.cache[key] != cached
 		s.mu.Unlock()
-		s.persistGuide(ctx, token, key)
+		if changed {
+			s.persistGuide(ctx, token, key)
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

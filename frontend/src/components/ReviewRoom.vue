@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { uiText } from "../uiText";
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import * as Service from "../apiClient";
 import type { MatchReview,Participant,Snapshot } from '../../bindings/leaguepingo/internal/core/models';
 import type { PlayerViewState } from '../presentation';
@@ -26,7 +26,26 @@ watch(()=>props.active,active=>{if(!active)selectedKey.value='';});
 watch(()=>!!selected.value,open=>emit('modal',open));
 function stateFor(key:string){return states[key] ?? (states[key]={queue:'all',expanded:[]});}
 function adjacent(direction:number){const ps=props.review?.participants ?? [];const i=ps.findIndex(p=>p.key===selectedKey.value);if(ps.length)selectedKey.value=ps[(i+direction+ps.length)%ps.length]!.key;}
-async function refresh(){if(busy.value || !props.review)return;busy.value=true;error.value='';try{emit('snapshot',await Service.RefreshReview(props.review.gameId));}catch(reason){error.value=errorMessage(reason);}finally{busy.value=false;}}
+let disposed = false;
+onBeforeUnmount(() => { disposed = true; });
+async function refresh() {
+  const review = props.review;
+  if (busy.value || !review || props.inGame || !props.connected || !props.active || review.state === 'waiting') return;
+  const current = () => !disposed && props.active && props.connected && !props.inGame &&
+    props.review?.gameId === review.gameId && props.review.connectionId === review.connectionId &&
+    props.review.selfKey === review.selfKey;
+  busy.value = true;
+  error.value = '';
+  try {
+    const next = await Service.RefreshReview(review.gameId);
+    if (current() && next.connectionId === review.connectionId && next.review?.gameId === review.gameId &&
+        next.review.selfKey === review.selfKey) emit('snapshot', next);
+  } catch (reason) {
+    if (current()) error.value = errorMessage(reason);
+  } finally {
+    busy.value = false;
+  }
+}
 </script>
 <template>
   <section class="review-room" :aria-label="uiText.common.review">

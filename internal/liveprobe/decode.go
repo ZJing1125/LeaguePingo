@@ -74,7 +74,7 @@ func Decode(data []byte) (Observation, error) {
 		return Observation{}, errInvalid
 	}
 	switch wire.Game.Mode {
-	case "CLASSIC", "ARAM", "CHERRY", "TUTORIAL", "PRACTICETOOL", "URF", "ONEFORALL", "NEXUSBLITZ", "ULTBOOK", "KINGPORO":
+	case "CLASSIC", "SWIFTPLAY", "ARAM", "CHERRY", "TUTORIAL", "PRACTICETOOL", "URF", "ONEFORALL", "NEXUSBLITZ", "ULTBOOK", "KINGPORO":
 		o.Mode = wire.Game.Mode
 	}
 	var seats []livegame.AuditSeat

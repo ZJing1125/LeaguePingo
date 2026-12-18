@@ -114,8 +114,23 @@ func TestGuidePreparationCachingModeAndFailure(t *testing.T) {
 	}
 	f.fail = true
 	f.mu.Unlock()
-	_, _ = s.Select("mid", 103, true)
-	waitGuide(t, s, "partial")
+	// A failed ranked refresh has nothing to persist. Simulate a slow
+	// disk writer and require the in-memory fallback to finish independently.
+	func() {
+		s.cacheWriteMu.Lock()
+		defer s.cacheWriteMu.Unlock()
+		loading, err := s.Select("mid", 103, true)
+		if err != nil || loading.Status != "loading" || loading.Base == nil || loading.Matchup == nil {
+			t.Fatal("forced refresh lost cached data or did not start", err)
+		}
+		waitGuide(t, s, "partial")
+	}()
+	f.mu.Lock()
+	refreshCalls := f.calls - calls
+	f.mu.Unlock()
+	if refreshCalls != 2 || s.Snapshot().Matchup == nil {
+		t.Fatal("expected one failed refresh per cached query", refreshCalls)
+	}
 	if s.Snapshot().Base == nil {
 		t.Fatal("failed refresh erased cached guide")
 	}
