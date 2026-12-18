@@ -17,7 +17,7 @@ func TestReviewRecountsRealRecorderFormat(t *testing.T) {
 	r.summary.Participation = &ParticipationStats{}
 	for sec := 0; sec <= 241; sec++ {
 		r.summary.Attempts++
-		if stop, err := r.sample(int64(sec)*1000, auditFrame(t, sec, "consistent"), nil); err != nil || stop != "" {
+		if stop, err := r.sample(int64(sec)*1000, auditFrame(t, sec, "buildings"), nil); err != nil || stop != "" {
 			t.Fatal("write sample")
 		}
 	}
@@ -29,7 +29,14 @@ func TestReviewRecountsRealRecorderFormat(t *testing.T) {
 	if err != nil || s.Participation.Windows != 2 || s.Participation.Events != 1 || s.Participation.Outcomes["consistent"] != 1 {
 		t.Fatal(err)
 	}
+	want := StructureCounts{Windows: 2, Events: 3, Attributed: 1, MissingAssists: 1, Repeated: 1}
+	if !sameStructures(s.Participation.Structures, &want) || strings.Contains(data, "PRIVATE") || strings.Contains(data, "Assisters") {
+		t.Fatal("unexpected building audit", s.Participation.Structures)
+	}
 	for _, bad := range []string{
+		strings.Replace(data, `"attributed":1`, `"attributed":2`, 1),
+		strings.ReplaceAll(data, `"missingAssists":1`, `"missingAssists":3`),
+		strings.Replace(data, `"repeated":1`, `"repeated":0`, 1),
 		data + "{}\n", data[:len(data)-100],
 		strings.Replace(data, `"matched":1`, `"matched":2`, 1),
 		strings.Replace(data, `"startSec":120`, `"startSec":119`, 1),

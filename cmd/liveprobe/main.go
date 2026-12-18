@@ -79,6 +79,11 @@ func run(ctx context.Context, args []string, out, errout io.Writer, goos, arch s
 func printStats(summary liveprobe.Summary, out io.Writer) {
 	fmt.Fprintf(out, "Observed %d/%d responses. Rules and G4 remain NOT VERIFIED.\n", summary.Successes, summary.Attempts)
 	if stats := summary.Participation; stats != nil {
+		if v := stats.Structures; v != nil {
+			fmt.Fprintf(out, "Structure attribution: %s. Covered windows: %d/%d. Missing assist lists: %d. Repeated IDs excluded: %d.\n", ratio(v.Attributed, v.Events), v.Windows, stats.Windows, v.MissingAssists, v.Repeated)
+		} else {
+			fmt.Fprintln(out, "Structure attribution: N/A (no audited windows).")
+		}
 		consistent := stats.Outcomes["consistent"]
 		fmt.Fprintf(out, "Closed windows: %d. Usable: %s. Matched kills: %s. Consistent ten-seat counts among comparable windows: %s.\n",
 			stats.Windows, ratio(consistent, stats.Windows), ratio(stats.Matched, stats.Events), ratio(consistent, consistent+stats.Outcomes["mismatch"]))

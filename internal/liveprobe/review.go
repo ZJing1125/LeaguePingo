@@ -67,7 +67,7 @@ func review(in io.Reader, scope *Options) (Summary, error) {
 				return Summary{}, invalid
 			}
 			p := summary.Participation
-			if p.Windows != stats.Windows || p.Events != stats.Events || p.Matched != stats.Matched ||
+			if !sameStructures(p.Structures, stats.Structures) || p.Windows != stats.Windows || p.Events != stats.Events || p.Matched != stats.Matched ||
 				!maps.Equal(p.Outcomes, stats.Outcomes) || p.Unsupported != 0 || p.MissingRoster < 0 ||
 				p.MissingRoster > successes || p.Resets < 0 || p.Resets > successes || scan.Scan() || scan.Err() != nil || bounded.N <= 0 {
 				return Summary{}, invalid
@@ -107,6 +107,12 @@ func (c WindowCheck) valid(last, clock int) bool {
 	if c.Start < last || c.End <= c.Start || c.End >= clock || c.End-c.Start < 120 || c.Events < 0 || c.Events > 2048 || c.Matched < 0 || c.Matched > c.Events {
 		return false
 	}
+	if v := c.Structures; v != nil {
+		if c.Outcome == "invalid-feed" || v.Windows != 1 || v.Events < 0 || v.Events > 2048 || v.Attributed < 0 || v.Attributed > v.Events ||
+			v.MissingAssists < 0 || v.MissingAssists > v.Events-v.Attributed || v.Repeated < 0 || v.Repeated > 2048-v.Events-c.Events {
+			return false
+		}
+	}
 	switch c.Outcome {
 	case "consistent":
 		return c.Events > 0 && c.Events == c.Matched
@@ -118,4 +124,11 @@ func (c WindowCheck) valid(last, clock int) bool {
 		return c.Events == c.Matched
 	}
 	return false
+}
+
+func sameStructures(a, b *StructureCounts) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }

@@ -19,7 +19,8 @@ type AuditSample struct {
 	seats *roster
 	kills []killRecord
 
-	validFeed bool
+	structures []auditStructure
+	validFeed  bool
 }
 
 func ProjectAudit(rows []AuditSeat, self int, events []AuditEvent) AuditSample {
@@ -46,23 +47,42 @@ func ProjectAudit(rows []AuditSeat, self int, events []AuditEvent) AuditSample {
 	}
 	kills := projectKills(events, players[:], seats)
 	out := AuditSample{seats: seats, kills: kills, validFeed: events != nil && (len(events) == 0 || kills != nil)}
+	if out.validFeed {
+		matched := map[int]bool{}
+		for _, p := range projectPushes(events, seatAliases(players[:], seats)) {
+			matched[p.id] = true
+		}
+		for _, e := range events {
+			if e.Name == "TurretKilled" || e.Name == "InhibKilled" {
+				out.structures = append(out.structures, auditStructure{*e.ID, e.Time, matched[*e.ID], len(e.Assists) == 0 || string(e.Assists) == "null"})
+			}
+		}
+	}
 	return out
+}
+
+type auditStructure struct {
+	id                      int
+	at                      float64
+	matched, missingAssists bool
 }
 
 // ParticipationAudit follows the production ring and sealing rules. One
 // instance belongs to one recording. Its private fields are never serialized.
 type ParticipationAudit struct {
-	history  timeline
-	windows  contributionWindows
-	revision uint64
-	counted  map[int]struct{}
+	history           timeline
+	windows           contributionWindows
+	revision          uint64
+	counted           map[int]struct{}
+	countedStructures map[int]struct{}
 }
 
 type AuditResult struct {
-	MissingRoster, Reset, Closed bool
-	Start, End                   int
-	Events, Matched              int
-	Outcome                      string
+	MissingRoster, Reset, Closed                     bool
+	Start, End                                       int
+	Events, Matched                                  int
+	Structures, Attributed, MissingAssists, Repeated int
+	Outcome                                          string
 }
 
 // Break continuity without forgetting event numbers from already reported spans.
@@ -104,6 +124,27 @@ func (a *ParticipationAudit) auditResult(sample AuditSample, end float64) AuditR
 	if !sample.validFeed {
 		out.Outcome = "invalid-feed"
 		return out
+	}
+	// Keep this denominator independent of kill attribution and KDA.
+	for _, v := range sample.structures {
+		if v.at <= c.previousStart || v.at > end {
+			continue
+		}
+		if a.countedStructures == nil {
+			a.countedStructures = make(map[int]struct{})
+		}
+		if _, seen := a.countedStructures[v.id]; seen {
+			out.Repeated++
+			continue
+		}
+		a.countedStructures[v.id] = struct{}{}
+		out.Structures++
+		if v.matched {
+			out.Attributed++
+		}
+		if v.missingAssists {
+			out.MissingAssists++
+		}
 	}
 	// A corrected event time must not let a previously counted kill
 	// enter another denominator. Record only IDs in evaluated windows.

@@ -83,6 +83,7 @@ func (g *batch) add(s liveprobe.Summary) {
 		g.totals.Participation = &liveprobe.ParticipationStats{Outcomes: map[string]int{}}
 	}
 	dst, p := g.totals.Participation, s.Participation
+	dst.AddStructures(p.Structures)
 	dst.Windows += p.Windows
 	dst.Events += p.Events
 	dst.Matched += p.Matched

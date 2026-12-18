@@ -108,3 +108,12 @@ go run ./cmd/liveprobe -out artifacts/liveprobe/ranked-01.jsonl -duration 15m -p
 - unsupportedFrames 与 missingRosterFrames 按响应帧计。continuityResets 记录连续时间线因间隔过长、名单变化或计数回退等发生的重建，失败响应和缺名单分别看 failure 和 missingRosterFrames。
 
 报告仅说明采样时的观察。跨区间更正需另行复核，不能用一次成功推断多次独立团战。Schema 3 不修改 HUD、五马、核心晋升或计时规则。[合成回归](../internal/liveprobe/participation_test.go)覆盖名单换序、空段、事件重复和改时、缺字段、断流、写入失败及脱敏。
+
+### 建筑归属字段核对
+
+Schema 3 新报告在有效事件流的闭合区间和汇总中增加可选的 `structures`。仅输出计数，沿用局内引擎对防御塔和召唤水晶参与者的校验。旧报告仍可复核。
+
+- `windows` 是核对过建筑事件的区间数。分母为全部闭合区间。缺字段的旧报告与无效事件流不增加覆盖数。
+- `attributed / events` 是能解析出唯一击杀英雄及完整同队助攻列表的建筑事件比例。小兵拆塔和缺助攻列表均留在分母。该比例只衡量字段能否用于判断，不能证明玩家推动了胜负。
+- `missingAssists` 单列缺失或为 null 的助攻列表。空数组表示明确无人助攻。跨段再出现的同一建筑事件编号计入 `repeated`，只在首次计入事件分母。
+- 混合新旧报告时分别展示覆盖区间与归属比例。没有核对过的区间或分母为零时，归属比例为 N/A。逐段重算不符合汇总时整批拒绝。
