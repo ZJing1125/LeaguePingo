@@ -62,7 +62,7 @@ module.exports=async function quickSmoke(desktop,main,hud){
       },
       press(press,ttl=3900){
         publish('hold.state',{...scope,visible:true,available:true,warning:'',
-          quick:{press,expires:Date.now()+ttl,buildUntil:0,start:10,end:130,
+          quick:{press,expires:Date.now()+ttl,buildUntil:0,start:121,end:241,
             rows:press===4?{allies:'push:103sb,99',opponents:'push:22',feedback:'clean',self:'4 / 0',share:'75%',levels:'+4 : +1',kills:'6 : 2'}:{self:press+' / 1',share:'50%'}}});
       },
       live(active){

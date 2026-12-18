@@ -2,9 +2,12 @@ package livegame
 
 import (
 	"context"
-	"leaguepingo/internal/core"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
+
+	"leaguepingo/internal/core"
 )
 
 func TestRunnerOpeningArrivalOrders(t *testing.T) {
@@ -114,5 +117,43 @@ func TestOpeningSameSecondCorrectionAndExpiredRing(t *testing.T) {
 	r.recordLocked(raw, s, r.history.last.Add(observationLifetime))
 	if r.opening.active != nil || !r.opening.interrupted {
 		t.Fatal("expired same-second ring retained opening")
+	}
+}
+
+func TestOpeningExpiresOnBothSurfacesWithoutInventingSuccessor(t *testing.T) {
+	for _, start := range []int{118, 120} {
+		r, _, game := bindingFixture(t)
+		r.history = timeline{}
+		r.connection, r.game = game.ConnectionID, game.GameID
+		r.emit = func(string, any) {}
+		scores := openingRows(92, 92, 65, 58, 50)
+		for i := range game.Participants {
+			game.Participants[i].Scout = scores[i%5].Scout
+		}
+		game.Participants[5].IdentityState = core.IdentityUnavailable
+		r.observeOpeningLocked(game)
+		raw := readTen(t, tenRows(true))
+		for second := start; second <= 122; second++ {
+			*raw.Game.Time = float64(second)
+			r.recordLocked(raw, normalize(raw, game.QueueID, nil), time.Now())
+			s := r.Snapshot()
+			if second == 119 {
+				var packet *NativeQuick
+				r.PublishNativeHold(game.ConnectionID, game.GameID, true, func(p *NativeQuick) { packet = p })
+				if packet == nil || s.Focus == nil || packet.Rows["allies"] != s.Focus.Allies || packet.Rows["opponents"] != s.Focus.Opponents {
+					t.Fatal("opening not shared")
+				}
+				if !strings.HasPrefix(s.Focus.Allies, "seed5:") || strings.Count(s.Focus.Allies, ",") != 1 ||
+					s.Focus.Opponents != fmt.Sprintf("seed4:%d", game.Participants[6].ChampionID) {
+					t.Fatal("tied or hidden scores mishandled", s.Focus)
+				}
+			}
+			if second >= 120 && (s.Focus != nil || r.quick.Focus != [2]string{} || r.hold.frame.Facts.Focus != [2]string{}) {
+				t.Fatal("opening survived cutoff or late join", start, second)
+			}
+		}
+		if start == 120 && r.opening.active.allies.hasOpening {
+			t.Fatal("late join gained retrospective surprise baseline")
+		}
 	}
 }

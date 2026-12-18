@@ -104,6 +104,9 @@ test('real Go sidecar handshake, snapshot stream and shutdown', { skip: !process
     readEvent({seq:2,topic:'live.snapshot',payload:ranked});
     for (const invalid of [
       {live:{...ranked,queueId:2400}},
+      {live:{...ranked,focus:{...focus,generation:0}}},
+      {live:{...ranked,focus:{...focus,opponents:'seed4:22'}}},
+      {live:{...ranked,focus:{...focus,opponents:'push:103'}}},
       {live:{...ranked,gameTimeSec:242}},
       {live:{...ranked,focus:{...focus,playerName:'unexpected'}}},
       {live:{...ranked,focus:{...focus,opponents:'push:22s'}}},

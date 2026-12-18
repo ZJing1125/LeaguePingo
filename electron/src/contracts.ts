@@ -1,4 +1,4 @@
-import { validFocus, quickKey, validQuick, type QuickPacket } from './quickGate';
+import { validFocusRows, quickKey, validQuick, type QuickPacket } from './quickGate';
 import type { Rectangle } from 'electron';
 import type { Snapshot, Frame } from './desktopController';
 
@@ -62,13 +62,11 @@ function liveFocus(s:Fields) {
   const f=s.focus;
   if (f===undefined) return true;
   if (s.status!=='active' || s.modeKind!=='rift' || (s.queueId!==420 && s.queueId!==440) ||
-      !fields(f) || !count(f.generation) || !count(f.start) || !count(f.end) ||
+      !fields(f) || !count(f.generation) || !f.generation || !count(f.start) || !count(f.end) ||
       f.start>=f.end || f.end!==s.gameTimeSec) return false;
   return Object.keys(f).every(k=>['generation','start','end','allies','opponents','feedback'].includes(k))
     && (f.allies!==undefined || f.opponents!==undefined || f.feedback!==undefined)
-    && (f.allies===undefined || text(f.allies) && validFocus(f.allies,true))
-    && (f.opponents===undefined || text(f.opponents) && validFocus(f.opponents,false))
-    && (f.feedback===undefined || text(f.feedback) && ['clean','steady','deaths'].includes(f.feedback));
+    && validFocusRows(f,f.start,f.end);
 }
 function live(v: unknown) {
   return fields(v) && count(v.seq) && count(v.connectionId) && count(v.gameId)

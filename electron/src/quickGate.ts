@@ -6,12 +6,29 @@ export interface QuickPacket {
 const keys = new Set(['allies','opponents','feedback','self','share','kills','levels','build','reference','gold']);
 export const quickKey = (key:unknown) => typeof key === 'string' && keys.has(key);
 
-export function validFocus(raw:string, allied:boolean) {
+// Go seals a 120s interval only after the next game second arrives.
+const intervalSeconds=120;
+function validFocus(raw:string, allied:boolean, end:number) {
   if (!/^(seed[345]|push):[1-9]\d{0,3}s?b?(,[1-9]\d{0,3}s?b?){0,4}$/.test(raw)) return false;
   const [kind,list]=raw.split(':') as [string,string];
+  if (kind==='push' ? end<=2*intervalSeconds : end>=intervalSeconds) return false;
   const ids=list.split(',').map(v=>parseInt(v,10));
   if (kind!=='push' && (list.includes('b') || ids.length>=Number(kind.at(-1)))) return false;
   return new Set(ids).size===ids.length && (list.match(/s/g)?.length??0)<=(allied?1:0);
+}
+
+export function validFocusRows(rows:Record<string,unknown>, start:number, end:number) {
+  const {allies,opponents,feedback}=rows;
+  if (feedback!==undefined && (end-start<intervalSeconds || typeof feedback!=='string' ||
+      !['clean','steady','deaths'].includes(feedback))) return false;
+  if (allies!==undefined && (typeof allies!=='string' || !validFocus(allies,true,end))) return false;
+  if (opponents!==undefined && (typeof opponents!=='string' || !validFocus(opponents,false,end))) return false;
+  if (typeof allies==='string' && typeof opponents==='string') {
+    const champions=(v:string)=>v.slice(v.indexOf(':')+1).split(',').map(id=>parseInt(id,10));
+    const own=new Set(champions(allies));
+    if (champions(opponents).some(id=>own.has(id))) return false;
+  }
+  return true;
 }
 
 export function validQuick(input:unknown): input is QuickPacket {
@@ -21,9 +38,8 @@ export function validQuick(input:unknown): input is QuickPacket {
       !p.press || p.start>=p.end || !p.rows || typeof p.rows!=='object' || Array.isArray(p.rows)) return false;
   const names=Object.keys(p.rows);
   return names.length>0 && names.every(k=>quickKey(k) && typeof p.rows[k]==='string' && p.rows[k].length<=160)
-    && (p.rows.allies===undefined || validFocus(p.rows.allies,true))
-    && (p.rows.opponents===undefined || validFocus(p.rows.opponents,false))
-    && (p.rows.feedback===undefined || !!p.rows.self && ['clean','steady','deaths'].includes(p.rows.feedback))
+    && validFocusRows(p.rows,p.start,p.end)
+    && (p.rows.feedback===undefined || !!p.rows.self)
     && !(p.rows.build && p.rows.reference) && (!p.rows.gold || !!(p.rows.build || p.rows.reference))
     && (!(p.rows.build || p.rows.reference) || p.buildUntil>0 && p.buildUntil<=p.expires);
 }
