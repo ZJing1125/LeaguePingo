@@ -110,35 +110,44 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 // contributes at most one proof per seat, even if several towers fall.
 func creditPush(group []killRecord, pushes []pushEvent, end float64, dst *[10]pushProof) {
 	last := group[len(group)-1]
-	var teams, victims [2]uint16
+	// Time proximity alone cannot tie an unrelated solo kill to a duo.
+	// Merge overlapping teammate sets, including a later connecting assist.
+	var components [10]struct{ players, victims uint16 }
 	var once, twice uint16
 	for _, e := range group {
-		if e.killer == 0 {
+		if e.killer == 0 || e.killer&e.participants == 0 || e.participants >= 1<<10 {
 			return
 		}
-		side := 0
-		if e.killer >= 32 {
-			side = 1
+		players, victims := e.participants, e.victim
+		twice |= once & players
+		once |= players
+		for i := range components {
+			part := &components[i]
+			if part.players&players != 0 {
+				players |= part.players
+				victims |= part.victims
+				part.players, part.victims = 0, 0
+			}
 		}
-		teams[side] |= e.participants
-		victims[side] |= e.victim
-		twice |= once & e.participants
-		once |= e.participants
+		part := &components[bits.TrailingZeros16(players)]
+		part.players, part.victims = players, victims
+	}
+	var eligible uint16
+	for _, part := range components {
+		if bits.OnesCount16(part.players) >= 3 && bits.OnesCount16(part.victims) >= 2 {
+			eligible |= part.players & twice
+		}
+	}
+	if eligible == 0 {
+		return
 	}
 	var evidence []killRecord
 	for _, p := range pushes {
 		if p.at <= last.at || p.at > min(end, last.at+quietSeconds) {
 			continue
 		}
-		side := 0
-		if p.participants >= 32 {
-			side = 1
-		}
-		if bits.OnesCount16(teams[side]) < 3 || bits.OnesCount16(victims[side]) < 2 {
-			continue
-		}
 		for i := range dst {
-			if twice&p.participants&(1<<i) != 0 {
+			if eligible&p.participants&(1<<i) != 0 {
 				if evidence == nil {
 					// Share one bounded, anonymous copy without retaining the entire feed.
 					evidence = slices.Clone(group)

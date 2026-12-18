@@ -241,3 +241,71 @@ func TestQuietBoundaryAndReorderedFeed(t *testing.T) {
 		}
 	}
 }
+
+func TestPushRequiresConnectedParticipants(t *testing.T) {
+	for _, tc := range []struct {
+		name                      string
+		side, second, third, want uint16
+	}{
+		{"unrelated solo cannot complete duo", 1, 3, 4, 0},
+		{"linked by shared assist", 1, 3, 6, 3},
+		{"other fight does not cancel a valid trio", 1, 7, 8, 3},
+		{"enemy duo and unrelated solo", 32, 3, 4, 0},
+		{"enemy linked by shared assist", 32, 3, 6, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var c contributionWindows
+			var raw Raw
+			v := uint16(32)
+			if tc.side == 32 {
+				v = 1
+			}
+			for i := range 2 {
+				base := float64(120 * i)
+				for j, mask := range []uint16{3, tc.second, tc.third} {
+					raw.kills = append(raw.kills, killRecord{id: 10*i + j, at: base + 20 + float64(j), killer: (mask & -mask) * tc.side, participants: mask * tc.side, victim: v << j})
+				}
+				raw.pushes = append(raw.pushes, pushEvent{id: 10*i + 4, at: base + 34, participants: 3 * tc.side})
+				c.latest.recentKills.known = true
+				c.latest.previousKills.known = i > 0
+				c.updatePressure(raw, base, base+120)
+			}
+			if c.pressure.candidates != tc.want*tc.side {
+				t.Fatalf("got %d want %d", c.pressure.candidates, tc.want*tc.side)
+			}
+		})
+	}
+}
+
+func TestFiveKillsAndMultipleTowersRemainOneProof(t *testing.T) {
+	var raw Raw
+	for i := range 5 {
+		raw.kills = append(raw.kills, killRecord{id: i, at: float64(60 + i), killer: 1, participants: 7, victim: 32 << i})
+	}
+	raw.pushes = []pushEvent{{id: 6, at: 68, participants: 7}, {id: 7, at: 73, participants: 7}}
+	var c contributionWindows
+	c.latest.recentKills.known = true
+	c.updatePressure(raw, 0, 120)
+	if c.pressure.candidates != 0 || len(c.pressure.proofs[0].kills) != 5 {
+		t.Fatal("single fight must yield one proof only")
+	}
+	c.latest.previousKills.known = true
+	c.updatePressure(raw, 120, 240)
+	if c.pressure.candidates != 0 {
+		t.Fatal("replay promoted one fight")
+	}
+}
+
+func TestLateAssistJoinsTwoGroups(t *testing.T) {
+	var dst [10]pushProof
+	creditPush([]killRecord{
+		{id: 1, at: 20, killer: 1, participants: 3, victim: 32},
+		{id: 2, at: 22, killer: 4, participants: 12, victim: 64},
+		{id: 3, at: 24, killer: 2, participants: 6, victim: 128},
+	}, []pushEvent{{id: 4, at: 25, participants: 15}}, 60, &dst)
+	for i, p := range dst {
+		if (p.structure.id == 4) != (i == 1 || i == 2) {
+			t.Fatalf("seat %d received wrong credit", i)
+		}
+	}
+}
