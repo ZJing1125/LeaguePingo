@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -266,30 +267,33 @@ func TestSkipHonorNoBallotAndStatsWait(t *testing.T) {
 }
 
 func TestSkipHonorNewGameAndAtomicSettings(t *testing.T) {
-	f := honorFixture()
-	c := prepare(t, f.fake, false, false)
-	if err := c.Configure(false, false, 5, true); err != nil {
-		t.Fatal(err)
-	}
-	c.Observe(f, observed("PreEndOfGame"))
-	waitStatus(t, c, "honor-skipped")
-	f.mu.Lock()
-	f.phase = "InProgress"
-	f.ballot = 43
-	f.mu.Unlock()
-	o := observed("InProgress")
-	o.GameID = 43
-	c.Observe(f, o)
-	f.mu.Lock()
-	f.phase = "PreEndOfGame"
-	f.mu.Unlock()
-	o.Phase = "PreEndOfGame"
-	o.ReviewID = 43
-	c.Observe(f, o)
-	waitStatus(t, c, "honor-skipped")
-	if _, n := f.honorCounts(); n != 2 {
-		t.Fatal("new game did not receive its own honor action")
-	}
+	// Exercise both games without scheduling jitter consuming the verification window.
+	synctest.Test(t, func(t *testing.T) {
+		f := honorFixture()
+		c := prepare(t, f.fake, false, false)
+		if err := c.Configure(false, false, 5, true); err != nil {
+			t.Fatal(err)
+		}
+		c.Observe(f, observed("PreEndOfGame"))
+		waitStatus(t, c, "honor-skipped")
+		f.mu.Lock()
+		f.phase = "InProgress"
+		f.ballot = 43
+		f.mu.Unlock()
+		o := observed("InProgress")
+		o.GameID = 43
+		c.Observe(f, o)
+		f.mu.Lock()
+		f.phase = "PreEndOfGame"
+		f.mu.Unlock()
+		o.Phase = "PreEndOfGame"
+		o.ReviewID = 43
+		c.Observe(f, o)
+		waitStatus(t, c, "honor-skipped")
+		if _, n := f.honorCounts(); n != 2 {
+			t.Fatal("new game did not receive its own honor action")
+		}
+	})
 }
 
 func (f *honorFake) HonorVoteCompletion(context.Context) (int64, error) {
