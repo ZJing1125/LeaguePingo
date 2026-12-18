@@ -21,7 +21,7 @@
 
 ## 2. 下一步行动（Next Action）
 
-**当前入口 · [35 审查后纠正与完善清单](plans/35-review-actions.md)**。基线 `de92c96`，37 项待验增量。先做 R0.01–05，覆盖 Windows 攻略缓存失败、窄窗自动化、上局补同步和胜负口径。随后优先打通 R1 局内证据与 R2 快览。现场采样、页面评审、默认切换分别记录。此处 R0–R5 为清单编号，迁移看板仍沿用 P0–P4。
+**当前入口 · [35 审查后纠正与完善清单](plans/35-review-actions.md)**。R0 窄窗、复盘与统计已完成离线回归。下一批优先补 R1.02–04 的证据明细与撤回回放，接 R2.01、R2.03 的按键首帧。国服 480 和正常排位各自待采样。现场采样、页面评审、默认切换分别记录。此处 R0–R5 为清单编号，迁移看板仍沿用 P0–P4。
 
 - 2026-12-18 **前端 M6 候选工作台与 P4 升级事务第四步（历史交接，已校正验证范围）**
   - 前端 M6 记录的候选界面改动包括 `48px` 标题栏与日/夜滑动开关、左侧会话树（个人主页 → 当前对局 → 玩家战绩 → 游戏辅助 → 海克斯大乱斗 + 底部独立内联搜索与自动化浮层 + 侧栏收起/展开）；[HomeView.vue](../frontend/src/components/HomeView.vue) 移除原版「概览」顶栏并将「刷新数据」并入「最近战绩」栏；[PlayerProfileHeader.vue](../frontend/src/components/PlayerProfileHeader.vue) 内联完整「近期分析」与递进查询返回栈（支持鼠标侧键/`Alt+←`）；队列 `480`（快速模式）前后端映射；[AutomationView.vue](../frontend/src/components/AutomationView.vue) 三分类整合（对局自动化 / 浮窗与攻略 / 快捷键）；[SettingsPanel.vue](../frontend/src/components/SettingsPanel.vue) 收口为诊断与关于；[MatchStage.vue](../frontend/src/components/MatchStage.vue) 彻底去除跳转旧 `MatchRoom` 的套娃，改为原画下方独立五阶段步骤条、可点击查战绩的召唤师头像小队卡与右侧备战/自动化面板；[HextechView.vue](../frontend/src/components/HextechView.vue) 定名「海克斯大乱斗」并升级为个人高频强化聚合、实测胜率与组合联动反查；[RankEmblem.vue](../frontend/src/components/RankEmblem.vue) 移除自制矢量兜底，本机拉齐并 SHA-256 核验 10 张 Riot 官方段位 PNG。
@@ -132,7 +132,7 @@
 
 ## 3. 实时进度与实机验收看板
 
-**审查快照 · de92c96**。P1 已接排位推进候选、黑马候选和本人基础反馈，尚缺完整终结能力、正常排位匹配率与生产计时。P3 候选浏览器可呈现五阶段，1080px 和 880px 窄窗自动化入口复现失效，回大厅后的复盘与补同步仍需恢复。P4 当前 Windows CI 受阻。下表的旧提交和 G1–G4 训练营结果仅代表各自行内所列环境。新增验收附在[清单末尾](plans/35-review-actions.md#执行与回写)。
+**清单 35 首批 · 2026-12-18**。460e8ca 修复攻略回退、窄窗与上局入口并统一统计，a167237 补复盘回归。[460e8ca CI](https://github.com/ZJing1125/LeaguePingo/actions/runs/50210070085) Linux 和质量检查通过，Windows 构建及 GitHub 预发布通过。官网校验因 COS 缺该版 BUILD-INFO.json 失败，清单仍为 0046d8b6。2640087 新增建筑归属独立计数与新旧报告混合核对，通过 Go 竞态、vet、staticcheck 及 Windows CLI 交叉编译。5088ee1、867c15e 已完成匿名批量复核、排位快照共享、交战修订复核与开局边界的首轮 Linux 自动化，含 Xvfb 原生 Electron 离线联调。未验 Windows 游戏内表现、真实匹配率及完整终结能力。下表的旧提交和 G1–G4 训练营结果仅代表各自行内所列环境。新增验收附在[清单末尾](plans/35-review-actions.md#执行与回写)。
 
 > 状态口径：`待开始` / `进行中` / `待验收` / `已验收` / `暂缓定稿` / `已阻塞`。自动化结果与 Windows 实机验收始终分列记录。
 
