@@ -27,7 +27,35 @@ func (stats *ParticipationStats) AddStructures(c *StructureCounts) {
 	v.Repeated += c.Repeated
 }
 
+// A uniquely matched last hit requires no assist list and is independent of
+// full structure attribution. Track its own denominator for mixed report sets.
+type LastHitCounts struct {
+	Windows           int `json:"windows"`
+	Resources         int `json:"resources"`
+	MatchedResources  int `json:"matchedResources"`
+	RepeatedResources int `json:"repeatedResources"`
+	Structures        int `json:"structures"`
+	MatchedStructures int `json:"matchedStructures"`
+}
+
+func (stats *ParticipationStats) AddLastHits(c *LastHitCounts) {
+	if c == nil {
+		return
+	}
+	if stats.LastHits == nil {
+		stats.LastHits = &LastHitCounts{}
+	}
+	v := stats.LastHits
+	v.Windows += c.Windows
+	v.Resources += c.Resources
+	v.MatchedResources += c.MatchedResources
+	v.RepeatedResources += c.RepeatedResources
+	v.Structures += c.Structures
+	v.MatchedStructures += c.MatchedStructures
+}
+
 type ParticipationStats struct {
+	LastHits      *LastHitCounts   `json:"lastHits,omitempty"`
 	Structures    *StructureCounts `json:"structures,omitempty"`
 	Unsupported   int              `json:"unsupportedFrames"`
 	MissingRoster int              `json:"missingRosterFrames"`
@@ -39,6 +67,7 @@ type ParticipationStats struct {
 }
 
 type WindowCheck struct {
+	LastHits   *LastHitCounts   `json:"lastHits,omitempty"`
 	Structures *StructureCounts `json:"structures,omitempty"`
 	Start      int              `json:"startSec"`
 	End        int              `json:"endSec"`
@@ -68,6 +97,8 @@ func (r *recorder) inspect(o Observation, elapsed int64) *WindowCheck {
 	}
 	check := &WindowCheck{Start: result.Start, End: result.End, Events: result.Events, Matched: result.Matched, Outcome: result.Outcome}
 	if result.Outcome != "invalid-feed" {
+		check.LastHits = &LastHitCounts{Windows: 1, Resources: result.Resources, MatchedResources: result.ResourceHits,
+			RepeatedResources: result.RepeatedResources, Structures: result.Structures, MatchedStructures: result.StructureHits}
 		check.Structures = &StructureCounts{Windows: 1, Events: result.Structures, Attributed: result.Attributed, MissingAssists: result.MissingAssists, Repeated: result.Repeated}
 	}
 	return check
@@ -75,6 +106,7 @@ func (r *recorder) inspect(o Observation, elapsed int64) *WindowCheck {
 
 func (stats *ParticipationStats) add(result *WindowCheck) {
 	stats.AddStructures(result.Structures)
+	stats.AddLastHits(result.LastHits)
 	stats.Windows++
 	stats.Events += result.Events
 	stats.Matched += result.Matched

@@ -29,11 +29,20 @@ func TestReviewRecountsRealRecorderFormat(t *testing.T) {
 	if err != nil || s.Participation.Windows != 2 || s.Participation.Events != 1 || s.Participation.Outcomes["consistent"] != 1 {
 		t.Fatal(err)
 	}
+	hits := LastHitCounts{Windows: 2, Resources: 2, MatchedResources: 1, RepeatedResources: 1, Structures: 3, MatchedStructures: 2}
+	if !sameCounts(s.Participation.LastHits, &hits) {
+		t.Fatal("unexpected last hits", s.Participation.LastHits)
+	}
 	want := StructureCounts{Windows: 2, Events: 3, Attributed: 1, MissingAssists: 1, Repeated: 1}
-	if !sameStructures(s.Participation.Structures, &want) || strings.Contains(data, "PRIVATE") || strings.Contains(data, "Assisters") {
+	if !sameCounts(s.Participation.Structures, &want) || strings.Contains(data, "PRIVATE") || strings.Contains(data, "Assisters") {
 		t.Fatal("unexpected building audit", s.Participation.Structures)
 	}
 	for _, bad := range []string{
+		strings.ReplaceAll(data, `"matchedStructures":2`, `"matchedStructures":4`),
+		strings.ReplaceAll(data, `"matchedResources":1`, `"matchedResources":3`),
+		strings.Replace(data, `"matchedResources":1`, `"matchedResources":0`, 1),
+		strings.ReplaceAll(data, `"repeatedResources":1`, `"repeatedResources":2049`),
+		strings.ReplaceAll(data, `"structures":3`, `"structures":2`),
 		strings.Replace(data, `"attributed":1`, `"attributed":2`, 1),
 		strings.ReplaceAll(data, `"missingAssists":1`, `"missingAssists":3`),
 		strings.Replace(data, `"repeated":1`, `"repeated":0`, 1),

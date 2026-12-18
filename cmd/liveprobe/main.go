@@ -79,6 +79,12 @@ func run(ctx context.Context, args []string, out, errout io.Writer, goos, arch s
 func printStats(summary liveprobe.Summary, out io.Writer) {
 	fmt.Fprintf(out, "Observed %d/%d responses. Rules and G4 remain NOT VERIFIED.\n", summary.Successes, summary.Attempts)
 	if stats := summary.Participation; stats != nil {
+		if h := stats.LastHits; h != nil {
+			fmt.Fprintf(out, "Unique last hitters: epic monsters %s, structures %s. Covered windows: %d/%d. Repeated resource IDs excluded: %d.\n",
+				ratio(h.MatchedResources, h.Resources), ratio(h.MatchedStructures, h.Structures), h.Windows, stats.Windows, h.RepeatedResources)
+		} else {
+			fmt.Fprintln(out, "Unique last hitters: N/A (no audited windows).")
+		}
 		if v := stats.Structures; v != nil {
 			fmt.Fprintf(out, "Structure attribution: %s. Covered windows: %d/%d. Missing assist lists: %d. Repeated IDs excluded: %d.\n", ratio(v.Attributed, v.Events), v.Windows, stats.Windows, v.MissingAssists, v.Repeated)
 		} else {

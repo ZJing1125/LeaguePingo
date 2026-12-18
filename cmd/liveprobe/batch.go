@@ -87,6 +87,7 @@ func (g *batch) add(s liveprobe.Summary) {
 	}
 	dst, p := g.totals.Participation, s.Participation
 	dst.AddStructures(p.Structures)
+	dst.AddLastHits(p.LastHits)
 	dst.Windows += p.Windows
 	dst.Events += p.Events
 	dst.Matched += p.Matched

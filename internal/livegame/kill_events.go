@@ -30,13 +30,6 @@ type killRecord struct {
 	killer, victim, participants uint16 // bits refer to the sorted ten-seat roster
 }
 
-func projectKills(events []wireEvent, players []wirePlayer, seats *roster) []killRecord {
-	if len(events) == 0 || len(events) > 2048 {
-		return nil
-	}
-	return projectKillList(events, seatAliases(players, seats))
-}
-
 func seatAliases(players []wirePlayer, seats *roster) map[string]uint16 {
 	aliases := make(map[string]uint16, 20)
 	for _, p := range players {

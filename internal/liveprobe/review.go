@@ -70,7 +70,7 @@ func review(in io.Reader, scope *Options) (Summary, error) {
 				return Summary{}, invalid
 			}
 			p := summary.Participation
-			if !sameStructures(p.Structures, stats.Structures) || p.Windows != stats.Windows || p.Events != stats.Events || p.Matched != stats.Matched ||
+			if !sameCounts(p.LastHits, stats.LastHits) || !sameCounts(p.Structures, stats.Structures) || p.Windows != stats.Windows || p.Events != stats.Events || p.Matched != stats.Matched ||
 				!maps.Equal(p.Outcomes, stats.Outcomes) || p.Unsupported != 0 || p.MissingRoster < 0 ||
 				p.MissingRoster > successes || p.Resets < 0 || p.Resets > successes || scan.Scan() || scan.Err() != nil || bounded.N <= 0 {
 				return Summary{}, invalid
@@ -122,6 +122,13 @@ func (c WindowCheck) valid(last, clock int) bool {
 			return false
 		}
 	}
+	if h := c.LastHits; h != nil {
+		if c.Structures == nil || h.Windows != 1 || h.Structures != c.Structures.Events || h.MatchedStructures < 0 || h.MatchedStructures > h.Structures ||
+			h.Resources < 0 || h.Resources > 2048 || h.MatchedResources < 0 || h.MatchedResources > h.Resources ||
+			h.RepeatedResources < 0 || h.RepeatedResources > 2048-h.Resources-h.Structures-c.Structures.Repeated-c.Events {
+			return false
+		}
+	}
 	switch c.Outcome {
 	case "consistent":
 		return c.Events > 0 && c.Events == c.Matched
@@ -135,7 +142,7 @@ func (c WindowCheck) valid(last, clock int) bool {
 	return false
 }
 
-func sameStructures(a, b *StructureCounts) bool {
+func sameCounts[T comparable](a, b *T) bool {
 	if a == nil || b == nil {
 		return a == b
 	}

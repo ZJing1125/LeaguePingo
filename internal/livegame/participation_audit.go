@@ -19,8 +19,8 @@ type AuditSample struct {
 	seats *roster
 	kills []killRecord
 
-	structures []auditStructure
-	validFeed  bool
+	mapEvents []auditMapEvent
+	validFeed bool
 }
 
 func ProjectAudit(rows []AuditSeat, self int, events []AuditEvent) AuditSample {
@@ -45,23 +45,34 @@ func ProjectAudit(rows []AuditSeat, self int, events []AuditEvent) AuditSample {
 	if seats == nil {
 		return AuditSample{}
 	}
-	kills := projectKills(events, players[:], seats)
+	aliases := seatAliases(players[:], seats)
+	var kills []killRecord
+	if len(events) > 0 && len(events) <= 2048 {
+		kills = projectKillList(events, aliases)
+	}
 	out := AuditSample{seats: seats, kills: kills, validFeed: events != nil && (len(events) == 0 || kills != nil)}
 	if out.validFeed {
 		matched := map[int]bool{}
-		for _, p := range projectPushes(events, seatAliases(players[:], seats)) {
+		for _, p := range projectPushes(events, aliases) {
 			matched[p.id] = true
 		}
 		for _, e := range events {
-			if e.Name == "TurretKilled" || e.Name == "InhibKilled" {
-				out.structures = append(out.structures, auditStructure{*e.ID, e.Time, matched[*e.ID], len(e.Assists) == 0 || string(e.Assists) == "null"})
+			category := mapCategory(e.Name)
+			if category == "" {
+				continue
 			}
+			out.mapEvents = append(out.mapEvents, auditMapEvent{
+				id: *e.ID, at: e.Time, resource: category == "resource",
+				resolved: lastHitSide(e.Killer, aliases, seats) != "",
+				matched:  matched[*e.ID], missingAssists: len(e.Assists) == 0 || string(e.Assists) == "null",
+			})
 		}
 	}
 	return out
 }
 
-type auditStructure struct {
+type auditMapEvent struct {
+	resource, resolved      bool
 	id                      int
 	at                      float64
 	matched, missingAssists bool
@@ -70,19 +81,20 @@ type auditStructure struct {
 // ParticipationAudit follows the production ring and sealing rules. One
 // instance belongs to one recording. Its private fields are never serialized.
 type ParticipationAudit struct {
-	history           timeline
-	windows           contributionWindows
-	revision          uint64
-	counted           map[int]struct{}
-	countedStructures map[int]struct{}
+	history    timeline
+	windows    contributionWindows
+	revision   uint64
+	counted    map[int]struct{}
+	countedMap map[int]struct{}
 }
 
 type AuditResult struct {
-	MissingRoster, Reset, Closed                     bool
-	Start, End                                       int
-	Events, Matched                                  int
-	Structures, Attributed, MissingAssists, Repeated int
-	Outcome                                          string
+	MissingRoster, Reset, Closed                              bool
+	Start, End                                                int
+	Events, Matched                                           int
+	Structures, Attributed, MissingAssists, Repeated          int
+	Resources, ResourceHits, StructureHits, RepeatedResources int
+	Outcome                                                   string
 }
 
 // Break continuity without forgetting event numbers from already reported spans.
@@ -126,18 +138,32 @@ func (a *ParticipationAudit) auditResult(sample AuditSample, end float64) AuditR
 		return out
 	}
 	// Keep this denominator independent of kill attribution and KDA.
-	for _, v := range sample.structures {
+	for _, v := range sample.mapEvents {
 		if v.at <= c.previousStart || v.at > end {
 			continue
 		}
-		if a.countedStructures == nil {
-			a.countedStructures = make(map[int]struct{})
+		if a.countedMap == nil {
+			a.countedMap = make(map[int]struct{})
 		}
-		if _, seen := a.countedStructures[v.id]; seen {
-			out.Repeated++
+		if _, seen := a.countedMap[v.id]; seen {
+			if v.resource {
+				out.RepeatedResources++
+			} else {
+				out.Repeated++
+			}
 			continue
 		}
-		a.countedStructures[v.id] = struct{}{}
+		a.countedMap[v.id] = struct{}{}
+		if v.resource {
+			out.Resources++
+			if v.resolved {
+				out.ResourceHits++
+			}
+			continue
+		}
+		if v.resolved {
+			out.StructureHits++
+		}
 		out.Structures++
 		if v.matched {
 			out.Attributed++

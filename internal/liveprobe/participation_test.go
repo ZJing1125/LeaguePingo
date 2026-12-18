@@ -56,7 +56,11 @@ func auditFrame(t *testing.T, sec int, scenario string) Observation {
 			if sec > 121 {
 				buildings = strings.Replace(buildings, "110", "150", 1)
 			}
-			events += buildings
+			resources := `,{"EventID":8,"EventName":"DragonKill","EventTime":99,"KillerName":"PRIVATE6"},{"EventID":9,"EventName":"HeraldKill","EventTime":101}`
+			if sec > 121 {
+				resources = strings.Replace(resources, "99", "199", 1)
+			}
+			events += buildings + resources
 		case "unmatched":
 			events = strings.Replace(hit, "PRIVATE1", "PRIVATE-UNKNOWN", 1)
 		case "retimed":
