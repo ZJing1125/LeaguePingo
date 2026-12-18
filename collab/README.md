@@ -21,11 +21,13 @@
 
 ## 2. 下一步行动（Next Action）
 
-- 2026-12-18 **前端 M6 收尾（全视图去套娃与实机视觉精修） + P4 Electron 升级事务第四步 + 全量回归修绿**：
-  - 前端 M6 收尾：桌面工作台完成全套视觉与交互统一——右上角 `48px` 极细分割线标题栏与日/夜滑动开关、左侧会话树（个人主页 → 当前对局 → 玩家战绩 → 游戏辅助 → 海克斯大乱斗 + 底部独立内联搜索与自动化浮层 + 侧栏收起/展开）；[HomeView.vue](../frontend/src/components/HomeView.vue) 移除原版「概览」顶栏并将「刷新数据」并入「最近战绩」栏；[PlayerProfileHeader.vue](../frontend/src/components/PlayerProfileHeader.vue) 内联完整「近期分析」与递进查询返回栈（支持鼠标侧键/`Alt+←`）；队列 `480`（快速模式）前后端映射；[AutomationView.vue](../frontend/src/components/AutomationView.vue) 三分类整合（对局自动化 / 浮窗与攻略 / 快捷键）；[SettingsPanel.vue](../frontend/src/components/SettingsPanel.vue) 收口为诊断与关于；[MatchStage.vue](../frontend/src/components/MatchStage.vue) 彻底去除跳转旧 `MatchRoom` 的套娃，改为原画下方独立五阶段步骤条、可点击查战绩的召唤师头像小队卡与右侧备战/自动化面板；[HextechView.vue](../frontend/src/components/HextechView.vue) 定名「海克斯大乱斗」并升级为个人高频强化聚合、实测胜率与组合联动反查；[RankEmblem.vue](../frontend/src/components/RankEmblem.vue) 移除自制矢量兜底，本机拉齐并 SHA-256 核验 10 张 Riot 官方段位 PNG。
+**当前入口 · [35 审查后纠正与完善清单](plans/35-review-actions.md)**。基线 `de92c96`，37 项待验增量。先做 R0.01–05，覆盖 Windows 攻略缓存失败、窄窗自动化、上局补同步和胜负口径。随后优先打通 R1 局内证据与 R2 快览。现场采样、页面评审、默认切换分别记录。此处 R0–R5 为清单编号，迁移看板仍沿用 P0–P4。
+
+- 2026-12-18 **前端 M6 候选工作台与 P4 升级事务第四步（历史交接，已校正验证范围）**
+  - 前端 M6 记录的候选界面改动包括 `48px` 标题栏与日/夜滑动开关、左侧会话树（个人主页 → 当前对局 → 玩家战绩 → 游戏辅助 → 海克斯大乱斗 + 底部独立内联搜索与自动化浮层 + 侧栏收起/展开）；[HomeView.vue](../frontend/src/components/HomeView.vue) 移除原版「概览」顶栏并将「刷新数据」并入「最近战绩」栏；[PlayerProfileHeader.vue](../frontend/src/components/PlayerProfileHeader.vue) 内联完整「近期分析」与递进查询返回栈（支持鼠标侧键/`Alt+←`）；队列 `480`（快速模式）前后端映射；[AutomationView.vue](../frontend/src/components/AutomationView.vue) 三分类整合（对局自动化 / 浮窗与攻略 / 快捷键）；[SettingsPanel.vue](../frontend/src/components/SettingsPanel.vue) 收口为诊断与关于；[MatchStage.vue](../frontend/src/components/MatchStage.vue) 彻底去除跳转旧 `MatchRoom` 的套娃，改为原画下方独立五阶段步骤条、可点击查战绩的召唤师头像小队卡与右侧备战/自动化面板；[HextechView.vue](../frontend/src/components/HextechView.vue) 定名「海克斯大乱斗」并升级为个人高频强化聚合、实测胜率与组合联动反查；[RankEmblem.vue](../frontend/src/components/RankEmblem.vue) 移除自制矢量兜底，本机拉齐并 SHA-256 核验 10 张 Riot 官方段位 PNG。
   - **海克斯大乱斗阶段性说明（待数据补齐后按原设计升级）**：当前 [HextechView.vue](../frontend/src/components/HextechView.vue) 的「个人高频强化聚合 + 组合反查 + 本地词条搜索」属于**受限于现有本地数据的过渡版本**（目前尚缺强化效果描述、英雄适配分析、强化联动组合数据及局内实时选卡识别）。待后续海克斯数据与局内识别能力补齐后，需按既有设计重构升级为完整体验：主窗口承担强化效果图鉴/英雄适配/组合研究与版本参考，局内承担原生三卡上方轻贴标与联动提示，赛后承担娱乐模式专属复盘。
   - P4 第四步：新增 [coordinator.go](../internal/candidateupdate/coordinator.go) 与 [coordinator_test.go](../internal/candidateupdate/coordinator_test.go)，落实同卷独占载荷暂存（`StagePayloadDir`）、显式用户确认与非局内门禁、单实例锁（`O_CREATE|O_EXCL`）、受保护正常退出协调（`ExitCoordinator`）与健康检查失败自动隔离回滚；四个产品更新入口继续保持禁用，待后续真实跨版本与公开清单来源核验后再独立评估开放。
-  - 验证与 CI 修绿：同步 6 项旧浏览器冒烟测试与 [controls.css](../frontend/src/controls.css) 键盘焦点/减弱动态无障碍规则；本机全量 `go test ./...`（35/35 包）、`go test -race ./internal/candidateupdate ./internal/releaseversion ./internal/updatecheck`、`cmd/functioncheck`、Electron 宿主单测（82 通过 / 2 跳过）、`check-copy`/`check-styles`（69 组件）、Vitest 91/91、全部 12 项前端浏览器冒烟测试、`keyboard-access`、双构建、CSP、`test:electron` 与 `artifacts.mjs audit` 全部通过（提交 `15a5aa0`）；下一步进入 **局内动态分析引擎接入 U3/主窗口** 与 **M7 / B3–B5 国服实机验收**。
+  - **验证更正**。原交接记录的本地测试通过仅适用于当时环境。[15a5aa0 的远端检查](https://github.com/ZJing1125/LeaguePingo/actions/runs/50129794224)中 Linux 便携检查与质量检查通过，Windows 构建因 `TestGuidePreparationCachingModeAndFailure` 预期 partial、实际 loading 失败，后续发布及官网步骤跳过。此后到 `de92c96` 只有协作文档提交。Linux 竞态专项连续三次通过，仍需定位 Windows 根因。当前不能标记全量通过。
 
 - 2026-12-17 **M1–M5 视觉交互定稿 + M6 第一批正式组件化工程落地**：
   - 视觉与动效定稿：锁定「海克斯冰青（深色 `#070B12` / `#101827` + 冰川青 `#54D2E8` + 克制香槟金 `#C9B07A`；浅色象牙纸 `#F6F5F1` + 深海青 `#117087`）」双主题、物理弹簧微交互与减少动效（保留 90ms 柔和透明度过渡）；确认**档案与战绩沿用原版排版设计与信息展示**。
@@ -130,6 +132,8 @@
 
 ## 3. 实时进度与实机验收看板
 
+**审查快照 · de92c96**。P1 已接排位推进候选、黑马候选和本人基础反馈，尚缺完整终结能力、正常排位匹配率与生产计时。P3 候选浏览器可呈现五阶段，1080px 和 880px 窄窗自动化入口复现失效，回大厅后的复盘与补同步仍需恢复。P4 当前 Windows CI 受阻。下表的旧提交和 G1–G4 训练营结果仅代表各自行内所列环境。新增验收附在[清单末尾](plans/35-review-actions.md#执行与回写)。
+
 > 状态口径：`待开始` / `进行中` / `待验收` / `已验收` / `暂缓定稿` / `已阻塞`。自动化结果与 Windows 实机验收始终分列记录。
 
 ### 五阶段迁移总览
@@ -184,6 +188,8 @@
 ---
 
 ## 6. 规划详案与审查方法
+
+- [35 审查后纠正与完善清单](plans/35-review-actions.md) 汇总执行顺序、依赖、复现、验收与回退要求。
 
 - [01-stack-refactor-and-livegame.html](plans/01-stack-refactor-and-livegame.html) — 技术栈重构定型、双进程通信/Watchdog、仓库去留清单与 `internal/livegame/` 2999 局内引擎详案
 - [02-electron-overlay-and-migration.html](plans/02-electron-overlay-and-migration.html) — Electron 主进程规划、双窗口穿透与焦点归还实现、HUD UI 暂缓约定、五阶段迁移与 CI 切换详案
