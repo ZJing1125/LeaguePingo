@@ -58,6 +58,20 @@ function item(v: unknown) {
     && count(v.totalGold) && count(v.ownedCredit) && count(v.remainingGold)
     && (v.affordable === undefined || flag(v.affordable));
 }
+function gapFact(v:unknown) {
+  if (!fields(v) || !flag(v.known) || !flag(v.comparable) ||
+      !Object.keys(v).every(k=>['known','comparable','start','end'].includes(k))) return false;
+  return Number.isSafeInteger(v.start) && Number.isSafeInteger(v.end) &&
+    (v.known || v.end===0 && !v.comparable) && (v.comparable || v.start===0);
+}
+function rankedEvidence(v:unknown,start:number,end:number) {
+  if (!fields(v) || end-start<120 || !gapFact(v.levels) || !gapFact(v.kills)) return false;
+  const event=(name:unknown,at:unknown,names:string[])=>name===undefined ? at===undefined :
+    text(name) && names.includes(name) && count(at) && at>0 && at>=start && at<=end;
+  return Object.keys(v).every(k=>['levels','kills','resource','resourceAt','structure','structureAt'].includes(k)) &&
+    event(v.resource,v.resourceAt,['DragonKill','BaronKill','HeraldKill','HordeKill','VoidGrubKill']) &&
+    event(v.structure,v.structureAt,['TurretKilled','InhibKilled']);
+}
 function liveFocus(s:Fields) {
   const f=s.focus;
   if (f===undefined) return true;
@@ -65,6 +79,7 @@ function liveFocus(s:Fields) {
       !fields(f) || !count(f.expiresAtMs) || !f.expiresAtMs || !count(s.capturedAtMs) ||
       f.expiresAtMs>s.capturedAtMs+4000 || !count(f.generation) || !f.generation || !count(f.start) || !count(f.end) ||
       f.start>=f.end || f.end!==s.gameTimeSec) return false;
+  if (f.evidence!==undefined && !rankedEvidence(f.evidence,f.start,f.end)) return false;
   if (f.repeatedKiller!==undefined) {
     if (!count(f.repeatedKiller) || !f.repeatedKiller || f.repeatedKiller>9999 ||
         !count(f.exposureStart) || !count(f.exposureEnd) || f.exposureEnd-f.exposureStart<240 ||
@@ -74,8 +89,8 @@ function liveFocus(s:Fields) {
   if (f.activityTrend!==undefined || f.deathTrend!==undefined) {
     if (f.end<240 || ![f.activityTrend,f.deathTrend].every(v=>text(v) && ['up','down','flat'].includes(v))) return false;
   }
-  return Object.keys(f).every(k=>['expiresAtMs','role','activityTrend','deathTrend','repeatedKiller','exposureStart','exposureEnd','generation','start','end','allies','opponents','feedback'].includes(k))
-    && (f.repeatedKiller!==undefined || f.allies!==undefined || f.opponents!==undefined || f.feedback!==undefined)
+  return Object.keys(f).every(k=>['evidence','expiresAtMs','role','activityTrend','deathTrend','repeatedKiller','exposureStart','exposureEnd','generation','start','end','allies','opponents','feedback'].includes(k))
+    && (f.evidence!==undefined || f.repeatedKiller!==undefined || f.allies!==undefined || f.opponents!==undefined || f.feedback!==undefined)
     && validFocusRows(f,f.start,f.end);
 }
 function live(v: unknown) {

@@ -16,6 +16,7 @@ type ClosedContribution struct {
 }
 
 type contributionWindows struct {
+	guard         activeProofs
 	exposure      exposure
 	pressure      pressureState
 	anchor        int
@@ -55,6 +56,7 @@ func (c *contributionWindows) observe(h *timeline, generation, revision uint64, 
 	}
 	c.observeExposure(raw.kills, m.Recent, w.start.sampled, w.end.sampled)
 	c.updatePressure(raw, w.start.sampled, w.end.sampled)
+	c.guardProofs(raw, w.end.sampled)
 	c.previousStart = w.start.sampled
 	c.previous = m.Recent
 	c.anchor = end

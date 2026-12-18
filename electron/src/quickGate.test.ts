@@ -34,6 +34,10 @@ test('sidecar quick payloads reject invalid windows, extra row types and malform
 
 test('focus accepts anonymous champion codes only and binds feedback to self',()=>{
   const late={...packet,start:121,end:241};
+  const repeated={self:'1 / 2',feedback:'repeat:22'};
+  assert.ok(validQuick({...late,rows:repeated}));
+  assert.ok(!validQuick({...packet,rows:repeated}));
+  assert.ok(!validQuick({...late,rows:{...repeated,feedback:'repeat:PRIVATE'}}));
   assert.ok(validQuick({...late,rows:{self:'2 / 0',feedback:'clean',allies:'push:103sb,99',opponents:'push:22'}}));
   assert.ok(validQuick({...packet,start:0,end:119,rows:{allies:'seed5:103s,99',opponents:'seed4:22'}}));
   assert.equal(validQuick({...packet,start:0,end:120,rows:{opponents:'seed4:22'}}),false);

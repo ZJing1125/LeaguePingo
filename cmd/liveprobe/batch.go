@@ -53,6 +53,8 @@ func reviewFiles(paths []string, out, errout io.Writer) int {
 		p := g.totals.Participation
 		fmt.Fprintf(out, "Declared patch / queue: %s (%d reports).\n", key, g.recordings)
 		printStats(g.totals, out)
+		a := g.totals.Arrival
+		fmt.Fprintf(out, "First-seen kill/structure age (game seconds): <=1: %d, (1,3]: %d, >3: %d. Excluded baseline: %d, future: %d. All-event revisions: %d, duplicate rows: %d, gap frames: %d.\n", a.Within1, a.Within3, a.Later, a.Baseline, a.Future, a.Revisions, a.Duplicate, a.Gaps)
 		fmt.Fprintf(out, "Missing roster frames: %d. Continuity resets: %d. Outcomes: %v\n", p.MissingRoster, p.Resets, p.Outcomes)
 	}
 	return 0
@@ -77,6 +79,7 @@ func readReport(root *os.Root, base, path string) (liveprobe.Summary, liveprobe.
 
 func (g *batch) add(s liveprobe.Summary) {
 	g.recordings++
+	g.totals.Arrival.Merge(s.Arrival)
 	g.totals.Attempts += s.Attempts
 	g.totals.Successes += s.Successes
 	if g.totals.Participation == nil {

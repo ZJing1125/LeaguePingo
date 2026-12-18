@@ -41,8 +41,13 @@ func (r *Runner) prepareFocus(second int) {
 			q.Feedback = "clean"
 		case q.SelfChangeKnown && p.Known && p.Takedowns > 0 && q.SelfChange.DeathsPerMinute < 0 && q.SelfChange.TakedownsPerMinute >= 0:
 			q.Feedback = "steady"
-		case p.Known && p.Deaths >= 2:
-			q.Feedback = "deaths"
+		case p.Known && p.Deaths > 0:
+			killer, _, _ := r.contributions.exposureAt(second)
+			if killer > 0 && (p.Deaths >= 2 || r.opening.active != nil && r.opening.active.role == "adc") {
+				q.Feedback = "repeat:" + strconv.Itoa(killer)
+			} else if p.Deaths >= 2 {
+				q.Feedback = "deaths"
+			}
 		}
 	}
 	live := &r.history.frames[(r.history.next+n-1)%n].seats
@@ -121,30 +126,43 @@ func (c *contributionWindows) focusSide(live *roster, team optionalTeam, allied 
 // The enclosing live snapshot supplies scope, sequence and observation time.
 // Absence on a newer frame withdraws all previous conclusions.
 type FocusSnapshot struct {
-	ExpiresAt      int64  `json:"expiresAtMs"`
-	Role           string `json:"role,omitempty"`
-	ActivityTrend  string `json:"activityTrend,omitempty"`
-	DeathTrend     string `json:"deathTrend,omitempty"`
-	RepeatedKiller int    `json:"repeatedKiller,omitempty"`
-	ExposureStart  int    `json:"exposureStart"`
-	ExposureEnd    int    `json:"exposureEnd"`
-	Generation     uint64 `json:"generation"`
-	Start          int    `json:"start"`
-	End            int    `json:"end"`
-	Allies         string `json:"allies,omitempty"`
-	Opponents      string `json:"opponents,omitempty"`
-	Feedback       string `json:"feedback,omitempty"`
+	Evidence       RankedEvidence `json:"evidence,omitzero"`
+	ExpiresAt      int64          `json:"expiresAtMs"`
+	Role           string         `json:"role,omitempty"`
+	ActivityTrend  string         `json:"activityTrend,omitempty"`
+	DeathTrend     string         `json:"deathTrend,omitempty"`
+	RepeatedKiller int            `json:"repeatedKiller,omitempty"`
+	ExposureStart  int            `json:"exposureStart"`
+	ExposureEnd    int            `json:"exposureEnd"`
+	Generation     uint64         `json:"generation"`
+	Start          int            `json:"start"`
+	End            int            `json:"end"`
+	Allies         string         `json:"allies,omitempty"`
+	Opponents      string         `json:"opponents,omitempty"`
+	Feedback       string         `json:"feedback,omitempty"`
 }
 
 func (r *Runner) focusSnapshot(s Snapshot) *FocusSnapshot {
+	var evidence RankedEvidence
+	if old := s.Focus; old != nil && old.Generation == r.generation && old.End == s.GameTime {
+		evidence = old.Evidence
+	}
+	return r.focusWithEvidence(s, evidence)
+}
+
+func (r *Runner) focusWithEvidence(s Snapshot, evidence RankedEvidence) *FocusSnapshot {
 	q := r.quick
 	killer, start, end := r.contributions.exposureAt(s.GameTime)
 	if s.Status != "active" || s.Mode != "rift" || (r.queue != 420 && r.queue != 440) || q.Recent.Start >= q.Recent.End ||
-		q.Recent.End != s.GameTime || (killer == 0 && q.Focus == [2]string{} && q.Feedback == "") {
+		q.Recent.End != s.GameTime || (evidence == (RankedEvidence{}) && killer == 0 && q.Focus == [2]string{} && q.Feedback == "") {
 		return nil
 	}
-	out := &FocusSnapshot{ExpiresAt: r.history.last.Add(observationLifetime).UnixMilli(), RepeatedKiller: killer, ExposureStart: start, ExposureEnd: end, Generation: r.generation, Start: q.Recent.Start, End: q.Recent.End, Allies: q.Focus[0], Opponents: q.Focus[1], Feedback: q.Feedback}
+	out := &FocusSnapshot{Evidence: evidence, ExpiresAt: r.history.last.Add(observationLifetime).UnixMilli(), RepeatedKiller: killer, ExposureStart: start, ExposureEnd: end, Generation: r.generation, Start: q.Recent.Start, End: q.Recent.End, Allies: q.Focus[0], Opponents: q.Focus[1], Feedback: q.Feedback}
 
+	// The desktop projection already includes the killer and both bounds.
+	if strings.HasPrefix(out.Feedback, "repeat:") {
+		out.Feedback = ""
+	}
 	if r.opening.active != nil {
 		out.Role = r.opening.active.role
 	}

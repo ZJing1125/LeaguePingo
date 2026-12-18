@@ -3,12 +3,18 @@ import { Events } from '../desktop';
 import { hostBridge } from '../hostBridge';
 import { hostSleeping } from '../hostActivity';
 
+export interface GapFact {known:boolean;comparable:boolean;start:number;end:number}
+interface RankedEvidence {
+  kills:GapFact;levels:GapFact;
+  resource?:'DragonKill'|'BaronKill'|'HeraldKill'|'HordeKill'|'VoidGrubKill';resourceAt?:number;
+  structure?:'TurretKilled'|'InhibKilled';structureAt?:number;
+}
 type Trend = "up" | "down" | "flat";
 interface Scope { connectionId:number; gameId:number; queueId:number }
 interface Session extends Scope { connected:boolean; phase:string }
 export interface LiveSnapshot extends Scope {
   seq:number; capturedAtMs:number; status:string; modeKind:string; gameTimeSec:number;
-  focus?:{expiresAtMs:number;role?:'top'|'jungle'|'mid'|'adc'|'support';activityTrend?:Trend;deathTrend?:Trend;repeatedKiller?:number;exposureStart?:number;exposureEnd?:number;generation:number;start:number;end:number;allies?:string;opponents?:string;feedback?:'clean'|'steady'|'deaths'};
+  focus?:{evidence?:RankedEvidence;expiresAtMs:number;role?:'top'|'jungle'|'mid'|'adc'|'support';activityTrend?:Trend;deathTrend?:Trend;repeatedKiller?:number;exposureStart?:number;exposureEnd?:number;generation:number;start:number;end:number;allies?:string;opponents?:string;feedback?:'clean'|'steady'|'deaths'};
   playerGold?:number; rulesStatus:string;
   timers:{key:string;label:string;state:string;remainingSec:number;urgent:boolean}[];
   buildAdvice:{status:string; reference:boolean; suggestions:{

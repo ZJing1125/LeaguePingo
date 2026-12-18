@@ -105,7 +105,7 @@ func TestPreparedRejectsUnbackedCoverage(t *testing.T) {
 	raw.roster[1].level++
 	r.recordLocked(raw, live, time.Now())
 	next, ok := r.PreparedFor(current)
-	if !ok || next.Live.Seq != p.Live.Seq || next.frameRevision == p.frameRevision {
+	if !ok || next.Live.Seq != p.Live.Seq+1 || next.frameRevision == p.frameRevision {
 		t.Fatal("same-second correction")
 	}
 	b.revision = next.frameRevision

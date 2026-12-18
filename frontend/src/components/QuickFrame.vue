@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onBeforeUpdate, ref, watch } from 'vue';
 import { acknowledgeQuick } from '../desktop';
-import { gameAsset, championName } from '../gameAssets';
+import { championName } from '../gameAssets';
+import { entries } from '../design/focusEntries';
 import { uiText } from '../uiText';
 import GameIcon from './GameIcon.vue';
 
@@ -20,13 +21,8 @@ const present=order.filter(key=>initial[key]!==undefined);
 const dense=present.length>6;
 const crowded=[initial.allies,initial.opponents].some(v=>v && v.split(',').length>2);
 const hasPush=[initial.allies,initial.opponents].some(v=>v?.startsWith('push:'));
-function entries(value:string) {
-  return (value.split(':')[1]??'').split(',').filter(Boolean).map(token=>{
-    const id=parseInt(token,10);
-    return {id, hero:gameAsset('champions',id)?.title || championName(id), self:token.includes('s'), surprise:token.includes('b')};
-  });
-}
 function feedback(value:string) {
+  if (/^repeat:[1-9]\d{0,3}$/.test(value)) return copy.repeated(championName(Number(value.slice(7))));
   return value==='clean'||value==='steady'||value==='deaths'?copy[value]:'';
 }
 // A long build name may span several lines. Retain only its measured
@@ -58,7 +54,7 @@ watch(()=>props.view, (view,_,cancel)=>{
   <section ref="panel" :class="{anchored:view.anchored,dense,crowded}" class="quick-frame lp-surface lp-u3-surface" :aria-label="copy.title">
     <header><strong>{{ copy.title }}</strong><time>{{ clock(view.frame.start) }} – {{ clock(view.frame.end) }}</time></header>
     <dl>
-      <div v-for="key in present" :key="key" :data-fact="key" :class="{withdrawn: !view.frame.rows[key], caution:key==='feedback' && initial.feedback==='deaths'}">
+      <div v-for="key in present" :key="key" :data-fact="key" :class="{withdrawn: !view.frame.rows[key], caution:key==='feedback' && (initial.feedback==='deaths'||initial.feedback?.startsWith('repeat:'))}">
         <template v-if="key==='allies' || key==='opponents'">
           <dt>{{ copy[key] }} · {{ initial[key]!.startsWith('seed') ? copy.seed(initial[key]![4]!) : copy.push }}</dt>
           <dd class="candidates">

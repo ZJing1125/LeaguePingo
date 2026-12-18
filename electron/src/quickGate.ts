@@ -17,10 +17,10 @@ function validFocus(raw:string, allied:boolean, end:number) {
   return new Set(ids).size===ids.length && (list.match(/s/g)?.length??0)<=(allied?1:0);
 }
 
-export function validFocusRows(rows:Record<string,unknown>, start:number, end:number) {
+export function validFocusRows(rows:Record<string,unknown>, start:number, end:number, held=false) {
   const {allies,opponents,feedback}=rows;
   if (feedback!==undefined && (end-start<intervalSeconds || typeof feedback!=='string' ||
-      !['clean','steady','deaths'].includes(feedback))) return false;
+      !['clean','steady','deaths'].includes(feedback) && !(held && end>2*intervalSeconds && /^repeat:[1-9]\d{0,3}$/.test(feedback)))) return false;
   if (allies!==undefined && (typeof allies!=='string' || !validFocus(allies,true,end))) return false;
   if (opponents!==undefined && (typeof opponents!=='string' || !validFocus(opponents,false,end))) return false;
   if (typeof allies==='string' && typeof opponents==='string') {
@@ -38,7 +38,7 @@ export function validQuick(input:unknown): input is QuickPacket {
       !p.press || p.start>=p.end || !p.rows || typeof p.rows!=='object' || Array.isArray(p.rows)) return false;
   const names=Object.keys(p.rows);
   return names.length>0 && names.every(k=>quickKey(k) && typeof p.rows[k]==='string' && p.rows[k].length<=160)
-    && validFocusRows(p.rows,p.start,p.end)
+    && validFocusRows(p.rows,p.start,p.end,true)
     && (p.rows.feedback===undefined || !!p.rows.self)
     && !(p.rows.build && p.rows.reference) && (!p.rows.gold || !!(p.rows.build || p.rows.reference))
     && (!(p.rows.build || p.rows.reference) || p.buildUntil>0 && p.buildUntil<=p.expires);

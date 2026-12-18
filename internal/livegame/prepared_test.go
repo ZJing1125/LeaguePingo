@@ -83,6 +83,7 @@ func preparedFixture(t testing.TB) (*Runner, core.Snapshot, Raw, Snapshot) {
 	h := measuredHistory(t, func(int, *roster) {})
 	r, s := summaryFixture(t, h)
 	r.connection, r.game = s.ConnectionID, s.GameID
+	r.generation = 1
 	r.emit = func(string, any) {}
 	raw := readTen(t, tenRows(false))
 	*raw.Game.Time = 401
@@ -107,11 +108,11 @@ func TestPreparedDuplicateAndCorrection(t *testing.T) {
 	raw.roster[1].level++
 	r.recordLocked(raw, live, first.Add(2*time.Second))
 	corrected, ok := r.PreparedFor(s)
-	if !ok || corrected.SummaryRevision != original.SummaryRevision+1 || count != 0 ||
-		corrected.Live.Seq != original.Live.Seq || corrected.Summary.Recent.Samples != original.Summary.Recent.Samples ||
+	if !ok || corrected.SummaryRevision != original.SummaryRevision+1 || count != 1 ||
+		corrected.Live.Seq != original.Live.Seq+1 || corrected.Live.Focus.Evidence.Levels.End != original.Live.Focus.Evidence.Levels.End+1 || corrected.Summary.Recent.Samples != original.Summary.Recent.Samples ||
 		corrected.ExpiresAt != original.ExpiresAt || corrected.ExpiresAt != first.Add(4*time.Second) ||
 		r.history.last != first {
-		t.Fatal("same-second correction changed publication or age")
+		t.Fatal("same-second correction must publish changed evidence without extending age")
 	}
 	checkTotal(t, corrected.Summary.Recent.Allies.LevelsGained, 5, 1)
 	fresh, ok := r.SummaryFor(s, previewSeconds)
@@ -123,7 +124,7 @@ func TestPreparedDuplicateAndCorrection(t *testing.T) {
 	live.Gold = &gold
 	r.recordLocked(raw, live, first.Add(3*time.Second))
 	changed, ok := r.PreparedFor(s)
-	if !ok || changed.Live.Seq == original.Live.Seq || count != 1 || *changed.Live.Gold != 140 {
+	if !ok || changed.Live.Seq != corrected.Live.Seq+1 || count != 2 || *changed.Live.Gold != 140 {
 		t.Fatal("wire change")
 	}
 	checkTotal(t, changed.Summary.Recent.Allies.Kills, 4, 0)

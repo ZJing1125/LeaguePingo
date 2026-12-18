@@ -1,6 +1,9 @@
 package livegame
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestExposureIsPersonalAndRetractable(t *testing.T) {
 	for _, scenario := range []string{"verified", "correction", "one fight", "other victim", "unverified", "ambiguous"} {
@@ -78,5 +81,39 @@ func TestPersonalFocusRoleAndTrendWithdrawal(t *testing.T) {
 	r.prepareFocus(400)
 	if r.quick.Feedback != "" {
 		t.Fatal("disengagement is not improvement")
+	}
+}
+
+func TestQuickExposureIsWithdrawOnly(t *testing.T) {
+	r, _, g := bindingFixture(t)
+	r.observeOpeningLocked(g)
+	r.contributions.exposure = exposure{champion: 22, start: 120, end: 360}
+	r.quick.Recent = QuickWindow{Start: 280, End: 400, Self: QuickActivity{Known: true, Deaths: 1}}
+	r.opening.active.role = "support"
+	r.prepareFocus(400)
+	if r.quick.Feedback != "" {
+		t.Fatal("single recent death displaced team context")
+	}
+	r.opening.active.role = "adc"
+	r.prepareFocus(400)
+	if r.quick.Feedback != "repeat:22" || r.focusSnapshot(r.latest).Feedback != "" {
+		t.Fatal("bad personal projection")
+	}
+	now := time.Now()
+	hold := quickHold{down: true, frame: HeldQuick{Facts: r.quick, ExpiresAt: now.Add(time.Second)}}
+	if hold.frame.packet(1).Rows["feedback"] != "repeat:22" {
+		t.Fatal("missing first frame")
+	}
+	r.contributions.exposure = exposure{}
+	r.quick.Recent.End++
+	r.prepareFocus(401)
+	hold.withdraw(now, r.quick)
+	if hold.frame.Facts.Feedback != "" {
+		t.Fatal("stale risk")
+	}
+	r.quick.Feedback = "repeat:22"
+	hold.withdraw(now, r.quick)
+	if hold.frame.Facts.Feedback != "" {
+		t.Fatal("added while held")
 	}
 }

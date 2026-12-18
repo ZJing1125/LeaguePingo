@@ -86,6 +86,25 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
       } : null;
       await push({phase,stage:phase==='Lobby'?'party':'in-game',review:reviewPayload});
       assert.equal(await stage.getAttribute('data-stage'),expected);
+      if (phase === 'InProgress') {
+        const frame={connectionId:3,gameId:42,queueId:420,gameTimeSec:241,status:'active',modeKind:'rift',capturedAtMs:Date.now()};
+        const gap={known:true,comparable:true,start:-2,end:1};
+        const focus={generation:1,start:121,end:241,expiresAtMs:frame.capturedAtMs+4000,role:'adc',feedback:'clean',
+          allies:'push:103sb',evidence:{levels:gap,kills:gap,resource:'BaronKill',resourceAt:235}};
+        await emit('live',{...frame,seq:1,focus});
+        const panel=stage.locator('.ranked-evidence');
+        await panel.locator('summary').focus({timeout:2000});
+        await page.keyboard.press('Enter');
+        assert.match(await panel.innerText(),/黑马候选/);
+        assert.match(await panel.innerText(),/大龙/);
+        assert.match(await panel.innerText(),/-2 至 \+1/);
+        assert.ok(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth));
+        await emit('live',{...frame,seq:2,focus:{...focus,allies:undefined,evidence:{levels:gap,kills:gap}}});
+        assert.ok(await panel.evaluate(e=>e.open));
+        assert.doesNotMatch(await panel.innerText(),/黑马候选|大龙/);
+        await emit('live',{...frame,seq:3});
+        assert.equal(await panel.count(),0);
+      }
       if (phase === 'EndOfGame') {
         previous=reviewPayload;
         const revText = await stage.locator('.review-summary').innerText();

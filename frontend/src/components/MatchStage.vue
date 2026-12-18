@@ -13,6 +13,8 @@ import { sampleStats } from '../matchStats';
 import { rankPresentation } from '../rankPresentation';
 import { scoutStats } from '../scoutStats';
 import { uiText } from '../uiText';
+import RankedEvidence from './RankedEvidence.vue';
+import { useLiveGame } from '../composables/useLiveGame';
 import AppIcon from './AppIcon.vue';
 import GameIcon from './GameIcon.vue';
 import RankEmblem from './RankEmblem.vue';
@@ -35,6 +37,7 @@ const emit = defineEmits<{
 
 const copy = uiText.workspace;
 const guide = useGuide();
+const live = useLiveGame(computed(() => props.snapshot));
 const items = computed(() => prepItems(props.snapshot, guide.value));
 const review = computed(() => props.stage === 'review' ? reviewSummary(props.snapshot) : null);
 const scoutQueue = computed(() => props.stage === 'review'
@@ -245,6 +248,7 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
       </ol>
     </nav>
 
+    <RankedEvidence v-if="stage === 'live' && live?.focus" :key="live.focus.generation" :focus="live.focus" />
     <div v-if="items.length" class="build">
       <strong>{{ guide?.reference ? uiText.liveHUD.reference : copy.prepare }}</strong>
       <GameIcon v-for="(id, i) in items" :key="i" :id="id" kind="items" :size="26" />

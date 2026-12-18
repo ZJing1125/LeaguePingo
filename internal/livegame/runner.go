@@ -150,6 +150,7 @@ func (r *Runner) run(ctx context.Context, generation uint64, queue int) {
 }
 
 func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
+	r.contributions.checkProofs(raw)
 	// The fixed-capacity ring keeps its backing array for corrections and
 	// wraps. A reset allocates a new ring, even at the same game second.
 	var prior *moment
@@ -189,7 +190,11 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	before := r.hold.frame
 	r.hold.withdraw(now, r.quick)
 	r.trimNative(before)
-	s.Focus = r.focusSnapshot(s)
+	var evidence RankedEvidence
+	if (r.queue == 420 || r.queue == 440) && r.prepared.Recent.End == s.GameTime {
+		evidence = rankedEvidence(r.prepared, raw.Events.Events)
+	}
+	s.Focus = r.focusWithEvidence(s, evidence)
 	r.publishLocked(s)
 }
 
@@ -281,5 +286,5 @@ func (r *Runner) Close() {
 }
 
 func (r *Runner) needsKillEvents(second int) bool {
-	return (r.queue == 420 || r.queue == 440) && r.history.mode == "rift" && r.contributions.segment != 0 && second-r.contributions.anchor >= previewSeconds
+	return (r.queue == 420 || r.queue == 440) && r.history.mode == "rift" && r.contributions.segment != 0 && (r.contributions.activeEvidence() || second-r.contributions.anchor >= previewSeconds)
 }

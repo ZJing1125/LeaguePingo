@@ -42,6 +42,7 @@ func review(in io.Reader, scope *Options) (Summary, error) {
 	if !options.Valid() {
 		return Summary{}, invalid
 	}
+	var arrivals arrivalAudit
 	var stats ParticipationStats
 	var attempts, successes int
 	var elapsed int64
@@ -52,6 +53,8 @@ func review(in io.Reader, scope *Options) (Summary, error) {
 			Type        string
 			ElapsedMS   *int64
 			Observation struct {
+				EventsStatus        Status
+				Events              []Event
 				GameTime, MapNumber Number
 				Mode                string
 			}
@@ -75,6 +78,7 @@ func review(in io.Reader, scope *Options) (Summary, error) {
 			if scope != nil {
 				*scope = options
 			}
+			summary.Arrival = arrivals.EventArrival
 			return summary, nil
 		}
 		if line.ElapsedMS == nil || *line.ElapsedMS < elapsed {
@@ -83,6 +87,8 @@ func review(in io.Reader, scope *Options) (Summary, error) {
 		elapsed = *line.ElapsedMS
 		attempts++
 		if line.Type == "failure" && line.Participation == nil {
+			arrivals.started = false
+			arrivals.Gaps++
 			continue
 		}
 		o := line.Observation
@@ -92,6 +98,9 @@ func review(in io.Reader, scope *Options) (Summary, error) {
 		}
 		successes++
 		clock = *o.GameTime.Value
+		if !arrivals.observe(clock, o.EventsStatus, o.Events) {
+			return Summary{}, invalid
+		}
 		if c := line.Participation; c != nil {
 			if !c.valid(end, int(clock)) {
 				return Summary{}, invalid

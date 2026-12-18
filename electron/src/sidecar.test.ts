@@ -104,8 +104,16 @@ test('real Go sidecar handshake, snapshot stream and shutdown', { skip: !process
     readEvent({seq:2,topic:'live.snapshot',payload:ranked});
     const exposure={expiresAtMs:4000,generation:3,start:121,end:241,role:"adc",activityTrend:"flat",deathTrend:"down",repeatedKiller:22,exposureStart:0,exposureEnd:240};
     readEvent({seq:3,topic:"live.snapshot",payload:{...ranked,focus:exposure}});
+    const gap={known:true,comparable:true,start:-1,end:2};
+    const evidence={kills:gap,levels:gap,resource:"DragonKill",resourceAt:235};
+    const onlyFacts={expiresAtMs:4000,generation:3,start:121,end:241,evidence};
+    readEvent({seq:4,topic:"live.snapshot",payload:{...ranked,focus:onlyFacts}});
     for (const invalid of [
       {live:{...ranked,queueId:2400}},
+      {live:{...ranked,focus:{...onlyFacts,evidence:{...evidence,resource:"PRIVATE"}}}},
+      {live:{...ranked,focus:{...onlyFacts,evidence:{...evidence,resourceAt:242}}}},
+      {live:{...ranked,focus:{...onlyFacts,evidence:{...evidence,kills:{...gap,known:false}}}}},
+      {live:{...ranked,focus:{...onlyFacts,evidence:{...evidence,player:"PRIVATE"}}}},
       {live:{...ranked,capturedAtMs:1,focus:{...focus,expiresAtMs:4002}}},
       {live:{...ranked,focus:{...focus,expiresAtMs:undefined}}},
       {live:{...ranked,focus:{...exposure,role:"PRIVATE"}}},

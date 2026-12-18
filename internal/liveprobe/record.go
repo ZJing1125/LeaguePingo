@@ -26,6 +26,7 @@ func (o Options) Valid() bool {
 }
 
 type Summary struct {
+	Arrival       EventArrival              `json:"-"`
 	Participation *ParticipationStats       `json:"participation,omitempty"`
 	Seats         int                       `json:"observedSeats"`
 	CompleteKDA   int                       `json:"completeKDA"`

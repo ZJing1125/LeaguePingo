@@ -98,6 +98,19 @@ func TestCandidateFromOpeningThroughPushAndWithdrawal(t *testing.T) {
 				t.Fatal("lost history did not revoke comparison", r.quick.Focus)
 			}
 			r.QuickWhileHeld(game, false)
+			if !r.needsKillEvents(sec) {
+				t.Fatal("active evidence lost its correction lane")
+			}
+			if _, ok := r.QuickWhileHeld(game, true); !ok {
+				t.Fatal("new hold")
+			}
+			raw.kills[0].at++
+			r.recordLocked(raw, live, now)
+			after := r.Snapshot()
+			if after.Focus == nil || after.Focus.Allies != "" || after.Seq <= corrected.Seq || r.hold.frame.Facts.Focus[0] != "" || r.needsKillEvents(sec) {
+				t.Fatal("same second revision did not retire both surfaces and release detail decoding")
+			}
+			r.QuickWhileHeld(game, false)
 		case 361:
 			if r.quick.Focus != [2]string{} {
 				t.Fatal("stale candidates")

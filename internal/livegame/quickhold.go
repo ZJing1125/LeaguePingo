@@ -1,6 +1,7 @@
 package livegame
 
 import (
+	"strings"
 	"time"
 
 	"leaguepingo/internal/core"
@@ -57,6 +58,9 @@ func (h *quickHold) withdraw(now time.Time, next QuickFacts) {
 		if v != next.Focus[i] {
 			q.Focus[i] = ""
 		}
+	}
+	if strings.HasPrefix(q.Feedback, "repeat:") && next.Feedback != q.Feedback {
+		q.Feedback = ""
 	}
 	if next.Recent.End == q.Recent.End {
 		if next.Feedback != q.Feedback {
