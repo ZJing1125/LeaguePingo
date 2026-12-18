@@ -24,7 +24,11 @@ const crowded=[initial.allies,initial.opponents].some(v=>v && v.split(',').lengt
 const hasPush=[initial.allies,initial.opponents].some(v=>v?.startsWith('push:'));
 function feedback(value:string) {
   if (/^repeat:[1-9]\d{0,3}$/.test(value)) return copy.repeated(championName(Number(value.slice(7))));
-  return value==='clean'||value==='steady'||value==='deaths'?copy[value]:'';
+  switch (value) {
+    case 'clean': case 'steady': case 'deaths': case 'objectiveClean':
+    case 'pushClean': case 'tempoClean': case 'assistClean': return copy[value];
+    default: return '';
+  }
 }
 // A long build name may span several lines. Retain only its measured
 // height on withdrawal so centering the panel cannot move other facts.

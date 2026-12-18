@@ -64,13 +64,15 @@ func (r *Raw) projectMapEvent(e wireMapEvent, aliases map[string]uint16) {
 	if bits.OnesCount16(mask) != 1 {
 		return
 	}
-	team := r.roster[bits.TrailingZeros16(mask)].team
+	hitter := r.roster[bits.TrailingZeros16(mask)]
 	for _, s := range r.roster {
 		if !s.self {
 			continue
 		}
 		side := "opponents"
-		if team == s.team {
+		if hitter.self {
+			side = "self"
+		} else if hitter.team == s.team {
 			side = "allies"
 		}
 		if r.mapSides == nil {

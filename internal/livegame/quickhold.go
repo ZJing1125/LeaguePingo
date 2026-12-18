@@ -59,7 +59,7 @@ func (h *quickHold) withdraw(now time.Time, next QuickFacts) {
 			q.Focus[i] = ""
 		}
 	}
-	if strings.HasPrefix(q.Feedback, "repeat:") && next.Feedback != q.Feedback {
+	if (strings.HasPrefix(q.Feedback, "repeat:") || roleFeedback(q.Feedback)) && next.Feedback != q.Feedback {
 		q.Feedback = ""
 	}
 	if next.Recent.End == q.Recent.End {

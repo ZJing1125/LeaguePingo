@@ -107,10 +107,15 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         assert.match(await panel.innerText(),/我方 4 人 · 敌方 2 人/);
         assert.match(await panel.innerText(),/-2 至 \+1/);
         assert.ok(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth));
-        await emit('live',{...frame,seq:2,focus:{...focus,allies:undefined,push:undefined,evidence:{levels:gap,kills:gap}}});
+        await emit('live',{...frame,seq:2,focus:{...focus,role:'jungle',feedback:'objectiveClean',
+          evidence:{...focus.evidence,resourceSide:'self'}}});
+        assert.match(await panel.innerText(),/打野.*拿下史诗野怪，保持零阵亡/);
+        assert.match(await panel.innerText(),/本人 · 大龙/);
+        assert.ok(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth));
+        await emit('live',{...frame,seq:3,focus:{...focus,allies:undefined,push:undefined,evidence:{levels:gap,kills:gap}}});
         assert.ok(await panel.evaluate(e=>e.open));
-        assert.doesNotMatch(await panel.innerText(),/黑马候选|大龙|连续入选|团战后推进|正在追回|我方反超|我方 4 人/);
-        await emit('live',{...frame,seq:3});
+        assert.doesNotMatch(await panel.innerText(),/打野|拿下史诗野怪|黑马候选|大龙|连续入选|团战后推进|正在追回|我方反超|我方 4 人/);
+        await emit('live',{...frame,seq:4});
         assert.equal(await panel.count(),0);
       }
       if (phase === 'EndOfGame') {

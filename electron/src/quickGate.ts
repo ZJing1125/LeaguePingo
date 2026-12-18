@@ -20,7 +20,12 @@ function validFocus(raw:string, allied:boolean, end:number) {
 export function validFocusRows(rows:Record<string,unknown>, start:number, end:number, held=false) {
   const {allies,opponents,feedback}=rows;
   if (feedback!==undefined && (end-start<intervalSeconds || typeof feedback!=='string' ||
-      !['clean','steady','deaths'].includes(feedback) && !(held && end>2*intervalSeconds && /^repeat:[1-9]\d{0,3}$/.test(feedback)))) return false;
+      !['clean','steady','deaths','objectiveClean','pushClean','assistClean','tempoClean'].includes(feedback) && !(held && end>2*intervalSeconds && /^repeat:[1-9]\d{0,3}$/.test(feedback)))) return false;
+  if (held && typeof feedback==='string' && feedback.endsWith('Clean')) {
+    if (typeof rows.self!=='string' || !/^\d+ \/ 0$/.test(rows.self)) return false;
+    if ((feedback==='assistClean'||feedback==='tempoClean') && parseInt(rows.self,10)<2) return false;
+    if (feedback==='tempoClean' && end<240) return false;
+  }
   if (allies!==undefined && (typeof allies!=='string' || !validFocus(allies,true,end))) return false;
   if (opponents!==undefined && (typeof opponents!=='string' || !validFocus(opponents,false,end))) return false;
   if (typeof allies==='string' && typeof opponents==='string') {

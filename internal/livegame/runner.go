@@ -200,7 +200,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	}
 	r.quick.KillGap = evidence.Kills.quick()
 	r.quick.LevelGap = evidence.Levels.quick()
-	r.prepareFocus(s.GameTime)
+	r.prepareFocusWith(s.GameTime, evidence)
 	before := r.hold.frame
 	r.hold.withdraw(now, r.quick)
 	r.trimNative(before)

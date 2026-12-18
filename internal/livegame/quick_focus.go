@@ -27,28 +27,16 @@ func (r *Runner) refreshFocus() {
 }
 
 func (r *Runner) prepareFocus(second int) {
+	r.prepareFocusWith(second, r.savedEvidence(r.latest))
+}
+
+func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 	q := &r.quick
 	q.Focus = [2]string{}
 	q.Feedback = ""
 	n := len(r.history.frames)
 	if n == 0 || r.history.mode != "rift" || r.queue != 420 && r.queue != 440 || q.Recent.End <= q.Recent.Start {
 		return
-	}
-	if q.Recent.End-q.Recent.Start >= previewSeconds {
-		p := q.Recent.Self
-		switch {
-		case p.Known && p.Takedowns >= 2 && p.Deaths == 0:
-			q.Feedback = "clean"
-		case q.SelfChangeKnown && p.Known && p.Takedowns > 0 && q.SelfChange.DeathsPerMinute < 0 && q.SelfChange.TakedownsPerMinute >= 0:
-			q.Feedback = "steady"
-		case p.Known && p.Deaths > 0:
-			killer, _, _ := r.contributions.exposureAt(second)
-			if killer > 0 && (p.Deaths >= 2 || r.opening.active != nil && r.opening.active.role == "adc") {
-				q.Feedback = "repeat:" + strconv.Itoa(killer)
-			} else if p.Deaths >= 2 {
-				q.Feedback = "deaths"
-			}
-		}
 	}
 	live := &r.history.frames[(r.history.next+n-1)%n].seats
 	var team optionalTeam
@@ -60,6 +48,14 @@ func (r *Runner) prepareFocus(second int) {
 	pair := r.opening.active
 	if pair != nil && !pair.matches(live) {
 		pair = nil
+	}
+	if q.Recent.End-q.Recent.Start >= previewSeconds && second == q.Recent.End {
+		role := ""
+		if pair != nil {
+			role = pair.role
+		}
+		killer, _, _ := r.contributions.exposureAt(second)
+		q.Feedback = personalFeedback(q, &r.prepared, role, killer, evidence)
 	}
 	for i := range q.Focus {
 		var h *handoff
@@ -143,12 +139,15 @@ type FocusSnapshot struct {
 	Feedback       string         `json:"feedback,omitempty"`
 }
 
-func (r *Runner) focusSnapshot(s Snapshot) *FocusSnapshot {
-	var evidence RankedEvidence
+func (r *Runner) savedEvidence(s Snapshot) RankedEvidence {
 	if old := s.Focus; old != nil && old.Generation == r.generation && old.End == s.GameTime {
-		evidence = old.Evidence
+		return old.Evidence
 	}
-	return r.focusWithEvidence(s, evidence)
+	return RankedEvidence{}
+}
+
+func (r *Runner) focusSnapshot(s Snapshot) *FocusSnapshot {
+	return r.focusWithEvidence(s, r.savedEvidence(s))
 }
 
 func (r *Runner) focusWithEvidence(s Snapshot, evidence RankedEvidence) *FocusSnapshot {

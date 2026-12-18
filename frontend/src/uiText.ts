@@ -41,7 +41,7 @@ export const uiText = {
     continuing:'连续入选', pushRange:(a:string,b:string)=>`团战后推进 · ${a} – ${b}`,
     title:'本局观察', levels:'总等级差', kills:'击杀差', resource:'史诗野怪', structure:'建筑推进',
     spread:'参与过击杀的人数', sides:(a:number,b:number)=>`我方 ${a} 人 · 敌方 ${b} 人`,
-    side:{allies:'我方',opponents:'敌方'}, unresolved:'归属未知', personalRisk:'个人风险',
+    side:{allies:'我方',opponents:'敌方',self:'本人'}, unresolved:'归属未知', personalRisk:'个人风险',
     movement:{flat:'差距不变',ahead:'取得领先',behind:'转为落后',caughtUp:'我方追平',caught:'敌方追平',
       overtook:'我方反超',overtaken:'敌方反超',leadGrew:'扩大领先',leadShrank:'领先缩小',closing:'正在追回',deficitGrew:'落后扩大'},
     tied:'持平',
@@ -57,6 +57,8 @@ export const uiText = {
   quick: {
     allies:'我方', opponents:'敌方', feedback:'我的状态',
     repeated:(name:string)=>name+' 连续两段击杀过我',
+    objectiveClean:'拿下史诗野怪，保持零阵亡', pushClean:'摧毁建筑，保持零阵亡',
+    assistClean:'多次助攻，保持零阵亡', tempoClean:'参战更频繁，保持零阵亡',
     clean:'参与击杀，保持零阵亡', steady:'阵亡减少，参战节奏保持', deaths:'这段阵亡偏多',
     seed:(count:string)=>`开局预期 · ${count}/5`, push:'推进核心候选', surprise:'黑马候选', me:'我',
     evidence:'两段均参战，随后参与拆塔或破高地',

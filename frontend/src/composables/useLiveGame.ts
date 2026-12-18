@@ -12,7 +12,7 @@ export interface GapFact {
 interface RankedEvidence {
   kills:GapFact;levels:GapFact;
   spread?:{known:true;allies:number;opponents:number};
-  resourceSide?:'allies'|'opponents';structureSide?:'allies'|'opponents';
+  resourceSide?:'allies'|'opponents'|'self';structureSide?:'allies'|'opponents'|'self';
   resource?:'DragonKill'|'BaronKill'|'HeraldKill'|'HordeKill'|'VoidGrubKill';resourceAt?:number;
   structure?:'TurretKilled'|'InhibKilled';structureAt?:number;
 }
@@ -21,7 +21,7 @@ interface Scope { connectionId:number; gameId:number; queueId:number }
 interface Session extends Scope { connected:boolean; phase:string }
 export interface LiveSnapshot extends Scope {
   seq:number; capturedAtMs:number; status:string; modeKind:string; gameTimeSec:number;
-  focus?:{push?:{start:number;end:number;continuing?:string};evidence?:RankedEvidence;expiresAtMs:number;role?:'top'|'jungle'|'mid'|'adc'|'support';activityTrend?:Trend;deathTrend?:Trend;repeatedKiller?:number;exposureStart?:number;exposureEnd?:number;generation:number;start:number;end:number;allies?:string;opponents?:string;feedback?:'clean'|'steady'|'deaths'};
+  focus?:{push?:{start:number;end:number;continuing?:string};evidence?:RankedEvidence;expiresAtMs:number;role?:'top'|'jungle'|'mid'|'adc'|'support';activityTrend?:Trend;deathTrend?:Trend;repeatedKiller?:number;exposureStart?:number;exposureEnd?:number;generation:number;start:number;end:number;allies?:string;opponents?:string;feedback?:'clean'|'steady'|'deaths'|'pushClean'|'assistClean'|'tempoClean'|'objectiveClean'};
   playerGold?:number; rulesStatus:string;
   timers:{key:string;label:string;state:string;remainingSec:number;urgent:boolean}[];
   buildAdvice:{status:string; reference:boolean; suggestions:{

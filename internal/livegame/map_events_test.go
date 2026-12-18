@@ -14,7 +14,8 @@ func TestRankedEventSidesFromSingleResponse(t *testing.T) {
  {"EventID":1,"EventTime":390,"EventName":"TurretKilled","KillerName":"private6#X"}]},"gameData":`, 1)
 	body = strings.Replace(body, `"gameTime":1`, `"gameTime":401`, 1)
 	for _, tc := range []struct{ name, body, side string }{
-		{"regular", body, "allies"},
+		{"regular", body, "self"},
+		{"ally", strings.Replace(body, `"KillerName":"private0#X"`, `"KillerName":"private4#X"`, 1), "allies"},
 		{"opponent", strings.Replace(body, `"KillerName":"private0#X"`, `"KillerName":"private7#X"`, 1), "opponents"},
 		{"reversed perspective", strings.Replace(body, `"activePlayer":{"riotId":"private0#X"`, `"activePlayer":{"riotId":"private5#X"`, 1), "opponents"},
 		{"ambiguous", strings.Replace(body, `"riotId":"private2#X"`, `"riotId":"private2#X","summonerName":"private0#X"`, 1), ""},

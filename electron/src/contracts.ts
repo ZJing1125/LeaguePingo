@@ -69,7 +69,7 @@ function rankedEvidence(v:unknown,start:number,end:number) {
   if (!fields(v) || end-start<120 || !gapFact(v.levels) || !gapFact(v.kills)) return false;
   const event=(name:unknown,at:unknown,side:unknown,names:string[])=>name===undefined ? at===undefined && side===undefined :
     text(name) && names.includes(name) && count(at) && at>0 && at>=start && at<=end &&
-    (side===undefined || side==='allies' || side==='opponents');
+    (side===undefined || side==='allies' || side==='opponents' || side==='self');
   const t=v.spread;
   if (t!==undefined && (!fields(t) || t.known!==true || !count(t.allies) || t.allies>5 ||
       !count(t.opponents) || t.opponents>5 || Object.keys(t).length!==3)) return false;
@@ -102,6 +102,10 @@ function liveFocus(s:Fields) {
       f.expiresAtMs>s.capturedAtMs+4000 || !count(f.generation) || !f.generation || !count(f.start) || !count(f.end) ||
       f.start>=f.end || f.end!==s.gameTimeSec) return false;
   if (f.evidence!==undefined && !rankedEvidence(f.evidence,f.start,f.end)) return false;
+  if (f.feedback==='objectiveClean' && (f.role!=='jungle' || !fields(f.evidence) || f.evidence.resourceSide!=='self')) return false;
+  if (f.feedback==='pushClean' && (f.role!=='top' || !fields(f.evidence) || f.evidence.structureSide!=='self')) return false;
+  if (f.feedback==='assistClean' && f.role!=='support') return false;
+  if (f.feedback==='tempoClean' && (f.role!=='mid' || f.activityTrend!=='up')) return false;
   if (f.repeatedKiller!==undefined) {
     if (!count(f.repeatedKiller) || !f.repeatedKiller || f.repeatedKiller>9999 ||
         !count(f.exposureStart) || !count(f.exposureEnd) || f.exposureEnd-f.exposureStart<240 ||

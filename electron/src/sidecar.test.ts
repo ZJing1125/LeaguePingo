@@ -112,6 +112,8 @@ test('real Go sidecar handshake, snapshot stream and shutdown', { skip: !process
       resourceSide:'allies',spread:{known:true,allies:5,opponents:3}};
     const onlyFacts={expiresAtMs:4000,generation:3,start:121,end:241,evidence};
     readEvent({seq:4,topic:"live.snapshot",payload:{...ranked,focus:onlyFacts}});
+    const objective={...onlyFacts,role:'jungle',feedback:'objectiveClean',evidence:{...evidence,resourceSide:'self'}};
+    readEvent({seq:5,topic:'live.snapshot',payload:{...ranked,focus:objective}});
     for (const invalid of [
       ...[{...push,continuing:'22'}, {...push,continuing:'103,103'}, {...push,continuing:'PRIVATE'},
         {...push,start:121}, {...push,end:361}, {...push,start:0,end:240}, {...push,extra:true}]
@@ -120,6 +122,8 @@ test('real Go sidecar handshake, snapshot stream and shutdown', { skip: !process
       ...[{resourceSide:'unknown'},{structureSide:'opponents'},{spread:{known:true,allies:6,opponents:1}},
         {spread:{known:true,allies:1,opponents:3,player:'PRIVATE'}},{kills:{...gap,movement:'closing'}}]
         .map(change=>({live:{...ranked,focus:{...onlyFacts,evidence:{...evidence,...change}}}})),
+      ...[{role:'adc'},{evidence},{feedback:'pushClean'},{feedback:'tempoClean'},{feedback:'assistClean'}]
+        .map(change=>({live:{...ranked,focus:{...objective,...change}}})),
       {live:{...ranked,queueId:2400}},
       {live:{...ranked,focus:{...onlyFacts,evidence:{...evidence,resource:"PRIVATE"}}}},
       {live:{...ranked,focus:{...onlyFacts,evidence:{...evidence,resourceAt:242}}}},
