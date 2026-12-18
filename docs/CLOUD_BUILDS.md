@@ -31,3 +31,7 @@ Actions 仍保留整包 ZIP 作为备用：[dev 构建列表](https://github.com
 - 不自动安装到游戏电脑、不清理旧版、不登记用户已验收。包内不包含构建机的 `bin/artifacts.json`、测试证据或本机配置；`BUILD-INFO.json` 仅是可携带的构建说明，不能用于替代本机验收记录。
 
 构建仍走唯一受管入口，详见[环境说明](ENVIRONMENTS.md)、[产物管理](ARTIFACTS.md)及[安装说明](INSTALLATION.md)。
+
+### Windows 验证机下载 Electron
+
+[单独安装步骤](../scripts/ci-electron-runtime.mjs)仍调用锁文件对应的 Electron 安装器，保留原有来源、校验和五分钟总超时。仅当安装器以状态 1 退出且堆栈明确来自 FetchDownloader 的 `TypeError: fetch failed` 时，分别等待 2 秒和 8 秒，最多补试两次。其他错误直接失败。重试范围不含桌面测试、打包和发布。

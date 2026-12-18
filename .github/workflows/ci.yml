@@ -232,7 +232,7 @@ jobs:
 
       - name: Install locked Electron desktop runtime
         timeout-minutes: 5
-        run: node electron/node_modules/electron/install.js
+        run: node scripts/ci-electron-runtime.mjs
 
       - name: Verify native Electron and Vue entries (isolated offline core)
         timeout-minutes: 3

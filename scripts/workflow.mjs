@@ -9,7 +9,7 @@ const domainGuides = ['frontend', 'electron', 'internal', 'internal/livegame', '
 const guides = ['AGENTS.md', ...domainGuides, 'docs/ENGINEERING.md', 'docs/decisions/README.md'];
 export const policyFiles = [...guides, 'Taskfile.yml', 'build/windows/Taskfile.yml',
   'build/Taskfile.yml', 'build/config.yml', 'scripts/build.sh', 'scripts/run.sh',
-  'scripts/dev.sh', 'scripts/verify.sh', 'scripts/audit-player-data.sh', 'docs/ci/verify.yml.example',
+  'scripts/dev.sh', 'scripts/ci-electron-runtime.mjs', 'scripts/verify.sh', 'scripts/audit-player-data.sh', 'docs/ci/verify.yml.example',
   'scripts/package-windows.sh', 'scripts/sign-windows.sh', 'scripts/verify-installer.sh', 'scripts/version.mjs',
   'frontend/package.json', 'frontend/preview/package.json', 'frontend/preview/histoire.config.ts',
   '.github/workflows/ci.yml', '.github/workflows/website.yml', '.github/dependabot.yml', 'go.mod',
@@ -209,6 +209,8 @@ export function checkWorkflow(read) {
   requireText('scripts/verify.sh', 'npm --prefix electron test');
   requireText('scripts/verify.sh', 'npm --prefix frontend run build:electron');
   requireText('scripts/verify.sh', 'npm --prefix frontend run test:electron');
+  requireText('.github/workflows/ci.yml', 'run: node scripts/ci-electron-runtime.mjs');
+  requireText('scripts/ci-electron-runtime.mjs', "spawnSync(process.execPath, ['electron/node_modules/electron/install.js']");
   requireText('.github/workflows/ci.yml', 'run: npm --prefix electron run test:native');
   requireText('.github/workflows/ci.yml', 'run: npm --prefix electron run package:candidate');
   requireText('.github/workflows/ci.yml', 'run: node electron/scripts/smoke.cjs --packaged');

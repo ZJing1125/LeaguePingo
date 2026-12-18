@@ -6,6 +6,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { checkWorkflow, checkEnvironment, policyFiles } from './workflow.mjs';
+import { installRuntime } from './ci-electron-runtime.mjs';
 import { manager } from './artifacts.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -35,6 +36,8 @@ test('policy regression mutations are rejected', () => {
     ['scripts/verify.sh', 'npm --prefix electron test', 'echo skipped desktop contracts'],
     ['scripts/verify.sh', 'npm --prefix frontend run build:electron', 'echo skipped dual entry build'],
     ['scripts/verify.sh', 'npm --prefix frontend run test:electron', 'echo skipped bridge browser'],
+    ['.github/workflows/ci.yml', 'run: node scripts/ci-electron-runtime.mjs', 'run: echo skipped runtime'],
+    ['scripts/ci-electron-runtime.mjs', 'electron/node_modules/electron/install.js', 'other.js'],
     ['.github/workflows/ci.yml', 'run: npm --prefix electron run test:native', 'run: echo skipped native desktop'],
     ['.github/workflows/ci.yml', 'run: npm --prefix electron run package:candidate', 'run: echo skipped candidate'],
     ['.github/workflows/ci.yml', 'run: node electron/scripts/smoke.cjs --packaged', 'run: echo skipped packaged smoke'],
@@ -364,4 +367,21 @@ test('audit supports an empty clone only explicitly, without creating a manifest
   assert.equal(m.audit(true).current, null);
   assert.throws(() => m.audit(), /Missing manifest/);
   assert.ok(!fs.existsSync(path.join(folder, 'bin/artifacts.json')));
+});
+
+test('only Electron downloader fetch failures retry, at most twice', async () => {
+  const transient = {status:1,stderr:'TypeError: fetch failed\r\n    at async FetchDownloader.download (file:///test.js:46:30)'};
+  let attempts = 0;
+  const delays = [];
+  await installRuntime(() => ++attempts === 3 ? {status:0} : transient, ms => delays.push(ms));
+  assert.deepEqual(delays, [2000, 8000]);
+  attempts = 0;
+  await assert.rejects(installRuntime(() => { attempts++; return transient; }, () => {}));
+  assert.equal(attempts, 3);
+  for (const result of [{status:1,stderr:'checksum mismatch'}, {status:1,stderr:'TypeError: fetch failed\n at extractFile'},
+                        {status:null,signal:'SIGTERM'}, {error:new Error('spawn failed')}]) {
+    attempts = 0;
+    await assert.rejects(installRuntime(() => { attempts++; return result; }, () => {}));
+    assert.equal(attempts, 1);
+  }
 });
