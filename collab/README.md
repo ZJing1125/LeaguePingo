@@ -21,6 +21,8 @@
 
 ## 2. 下一步行动（Next Action）
 
+**6051977** 已统一观测期限。继续核实五维数据来源、角色职责与正常排位采样，未授权自动播报。
+
 **R1 后续**　d1ce5c4 新增五途径回放及个人风险。优先完成事件撤回全链路和五维依据，按清单 35 单独收集排位校准与复核样本。
 
 **R1.03 · 6fa3e31** 已隔离同一时间段内无共同参与者的击杀。接下来对齐候选判断与离线回放的撤回依据。
@@ -135,6 +137,8 @@
 ---
 
 ## 3. 实时进度与实机验收看板
+
+**6051977** Linux Go 竞态、vet、staticcheck、Vue 94、Electron 83 通过 1 跳过，候选构建与 Chromium 浏览器通过。[1fb36f3 CI](https://github.com/ZJing1125/LeaguePingo/actions/runs/50277036048) Windows 和预发布通过，COS 校验失败，官网仍为 0046d8b6。
 
 **d1ce5c4** Linux Go 竞态、vet、staticcheck，Vue 93 通过，Electron 83 通过 1 跳过。无正常排位样本。[上批 Windows 失败](https://github.com/ZJing1125/LeaguePingo/actions/runs/50270686343/job/155055028749)为点赞未确认，de61b9b 改用虚拟时钟，生产逻辑未变，待 Windows 重验。
 
