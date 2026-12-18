@@ -21,6 +21,8 @@
 
 ## 2. 下一步行动（Next Action）
 
+**f948a4d · R1.03 / R1.06** 420、440 的推进候选已接入共享交战跟踪与交接状态机，见[轮转说明](../docs/LIVEGAME.md#实时推进候选轮转)。下一阶段优先补 R1.07 双方局势的实时可观测依据，区分当前差距、变化与证据缺失。并行准备 R1.01、R1.09 正常排位现场报告。其他四条终结途径及五维评分仍受证据约束，不把候选当成最终核心。
+
 **7079fe2 · R1** 结算间复核、个人直接击杀反馈和桌面「本局观察」已接入 Electron 候选。下一步按 [35 清单](plans/35-review-actions.md) 采集 420、440 正常排位报告及独立标注。校准分阶段轮转、位置职责和双方五维，核查其他终结途径是否有可靠归属。无依据保持未知，不开启自动播报。
 
 **当前入口 · [35 审查后纠正与完善清单](plans/35-review-actions.md)**。R0 窄窗、复盘与统计已完成离线回归。R1 现场门槛独立记录。国服 480 和正常排位各自待采样。现场采样、页面评审、默认切换分别记录。此处 R0–R5 为清单编号，迁移看板仍沿用 P0–P4。
@@ -133,6 +135,8 @@
 ---
 
 ## 3. 实时进度与实机验收看板
+
+**f948a4d** Linux 601 秒双边模拟、竞态、vet、staticcheck、functioncheck、portable、Vue 94、Electron 83 通过 1 跳过、浏览器候选交互、7 项回放和 4 项校准测试通过。未测 Windows 游戏体验。此云机无登记安装包。[0bfd7b4 CI](https://github.com/ZJing1125/LeaguePingo/actions/runs/50318421271) Windows 构建和默认 GitHub 预发布通过，官网流程等待 COS 的 BUILD-INFO.json 超时。审查时该对象 404，官网清单仍为 0046d8b6。未手动发布或切换默认宿主。
 
 **7079fe2** Linux Go 竞态、vet、staticcheck、portable、Vue 94 项、Electron 83 项通过（1 项跳过），Chromium 候选页面、7 项回放和 4 项校准工具测试通过。当前工作区正常排位报告 0 份。[上批 ab17c9e CI](https://github.com/ZJing1125/LeaguePingo/actions/runs/50288053925) Windows 和预发布成功，COS 失败，检查时官网仍为 0046d8b6。当前批次不切换默认宿主。
 
