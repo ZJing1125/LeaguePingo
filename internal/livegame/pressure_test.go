@@ -71,6 +71,14 @@ func TestCandidateFromOpeningThroughPushAndWithdrawal(t *testing.T) {
 			if r.quick.Focus[0] != "push:103sb,222" || r.quick.Focus[1] != "" {
 				t.Fatal("expected two cores including local surprise", r.quick.Focus)
 			}
+			published := r.Snapshot()
+			if published.Focus == nil || published.Focus.Allies != r.quick.Focus[0] || published.Focus.Feedback != r.quick.Feedback {
+				t.Fatal("inconsistent projections")
+			}
+			published.Focus.Allies = ""
+			if r.Snapshot().Focus.Allies == "" {
+				t.Fatal("mutable snapshot escaped")
+			}
 			h, ok := r.QuickWhileHeld(game, true)
 			if !ok || h.packet(7).Rows["allies"] != r.quick.Focus[0] {
 				t.Fatal("missing first frame")
@@ -82,6 +90,10 @@ func TestCandidateFromOpeningThroughPushAndWithdrawal(t *testing.T) {
 			}
 			r.observeOpeningLocked(game)
 			r.refreshFocus()
+			corrected := r.Snapshot()
+			if corrected.Focus == nil || corrected.Focus.Allies != "push:103s,222" || corrected.Seq <= published.Seq || corrected.CapturedAt != published.CapturedAt {
+				t.Fatal("correction missing or renewed stale data")
+			}
 			if r.quick.Focus[0] != "push:103s,222" || r.hold.frame.Facts.Focus[0] != "" {
 				t.Fatal("lost history did not revoke comparison", r.quick.Focus)
 			}
@@ -126,13 +138,23 @@ func TestPressureRequiresTwoIndependentConversions(t *testing.T) {
 
 func TestCorrectionWithdrawsPressure(t *testing.T) {
 	raw := killSample(t, tenRows(false), conversionEvents(0)+","+conversionEvents(120))
-	for _, change := range []string{"counter", "old structure", "same event"} {
+	for _, change := range []string{"counter", "old structure", "same event", "retimed kill", "changed assists", "changed structure type"} {
 		c := contributionWindows{}
 		c.latest.recentKills.known = true
 		c.updatePressure(raw, 0, 120)
 		corrected := raw
 		corrected.pushes = append([]pushEvent(nil), raw.pushes...)
 		c.latest.previousKills.known = change != "counter"
+		if change == "retimed kill" {
+			corrected.kills = append([]killRecord(nil), raw.kills...)
+			corrected.kills[0].at++
+		}
+		if change == "changed assists" {
+			corrected.pushes[0].participants |= 4
+		}
+		if change == "changed structure type" {
+			corrected.pushes[0].inhibitor = true
+		}
 		if change == "old structure" {
 			corrected.pushes[0].at++
 		}
@@ -199,5 +221,23 @@ func TestQuickFeedbackScopeAndTrim(t *testing.T) {
 	r.prepareFocus(400)
 	if r.quick.Feedback != "" || r.quick.Focus != [2]string{} {
 		t.Fatal("ranked hints in entertainment mode")
+	}
+}
+
+func TestQuietBoundaryAndReorderedFeed(t *testing.T) {
+	for _, gap := range []float64{29, 30, 31} {
+		var c contributionWindows
+		c.latest.recentKills.known = true
+		var raw Raw
+		for i := range 2 {
+			base := float64(i * 120)
+			raw.kills = append(raw.kills, killRecord{id: 3*i + 2, at: base + 10 + gap, killer: 2, victim: 64, participants: 7}, killRecord{id: 3*i + 1, at: base + 10, killer: 1, victim: 32, participants: 7})
+			raw.pushes = append(raw.pushes, pushEvent{id: 3*i + 3, at: base + 50, participants: 3})
+			c.latest.previousKills.known = i > 0
+			c.updatePressure(raw, base, base+120)
+		}
+		if (c.pressure.candidates != 0) != (gap <= 30) {
+			t.Fatalf("gap %.0f mask %d", gap, c.pressure.candidates)
+		}
 	}
 }

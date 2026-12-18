@@ -12,6 +12,17 @@ import (
 // Review checks the accounting of a single anonymous recording, not the
 // provenance of the observations or the authenticity of the declared patch.
 func Review(in io.Reader) (Summary, error) {
+	return review(in, nil)
+}
+
+// ReviewRecording returns only validated scope metadata alongside the summary.
+func ReviewRecording(in io.Reader) (Summary, Options, error) {
+	var scope Options
+	s, err := review(in, &scope)
+	return s, scope, err
+}
+
+func review(in io.Reader, scope *Options) (Summary, error) {
 	invalid := errors.New("incomplete or inconsistent participation report")
 	bounded := &io.LimitedReader{R: in, N: (64 << 20) + 1}
 	scan := bufio.NewScanner(bounded)
@@ -60,6 +71,9 @@ func Review(in io.Reader) (Summary, error) {
 				!maps.Equal(p.Outcomes, stats.Outcomes) || p.Unsupported != 0 || p.MissingRoster < 0 ||
 				p.MissingRoster > successes || p.Resets < 0 || p.Resets > successes || scan.Scan() || scan.Err() != nil || bounded.N <= 0 {
 				return Summary{}, invalid
+			}
+			if scope != nil {
+				*scope = options
 			}
 			return summary, nil
 		}

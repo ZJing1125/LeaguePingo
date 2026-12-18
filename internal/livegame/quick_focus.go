@@ -13,6 +13,17 @@ func (r *Runner) refreshFocus() {
 	before := r.hold.frame
 	r.hold.withdraw(time.Now(), r.quick)
 	r.trimNative(before)
+	// An LCU correction is not a new live sample. Preserve its original expiry.
+	old := r.latest.Focus
+	next := r.focusSnapshot(r.latest)
+	if old == nil && next == nil || old != nil && next != nil && *old == *next {
+		return
+	}
+	r.seq++
+	r.latest.Focus = next
+	r.latest.Seq = r.seq
+	r.last = ""
+	r.emit("live.snapshot", r.latest)
 }
 
 func (r *Runner) prepareFocus(second int) {
@@ -104,4 +115,25 @@ func (c *contributionWindows) focusSide(live *roster, team optionalTeam, allied 
 		prefix = "seed" + strconv.Itoa(h.coverage)
 	}
 	return prefix + ":" + strings.Join(entries, ",")
+}
+
+// FocusSnapshot is the same anonymous evidence used by the held packet.
+// The enclosing live snapshot supplies scope, sequence and observation time.
+// Absence on a newer frame withdraws all previous conclusions.
+type FocusSnapshot struct {
+	Generation uint64 `json:"generation"`
+	Start      int    `json:"start"`
+	End        int    `json:"end"`
+	Allies     string `json:"allies,omitempty"`
+	Opponents  string `json:"opponents,omitempty"`
+	Feedback   string `json:"feedback,omitempty"`
+}
+
+func (r *Runner) focusSnapshot(s Snapshot) *FocusSnapshot {
+	q := r.quick
+	if s.Status != "active" || s.Mode != "rift" || (r.queue != 420 && r.queue != 440) || q.Recent.Start >= q.Recent.End ||
+		q.Recent.End != s.GameTime || (q.Focus == [2]string{} && q.Feedback == "") {
+		return nil
+	}
+	return &FocusSnapshot{Generation: r.generation, Start: q.Recent.Start, End: q.Recent.End, Allies: q.Focus[0], Opponents: q.Focus[1], Feedback: q.Feedback}
 }

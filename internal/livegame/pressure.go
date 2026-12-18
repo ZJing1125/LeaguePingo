@@ -10,6 +10,7 @@ import (
 // Candidate evidence only. A structure must have an explicitly resolved
 // champion credited by the feed. Never attribute minion kills to nearby players.
 type pushEvent struct {
+	inhibitor    bool
 	id           int
 	at           float64
 	participants uint16
@@ -40,7 +41,7 @@ func projectPushes(events []wireEvent, aliases map[string]uint16) []pushEvent {
 			mask |= a
 		}
 		if mask != 0 {
-			out = append(out, pushEvent{*e.ID, e.Time, mask})
+			out = append(out, pushEvent{id: *e.ID, at: e.Time, participants: mask, inhibitor: e.Name == "InhibKilled"})
 		}
 	}
 	slices.SortFunc(out, func(a, b pushEvent) int { return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.id, b.id)) })
@@ -52,8 +53,8 @@ func projectPushes(events []wireEvent, aliases map[string]uint16) []pushEvent {
 const quietSeconds = 30
 
 type pushProof struct {
-	first, last, structure int
-	at                     float64
+	structure pushEvent
+	kills     []killRecord
 }
 
 type pressureState struct {
@@ -94,7 +95,11 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 	}
 	for i, p := range c.pressure.proofs {
 		prev := prior[i]
-		if p.at > 0 && prev.at > 0 && prev == old.proofs[i] && prev.structure != p.structure && prev.last != p.first {
+		// Identical KDA totals do not guarantee identical participants or timing.
+		if len(p.kills) == 0 || len(prev.kills) == 0 || prev.structure.id == p.structure.id || prev.kills[len(prev.kills)-1].id == p.kills[0].id {
+			continue
+		}
+		if prev.structure == old.proofs[i].structure && slices.Equal(prev.kills, old.proofs[i].kills) {
 			c.pressure.candidates |= 1 << i
 		}
 	}
@@ -104,7 +109,7 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 // in at least two takedowns followed by a credited structure. The same group
 // contributes at most one proof per seat, even if several towers fall.
 func creditPush(group []killRecord, pushes []pushEvent, end float64, dst *[10]pushProof) {
-	first, last := group[0], group[len(group)-1]
+	last := group[len(group)-1]
 	var teams, victims [2]uint16
 	var once, twice uint16
 	for _, e := range group {
@@ -120,6 +125,7 @@ func creditPush(group []killRecord, pushes []pushEvent, end float64, dst *[10]pu
 		twice |= once & e.participants
 		once |= e.participants
 	}
+	var evidence []killRecord
 	for _, p := range pushes {
 		if p.at <= last.at || p.at > min(end, last.at+quietSeconds) {
 			continue
@@ -133,7 +139,11 @@ func creditPush(group []killRecord, pushes []pushEvent, end float64, dst *[10]pu
 		}
 		for i := range dst {
 			if twice&p.participants&(1<<i) != 0 {
-				dst[i] = pushProof{first.id, last.id, p.id, p.at}
+				if evidence == nil {
+					// Share one bounded, anonymous copy without retaining the entire feed.
+					evidence = slices.Clone(group)
+				}
+				dst[i] = pushProof{structure: p, kills: evidence}
 			}
 		}
 	}

@@ -189,6 +189,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	before := r.hold.frame
 	r.hold.withdraw(now, r.quick)
 	r.trimNative(before)
+	s.Focus = r.focusSnapshot(s)
 	r.publishLocked(s)
 }
 
@@ -235,6 +236,10 @@ func (r *Runner) SnapshotFor(current core.Snapshot) Snapshot {
 
 func (r *Runner) snapshotLocked() Snapshot {
 	s := r.latest
+	if s.Focus != nil {
+		f := *s.Focus
+		s.Focus = &f
+	}
 	if s.Status == "" {
 		s.Status = "idle"
 		s.Mode = "other"

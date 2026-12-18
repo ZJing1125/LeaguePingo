@@ -106,3 +106,40 @@ func TestReviewIsReadOnlyAndConfined(t *testing.T) {
 		}
 	}
 }
+
+func TestOfflineReviewGroupsAndRejectsPartialBatches(t *testing.T) {
+	t.Chdir(t.TempDir())
+	const report = `{"type":"header","schema":3,"evidence":"unverified-observation","durationMs":125000,"declaredPatch":"16.23","declaredQueue":420}
+{"type":"sample","elapsedMs":121000,"observation":{"mode":"CLASSIC","gameTime":{"status":"present","value":121},"mapNumber":{"status":"present","value":11}},"participation":{"startSec":0,"endSec":120,"events":1,"matched":1,"outcome":"consistent"}}
+{"type":"summary","reason":"duration","attempts":1,"successes":1,"participation":{"windows":1,"events":1,"matched":1,"outcomes":{"consistent":1}}}
+`
+	unmatched := strings.NewReplacer(`"events":1`, `"events":9`, "consistent", "unmatched").Replace(report)
+	args := []string{}
+	for name, data := range map[string]string{"a": report, "copy": report, "b": unmatched, "c": strings.Replace(report, "420", "440", 1), "d": strings.Replace(report, "16.23", "16.24", 1)} {
+		path := "artifacts/liveprobe/" + name + ".jsonl"
+		f, err := createOutput(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = f.WriteString(data); err != nil {
+			t.Fatal(err)
+		}
+		if err = f.Close(); err != nil {
+			t.Fatal(err)
+		}
+		args = append(args, "-review", path)
+	}
+	var out, errs bytes.Buffer
+	if run(context.Background(), args, &out, &errs, "linux", "amd64") != 0 {
+		t.Fatal(errs.String())
+	}
+	for _, expected := range []string{"4 unique, 1 duplicate", "16.23 / 420 (2 reports)", "16.23 / 440 (1 reports)", "16.24 / 420 (1 reports)", "2/10 (20.0%)", "1/2 (50.0%)", "unmatched:1"} {
+		if !strings.Contains(out.String(), expected) {
+			t.Fatal(out.String())
+		}
+	}
+	out.Reset()
+	if run(context.Background(), append(args, "-review", "artifacts/liveprobe/PRIVATE.jsonl"), &out, &errs, "linux", "amd64") == 0 || out.Len() != 0 || strings.Contains(errs.String(), "PRIVATE") {
+		t.Fatal("partial batch or path leaked")
+	}
+}

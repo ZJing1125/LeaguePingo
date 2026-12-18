@@ -99,7 +99,14 @@ test('real Go sidecar handshake, snapshot stream and shutdown', { skip: !process
       'engine.snapshot':data.snapshot, 'live.snapshot':data.live,
       'window.frame':data.host.frame, 'guide.state':data.guides,
     })) assert.equal(readEvent({seq:1,topic,payload}).payload,payload);
+    const focus={generation:3,start:121,end:241,allies:'push:103sb,222',feedback:'clean'};
+    const ranked={...data.live,queueId:420,status:'active',modeKind:'rift',gameTimeSec:241,focus};
+    readEvent({seq:2,topic:'live.snapshot',payload:ranked});
     for (const invalid of [
+      {live:{...ranked,queueId:2400}},
+      {live:{...ranked,gameTimeSec:242}},
+      {live:{...ranked,focus:{...focus,playerName:'unexpected'}}},
+      {live:{...ranked,focus:{...focus,opponents:'push:22s'}}},
       {snapshot:{...data.snapshot,connected:'true'}},
       {settings:{...data.settings,overlay:{x:1}}},
       {host:{...data.host,holdVisible:1}},

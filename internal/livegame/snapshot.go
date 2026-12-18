@@ -3,6 +3,7 @@ package livegame
 import "math"
 
 type Snapshot struct {
+	Focus        *FocusSnapshot  `json:"focus,omitempty"`
 	ConnectionID uint64          `json:"connectionId"`
 	GameID       int64           `json:"gameId"`
 	QueueID      int             `json:"queueId"`

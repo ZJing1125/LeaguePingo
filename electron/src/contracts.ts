@@ -1,4 +1,4 @@
-import { quickKey, validQuick, type QuickPacket } from './quickGate';
+import { validFocus, quickKey, validQuick, type QuickPacket } from './quickGate';
 import type { Rectangle } from 'electron';
 import type { Snapshot, Frame } from './desktopController';
 
@@ -8,7 +8,7 @@ export function fields(v: unknown): v is Fields {
 }
 const text = (v: unknown) => typeof v === 'string';
 const flag = (v: unknown) => typeof v === 'boolean';
-const count = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 const rect = (v: unknown) => fields(v) && Number.isSafeInteger(v.x) && Number.isSafeInteger(v.y)
   && count(v.width) && count(v.height);
 
@@ -58,10 +58,22 @@ function item(v: unknown) {
     && count(v.totalGold) && count(v.ownedCredit) && count(v.remainingGold)
     && (v.affordable === undefined || flag(v.affordable));
 }
+function liveFocus(s:Fields) {
+  const f=s.focus;
+  if (f===undefined) return true;
+  if (s.status!=='active' || s.modeKind!=='rift' || (s.queueId!==420 && s.queueId!==440) ||
+      !fields(f) || !count(f.generation) || !count(f.start) || !count(f.end) ||
+      f.start>=f.end || f.end!==s.gameTimeSec) return false;
+  return Object.keys(f).every(k=>['generation','start','end','allies','opponents','feedback'].includes(k))
+    && (f.allies!==undefined || f.opponents!==undefined || f.feedback!==undefined)
+    && (f.allies===undefined || text(f.allies) && validFocus(f.allies,true))
+    && (f.opponents===undefined || text(f.opponents) && validFocus(f.opponents,false))
+    && (f.feedback===undefined || text(f.feedback) && ['clean','steady','deaths'].includes(f.feedback));
+}
 function live(v: unknown) {
   return fields(v) && count(v.seq) && count(v.connectionId) && count(v.gameId)
     && Number.isSafeInteger(v.queueId) && count(v.capturedAtMs) && text(v.status) && text(v.modeKind) && count(v.gameTimeSec)
-    && text(v.rulesStatus) && Array.isArray(v.timers) && v.timers.every(timer)
+    && liveFocus(v) && text(v.rulesStatus) && Array.isArray(v.timers) && v.timers.every(timer)
     && (v.playerGold === undefined || count(v.playerGold))
     && fields(v.buildAdvice) && text(v.buildAdvice.status) && Array.isArray(v.buildAdvice.suggestions)
     && flag(v.buildAdvice.reference) && v.buildAdvice.suggestions.every(item);

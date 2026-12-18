@@ -6,7 +6,7 @@ export interface QuickPacket {
 const keys = new Set(['allies','opponents','feedback','self','share','kills','levels','build','reference','gold']);
 export const quickKey = (key:unknown) => typeof key === 'string' && keys.has(key);
 
-function validFocus(raw:string, allied:boolean) {
+export function validFocus(raw:string, allied:boolean) {
   if (!/^(seed[345]|push):[1-9]\d{0,3}s?b?(,[1-9]\d{0,3}s?b?){0,4}$/.test(raw)) return false;
   const [kind,list]=raw.split(':') as [string,string];
   const ids=list.split(',').map(v=>parseInt(v,10));

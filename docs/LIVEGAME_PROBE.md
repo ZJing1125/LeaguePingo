@@ -10,6 +10,12 @@
 
 在仓库根目录运行 `go run ./cmd/liveprobe -review artifacts/liveprobe/ranked-01.jsonl`。跨平台只读，限该目录内不超过 64 MiB 的完整 Schema 3 排位报告。复核区间、时钟、累计计数与末尾汇总，遇到损坏或不一致时拒绝输出统计。不会连接游戏、上传或打印原始行。
 
+多个报告可重复传入 `-review`，一次最多 64 份。所有输入通过后才输出汇总。字节完全相同的副本只计一次，按声明补丁和排位队列分组，累计分子和分母，单列缺阵容帧、连续性重置和各窗口结果。不同文件可能记录同一局的重叠时段，匿名工具无法判定，请勿混入同一批。报告数不能直接当作对局数。
+
+```bash
+go run ./cmd/liveprobe -review artifacts/liveprobe/ranked-01.jsonl -review artifacts/liveprobe/ranked-02.jsonl
+```
+
 - Matched kills 为匹配击杀数除以记录的击杀事件数。
 - Consistent ten-seat counts 为十席计数一致区间数除以一致与不一致区间之和。
 - Usable 为一致区间数除以全部闭合区间数，包含不可比区间对覆盖率的影响。
