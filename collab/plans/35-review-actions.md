@@ -118,3 +118,7 @@
 [460e8ca 的 CI](https://github.com/ZJing1125/LeaguePingo/actions/runs/50210070085) 仅对应 R0 首批代码。后续提交的本地证据独立记录。a167237 干净工作树通过 bash scripts/verify.sh portable，限定受管 Go 包，未将历史忽略目录或缺少 GTK 的整仓构建计入通过。Windows 构建和开发版发布分开核对。
 
 **交付核对**　460e8ca 的 Linux、质量检查、Windows 验证及 [GitHub 六附件预发布](https://github.com/ZJing1125/LeaguePingo/releases/tag/v0.2.0-dev.g460e8ca7)通过。[官网任务](https://github.com/ZJing1125/LeaguePingo/actions/runs/50210070085/job/154860934672)等待 20 分钟后失败。2026-12-18 09:09 UTC 复核上海 COS 的该版 BUILD-INFO.json 返回 404，官网清单仍为 0046d8b6。保留旧下载入口，未手动上传或重跑发布。
+
+|编号|提交与范围|自动化与失败原因|玩家入口及验证方式|实机环境或评审记录|剩余问题及回退方式|
+|---|---|---|---|---|---|
+|R1.03 · 进行中|6fa3e31|双方均复现独立单杀补人数，修复后竞态通过|快览推进候选，覆盖共同助攻、五杀多塔、两组独立击杀|Linux 合成回放|待对齐离线标注与候选撤回，缺少证据不晋升|
