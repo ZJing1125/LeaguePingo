@@ -62,7 +62,8 @@ function liveFocus(s:Fields) {
   const f=s.focus;
   if (f===undefined) return true;
   if (s.status!=='active' || s.modeKind!=='rift' || (s.queueId!==420 && s.queueId!==440) ||
-      !fields(f) || !count(f.generation) || !f.generation || !count(f.start) || !count(f.end) ||
+      !fields(f) || !count(f.expiresAtMs) || !f.expiresAtMs || !count(s.capturedAtMs) ||
+      f.expiresAtMs>s.capturedAtMs+4000 || !count(f.generation) || !f.generation || !count(f.start) || !count(f.end) ||
       f.start>=f.end || f.end!==s.gameTimeSec) return false;
   if (f.repeatedKiller!==undefined) {
     if (!count(f.repeatedKiller) || !f.repeatedKiller || f.repeatedKiller>9999 ||
@@ -73,7 +74,7 @@ function liveFocus(s:Fields) {
   if (f.activityTrend!==undefined || f.deathTrend!==undefined) {
     if (f.end<240 || ![f.activityTrend,f.deathTrend].every(v=>text(v) && ['up','down','flat'].includes(v))) return false;
   }
-  return Object.keys(f).every(k=>['role','activityTrend','deathTrend','repeatedKiller','exposureStart','exposureEnd','generation','start','end','allies','opponents','feedback'].includes(k))
+  return Object.keys(f).every(k=>['expiresAtMs','role','activityTrend','deathTrend','repeatedKiller','exposureStart','exposureEnd','generation','start','end','allies','opponents','feedback'].includes(k))
     && (f.repeatedKiller!==undefined || f.allies!==undefined || f.opponents!==undefined || f.feedback!==undefined)
     && validFocusRows(f,f.start,f.end);
 }

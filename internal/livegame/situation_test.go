@@ -175,3 +175,33 @@ func completionRange(row []Contrast, weights []int, score int) (int, int) {
 	}
 	return low, high
 }
+
+func TestExplainIndependentDeficitsAndCorrections(t *testing.T) {
+	scale := RiftScale{30, 100}
+	a, b := trialWindow(0, 2, -2, 2, 0, 0), trialWindow(120, 1, -1, -2, 0, 0)
+	result, axes := scale.Explain(a, b)
+	if result.Trend != -1 || !result.TrendKnown || axes.Development.Current.Value != 1 || axes.Development.Trend != -1 ||
+		axes.Combat.Current.Value != -1 || axes.Combat.Trend != 1 || axes.Objectives.Trend != -1 {
+		t.Fatal(result, axes)
+	}
+	b.Evidence.Objectives = Contrast{Known: true, Value: -2, Conflict: true}
+	result, axes = scale.Explain(a, b)
+	if result.Current.Kind != Conflicting || result.TrendKnown || axes.Objectives.Current.Known || axes.Objectives.TrendKnown || !axes.Combat.TrendKnown {
+		t.Fatal(result, axes)
+	}
+	b.Evidence.Objectives = Contrast{}
+	b.Generation++
+	result, axes = scale.Explain(a, b)
+	if result.TrendKnown || axes.Objectives.Current.Known || !axes.Development.Current.Known {
+		t.Fatal(result, axes)
+	}
+	for _, x := range axes.axes() {
+		if x.TrendKnown {
+			t.Fatal("crossed discontinuity")
+		}
+	}
+	b.Mode = "hextech_aram"
+	if _, axes = scale.Explain(a, b); axes != (Dimensions[AxisEvidence]{}) {
+		t.Fatal("rift assessment outside rift")
+	}
+}

@@ -8,7 +8,7 @@ interface Scope { connectionId:number; gameId:number; queueId:number }
 interface Session extends Scope { connected:boolean; phase:string }
 export interface LiveSnapshot extends Scope {
   seq:number; capturedAtMs:number; status:string; modeKind:string; gameTimeSec:number;
-  focus?:{role?:'top'|'jungle'|'mid'|'adc'|'support';activityTrend?:Trend;deathTrend?:Trend;repeatedKiller?:number;exposureStart?:number;exposureEnd?:number;generation:number;start:number;end:number;allies?:string;opponents?:string;feedback?:'clean'|'steady'|'deaths'};
+  focus?:{expiresAtMs:number;role?:'top'|'jungle'|'mid'|'adc'|'support';activityTrend?:Trend;deathTrend?:Trend;repeatedKiller?:number;exposureStart?:number;exposureEnd?:number;generation:number;start:number;end:number;allies?:string;opponents?:string;feedback?:'clean'|'steady'|'deaths'};
   playerGold?:number; rulesStatus:string;
   timers:{key:string;label:string;state:string;remainingSec:number;urgent:boolean}[];
   buildAdvice:{status:string; reference:boolean; suggestions:{
@@ -23,6 +23,7 @@ export function useLiveGame(session: Ref<Session|null>) {
   const visible = shallowRef<LiveSnapshot|null>(null);
   let highest = -1;
   let expiry: ReturnType<typeof setTimeout> | undefined;
+  let focusExpiry: ReturnType<typeof setTimeout> | undefined;
   const stop = hostBridge() ? Events.On('leaguepingo:live', event => {
     const next = event.data as LiveSnapshot|null;
     if (!next) { latest.value = null; return; }
@@ -43,15 +44,23 @@ export function useLiveGame(session: Ref<Session|null>) {
     if (frame && previous === [frame.connectionId,frame.gameId,frame.queueId].join('/')) latest.value = null;
   }, {flush:'sync'});
   watch([scope,latest,hostSleeping], ([key,frame,sleep]) => {
-    clearTimeout(expiry);
+    clearTimeout(expiry); clearTimeout(focusExpiry);
     visible.value = null;
     if (!frame || sleep) return;
     if (!key || key !== [frame.connectionId,frame.gameId,frame.queueId].join('/')) return;
     const age = Date.now() - frame.capturedAtMs;
     if (!Number.isFinite(age) || age < 0 || age >= 4000) return;
-    visible.value = frame;
+    // Other fields may refresh while the game clock is paused. Never
+    // republish expired evidence, including on wake or bootstrap.
+    const remaining = frame.focus ? frame.focus.expiresAtMs - Date.now() : 0;
+    const withdraw = () => { visible.value = {...frame,focus:undefined}; };
+    if (frame.focus && !(remaining > 0)) withdraw();
+    else {
+      visible.value = frame;
+      if (remaining > 0 && remaining < 4000-age) focusExpiry = setTimeout(withdraw,remaining);
+    }
     expiry = setTimeout(() => { visible.value = null; },4000-age);
   }, {flush:'sync'});
-  onScopeDispose(() => { stop?.(); clearTimeout(expiry); });
+  onScopeDispose(() => { stop?.(); clearTimeout(expiry); clearTimeout(focusExpiry); });
   return visible;
 }

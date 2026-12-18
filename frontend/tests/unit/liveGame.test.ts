@@ -57,7 +57,7 @@ it('withdraws corrected focus without renewing or resurrecting the original fram
   const scope=effectScope();
   const view=scope.run(()=>useLiveGame(session))!;
   const frame={...session.value,status:'active',capturedAtMs:Date.now(),gameTimeSec:241};
-  const focus={generation:4,start:121,end:241,allies:'push:103sb,222',feedback:'clean'};
+  const focus={expiresAtMs:Date.now()+4000,generation:4,start:121,end:241,allies:'push:103sb,222',feedback:'clean'};
   const send=(seq:number,evidence?:typeof focus)=>receive({name:'leaguepingo:live',data:{...frame,seq,focus:evidence}});
   send(1,focus);
   expect(view.value?.focus?.allies).toBe(focus.allies);
@@ -67,6 +67,37 @@ it('withdraws corrected focus without renewing or resurrecting the original fram
   expect(view.value?.seq).toBe(2);
   expect(view.value?.focus).toBeUndefined();
   vi.advanceTimersByTime(1000);
+  expect(view.value).toBeNull();
+  scope.stop();
+});
+
+it('expires focus separately across a paused clock, a refreshed frame and wake',()=>{
+  vi.useFakeTimers();
+  let receive!:(e:HostEvent)=>void;
+  vi.stubGlobal('window',{leaguepingo:{subscribe:(fn:typeof receive)=>{receive=fn;return ()=>{};}}});
+  const session=ref({connectionId:1,gameId:7,queueId:420,connected:true,phase:'InProgress'});
+  const scope=effectScope();
+  const view=scope.run(()=>useLiveGame(session))!;
+  const frame={...session.value,status:'active',capturedAtMs:Date.now(),gameTimeSec:241};
+  const focus={expiresAtMs:Date.now()+4000,generation:4,start:121,end:241,allies:'push:103sb,222',feedback:'clean'};
+  const send=(seq:number,evidence?:typeof focus)=>receive({name:'leaguepingo:live',data:{...frame,seq,focus:evidence}});
+  send(1,focus);
+  expect(view.value?.focus?.allies).toBe(focus.allies);
+  vi.advanceTimersByTime(3000);
+  frame.capturedAtMs=Date.now();
+  send(2,focus);
+  vi.advanceTimersByTime(1000);
+  expect(view.value?.seq).toBe(2);
+  expect(view.value?.focus).toBeUndefined();
+  hostSleeping.value=true;
+  expect(vi.getTimerCount()).toBe(0);
+  hostSleeping.value=false;
+  expect(view.value?.focus).toBeUndefined();
+  send(3);
+  send(1,focus);
+  expect(view.value?.seq).toBe(3);
+  expect(view.value?.focus).toBeUndefined();
+  vi.advanceTimersByTime(3000);
   expect(view.value).toBeNull();
   scope.stop();
 });

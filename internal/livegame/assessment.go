@@ -116,12 +116,12 @@ type RiftComparison struct {
 // change alone must not create a trend. Unknown trends never erase an
 // independently supported current assessment.
 func (s RiftScale) Compare(before, now SituationWindow) RiftComparison {
-	if now.Mode != "rift" || now.Generation == 0 || now.Start < 0 || now.End <= now.Start {
+	if !now.validScope() {
 		return RiftComparison{}
 	}
 	current, _, complete := s.evaluate(now.Evidence, now.Weights)
 	result := RiftComparison{Current: current}
-	if !complete || before.Mode != now.Mode || before.Generation != now.Generation || before.Start < 0 || before.Start >= before.End || before.End != now.Start {
+	if !complete || !now.follows(before) {
 		return result
 	}
 	var trends [2]int
@@ -141,4 +141,51 @@ func (s RiftScale) Compare(before, now SituationWindow) RiftComparison {
 		result.ReversalCandidate = reversed
 	}
 	return result
+}
+
+// AxisEvidence distinguishes a present deficit from a decline. A negative
+// current value is our shortfall, a positive value the opponent's. Unknown
+// or conflicting evidence never implies parity.
+type AxisEvidence struct {
+	Current    Contrast
+	Trend      int
+	TrendKnown bool
+}
+
+// Explain preserves independent observations when the aggregate trend
+// cannot be justified. No player attribution or phase weights are inferred.
+func (s RiftScale) Explain(before, now SituationWindow) (RiftComparison, Dimensions[AxisEvidence]) {
+	if !now.validScope() {
+		return RiftComparison{}, Dimensions[AxisEvidence]{}
+	}
+	adjacent := now.follows(before)
+	axis := func(a, b Contrast) AxisEvidence {
+		if b.Conflict {
+			return AxisEvidence{Current: Contrast{Conflict: true}}
+		}
+		if !b.Known || b.Value < -2 || b.Value > 2 {
+			return AxisEvidence{}
+		}
+		e := AxisEvidence{Current: b}
+		if adjacent && a.Known && !a.Conflict && a.Value >= -2 && a.Value <= 2 {
+			e.TrendKnown = true
+			e.Trend = cmp.Compare(b.Value, a.Value)
+		}
+		return e
+	}
+	a, b := before.Evidence, now.Evidence
+	return s.Compare(before, now), Dimensions[AxisEvidence]{
+		Development: axis(a.Development, b.Development),
+		Combat:      axis(a.Combat, b.Combat),
+		Objectives:  axis(a.Objectives, b.Objectives),
+		Scaling:     axis(a.Scaling, b.Scaling),
+		Structure:   axis(a.Structure, b.Structure),
+	}
+}
+
+func (w SituationWindow) validScope() bool {
+	return w.Mode == "rift" && w.Generation != 0 && w.Start >= 0 && w.End > w.Start
+}
+func (w SituationWindow) follows(previous SituationWindow) bool {
+	return previous.validScope() && previous.Generation == w.Generation && previous.End == w.Start
 }

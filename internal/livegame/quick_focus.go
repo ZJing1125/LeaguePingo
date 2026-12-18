@@ -121,6 +121,7 @@ func (c *contributionWindows) focusSide(live *roster, team optionalTeam, allied 
 // The enclosing live snapshot supplies scope, sequence and observation time.
 // Absence on a newer frame withdraws all previous conclusions.
 type FocusSnapshot struct {
+	ExpiresAt      int64  `json:"expiresAtMs"`
 	Role           string `json:"role,omitempty"`
 	ActivityTrend  string `json:"activityTrend,omitempty"`
 	DeathTrend     string `json:"deathTrend,omitempty"`
@@ -142,7 +143,7 @@ func (r *Runner) focusSnapshot(s Snapshot) *FocusSnapshot {
 		q.Recent.End != s.GameTime || (killer == 0 && q.Focus == [2]string{} && q.Feedback == "") {
 		return nil
 	}
-	out := &FocusSnapshot{RepeatedKiller: killer, ExposureStart: start, ExposureEnd: end, Generation: r.generation, Start: q.Recent.Start, End: q.Recent.End, Allies: q.Focus[0], Opponents: q.Focus[1], Feedback: q.Feedback}
+	out := &FocusSnapshot{ExpiresAt: r.history.last.Add(observationLifetime).UnixMilli(), RepeatedKiller: killer, ExposureStart: start, ExposureEnd: end, Generation: r.generation, Start: q.Recent.Start, End: q.Recent.End, Allies: q.Focus[0], Opponents: q.Focus[1], Feedback: q.Feedback}
 
 	if r.opening.active != nil {
 		out.Role = r.opening.active.role

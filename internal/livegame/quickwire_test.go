@@ -111,3 +111,26 @@ func TestNativeQuickWarmup(t *testing.T) {
 		t.Fatal("bridged clock gap")
 	}
 }
+
+func TestFocusDeadlineFollowsQuickObservation(t *testing.T) {
+	r, s, _, live := preparedFixture(t)
+	r.quick.Feedback = "clean"
+	r.latest.Focus = r.focusSnapshot(live)
+	var pressed *NativeQuick
+	r.PublishNativeHold(s.ConnectionID, s.GameID, true, func(p *NativeQuick) { pressed = p })
+	fresh := r.SnapshotFor(s)
+	if pressed == nil || fresh.Focus == nil || fresh.Focus.ExpiresAt != pressed.Expires {
+		t.Fatal("inconsistent quick and bootstrap deadlines")
+	}
+	// Simulate new inventory data published after the last advancing clock.
+	r.latest.CapturedAt = time.Now().UnixMilli()
+	r.latest.Focus.ExpiresAt = r.latest.CapturedAt
+	if got := r.SnapshotFor(s); got.Focus != nil || got.Status != "active" {
+		t.Fatal("expired evidence in active bootstrap")
+	}
+	r.latest.Focus.ExpiresAt = pressed.Expires
+	r.Close()
+	if r.Snapshot().Focus != nil {
+		t.Fatal("closed runner retained focus")
+	}
+}

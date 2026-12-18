@@ -236,7 +236,9 @@ func (r *Runner) SnapshotFor(current core.Snapshot) Snapshot {
 
 func (r *Runner) snapshotLocked() Snapshot {
 	s := r.latest
-	if s.Focus != nil {
+	if s.Focus != nil && (r.closed || time.Now().UnixMilli() >= s.Focus.ExpiresAt) {
+		s.Focus = nil
+	} else if s.Focus != nil {
 		f := *s.Focus
 		s.Focus = &f
 	}
