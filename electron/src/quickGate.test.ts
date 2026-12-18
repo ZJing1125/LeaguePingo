@@ -58,3 +58,12 @@ test('a full focus snapshot can be trimmed without breaking the bridge',()=>{
   assert.throws(()=>trim(['self','self']));
   assert.throws(()=>trim(['build','reference']));
 });
+
+test('only coherent ranked comparisons can cross the hold bridge',()=>{
+  const rows={levels:'gap:closing:-5:-2',kills:'gap:overtaken:1:-2'};
+  assert.ok(validQuick({...packet,rows}));
+  assert.equal(validQuick({...packet,start:101,rows}),false);
+  for(const kills of ['gap:closing:1:-2','gap:overtook:0:3','gap:flat:1:2','gap:PRIVATE:2:3','gap:flat:1:1:1']){
+    assert.equal(validQuick({...packet,rows:{...rows,kills}}),false);
+  }
+});

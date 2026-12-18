@@ -1,21 +1,51 @@
 package livegame
 
-// RankedEvidence contains observations only. Missing resources have no
-// inferred owner. Levels do not estimate gold or composition scaling.
+import "strconv"
+
+// These facts never substitute for a versioned scaling or economy model.
 type RankedEvidence struct {
-	Levels      GapFact `json:"levels"`
-	Kills       GapFact `json:"kills"`
-	Resource    string  `json:"resource,omitempty"`
-	ResourceAt  int     `json:"resourceAt,omitempty"`
-	Structure   string  `json:"structure,omitempty"`
-	StructureAt int     `json:"structureAt,omitempty"`
+	Levels        GapFact    `json:"levels"`
+	Kills         GapFact    `json:"kills"`
+	Spread        TeamSpread `json:"spread,omitzero"`
+	Resource      string     `json:"resource,omitempty"`
+	ResourceAt    int        `json:"resourceAt,omitempty"`
+	ResourceSide  string     `json:"resourceSide,omitempty"`
+	Structure     string     `json:"structure,omitempty"`
+	StructureAt   int        `json:"structureAt,omitempty"`
+	StructureSide string     `json:"structureSide,omitempty"`
 }
 
 type GapFact struct {
-	End        int  `json:"end"`
-	Start      int  `json:"start"`
-	Known      bool `json:"known"`
-	Comparable bool `json:"comparable"`
+	End        int    `json:"end"`
+	Start      int    `json:"start"`
+	Known      bool   `json:"known"`
+	Comparable bool   `json:"comparable"`
+	Movement   string `json:"movement,omitempty"`
+}
+
+// Count seats only once, not the number of fights or cores. Zero with a
+// complete ten-seat observation is different from an unavailable count.
+type TeamSpread struct {
+	Known     bool `json:"known"`
+	Allies    int  `json:"allies"`
+	Opponents int  `json:"opponents"`
+}
+
+func participants(t *TeamSummary) (int, bool) {
+	kills, ok := t.Kills.Value()
+	if !ok {
+		return 0, false
+	}
+	n := 0
+	for _, m := range t.members {
+		if !m.known || m.takedowns < m.kills || m.takedowns > kills {
+			return 0, false
+		}
+		if m.takedowns > 0 {
+			n++
+		}
+	}
+	return n, true
 }
 
 func gapFact(g TeamGap) GapFact {
@@ -23,18 +53,67 @@ func gapFact(g TeamGap) GapFact {
 		return GapFact{}
 	}
 	f := GapFact{End: g.End, Known: true}
-	if g.Movement != GapUnknown {
-		f.Start = g.Start
-		f.Comparable = true
+	if g.Movement == GapUnknown {
+		return f
+	}
+	f.Start, f.Comparable = g.Start, true
+	switch g.Movement {
+	case GapUnchanged:
+		f.Movement = "flat"
+	case GapTied:
+		if g.Start < 0 {
+			f.Movement = "caughtUp"
+		} else {
+			f.Movement = "caught"
+		}
+	case GapOpened:
+		if g.End > 0 {
+			f.Movement = "ahead"
+		} else {
+			f.Movement = "behind"
+		}
+	case GapReversed:
+		if g.End > 0 {
+			f.Movement = "overtook"
+		} else {
+			f.Movement = "overtaken"
+		}
+	case GapWidened:
+		if g.End > 0 {
+			f.Movement = "leadGrew"
+		} else {
+			f.Movement = "deficitGrew"
+		}
+	case GapNarrowed:
+		if g.End > 0 {
+			f.Movement = "leadShrank"
+		} else {
+			f.Movement = "closing"
+		}
 	}
 	return f
 }
 
-func rankedEvidence(s Summary, events []Event) RankedEvidence {
-	if s.Mode != "rift" || s.Recent.End-s.Recent.Start < previewSeconds {
+// Precompute the complete ranked comparison before a native key press.
+func (f GapFact) quick() string {
+	if !f.Known || !f.Comparable || f.Movement == "" {
+		return ""
+	}
+	return "gap:" + f.Movement + ":" + strconv.Itoa(f.Start) + ":" + strconv.Itoa(f.End)
+}
+
+func rankedEvidence(s Summary, raw Raw) RankedEvidence {
+	w := &s.Recent
+	if s.Mode != "rift" || w.End-w.Start < previewSeconds {
 		return RankedEvidence{}
 	}
 	base := RankedEvidence{Kills: gapFact(s.RiftGaps.Kills), Levels: gapFact(s.RiftGaps.Levels)}
+	a, okA := participants(&w.Allies)
+	b, okB := participants(&w.Opponents)
+	if okA && okB {
+		base.Spread = TeamSpread{Known: true, Allies: a, Opponents: b}
+	}
+	events := raw.Events.Events
 	if len(events) > 2048 {
 		return base
 	}
@@ -46,21 +125,23 @@ func rankedEvidence(s Summary, events []Event) RankedEvidence {
 			return base
 		}
 		seen[e.ID] = true
-		if e.Time <= float64(s.Recent.Start) || e.Time > float64(s.Recent.End) {
+		if e.Time <= float64(w.Start) || e.Time > float64(w.End) || e.Time < 1 {
 			continue
 		}
-		switch e.Name {
-		case "DragonKill", "BaronKill", "HeraldKill", "HordeKill", "VoidGrubKill":
+		switch mapCategory(e.Name) {
+		case "resource":
 			if e.Time > resource {
 				resource = e.Time
-				out.Resource = e.Name
-				out.ResourceAt = int(e.Time)
+				out.Resource, out.ResourceAt, out.ResourceSide = e.Name, int(e.Time), raw.mapSides[e.ID]
+			} else if e.Time == resource {
+				out.Resource, out.ResourceAt, out.ResourceSide = "", 0, ""
 			}
-		case "TurretKilled", "InhibKilled":
+		case "structure":
 			if e.Time > structure {
 				structure = e.Time
-				out.Structure = e.Name
-				out.StructureAt = int(e.Time)
+				out.Structure, out.StructureAt, out.StructureSide = e.Name, int(e.Time), raw.mapSides[e.ID]
+			} else if e.Time == structure {
+				out.Structure, out.StructureAt, out.StructureSide = "", 0, ""
 			}
 		}
 	}

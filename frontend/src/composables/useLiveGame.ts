@@ -3,9 +3,16 @@ import { Events } from '../desktop';
 import { hostBridge } from '../hostBridge';
 import { hostSleeping } from '../hostActivity';
 
-export interface GapFact {known:boolean;comparable:boolean;start:number;end:number}
+import type { uiText } from '../uiText';
+
+export interface GapFact {
+  known:boolean;comparable:boolean;start:number;end:number;
+  movement?:keyof typeof uiText.rankedEvidence.movement;
+}
 interface RankedEvidence {
   kills:GapFact;levels:GapFact;
+  spread?:{known:true;allies:number;opponents:number};
+  resourceSide?:'allies'|'opponents';structureSide?:'allies'|'opponents';
   resource?:'DragonKill'|'BaronKill'|'HeraldKill'|'HordeKill'|'VoidGrubKill';resourceAt?:number;
   structure?:'TurretKilled'|'InhibKilled';structureAt?:number;
 }

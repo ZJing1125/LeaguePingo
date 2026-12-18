@@ -2,6 +2,7 @@
 import { onBeforeUpdate, ref, watch } from 'vue';
 import { acknowledgeQuick } from '../desktop';
 import { championName } from '../gameAssets';
+import { quickGap } from '../design/gapText';
 import { entries } from '../design/focusEntries';
 import { uiText } from '../uiText';
 import GameIcon from './GameIcon.vue';
@@ -63,6 +64,10 @@ watch(()=>props.view, (view,_,cancel)=>{
               <small v-if="entry.self">{{ copy.me }}</small>{{ entry.hero }}<b v-if="entry.surprise">{{ copy.surprise }}</b>
             </span>
           </dd>
+        </template>
+        <template v-else-if="(key==='kills'||key==='levels') && initial[key]?.startsWith('gap:')">
+          <dt>{{ uiText.rankedEvidence[key] }}</dt>
+          <dd>{{ view.frame.rows[key] ? quickGap(view.frame.rows[key]!) : '' }}</dd>
         </template>
         <template v-else>
           <dt>{{ copy[key] }}</dt><dd>{{ key==='feedback'?feedback(view.frame.rows[key]??''):view.frame.rows[key] }}</dd>

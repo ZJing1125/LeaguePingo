@@ -1,4 +1,4 @@
-import { validFocusRows, quickKey, validQuick, type QuickPacket } from './quickGate';
+import { validMovement, validFocusRows, quickKey, validQuick, type QuickPacket } from './quickGate';
 import type { Rectangle } from 'electron';
 import type { Snapshot, Frame } from './desktopController';
 
@@ -60,17 +60,22 @@ function item(v: unknown) {
 }
 function gapFact(v:unknown) {
   if (!fields(v) || !flag(v.known) || !flag(v.comparable) ||
-      !Object.keys(v).every(k=>['known','comparable','start','end'].includes(k))) return false;
+      !Object.keys(v).every(k=>['known','comparable','start','end','movement'].includes(k))) return false;
   return Number.isSafeInteger(v.start) && Number.isSafeInteger(v.end) &&
+    (v.movement===undefined || v.comparable && validMovement(v.movement,Number(v.start),Number(v.end))) &&
     (v.known || v.end===0 && !v.comparable) && (v.comparable || v.start===0);
 }
 function rankedEvidence(v:unknown,start:number,end:number) {
   if (!fields(v) || end-start<120 || !gapFact(v.levels) || !gapFact(v.kills)) return false;
-  const event=(name:unknown,at:unknown,names:string[])=>name===undefined ? at===undefined :
-    text(name) && names.includes(name) && count(at) && at>0 && at>=start && at<=end;
-  return Object.keys(v).every(k=>['levels','kills','resource','resourceAt','structure','structureAt'].includes(k)) &&
-    event(v.resource,v.resourceAt,['DragonKill','BaronKill','HeraldKill','HordeKill','VoidGrubKill']) &&
-    event(v.structure,v.structureAt,['TurretKilled','InhibKilled']);
+  const event=(name:unknown,at:unknown,side:unknown,names:string[])=>name===undefined ? at===undefined && side===undefined :
+    text(name) && names.includes(name) && count(at) && at>0 && at>=start && at<=end &&
+    (side===undefined || side==='allies' || side==='opponents');
+  const t=v.spread;
+  if (t!==undefined && (!fields(t) || t.known!==true || !count(t.allies) || t.allies>5 ||
+      !count(t.opponents) || t.opponents>5 || Object.keys(t).length!==3)) return false;
+  return Object.keys(v).every(k=>['levels','kills','spread','resource','resourceAt','resourceSide','structure','structureAt','structureSide'].includes(k)) &&
+    event(v.resource,v.resourceAt,v.resourceSide,['DragonKill','BaronKill','HeraldKill','HordeKill','VoidGrubKill']) &&
+    event(v.structure,v.structureAt,v.structureSide,['TurretKilled','InhibKilled']);
 }
 // A push comparison spans two sealed windows. It must not be confused
 // with the rolling recent activity range on the same live frame.

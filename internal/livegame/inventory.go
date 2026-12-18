@@ -61,24 +61,16 @@ func (r *Raw) decodeContribution(data []byte) error {
 		return err
 	}
 	r.join(&wire.wireFrame)
-	if r.roster != nil {
-		if len(wire.Events.Events) > 0 && len(wire.Events.Events) <= 2048 {
-			aliases := seatAliases(wire.Players, r.roster)
-			r.kills = projectKillList(wire.Events.Events, aliases)
-			if len(r.kills) > 0 {
-				r.pushes = projectPushes(wire.Events.Events, aliases)
-			}
+	events := wire.Events.Events
+	aliases := r.mapAliases(wire.Players, len(events))
+	if aliases != nil {
+		r.kills = projectKillList(events, aliases)
+		if len(r.kills) > 0 {
+			r.pushes = projectPushes(events, aliases)
 		}
 	}
-	if wire.Events.Events != nil {
-		r.Events.Events = make([]Event, len(wire.Events.Events))
-	}
-	for i, e := range wire.Events.Events {
-		event := Event{Name: e.Name, Time: e.Time}
-		if e.ID != nil {
-			event.ID = *e.ID
-		}
-		r.Events.Events[i] = event
+	for _, e := range events {
+		r.projectMapEvent(wireMapEvent{ID: e.ID, Name: e.Name, Time: e.Time, Killer: e.Killer}, aliases)
 	}
 	return nil
 }

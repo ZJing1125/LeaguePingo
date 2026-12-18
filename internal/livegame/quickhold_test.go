@@ -20,12 +20,14 @@ func TestQuickHoldCorrectionsAndRepress(t *testing.T) {
 	r.recordLocked(raw, live, time.Now())
 	want := first
 	want.Facts.Recent.TeamKills = TeamPair{}
+	want.Facts.KillGap = ""
 	if got, ok := r.QuickWhileHeld(current, true); !ok || got != want {
 		t.Fatal("withdrawal lost or unrelated facts erased")
 	}
 	raw.roster[1].level++
 	r.recordLocked(raw, live, time.Now())
 	want.Facts.Recent.LevelsGained = TeamPair{}
+	want.Facts.LevelGap = ""
 	if got, ok := r.QuickWhileHeld(current, true); !ok || got != want {
 		t.Fatal("correction changed text or added content")
 	}

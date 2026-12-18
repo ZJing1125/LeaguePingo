@@ -22,14 +22,20 @@ func NewClient() *Client {
 }
 
 func (c *Client) Read(ctx context.Context) (Raw, error) {
-	return c.read(ctx, false)
+	return c.read(ctx, (*Raw).UnmarshalJSON)
 }
 
 func (c *Client) readContribution(ctx context.Context) (Raw, error) {
-	return c.read(ctx, true)
+	return c.read(ctx, (*Raw).decodeContribution)
 }
 
-func (c *Client) read(ctx context.Context, contribution bool) (Raw, error) {
+func (c *Client) readRanked(ctx context.Context) (Raw, error) {
+	return c.read(ctx, (*Raw).decodeRanked)
+}
+
+type frameDecoder func(*Raw, []byte) error
+
+func (c *Client) read(ctx context.Context, parse frameDecoder) (Raw, error) {
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return Raw{}, errors.New("live data unavailable")
@@ -42,7 +48,7 @@ func (c *Client) read(ctx context.Context, contribution bool) (Raw, error) {
 	if response.StatusCode != http.StatusOK {
 		return Raw{}, errors.New("live data unavailable")
 	}
-	return decodeFrame(io.LimitReader(response.Body, (2<<20)+1), contribution)
+	return readFrame(io.LimitReader(response.Body, (2<<20)+1), parse)
 }
 
 func decode(reader io.Reader) (Raw, error) {
@@ -50,6 +56,12 @@ func decode(reader io.Reader) (Raw, error) {
 }
 
 func decodeFrame(reader io.Reader, contribution bool) (Raw, error) {
+	if contribution {
+		return readFrame(reader, (*Raw).decodeContribution)
+	}
+	return readFrame(reader, (*Raw).UnmarshalJSON)
+}
+func readFrame(reader io.Reader, parse frameDecoder) (Raw, error) {
 	data, err := io.ReadAll(reader)
 	if err != nil || len(data) > 2<<20 {
 		return Raw{}, errors.New("invalid live data")
@@ -57,11 +69,7 @@ func decodeFrame(reader io.Reader, contribution bool) (Raw, error) {
 	var raw Raw
 	// The custom decoder already calls json.Unmarshal on its wire projection;
 	// calling json.Unmarshal on Raw first would scan the full payload twice.
-	parse := raw.UnmarshalJSON
-	if contribution {
-		parse = raw.decodeContribution
-	}
-	if parse(data) != nil || raw.Game.Time == nil || *raw.Game.Time < 0 || *raw.Game.Time > 7*24*60*60 || raw.Game.MapNumber <= 0 || raw.Game.Mode == "" {
+	if parse(&raw, data) != nil || raw.Game.Time == nil || *raw.Game.Time < 0 || *raw.Game.Time > 7*24*60*60 || raw.Game.MapNumber <= 0 || raw.Game.Mode == "" {
 		return Raw{}, errors.New("invalid live data")
 	}
 	return raw, nil

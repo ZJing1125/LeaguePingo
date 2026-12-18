@@ -13,6 +13,10 @@ type Reader interface {
 	Read(context.Context) (Raw, error)
 }
 
+type rankedReader interface {
+	readRanked(context.Context) (Raw, error)
+}
+
 type contributionReader interface {
 	readContribution(context.Context) (Raw, error)
 }
@@ -112,7 +116,11 @@ func (r *Runner) Observe(s core.Snapshot) {
 func (r *Runner) run(ctx context.Context, generation uint64, queue int) {
 	defer r.workers.Done()
 	detail, canReadEvents := r.reader.(contributionReader)
-	read := r.reader.Read
+	ordinary := r.reader.Read
+	if ranked, ok := r.reader.(rankedReader); ok && (queue == 420 || queue == 440) {
+		ordinary = ranked.readRanked
+	}
+	read := ordinary
 	for ctx.Err() == nil {
 		raw, err := read(ctx)
 		s := Snapshot{Status: "unavailable", Mode: "other", Timers: []ObjectiveCard{}, RulesStatus: "unverified"}
@@ -129,8 +137,8 @@ func (r *Runner) run(ctx context.Context, generation uint64, queue int) {
 		}
 		r.recordLocked(raw, s, time.Now())
 		// The next response seals the current interval only if its clock advances.
-		// Ordinary polls keep the original identity-free event projection.
-		read = r.reader.Read
+		// Only seal and correction polls need the complete participation list.
+		read = ordinary
 		if canReadEvents && r.needsKillEvents(s.GameTime) {
 			read = detail.readContribution
 		}
@@ -186,14 +194,16 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	if r.quick.Recent.End > r.quick.Recent.Start {
 		r.quick.Build = r.prepareBuild(s, now)
 	}
+	var evidence RankedEvidence
+	if (r.queue == 420 || r.queue == 440) && r.prepared.Recent.End == s.GameTime {
+		evidence = rankedEvidence(r.prepared, raw)
+	}
+	r.quick.KillGap = evidence.Kills.quick()
+	r.quick.LevelGap = evidence.Levels.quick()
 	r.prepareFocus(s.GameTime)
 	before := r.hold.frame
 	r.hold.withdraw(now, r.quick)
 	r.trimNative(before)
-	var evidence RankedEvidence
-	if (r.queue == 420 || r.queue == 440) && r.prepared.Recent.End == s.GameTime {
-		evidence = rankedEvidence(r.prepared, raw.Events.Events)
-	}
 	s.Focus = r.focusWithEvidence(s, evidence)
 	r.publishLocked(s)
 }

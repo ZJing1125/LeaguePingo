@@ -16,6 +16,15 @@ func BenchmarkTenSeatEvents(b *testing.B) {
 	}
 	body := strings.Replace(tenRows(false), `"gameData":`, `"events":{"Events":[`+strings.Join(events, ",")+`]},"gameData":`, 1)
 	body = strings.Replace(body, `"gameTime":1`, `"gameTime":101`, 1)
+	b.Run("ranked", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			raw, err := readFrame(strings.NewReader(body), (*Raw).decodeRanked)
+			if err != nil || len(raw.Events.Events) != 100 || len(raw.kills) != 0 {
+				b.Fatal("invalid ranked frame")
+			}
+		}
+	})
 	for _, detailed := range []bool{false, true} {
 		b.Run(fmt.Sprintf("detail=%t", detailed), func(b *testing.B) {
 			b.ReportAllocs()

@@ -31,6 +31,24 @@ export function validFocusRows(rows:Record<string,unknown>, start:number, end:nu
   return true;
 }
 
+// Reject contradictory trends at the IPC boundary. Only Go chooses the
+// observation interval and determines whether evidence is sufficient.
+export function validMovement(code:unknown,a:number,b:number) {
+  if (a===b) return code==='flat';
+  if (!a) return code===(b>0?'ahead':'behind');
+  if (!b) return code===(a<0?'caughtUp':'caught');
+  if (a<0 && b>0) return code==='overtook';
+  if (a>0 && b<0) return code==='overtaken';
+  if (b>0) return code===(b>a?'leadGrew':'leadShrank');
+  return code===(b<a?'deficitGrew':'closing');
+}
+
+function validGapRow(row:string|undefined,duration:number) {
+  if (!row?.startsWith('gap:')) return true;
+  const match=/^gap:([A-Za-z]+):(-?\d{1,7}):(-?\d{1,7})$/.exec(row);
+  return duration>=intervalSeconds && !!match && validMovement(match[1],Number(match[2]),Number(match[3]));
+}
+
 export function validQuick(input:unknown): input is QuickPacket {
   if (!input || typeof input !== 'object') return false;
   const p = input as QuickPacket;
@@ -38,6 +56,7 @@ export function validQuick(input:unknown): input is QuickPacket {
       !p.press || p.start>=p.end || !p.rows || typeof p.rows!=='object' || Array.isArray(p.rows)) return false;
   const names=Object.keys(p.rows);
   return names.length>0 && names.every(k=>quickKey(k) && typeof p.rows[k]==='string' && p.rows[k].length<=160)
+    && validGapRow(p.rows.kills,p.end-p.start) && validGapRow(p.rows.levels,p.end-p.start)
     && validFocusRows(p.rows,p.start,p.end,true)
     && (p.rows.feedback===undefined || !!p.rows.self)
     && !(p.rows.build && p.rows.reference) && (!p.rows.gold || !!(p.rows.build || p.rows.reference))

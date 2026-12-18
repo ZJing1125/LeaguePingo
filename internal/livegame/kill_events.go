@@ -7,6 +7,14 @@ import (
 
 // Optional participant fields are deliberately tolerant: malformed metadata
 // must not break the clock, inventory or unrelated event timers.
+type wireMapEvent struct {
+	ID     *int            `json:"EventID"`
+	Name   string          `json:"EventName"`
+	Time   float64         `json:"EventTime"`
+	Killer json.RawMessage `json:"KillerName"`
+}
+
+// Keep the fields directly addressable in AuditEvent literals in liveprobe.
 type wireEvent struct {
 	ID      *int            `json:"EventID"`
 	Name    string          `json:"EventName"`

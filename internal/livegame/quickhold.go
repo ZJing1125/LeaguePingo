@@ -67,6 +67,14 @@ func (h *quickHold) withdraw(now time.Time, next QuickFacts) {
 			q.Feedback = ""
 		}
 		q.Recent.withdraw(next.Recent)
+		if q.KillGap != next.KillGap {
+			q.KillGap = ""
+			q.Recent.TeamKills = TeamPair{}
+		}
+		if q.LevelGap != next.LevelGap {
+			q.LevelGap = ""
+			q.Recent.LevelsGained = TeamPair{}
+		}
 		if !q.Recent.Self.Known {
 			q.Feedback = ""
 		}

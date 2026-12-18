@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { LiveSnapshot, GapFact } from '../composables/useLiveGame';
+import { desktopGap } from '../design/gapText';
+import type { LiveSnapshot } from '../composables/useLiveGame';
 import { clock } from '../analysisData';
 import { championName } from '../gameAssets';
 import { entries } from '../design/focusEntries';
@@ -10,10 +11,8 @@ const copy=uiText.rankedEvidence;
 const quick=uiText.quick;
 const sides=['allies','opponents'] as const;
 const time=(sec:number)=>clock(sec*1000);
-const signed=(value:number)=>value>0?'+'+value:String(value);
-function gap(fact:GapFact) {
-  if (!fact.known) return copy.unknown;
-  return fact.comparable ? copy.change(signed(fact.start),signed(fact.end)) : signed(fact.end);
+function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.side) {
+  return time(sec)+' '+(side ? copy.side[side] : copy.unresolved)+' · '+copy.events[name];
 }
 </script>
 <template>
@@ -31,13 +30,14 @@ function gap(fact:GapFact) {
       </p>
     </template>
     <p v-if="focus.activityTrend && focus.deathTrend">{{ copy.activity(copy.trend[focus.activityTrend],copy.trend[focus.deathTrend]) }}</p>
-    <p v-if="focus.repeatedKiller">{{ copy.range(time(focus.exposureStart!),time(focus.exposureEnd!)) }} · {{ copy.repeated(championName(focus.repeatedKiller)) }}</p>
+    <p v-if="focus.repeatedKiller"><strong>{{ copy.personalRisk }}</strong> · {{ copy.range(time(focus.exposureStart!),time(focus.exposureEnd!)) }} · {{ copy.repeated(championName(focus.repeatedKiller)) }}</p>
     <template v-if="focus.evidence">
       <dl>
-        <div><dt>{{ copy.levels }}</dt><dd>{{ gap(focus.evidence.levels) }}</dd></div>
-        <div><dt>{{ copy.kills }}</dt><dd>{{ gap(focus.evidence.kills) }}</dd></div>
-        <div><dt>{{ copy.resource }}</dt><dd>{{ focus.evidence.resource ? time(focus.evidence.resourceAt!)+' '+copy.events[focus.evidence.resource] : copy.unknown }}</dd></div>
-        <div><dt>{{ copy.structure }}</dt><dd>{{ focus.evidence.structure ? time(focus.evidence.structureAt!)+' '+copy.events[focus.evidence.structure] : copy.unknown }}</dd></div>
+        <div><dt>{{ copy.levels }}</dt><dd>{{ desktopGap(focus.evidence.levels) }}</dd></div>
+        <div><dt>{{ copy.kills }}</dt><dd>{{ desktopGap(focus.evidence.kills) }}</dd></div>
+        <div><dt>{{ copy.resource }}</dt><dd>{{ focus.evidence.resource ? event(focus.evidence.resource,focus.evidence.resourceAt!,focus.evidence.resourceSide) : copy.unknown }}</dd></div>
+        <div><dt>{{ copy.structure }}</dt><dd>{{ focus.evidence.structure ? event(focus.evidence.structure,focus.evidence.structureAt!,focus.evidence.structureSide) : copy.unknown }}</dd></div>
+        <div><dt>{{ copy.spread }}</dt><dd>{{ focus.evidence.spread ? copy.sides(focus.evidence.spread.allies,focus.evidence.spread.opponents) : copy.unknown }}</dd></div>
         <div><dt>{{ copy.scaling }}</dt><dd>{{ copy.unverified }}</dd></div>
       </dl>
       <small>{{ copy.perspective }}</small>

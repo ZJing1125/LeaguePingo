@@ -37,10 +37,14 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 	if w.Self.ParticipationKnown {
 		rows["share"] = fmt.Sprintf("%.0f%%", w.Self.Participation*100)
 	}
-	if v := w.TeamKills; v.Known {
+	if h.Facts.KillGap != "" {
+		rows["kills"] = h.Facts.KillGap
+	} else if v := w.TeamKills; v.Known {
 		rows["kills"] = fmt.Sprintf("%d : %d", v.Allies, v.Opponents)
 	}
-	if v := w.LevelsGained; v.Known {
+	if h.Facts.LevelGap != "" {
+		rows["levels"] = h.Facts.LevelGap
+	} else if v := w.LevelsGained; v.Known {
 		rows["levels"] = fmt.Sprintf("+%d : +%d", v.Allies, v.Opponents)
 	}
 	if q := h.Facts.Build; q.ItemID != 0 {
