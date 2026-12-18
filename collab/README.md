@@ -21,6 +21,8 @@
 
 ## 2. 下一步行动（Next Action）
 
+**R1 后续**　d1ce5c4 新增五途径回放及个人风险。优先完成事件撤回全链路和五维依据，按清单 35 单独收集排位校准与复核样本。
+
 **R1.03 · 6fa3e31** 已隔离同一时间段内无共同参与者的击杀。接下来对齐候选判断与离线回放的撤回依据。
 
 **当前入口 · [35 审查后纠正与完善清单](plans/35-review-actions.md)**。R0 窄窗、复盘与统计已完成离线回归。下一批优先补 R1.02–04 的证据明细与撤回回放，接 R2.01、R2.03 的按键首帧。国服 480 和正常排位各自待采样。现场采样、页面评审、默认切换分别记录。此处 R0–R5 为清单编号，迁移看板仍沿用 P0–P4。
@@ -133,6 +135,8 @@
 ---
 
 ## 3. 实时进度与实机验收看板
+
+**d1ce5c4** Linux Go 竞态、vet、staticcheck，Vue 93 通过，Electron 83 通过 1 跳过。无正常排位样本。[上批 Windows 失败](https://github.com/ZJing1125/LeaguePingo/actions/runs/50270686343/job/155055028749)为点赞未确认，de61b9b 改用虚拟时钟，生产逻辑未变，待 Windows 重验。
 
 **6fa3e31** Linux 双方回放、竞态、vet、staticcheck 和函数检查通过。真实排位仍待采样。前批 [03ea0d8 CI](https://github.com/ZJing1125/LeaguePingo/actions/runs/50263651997) Windows 构建和预发布成功，COS 下载校验失败，官网仍为 0046d8b6。
 
