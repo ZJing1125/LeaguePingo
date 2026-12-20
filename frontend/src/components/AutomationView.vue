@@ -6,6 +6,7 @@ import { errorMessage } from "../presentation";
 import { applyBriefConfiguration, useAutomation } from "../composables/useAutomation";
 import { workspaceEnabled } from "../design/workspace";
 import { readCaptionRows, readCaptionSlotPrefs, saveCaptionRows, saveCaptionSlotPrefs, type CaptionSlotPin } from "../design/captionPreferences";
+import { defaultMatchupCoachingPrefs, readMatchupCoachingPrefs, saveMatchupCoachingPrefs } from "../design/matchupCoachingPolicy";
 import { hostBridge } from "../hostBridge";
 import ExperimentalBadge from "./ExperimentalBadge.vue";
 import { uiText } from "../uiText";
@@ -45,6 +46,8 @@ const slotPinOptions: { value: CaptionSlotPin; label: string }[] = [
 const holdEnabled = ref(true), holdKey = ref("Backquote"), shortcut = ref("Ctrl+Shift+P");
 const sidebarEnabled = ref(true), previewEnabled = ref(true), sidebarWidth = ref(320);
 const guidesEnabled = ref(true);
+const coachingPrefs = ref(readMatchupCoachingPrefs());
+const savedCoachingPrefs = ref({ ...coachingPrefs.value });
 const live = useAutomation();
 async function muteBrief() {try {applyAnalysisBrief(await Service.MuteAnalysisBrief());} catch(reason) {error.value=errorMessage(reason);} }
 const { acceptText, postText, acceptVisible, postVisible, accept, post, skipAccept, cancelPost, error: liveError, activeCount, warning } = live;
@@ -133,7 +136,9 @@ const overlayDirty = computed(() => !!info.value && (
   sidebarEnabled.value !== (info.value.sidebarEnabled ?? true) ||
   previewEnabled.value !== (info.value.previewEnabled ?? true) ||
   sidebarWidth.value !== (info.value.sidebarWidth || 320) ||
-  guidesEnabled.value !== (info.value.guidesEnabled ?? true)
+  guidesEnabled.value !== (info.value.guidesEnabled ?? true) ||
+  coachingPrefs.value.enabled !== savedCoachingPrefs.value.enabled ||
+  coachingPrefs.value.inGameHints !== savedCoachingPrefs.value.inGameHints
 ));
 const anyEnabled = computed(() => !!info.value && (
   briefEnabled.value || (info.value.autoAnalysisBrief ?? false) || acceptEnabled.value || skipHonor.value || returnEnabled.value || queueEnabled.value ||
@@ -213,6 +218,7 @@ async function saveOverlay() {
       saveCaptionRows(rows.value); savedRows.value = { ...rows.value };
       saveCaptionSlotPrefs(slotPrefs.value); savedSlotPrefs.value = { ...slotPrefs.value };
     }
+    saveMatchupCoachingPrefs(coachingPrefs.value); savedCoachingPrefs.value = { ...coachingPrefs.value };
     apply(latest);
     message.value = uiText.settingsPanel.saved;
   } catch (reason) {
@@ -232,6 +238,7 @@ function resetOverlayDefaults() {
   else previewEnabled.value = true;
   if (!fixedWidth) sidebarWidth.value = 320;
   guidesEnabled.value = true;
+  coachingPrefs.value = defaultMatchupCoachingPrefs();
   message.value = uiText.settingsPanel.defaults;
 }
 async function previewBrief() {
@@ -367,6 +374,11 @@ onMounted(() => { void load(); });
           <label class="automation-switch"><input v-model="guidesEnabled" type="checkbox" :disabled="unavailable" />{{ uiText.settingsPanel.enableGuides }}</label>
         </header>
         <p class="muted">{{ uiText.settingsPanel.guidesHelp }}</p>
+        <div class="automation-rows">
+          <label class="automation-switch"><input v-model="coachingPrefs.enabled" type="checkbox" :disabled="unavailable || !guidesEnabled" />{{ uiText.guidePanel.coachingEnable }}</label>
+          <label class="automation-switch"><input v-model="coachingPrefs.inGameHints" type="checkbox" :disabled="unavailable || !guidesEnabled || !coachingPrefs.enabled" />{{ uiText.guidePanel.coachingInGameHints }}</label>
+        </div>
+        <p class="muted">{{ uiText.guidePanel.coachingHelp }}</p>
       </article>
 
       <footer class="automation-actions">

@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 import * as Service from "../apiClient";
 import type { Snapshot } from '../../bindings/leaguepingo/internal/core/models';
 import { useGuide, acceptGuide } from '../useGuide';
+import { maxMatchupTipCount, resolveMatchupCoachingMode, saveMatchupCoachingPrefs, useMatchupCoachingPrefs } from '../design/matchupCoachingPolicy';
 import { championName, gameAsset } from '../gameAssets';
 import { errorMessage } from '../presentation';
 import GameIcon from './GameIcon.vue';
@@ -24,7 +25,23 @@ watch(() => guide.value?.responseId, id => {
 }, {flush:"post"});
 const enemies=computed(()=>props.snapshot?.participants?.filter(p=>p.team==='enemy'&&p.championId)||[]);
 const sections=computed(()=>guide.value?.builds?.filter(s=>!condensed.value||s.label===uiText.guidePanel.coreItems)||[]);
-const tips=computed(()=>guide.value?.tips?.slice(0,condensed.value?2:undefined)||[]);
+const coachingPrefs=useMatchupCoachingPrefs();
+const coachingMode=computed(()=>resolveMatchupCoachingMode({
+  prefs: coachingPrefs.value,
+  phase: props.snapshot?.phase || '',
+  movementLockedConfirmed: false,
+  userExpanded: showDetail.value && !props.summary,
+}));
+const tips=computed(()=>{
+  const raw=guide.value?.tips || [];
+  if (!raw.length) return [];
+  if (current.value?.query.mode === 'arena') return raw.slice(0, condensed.value ? 2 : undefined);
+  const limit=maxMatchupTipCount(coachingMode.value, props.snapshot?.phase || '');
+  return limit > 0 ? raw.slice(0, limit) : [];
+});
+function toggleCoaching(){
+  saveMatchupCoachingPrefs({ ...coachingPrefs.value, enabled: !coachingPrefs.value.enabled });
+}
 const shown=computed(()=>current.value?.status!=='disabled'&&(!props.summary||!!guide.value)&&!!self.value?.championId&&['ChampSelect','GameStart','InProgress','Reconnect'].includes(props.snapshot?.phase||''));
 async function select(position:string,opponent:number,retry=false){if(busy.value)return;error.value='';busy.value=true;try{acceptGuide(await Service.SelectGuide(position,opponent,retry));}catch(e){error.value=errorMessage(e);}finally{busy.value=false;}}
 function missingBuildIcon(ids:number[]|null,section:string){return (ids||[]).some(id=>!gameAsset(section===uiText.common.spells?'spells':'items',id));}
@@ -51,7 +68,8 @@ function changeOpponent(event:Event){void select(current.value?.query.position||
    <div class="guide-builds"><section v-for="section in sections" :key="section.label"><h3>{{section.label}}</h3><div v-for="(build,n) in (section.options||[]).slice(0,expanded&&!condensed?3:1)" :key="n" class="guide-build-row"><span class="guide-build-choice"><span class="guide-item-icons"><GameIcon v-for="(id,i) in build.ids" :key="i" :id="id" :kind="section.label===uiText.common.spells?'spells':'items'" :size="compact||summary?26:32" :title="build.names?.[i]||''"/></span><small v-if="missingBuildIcon(build.ids,section.label)" class="guide-build-names">{{(build.ids||[]).map((id,i)=>build.names?.[i]||`#${id}`).join(' · ')}}</small></span><span v-if="!summary" class="guide-build-rate"><b>{{build.winRate==null?'—':`${build.winRate.toFixed(1)}%`}}</b><small>{{build.games?uiText.common.gamesNative(build.games.toLocaleString()):uiText.guidePanel.noSample}}</small></span></div></section></div>
    <section v-if="guide.runes?.length" class="guide-runes"><h3>{{ uiText.common.runes }}</h3><div><RuneIcon v-for="(id,i) in guide.runes" :key="i" :id="id" :size="26" :title="guide.runeNames?.[i]||''"/></div><p v-if="!condensed">{{guide.runeNames?.join(' · ')}}</p></section>
    <section v-if="guide.skills?.length&&!condensed"><h3>{{ uiText.guidePanel.skillOrder }}</h3><ol class="guide-skills"><li v-for="(skill,i) in guide.skills" :key="i"><small>{{i+1}}</small><b>{{skill}}</b></li></ol></section>
-   <section v-if="tips.length" class="guide-tips"><h3>{{current?.query.mode==='arena'?uiText.guidePanel.partners:uiText.guidePanel.matchup}} <small>{{current?.query.mode==='arena'?uiText.guidePanel.arenaSource:uiText.guidePanel.riftReference}}</small></h3><div v-for="tip in tips" :key="tip.label"><h4>{{tip.label}}</h4><p>{{tip.text}}</p></div></section>
+   <section v-if="tips.length" class="guide-tips"><h3>{{current?.query.mode==='arena'?uiText.guidePanel.partners:uiText.guidePanel.matchup}} <small>{{current?.query.mode==='arena'?uiText.guidePanel.arenaSource:uiText.guidePanel.riftReference}}</small> <button v-if="!summary && current?.query.mode!=='arena'" class="text-button" type="button" @click="toggleCoaching">{{ uiText.guidePanel.coachingDisable }}</button></h3><div v-for="tip in tips" :key="tip.label"><h4>{{tip.label}}</h4><p>{{tip.text}}</p></div></section>
+   <p v-else-if="!summary && current?.query.mode!=='arena' && guide.tips?.length && !coachingPrefs.enabled" class="guide-status">{{ uiText.guidePanel.coachingMuted }} <button class="text-button" type="button" @click="toggleCoaching">{{ uiText.guidePanel.coachingEnable }}</button></p>
    <button v-if="!condensed" class="text-button guide-more" @click="expanded=!expanded">{{expanded?uiText.guidePanel.collapseAlternatives:uiText.guidePanel.expandAlternatives}}</button>
    <footer><span>{{ uiText.guidePanel.attribution(guide.version?`${['aram-mayhem','arena','urf','nexus-blitz'].includes(current?.query.mode||'')?uiText.guidePanel.sourceVersion:uiText.common.version} ${guide.version}`:uiText.guidePanel.noVersion, new Date(guide.fetchedAt).toLocaleString()) }}</span><a v-if="!summary" :href="guide.sourceUrl" target="_blank" rel="noopener noreferrer">{{ uiText.guidePanel.sourceLink }}</a></footer>
   </div>

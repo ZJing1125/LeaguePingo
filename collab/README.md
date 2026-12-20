@@ -23,11 +23,12 @@
 
 ## 2. 下一步行动（Next Action）
 
-**35 / R3.02 主流出装路线比较（`f85e61f`）与 R3.03 局势驱动出装解释及 U3 快览联调（本批提交）已离线闭环落地。**
+**35 / R3.02 主流出装路线比较（`f85e61f`）、R3.03 局势驱动出装解释及 U3 快览联调（`7d427a3`）与 R2.05 对位教学权限开关（本批提交）已离线闭环落地。**
 - **R3.02（Go 多路线试算）**：[baseline.go](../internal/livegame/baseline.go)、[builds.go](../internal/livegame/builds.go) 与 [recipes.go](../internal/livegame/recipes.go) 按同版本/同英雄/同分路筛选有效主流备选（场次 ≥ 30 且 ≥ 首选 10%，去重、缺场次排除），按同一背包独立试算组件抵扣、满 6 格背包、鞋类互斥、退款与未知金币，并在仅备选变更时主动失效旧报价；[builds_test.go](../internal/livegame/builds_test.go) 已通过 `16.24.1` 1 根/2 根无用大棒对照死亡之帽与中娅沙漏回归。
 - **R3.03（局势驱动与 U3 跨端）**：[quickbuild.go](../internal/livegame/quickbuild.go)、[quickhold.go](../internal/livegame/quickhold.go)、[quickwire.go](../internal/livegame/quickwire.go) → [quickGate.ts](../electron/src/quickGate.ts) → [QuickFrame.vue](../frontend/src/components/QuickFrame.vue) 仅在「可见新鲜个人重复威胁（`repeat:<id>`）+ 当前版本配方推导保命件 + 复用已有散件」同时成立时在快览展示 `备选`（如 `可转 中娅沙漏 · 复用省 1200 · 少差 250` / `多差 950`），威胁失效或无主流备选时撤回、绝不硬编码结论。
+- **R2.05（对位教学与提醒权限）**：新增 [matchupCoachingPolicy.ts](../frontend/src/design/matchupCoachingPolicy.ts) 与 [matchupCoachingPolicy.test.ts](../frontend/tests/unit/matchupCoachingPolicy.test.ts)，并接入 [GuidePanel.vue](../frontend/src/components/GuidePanel.vue) 与 [AutomationView.vue](../frontend/src/components/AutomationView.vue)：局内外均可一键关闭并立即停止，无安全开局信号不自动展开详细教学，上线后仅保留关键提示、不自动推断熟练度；语音独立分类与样音仍按 [14-voice.md](plans/14-voice.md) 独立推进。
 
-**下一步建议依次处理**：`R2.05` 对位教学开关、`R3.04` 资源事件复核、`R4.01` 桌面设计评审。新增桌面页面先由用户确认。`R1.01` 和 `R1.09` 的现场验收单列，缺少新归档不阻塞离线开发。
+**下一步建议依次处理**：`R4.01` 桌面设计差异评审、`R4.03` 选人伴侣五阶段与末十秒稳高、`R3.04` 资源事件实机复核（`liveprobe` 单局归档）。新增桌面页面先由用户确认。`R1.01` 和 `R1.09` 的现场验收单列。
 
 ### 采样与现有实现
 
