@@ -50,10 +50,15 @@ func array[T any](raw json.RawMessage, limit int) ([]T, Status) {
 // Decode whitelists output fields. JSON errors and unrecognized strings never
 // escape: even a server returning identities in unexpected fields is redacted.
 func Decode(data []byte) (Observation, error) {
+	return decode(data, nil)
+}
+
+func decode(data []byte, replay *links) (Observation, error) {
 	var wire struct {
 		Active struct {
 			Gold json.RawMessage `json:"currentGold"`
 			ID   string          `json:"riotId"`
+			Game json.RawMessage `json:"riotIdGameName"`
 			Name string          `json:"summonerName"`
 		} `json:"activePlayer"`
 		Game struct {
@@ -80,10 +85,16 @@ func Decode(data []byte) (Observation, error) {
 	var seats []livegame.AuditSeat
 	var self int
 	var feed []livegame.AuditEvent
-	o.Players, o.PlayersStatus, seats, self = players(wire.Players, wire.Active.ID, wire.Active.Name)
-	o.Events, o.EventsStatus, o.UnknownEvents, feed = events(wire.Events.Events)
+	var details []objectiveInfo
+	o.Players, o.PlayersStatus, seats, self = players(wire.Players, wire.Active.ID, wire.Active.Name, replay)
+	o.Events, o.EventsStatus, o.UnknownEvents, feed = events(wire.Events.Events, &details)
 	if o.Mode == "CLASSIC" && *o.MapNumber.Value == 11 {
 		o.audit = livegame.ProjectAudit(seats, self, feed)
+		if replay != nil {
+			var game string
+			_ = json.Unmarshal(wire.Active.Game, &game)
+			replay.project(seats, feed, details, [3]string{wire.Active.ID, wire.Active.Name, game})
+		}
 	}
 	return o, nil
 }

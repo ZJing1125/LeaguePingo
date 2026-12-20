@@ -2,8 +2,26 @@ package livegame
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 )
+
+// AuditChampionID only accepts the public bundled catalog. Never export
+// an unrecognized string, even in an opt-in match recording.
+func AuditChampionID(raw string) int {
+	name, ok := strings.CutPrefix(raw, "game_character_displayname_")
+	if !ok {
+		return 0
+	}
+	return championIDs[name]
+}
+
+func AuditChampionName(id int) string {
+	if name := bundledItems.Champions[id]; name != "" {
+		return "game_character_displayname_" + name
+	}
+	return ""
+}
 
 // AuditSeat and AuditEvent are transient decoder inputs only. The developer
 // recorder must discard them before returning its anonymous observation.

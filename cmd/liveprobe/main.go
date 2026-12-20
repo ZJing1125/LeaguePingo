@@ -28,6 +28,8 @@ func run(ctx context.Context, args []string, out, errout io.Writer, goos, arch s
 	duration := flags.Duration("duration", time.Minute, "")
 	patch := flags.String("patch", "", "")
 	queue := flags.Int("queue", 0, "")
+	match := flags.Bool("match", false, "")
+	replay := flags.String("replay", "", "")
 	var reports []string
 	flags.Func("review", "", func(path string) error { reports = append(reports, path); return nil })
 	path := flags.String("out", "", "")
@@ -38,6 +40,18 @@ func run(ctx context.Context, args []string, out, errout io.Writer, goos, arch s
 		}
 		fmt.Fprintln(errout, "Invalid arguments. Use -help.")
 		return 2
+	}
+	if *match || *replay != "" {
+		if flags.NArg() != 0 || flags.NFlag() != 1 {
+			return 2
+		}
+		if *replay != "" {
+			return replayFile(*replay, out, errout)
+		}
+		if goos != "windows" || arch != "amd64" {
+			return 2
+		}
+		return oneMatch(ctx, os.Stdin, out, errout)
 	}
 	if len(reports) > 0 {
 		if len(reports) > 64 || flags.NFlag() != 1 || flags.NArg() != 0 {
@@ -104,12 +118,17 @@ func ratio(n, total int) string {
 }
 
 func usage(out io.Writer) {
+	fmt.Fprintln(out, "Whole ranked game: liveprobe -match (interactive); offline: liveprobe -replay artifacts/liveprobe/<file>.jsonl.gz")
 	fmt.Fprintln(out, "Offline review: go run ./cmd/liveprobe -review artifacts/liveprobe/session.jsonl (repeat -review for up to 64 reports)")
 	fmt.Fprintln(out, "Usage: go run ./cmd/liveprobe -out artifacts/liveprobe/session.jsonl [-duration 1m] [-patch 16.23] [-queue 420]")
 	fmt.Fprintln(out, "Explicit read-only sampling: 1s to 45m, fixed local 2999 HTTPS, no raw responses or identities; Ctrl+C stops. Do not run another probe/Sidecar sampler concurrently.")
 }
 
 func createOutput(path string) (*os.File, error) {
+	return createReport(path, ".jsonl")
+}
+
+func createReport(path, suffix string) (*os.File, error) {
 	base, err := filepath.Abs(filepath.Join("artifacts", "liveprobe"))
 	if err != nil {
 		return nil, err
@@ -119,7 +138,7 @@ func createOutput(path string) (*os.File, error) {
 		return nil, err
 	}
 	rel, err := filepath.Rel(base, abs)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.Ext(rel) != ".jsonl" {
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || !strings.HasSuffix(rel, suffix) {
 		return nil, fmt.Errorf("report must be a new artifacts/liveprobe JSONL file")
 	}
 	if err := os.MkdirAll(base, 0700); err != nil {

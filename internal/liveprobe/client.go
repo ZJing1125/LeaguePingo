@@ -21,6 +21,10 @@ func NewClient() *Client {
 }
 
 func (c *Client) Read(ctx context.Context) (Observation, error) {
+	return c.read(ctx, nil)
+}
+
+func (c *Client) read(ctx context.Context, replay *links) (Observation, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return Observation{}, errors.New("live endpoint unavailable")
@@ -37,7 +41,7 @@ func (c *Client) Read(ctx context.Context) (Observation, error) {
 	if err != nil {
 		return Observation{}, errInvalid
 	}
-	return Decode(data)
+	return decode(data, replay)
 }
 
 func (c *Client) Close() { c.http.CloseIdleConnections() }

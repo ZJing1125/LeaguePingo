@@ -17,6 +17,10 @@ const hit = `{"EventID":4,"EventName":"ChampionKill","EventTime":120.25,"KillerN
 
 func auditFrame(t *testing.T, sec int, scenario string) Observation {
 	t.Helper()
+	return decodeAuditFrame(t, sec, scenario, nil)
+}
+func decodeAuditFrame(t *testing.T, sec int, scenario string, links *links) Observation {
+	t.Helper()
 	var rows []string
 	for i, champ := range []string{"Ahri", "Jinx", "Lux", "Garen", "Ashe", "Ahri", "Ekko", "Jax", "Ziggs", "Leona"} {
 		team := "ORDER"
@@ -81,7 +85,7 @@ func auditFrame(t *testing.T, sec int, scenario string) Observation {
 			body = strings.Replace(body, full, aliases, 1)
 		}
 	}
-	o, err := Decode([]byte(body))
+	o, err := decode([]byte(body), links)
 	if err != nil {
 		t.Fatal("synthetic sample rejected")
 	}

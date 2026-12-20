@@ -7,6 +7,7 @@ import (
 )
 
 type wirePlayer struct {
+	Position json.RawMessage `json:"position"`
 	Champion json.RawMessage `json:"rawChampionName"`
 	ID       string          `json:"riotId"`
 	Name     string          `json:"summonerName"`
@@ -20,7 +21,7 @@ type wirePlayer struct {
 	Items json.RawMessage `json:"items"`
 }
 
-func players(raw json.RawMessage, activeID, activeName string) ([]Slot, Status, []livegame.AuditSeat, int) {
+func players(raw json.RawMessage, activeID, activeName string, replay *links) ([]Slot, Status, []livegame.AuditSeat, int) {
 	var result []Slot
 	rows, s := array[*wirePlayer](raw, 32)
 	if s != Present {
@@ -31,6 +32,16 @@ func players(raw json.RawMessage, activeID, activeName string) ([]Slot, Status, 
 	for i, p := range rows {
 		if p == nil {
 			return nil, Invalid, nil, -1
+		}
+		if replay != nil {
+			var role string
+			_ = json.Unmarshal(p.Position, &role)
+			switch role {
+			case "TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY", "SUPPORT", "MID", "ADC":
+			default:
+				role = ""
+			}
+			replay.Positions = append(replay.Positions, role)
 		}
 		var champion string
 		if json.Unmarshal(p.Champion, &champion) != nil {

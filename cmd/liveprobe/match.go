@@ -1,0 +1,119 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"leaguepingo/internal/liveprobe"
+)
+
+func settings(in io.Reader, out io.Writer) (string, int) {
+	s := bufio.NewScanner(in)
+	var patch string
+	for {
+		fmt.Fprint(out, "Actual patch (major.minor): ")
+		if !s.Scan() {
+			return "", 0
+		}
+		patch = strings.TrimSpace(s.Text())
+		if patch != "" && (liveprobe.Options{Duration: time.Second, Patch: patch}).Valid() {
+			break
+		}
+	}
+	for {
+		fmt.Fprint(out, "Solo/Duo 420 or Flex 440: ")
+		if !s.Scan() {
+			return "", 0
+		}
+		switch strings.TrimSpace(s.Text()) {
+		case "420":
+			return patch, 420
+		case "440":
+			return patch, 440
+		}
+	}
+}
+func oneMatch(ctx context.Context, in io.Reader, out, errout io.Writer) int {
+	fmt.Fprintln(out, "One ranked match, local only. Close other samplers first. No upload.")
+	if err := liveprobe.CheckArchive(); err != nil {
+		fmt.Fprintln(errout, "Offline self-check failed. No game required. No data recorded.")
+		return 1
+	}
+	fmt.Fprintln(out, "Offline self-check passed.")
+	patch, queue := settings(in, out)
+	if queue == 0 {
+		return 2
+	}
+	path := filepath.Join("artifacts", "liveprobe", fmt.Sprintf("match-%d-%s.jsonl.gz", queue, time.Now().Format("20060102-150405")))
+	file, err := createReport(path, ".jsonl.gz")
+	if err != nil {
+		fmt.Fprintln(errout, "Cannot create a new report. Extract to a writable folder.")
+		return 1
+	}
+	c := liveprobe.NewClient()
+	defer c.Close()
+	if err = file.Sync(); err != nil {
+		file.Close()
+		fmt.Fprintln(errout, "Cannot write in this folder. No game required.")
+		return 1
+	}
+	fmt.Fprintln(out, "Ready. Waiting up to 60 minutes for one game. Minimize this window.")
+	fmt.Fprintln(out, "Output:", path)
+	reason, err := liveprobe.RecordMatch(ctx, &limitedWriter{out: file, remaining: 64 << 20}, c, patch, queue, func() {
+		fmt.Fprintln(out, "Recording. Stops automatically after the game. Do not close this window.")
+	})
+	syncErr := file.Sync()
+	closeErr := file.Close()
+	if err != nil || syncErr != nil || closeErr != nil {
+		fmt.Fprintln(errout, "Write interrupted. Keep the partial file for offline recovery.")
+		return 1
+	}
+	fmt.Fprintln(out, "Stopped:", reason)
+	if reason == "no-game" {
+		return 1
+	}
+	return replayFile(path, out, errout)
+}
+
+func replayFile(path string, out, errout io.Writer) int {
+	base := filepath.Join("artifacts", "liveprobe")
+	rel, err := filepath.Rel(base, filepath.Clean(path))
+	if err != nil || !filepath.IsLocal(rel) || !strings.HasSuffix(rel, ".jsonl.gz") {
+		return 2
+	}
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		return 1
+	}
+	defer root.Close()
+	info, err := root.Stat(rel)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 64<<20 {
+		return 1
+	}
+	f, err := root.Open(rel)
+	if err != nil {
+		return 1
+	}
+	defer f.Close()
+	m, err := liveprobe.ReplayMatch(f)
+	if err != nil {
+		fmt.Fprintf(errout, "Incomplete archive. %d readable frames. Keep the file; no verified totals.\n", m.Successes)
+		return 1
+	}
+	fmt.Fprintf(out, "Offline replay: %.1f to %.1f game seconds. Stop: %s. Changed interval checks: %d.\n", m.First, m.Last, m.Reason, m.ChangedWindows)
+	printStats(m.Summary, out)
+	fmt.Fprintf(out, "First observations (anonymous references): game-only %d, legacy %d, ambiguous %d, absent/invalid %d, unlisted %d.\n", m.GameOnly, m.Exact, m.Ambiguous, m.Missing, m.Unlisted)
+	fmt.Fprintf(out, "Roster unavailable: %d frames. Resets: %d. Event revisions: %d. Removals: %d.\n", m.Participation.MissingRoster, m.Participation.Resets, m.Corrections, m.Removed)
+	if m.ChangedWindows != 0 {
+		fmt.Fprintln(errout, "Recomputed intervals differ. Keep the archive for investigation.")
+		return 1
+	}
+	fmt.Fprintln(out, "Archive readable. Keep this single .jsonl.gz file. No upload.")
+	return 0
+}

@@ -2,6 +2,10 @@
 
 先阅读 [ENVIRONMENTS.md](ENVIRONMENTS.md) 与根目录 [AGENTS.md](../AGENTS.md)，配置当前主机的工具和锁定依赖。下列入口不会自动安装工具或下载浏览器；默认测试不连接游戏。各层通过范围应分别报告。
 
+## 排位采集器
+
+`go test -race ./internal/liveprobe ./cmd/liveprobe ./internal/livegame` 覆盖整局等待与自动结束、短时断连、匿名重名冲突、字段白名单、事件修订、截断与重放。测试使用内存传输和虚拟时钟。现场只用[单局模式](LIVEGAME_PROBE.md)，工程复查复用同一归档。
+
 ## 自动验证
 
 | 入口 | 范围 |
