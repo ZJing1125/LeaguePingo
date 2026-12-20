@@ -253,6 +253,49 @@ async function run() {
           assert.deepEqual(await quick.boundingBox(),box);
           await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
         }
+        // R2.04: merged core+threat badge, dual-core, self darkhorse, unknown/no-history, long Chinese names at 400x320 & 780x480
+        const r204Cases = [
+          {
+            token: 20, width: 400, height: 320,
+            rows: {
+              allies: 'push:103sb,51', opponents: 'push:238b,136',
+              kills: 'gap:closing:-5:-1', levels: 'gap:overtook:-2:1',
+              feedback: 'repeat:238', self: '4 / 1', share: '75%',
+              build: '灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2400',
+            },
+            expectThreat: true,
+          },
+          {
+            token: 21, width: 780, height: 480,
+            rows: {
+              allies: 'push:136sb,164,266,429,888', opponents: 'push:238b,136,164,266,429',
+              kills: 'gap:closing:-5:-1', levels: 'gap:overtook:-2:1',
+              feedback: 'repeat:238', self: '5 / 2', share: '80%',
+            },
+            expectThreat: true,
+          },
+          {
+            token: 22, width: 400, height: 320,
+            rows: { self: '1 / 0', share: '50%' }, // no history / even unknown
+            expectThreat: false,
+          },
+        ];
+        for (const tc of r204Cases) {
+          await page.setViewportSize({ width: tc.width, height: tc.height });
+          await page.evaluate(({ token, rows }) => window.testEmit('leaguepingo:quick', {
+            token, anchored: true, frame: { press: token, start: 120, end: 240, expires: Date.now() + 4000, rows },
+          }), tc);
+          await page.waitForFunction((t) => window.quickAcks.includes(t), tc.token, { timeout: 2000 });
+          const box = await quick.boundingBox();
+          assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= tc.width && box.y + box.height <= tc.height, `R2.04 overflow at ${tc.width}x${tc.height}: ${JSON.stringify(box)}`);
+          assert.ok(await quick.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `R2.04 horizontal clip at ${tc.width}x${tc.height}`);
+          if (tc.expectThreat) {
+            const threatCandidate = quick.locator('[data-fact="opponents"] .candidate.threat');
+            assert.equal(await threatCandidate.count(), 1, 'core+threat must merge on the same opponent candidate');
+            assert.match(await threatCandidate.innerText(), /黑马候选.*威胁|威胁.*黑马候选/s);
+          }
+          await page.evaluate(() => window.testEmit('leaguepingo:quick', null));
+        }
         await page.setViewportSize({width:1280,height:800});
         const last=await require('./hud-layout.cjs')(page,playing,overlay,live,push);
         await page.evaluate(s=>window.testEmit('leaguepingo:snapshot',s),{...snapshot,generation:last.generation+1});

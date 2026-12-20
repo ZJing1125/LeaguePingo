@@ -142,7 +142,8 @@
 |R1.07 · 分项接入|7eeff78|等级差和击杀差分开对比，参与人数去重，地图归属缺失和冲突时撤回|[Go 生成](../../internal/livegame/ranked_evidence.go)，桌面保留起止，快览复用原两行|Linux 合成、Electron 契约、浏览器首帧和更正|双边五档、阵容成长、短板及阶段权重待证据。差距只代表该项|
 |R1.08 · 位置接入|e316771|上路建筑、打野野怪、中路参与节奏、辅助助攻、下路存活与风险，位置撤回和脱战反例|[反馈选择](../../internal/livegame/personal_feedback.go)，两端复用，按住不补入|Linux 竞态与浏览器，400×320 拥挤帧|不把团队目标当个人贡献。保护、先手与阶段划分仍待验证|
 |R1.01 / R1.09 · 待现场|16c76d1|史诗野怪和建筑最后一击唯一匹配率，去重、改时、旧报告与零分母|[采样与复核](../../docs/LIVEGAME_PROBE.md#地图事件最后一击覆盖率)|合成报告、Windows x64 交叉编译|正常排位 420、440 各 0 份，真实匹配率 N/A。首次各采一局仅核查字段，不足以校准|
-|R2.02 · 调度与偏好接入|本批提交|Vitest 100/100（新增 6 项五分路/未知位置/锁定空槽/单双关/常驻冻结回放）、Electron 84 通过 2 跳过、`test:electron` 新增中单资源+威胁并存断言|[调度器](../../frontend/src/design/u3SlotScheduler.ts)、[U3Caption](../../frontend/src/components/U3Caption.vue)、[偏好](../../frontend/src/design/captionPreferences.ts)与游戏辅助双槽固定项|Windows 编译后浏览器模拟桥接，未接真实资源规则|真实资源行启用仍依赖 R3.05 生产计时；常驻冻结期只刷新数值或撤回，不轮换|
+|R2.02 · 调度与偏好接入|9fe5b22|Vitest 100/100（新增 6 项五分路/未知位置/锁定空槽/单双关/常驻冻结回放）、Electron 84 通过 2 跳过、`test:electron` 新增中单资源+威胁并存断言|[调度器](../../frontend/src/design/u3SlotScheduler.ts)、[U3Caption](../../frontend/src/components/U3Caption.vue)、[偏好](../../frontend/src/design/captionPreferences.ts)与游戏辅助双槽固定项|Windows 编译后浏览器模拟桥接，未接真实资源规则|真实资源行启用仍依赖 R3.05 生产计时；常驻冻结期只刷新数值或撤回，不轮换|
+|R2.04 · 快览层次与同人合标|本批提交|`check-copy`/`check-styles`（70 组件）、Vitest 100/100、双构建、CSP、`test:electron`（覆盖双核、核心+黑马+威胁合标、本人黑马、无历史/均势未知、长中文英雄名在 400×320 与 780×480 无溢出/裁切）、Electron 84 通过 2 跳过|[QuickFrame](../../frontend/src/components/QuickFrame.vue)、[uiText](../../frontend/src/uiText.ts)与[浏览器回归](../../frontend/tests/electron-browser.cjs)|Windows 编译后浏览器模拟桥接，双视口边界与文本断言通过|沿用现有 `quickwire` 契约，不改后端字段；真实排位多核与五档局势仍受 R1.06–09 证据约束|
 
 ### R1.09 离线标注与复核
 

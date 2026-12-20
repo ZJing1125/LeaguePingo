@@ -62,7 +62,7 @@ export const uiText = {
     objectiveClean:'拿下史诗野怪，保持零阵亡', pushClean:'摧毁建筑，保持零阵亡',
     assistClean:'多次助攻，保持零阵亡', tempoClean:'参战更频繁，保持零阵亡',
     clean:'参与击杀，保持零阵亡', steady:'阵亡减少，参战节奏保持', deaths:'这段阵亡偏多',
-    seed:(count:string)=>`开局预期 · ${count}/5`, push:'推进核心候选', surprise:'黑马候选', me:'我',
+    seed:(count:string)=>`开局预期 · ${count}/5`, push:'推进核心候选', surprise:'黑马候选', threat:'威胁', me:'我',
     evidence:'两段均参战，随后参与拆塔或破高地',
     title: '对局快览', self: '参与击杀 / 死亡', share: '参团率',
     kills: '击杀 · 我方 / 敌方', levels: '等级增量 · 我方 / 敌方',
