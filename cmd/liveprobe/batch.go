@@ -40,6 +40,9 @@ func reviewFiles(paths []string, out, errout io.Writer) int {
 		}
 		seen[digest] = true
 		key := fmt.Sprintf("%s / %d", scope.Patch, scope.Queue)
+		if s.EventMatcher != "" {
+			key += " / " + s.EventMatcher
+		}
 		if groups[key] == nil {
 			groups[key] = &batch{}
 			order = append(order, key)

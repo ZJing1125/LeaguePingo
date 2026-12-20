@@ -122,7 +122,7 @@ func TestRecordWritesOneCompleteAnonymousObservation(t *testing.T) {
 		t.Fatal("complete record accounting")
 	}
 	lines := strings.Split(strings.TrimSpace(b.String()), "\n")
-	if len(lines) != 3 || strings.Contains(b.String(), "PRIVATE") {
+	if len(lines) != 3 || !strings.Contains(lines[0], `"eventMatcher":"game-name-v1"`) || strings.Contains(b.String(), "PRIVATE") {
 		t.Fatal("unexpected output")
 	}
 	for i, kind := range []string{"header", "sample", "summary"} {

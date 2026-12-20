@@ -31,12 +31,18 @@ type killRecord struct {
 }
 
 func seatAliases(players []wirePlayer, seats *roster) map[string]uint16 {
-	aliases := make(map[string]uint16, 20)
+	aliases := make(map[string]uint16, 30)
 	for _, p := range players {
 		id := championIDs[strings.TrimPrefix(p.Champion, "game_character_displayname_")]
 		for i, s := range seats {
 			if p.Team == s.team && id == s.champion {
-				for _, name := range []string{p.RiotID, p.Name} {
+				// Match only explicit values on this roster. A collision across
+				// any fields or teams must stay ambiguous, even for a legacy alias.
+				var gameName string
+				if len(p.GameName) > 0 && len(p.GameName) <= 512 {
+					_ = json.Unmarshal(p.GameName, &gameName)
+				}
+				for _, name := range []string{p.RiotID, p.Name, gameName} {
 					if name != "" {
 						aliases[name] |= 1 << i
 					}

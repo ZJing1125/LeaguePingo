@@ -28,12 +28,13 @@ func review(in io.Reader, scope *Options) (Summary, error) {
 	scan := bufio.NewScanner(bounded)
 	scan.Buffer(nil, 2<<20)
 	var header struct {
-		Type, Evidence, DeclaredPatch string
-		Schema, DeclaredQueue         int
-		DurationMS                    int64
+		Type, Evidence, DeclaredPatch, EventMatcher string
+		Schema, DeclaredQueue                       int
+		DurationMS                                  int64
 	}
 	if !scan.Scan() || json.Unmarshal(scan.Bytes(), &header) != nil ||
 		header.Type != "header" || header.Schema != 3 || header.Evidence != "unverified-observation" ||
+		header.EventMatcher != "" && header.EventMatcher != eventMatcher ||
 		header.DeclaredPatch == "" || (header.DeclaredQueue != 420 && header.DeclaredQueue != 440) ||
 		header.DurationMS < 1000 || header.DurationMS > 2700000 {
 		return Summary{}, invalid
@@ -78,6 +79,7 @@ func review(in io.Reader, scope *Options) (Summary, error) {
 			if scope != nil {
 				*scope = options
 			}
+			summary.EventMatcher = header.EventMatcher
 			summary.Arrival = arrivals.EventArrival
 			return summary, nil
 		}

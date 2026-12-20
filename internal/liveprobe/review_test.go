@@ -8,6 +8,13 @@ import (
 )
 
 func TestReviewRecountsRealRecorderFormat(t *testing.T) {
+	for _, name := range []string{"buildings", "event-names"} {
+		t.Run(name, func(t *testing.T) { checkRecorderFormat(t, name) })
+	}
+}
+
+func checkRecorderFormat(t *testing.T, scenario string) {
+	t.Helper()
 	var b bytes.Buffer
 	b.WriteString(`{"type":"header","schema":3,"evidence":"unverified-observation","durationMs":320000,"declaredPatch":"16.23","declaredQueue":420}` + "\n")
 	r := newRecorder(&b)
@@ -17,7 +24,7 @@ func TestReviewRecountsRealRecorderFormat(t *testing.T) {
 	r.summary.Participation = &ParticipationStats{}
 	for sec := 0; sec <= 241; sec++ {
 		r.summary.Attempts++
-		if stop, err := r.sample(int64(sec)*1000, auditFrame(t, sec, "buildings"), nil); err != nil || stop != "" {
+		if stop, err := r.sample(int64(sec)*1000, auditFrame(t, sec, scenario), nil); err != nil || stop != "" {
 			t.Fatal("write sample")
 		}
 	}
@@ -34,10 +41,11 @@ func TestReviewRecountsRealRecorderFormat(t *testing.T) {
 		t.Fatal("unexpected last hits", s.Participation.LastHits)
 	}
 	want := StructureCounts{Windows: 2, Events: 3, Attributed: 1, MissingAssists: 1, Repeated: 1}
-	if !sameCounts(s.Participation.Structures, &want) || strings.Contains(data, "PRIVATE") || strings.Contains(data, "Assisters") {
+	if !sameCounts(s.Participation.Structures, &want) || strings.Contains(data, "PRIVATE") || strings.Contains(data, "legacy") || strings.Contains(data, "riotIdGameName") || strings.Contains(data, "Assisters") {
 		t.Fatal("unexpected building audit", s.Participation.Structures)
 	}
 	for _, bad := range []string{
+		strings.Replace(data, `"schema":3`, `"schema":3,"eventMatcher":"unknown"`, 1),
 		strings.ReplaceAll(data, `"matchedStructures":2`, `"matchedStructures":4`),
 		strings.ReplaceAll(data, `"matchedResources":1`, `"matchedResources":3`),
 		strings.Replace(data, `"matchedResources":1`, `"matchedResources":0`, 1),

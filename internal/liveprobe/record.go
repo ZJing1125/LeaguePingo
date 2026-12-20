@@ -25,7 +25,12 @@ func (o Options) Valid() bool {
 	return o.Duration >= time.Second && o.Duration <= 45*time.Minute && o.Queue >= 0 && o.Queue <= 10000 && (o.Patch == "" || regexp.MustCompile(`^[0-9]{1,2}\.[0-9]{1,2}$`).MatchString(o.Patch))
 }
 
+// Older schema 3 reports lack this header. Their identity coverage
+// cannot be recalculated from anonymized counters.
+const eventMatcher = "game-name-v1"
+
 type Summary struct {
+	EventMatcher  string                    `json:"-"`
 	Arrival       EventArrival              `json:"-"`
 	Participation *ParticipationStats       `json:"participation,omitempty"`
 	Seats         int                       `json:"observedSeats"`
@@ -65,7 +70,8 @@ func Record(ctx context.Context, out io.Writer, reader Reader, opts Options) (Su
 		DurationMS    int64  `json:"durationMs"`
 		DeclaredPatch string `json:"declaredPatch,omitempty"`
 		DeclaredQueue int    `json:"declaredQueue"`
-	}{"header", 3, "unverified-observation", opts.Duration.Milliseconds(), opts.Patch, opts.Queue}
+		EventMatcher  string `json:"eventMatcher"`
+	}{"header", 3, "unverified-observation", opts.Duration.Milliseconds(), opts.Patch, opts.Queue, eventMatcher}
 	if r.encoder.Encode(header) != nil {
 		return r.summary, errors.New("probe write failed")
 	}

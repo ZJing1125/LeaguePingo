@@ -21,10 +21,11 @@ type wirePlayer struct {
 	Level  counter      `json:"level"`
 	Scores scoreFields  `json:"scores"`
 
-	RiotID   string      `json:"riotId"`
-	Name     string      `json:"summonerName"`
-	Champion string      `json:"rawChampionName"`
-	Items    *[]wireItem `json:"items"`
+	RiotID   string          `json:"riotId"`
+	Name     string          `json:"summonerName"`
+	GameName json.RawMessage `json:"riotIdGameName"`
+	Champion string          `json:"rawChampionName"`
+	Items    *[]wireItem     `json:"items"`
 }
 
 type wireFrame struct {

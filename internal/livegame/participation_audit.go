@@ -8,8 +8,8 @@ import (
 // AuditSeat and AuditEvent are transient decoder inputs only. The developer
 // recorder must discard them before returning its anonymous observation.
 type AuditSeat struct {
-	RiotID, Name, Team, Champion string
-	Kills, Deaths, Assists       json.RawMessage
+	RiotID, Name, Team, Champion     string
+	GameName, Kills, Deaths, Assists json.RawMessage
 }
 
 type AuditEvent = wireEvent
@@ -30,7 +30,7 @@ func ProjectAudit(rows []AuditSeat, self int, events []AuditEvent) AuditSample {
 	var players [10]wirePlayer
 	for i, row := range rows {
 		p := &players[i]
-		p.RiotID, p.Name, p.Champion = row.RiotID, row.Name, row.Champion
+		p.RiotID, p.Name, p.GameName, p.Champion = row.RiotID, row.Name, row.GameName, row.Champion
 		switch row.Team {
 		case "ORDER":
 			p.Team = 1

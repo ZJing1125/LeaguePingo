@@ -51,7 +51,7 @@ func auditFrame(t *testing.T, sec int, scenario string) Observation {
 	if sec >= 120 && scenario != "quiet" {
 		events = hit
 		switch scenario {
-		case "buildings":
+		case "buildings", "event-names":
 			buildings := `,{"EventID":5,"EventName":"TurretKilled","EventTime":110,"KillerName":"PRIVATE0","Assisters":["PRIVATE1"]},{"EventID":6,"EventName":"InhibKilled","EventTime":118,"KillerName":"PRIVATE0"},{"EventID":7,"EventName":"TurretKilled","EventTime":119,"KillerName":"minion","Assisters":[]}`
 			if sec > 121 {
 				buildings = strings.Replace(buildings, "110", "150", 1)
@@ -72,6 +72,15 @@ func auditFrame(t *testing.T, sec int, scenario string) Observation {
 		}
 	}
 	body := fmt.Sprintf(`{"activePlayer":{"riotId":"PRIVATE0"},"allPlayers":[%s],"gameData":{"gameTime":%d.5,"mapNumber":11,"gameMode":"CLASSIC"},"events":{"Events":[%s]}}`, strings.Join(rows, ","), sec, events)
+	if scenario == "event-names" {
+		// Only the event aliases are untagged. The active player binding still uses the full Riot ID.
+		body = strings.Replace(body, `"activePlayer":{"riotId":"PRIVATE0"}`, `"activePlayer":{"riotId":"PRIVATE0#TAG"}`, 1)
+		for i := range 10 {
+			full := fmt.Sprintf(`"riotId":"PRIVATE%d","team"`, i)
+			aliases := fmt.Sprintf(`"riotId":"PRIVATE%d#TAG","summonerName":"legacy%d","riotIdGameName":"PRIVATE%d","team"`, i, i, i)
+			body = strings.Replace(body, full, aliases, 1)
+		}
+	}
 	o, err := Decode([]byte(body))
 	if err != nil {
 		t.Fatal("synthetic sample rejected")

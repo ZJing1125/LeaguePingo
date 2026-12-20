@@ -10,6 +10,7 @@ type wirePlayer struct {
 	Champion json.RawMessage `json:"rawChampionName"`
 	ID       string          `json:"riotId"`
 	Name     string          `json:"summonerName"`
+	GameName json.RawMessage `json:"riotIdGameName"`
 	Team     string          `json:"team"`
 	Level    json.RawMessage `json:"level"`
 	Scores   struct {
@@ -35,7 +36,10 @@ func players(raw json.RawMessage, activeID, activeName string) ([]Slot, Status, 
 		if json.Unmarshal(p.Champion, &champion) != nil {
 			champion = ""
 		}
-		seats = append(seats, livegame.AuditSeat{RiotID: p.ID, Name: p.Name, Team: p.Team, Champion: champion, Kills: p.Scores.Kills, Deaths: p.Scores.Deaths, Assists: p.Scores.Assists})
+		seats = append(seats, livegame.AuditSeat{
+			RiotID: p.ID, Name: p.Name, GameName: p.GameName, Team: p.Team, Champion: champion,
+			Kills: p.Scores.Kills, Deaths: p.Scores.Deaths, Assists: p.Scores.Assists,
+		})
 		team := "unknown"
 		if p.Team == "ORDER" || p.Team == "CHAOS" {
 			team = p.Team
