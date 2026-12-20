@@ -44,6 +44,7 @@ export interface Guide {
     "augmentsOmitted"?: number;
     "notice"?: string;
     "referenceNote"?: string;
+    "ledger"?: SourceLedger | null;
 }
 
 export interface GuidePart {
@@ -60,6 +61,28 @@ export interface Query {
     "patch": string;
 }
 
+/**
+ * SourceLedger records the verified provenance of a guide response, keeping
+ * reference page URL, query parameters, and actual response coverage distinct.
+ */
+export interface SourceLedger {
+    "provider": string;
+    "transport": string;
+    "sourcePageUrl"?: string;
+    "queryParams": Query;
+    "preferredRegions"?: string[] | null;
+    "actualRegion": string;
+    "actualPatch"?: string;
+    "actualMode"?: string;
+    "actualPosition"?: string;
+    "sampleGames": number;
+    "coverage"?: string[] | null;
+    "licenseStatus": string;
+    "fetchedAt": string;
+    "degraded": boolean;
+    "degradeReasons"?: string[] | null;
+}
+
 export interface State {
     "revision": number;
     "scope": string;
@@ -73,6 +96,7 @@ export interface State {
     "matchup": Guide | null;
     "stale": boolean;
     "versionMismatch": boolean;
+    "degradeReasons"?: string[] | null;
     "sourceUrl"?: string;
     "candidates"?: number[] | null;
 }

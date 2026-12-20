@@ -8,6 +8,7 @@ export type {
     Guide,
     GuidePart,
     Query,
+    SourceLedger,
     State,
     Tip
 } from "./models.js";
