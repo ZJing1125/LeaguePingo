@@ -15,7 +15,7 @@ export interface QuickView {
 const props=defineProps<{view:QuickView}>();
 const panel=ref<HTMLElement>();
 const copy=uiText.quick;
-const order=['allies','opponents','kills','levels','feedback','self','share','build','reference','gold'] as const;
+const order=['allies','opponents','kills','levels','feedback','self','share','build','reference','gold','alt'] as const;
 // Keep the original grid tracks when a dependent fact is withdrawn.
 const initial={...props.view.frame.rows};
 const present=order.filter(key=>initial[key]!==undefined);
@@ -110,6 +110,7 @@ dt { color: var(--lp-ink-2); font-size: .92em; flex-shrink: 0; }
 dd { margin: 0; font-weight: 650; text-align: right; overflow-wrap: anywhere; }
 [data-fact="share"] dd, [data-fact="self"] dd { color: var(--lp-ally); }
 [data-fact="build"] dd, [data-fact="reference"] dd, [data-fact="gold"] dd { color: var(--lp-gold); }
+[data-fact="alt"] dd { color: var(--lp-ally); }
 footer {color:var(--lp-ink-2);font-size:.85em;text-align:right}
 .dense dl div {padding-block:.16em;min-height:1.8em}
 .candidates {display:flex;flex-wrap:wrap;gap:3px 8px;justify-content:flex-end}

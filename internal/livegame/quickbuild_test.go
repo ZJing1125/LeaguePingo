@@ -3,6 +3,8 @@ package livegame
 import (
 	"testing"
 	"time"
+
+	"leaguepingo/internal/guides"
 )
 
 func TestPreparedSlotCoverage(t *testing.T) {
@@ -151,4 +153,71 @@ func TestPreparedPinnedQuoteBoundedByGuide(t *testing.T) {
 		t.Fatal("stale quote retained")
 	}
 	checkSlots(t, got, 0, 0)
+}
+
+func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
+	r, _, _, live := preparedFixture(t)
+	r.gamePatch = fixturePatch
+	r.champion = "Ahri"
+	_, guide := multiRouteGuideFixture([]guides.Build{
+		{IDs: []int{3089}, Games: 500},
+		{IDs: []int{3157}, Games: 200},
+	})
+	r.baseline = baselineFrom(guide, 420, fixturePatch, "Ahri")
+	gold := 800
+	live.Gold = &gold
+	now := time.Now()
+
+	// Scenario 1 (1 Rod + fresh personal repeat threat): Zhonya pivot proposed with -250 delta.
+	raw1 := Raw{inventory: &inventory{champion: "Ahri", items: []int{1058}}}
+	live.Builds = bundledItems.advise(raw1, live, r.gamePatch, r.baseline)
+	r.quick.Feedback = "repeat:238"
+	q1 := r.prepareBuild(live, now)
+	if q1.ItemID != 3089 || q1.AltItemID != 3157 || q1.AltOwnedCredit != 1200 || q1.AltDeltaGold != -250 || q1.AltThreatChampion != 238 {
+		t.Fatalf("expected 1-rod situational pivot, got %+v", q1)
+	}
+	pkt1 := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: q1}, ExpiresAt: now.Add(time.Second)}.packet(1)
+	if pkt1 == nil || pkt1.Rows["alt"] != "可转 中娅沙漏 · 复用省 1200 · 少差 250" {
+		t.Fatalf("unexpected 1-rod alt row: %+v", pkt1)
+	}
+
+	// Scenario 1b (2 Rods + fresh personal repeat threat): Zhonya pivot reflects +950 tradeoff.
+	raw2 := Raw{inventory: &inventory{champion: "Ahri", items: []int{1058, 1058}}}
+	live.Builds = bundledItems.advise(raw2, live, r.gamePatch, r.baseline)
+	q2 := r.prepareBuild(live, now)
+	if q2.AltItemID != 3157 || q2.AltOwnedCredit != 1200 || q2.AltDeltaGold != 950 {
+		t.Fatalf("expected 2-rod situational pivot, got %+v", q2)
+	}
+	pkt2 := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: q2}, ExpiresAt: now.Add(time.Second)}.packet(2)
+	if pkt2 == nil || pkt2.Rows["alt"] != "可转 中娅沙漏 · 复用省 1200 · 多差 950" {
+		t.Fatalf("unexpected 2-rod alt row: %+v", pkt2)
+	}
+
+	// Scenario 2 (Threat expires / enemy core alone without personal threat): no pivot, primary retained.
+	r.quick.Feedback = "clean"
+	live.Builds = bundledItems.advise(raw1, live, r.gamePatch, r.baseline)
+	qNoThreat := r.prepareBuild(live, now)
+	if qNoThreat.ItemID != 3089 || qNoThreat.AltItemID != 0 {
+		t.Fatalf("pivot must not trigger without personal repeat threat: %+v", qNoThreat)
+	}
+	// Held withdrawal: threat withdraws while key is held -> alt clears, primary stays intact.
+	held := quickHold{down: true, frame: HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: q1}, ExpiresAt: now.Add(time.Second)}}
+	held.withdraw(now, QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "clean", Build: qNoThreat})
+	if held.frame.Facts.Build.ItemID != 3089 || held.frame.Facts.Build.AltItemID != 0 {
+		t.Fatalf("expected held alt withdrawal without dropping primary: %+v", held.frame.Facts.Build)
+	}
+
+	// Scenario 3 (No mainstream alternative or refunded rod): no pivot, primary retained.
+	r.quick.Feedback = "repeat:238"
+	rawEmpty := Raw{inventory: &inventory{champion: "Ahri", items: []int{}}}
+	live.Builds = bundledItems.advise(rawEmpty, live, r.gamePatch, r.baseline)
+	if qEmpty := r.prepareBuild(live, now); qEmpty.ItemID != 3089 || qEmpty.AltItemID != 0 {
+		t.Fatalf("pivot must require reused held component: %+v", qEmpty)
+	}
+	_, singleGuide := multiRouteGuideFixture([]guides.Build{{IDs: []int{3089}, Games: 500}})
+	r.baseline = baselineFrom(singleGuide, 420, fixturePatch, "Ahri")
+	live.Builds = bundledItems.advise(raw1, live, r.gamePatch, r.baseline)
+	if qSingle := r.prepareBuild(live, now); qSingle.ItemID != 3089 || qSingle.AltItemID != 0 {
+		t.Fatalf("pivot must require mainstream alternative: %+v", qSingle)
+	}
 }

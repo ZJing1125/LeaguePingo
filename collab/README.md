@@ -23,14 +23,11 @@
 
 ## 2. 下一步行动（Next Action）
 
-**当前先做 35 / R3.02 主流出装路线比较，再做 R3.03 局势驱动的出装解释。两项均待实现。无需等待新对局。** 以 `dev` 的 `8a70513` 为本次交接基线，具体分工、反例和测试见 [35 清单 · 动态出装交接](plans/35-review-actions.md#动态出装交接)。
+**35 / R3.02 主流出装路线比较（`f85e61f`）与 R3.03 局势驱动出装解释及 U3 快览联调（本批提交）已离线闭环落地。**
+- **R3.02（Go 多路线试算）**：[baseline.go](../internal/livegame/baseline.go)、[builds.go](../internal/livegame/builds.go) 与 [recipes.go](../internal/livegame/recipes.go) 按同版本/同英雄/同分路筛选有效主流备选（场次 ≥ 30 且 ≥ 首选 10%，去重、缺场次排除），按同一背包独立试算组件抵扣、满 6 格背包、鞋类互斥、退款与未知金币，并在仅备选变更时主动失效旧报价；[builds_test.go](../internal/livegame/builds_test.go) 已通过 `16.24.1` 1 根/2 根无用大棒对照死亡之帽与中娅沙漏回归。
+- **R3.03（局势驱动与 U3 跨端）**：[quickbuild.go](../internal/livegame/quickbuild.go)、[quickhold.go](../internal/livegame/quickhold.go)、[quickwire.go](../internal/livegame/quickwire.go) → [quickGate.ts](../electron/src/quickGate.ts) → [QuickFrame.vue](../frontend/src/components/QuickFrame.vue) 仅在「可见新鲜个人重复威胁（`repeat:<id>`）+ 当前版本配方推导保命件 + 复用已有散件」同时成立时在快览展示 `备选`（如 `可转 中娅沙漏 · 复用省 1200 · 少差 250` / `多差 950`），威胁失效或无主流备选时撤回、绝不硬编码结论。
 
-| 顺序 | 从哪里接手 | 本批交付 |
-|---|---|---|
-| 1 · Go 攻略和局内引擎 | [攻略解析](../internal/guides/opgg.go)已有最多三套方案，[局内基线](../internal/livegame/baseline.go)只取第一套 | 从同版本、同英雄、同分路的有效主流路线计算下一件、散件抵扣和改出其他装备的代价。先用离线测试证明多路线比较可靠 |
-| 2 · Go 判断和 U3 快览 | [快览报价](../internal/livegame/quickbuild.go)目前只接受一条建议 | 结合本人职责和近期可验证的威胁，解释保留原路线或改走备选的收益与代价。玩家自主选择，快览首帧完整，战斗中不突然弹出 |
-
-后续建议依次处理 R2.05 对位教学开关、R3.04 资源事件复核、R4.01 桌面设计评审。新增桌面页面先由用户确认。R1.01 和 R1.09 的现场验收单列，缺少新归档不阻塞上述离线开发。
+**下一步建议依次处理**：`R2.05` 对位教学开关、`R3.04` 资源事件复核、`R4.01` 桌面设计评审。新增桌面页面先由用户确认。`R1.01` 和 `R1.09` 的现场验收单列，缺少新归档不阻塞离线开发。
 
 ### 采样与现有实现
 

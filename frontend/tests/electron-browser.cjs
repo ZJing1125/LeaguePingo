@@ -261,9 +261,11 @@ async function run() {
               allies: 'push:103sb,51', opponents: 'push:238b,136',
               kills: 'gap:closing:-5:-1', levels: 'gap:overtook:-2:1',
               feedback: 'repeat:238', self: '4 / 1', share: '75%',
-              build: '灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2400',
+              build: '灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2300',
+              alt: '可转 中娅沙漏 · 复用省 1200 · 少差 250',
             },
             expectThreat: true,
+            expectAlt: true,
           },
           {
             token: 21, width: 780, height: 480,
@@ -293,6 +295,11 @@ async function run() {
             const threatCandidate = quick.locator('[data-fact="opponents"] .candidate.threat');
             assert.equal(await threatCandidate.count(), 1, 'core+threat must merge on the same opponent candidate');
             assert.match(await threatCandidate.innerText(), /黑马候选.*威胁|威胁.*黑马候选/s);
+          }
+          if (tc.expectAlt) {
+            const altRow = quick.locator('[data-fact="alt"]');
+            assert.equal(await altRow.count(), 1, 'R3.03 situational alt row must render');
+            assert.match(await altRow.innerText(), /备选.*可转 中娅沙漏.*少差 250/s);
           }
           await page.evaluate(() => window.testEmit('leaguepingo:quick', null));
         }

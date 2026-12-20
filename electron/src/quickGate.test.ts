@@ -78,3 +78,17 @@ test('role observations require a complete consistent personal row',()=>{
   assert.ok(!validQuick({...packet,rows:{self:'2 / 0',feedback:'tempoClean'}}));
   assert.ok(!validQuick({...packet,rows:{self:'1 / 0',feedback:'assistClean'}}));
 });
+
+test('situational build alternative requires build and repeat threat, and withdraws on trim',t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1000});
+  const late={...packet,start:121,end:241};
+  const validRows={self:'1 / 2',feedback:'repeat:238',build:'灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2300',gold:'持有 800 · 还差 1500',alt:'可转 中娅沙漏 · 复用省 1200 · 少差 250'};
+  assert.ok(validQuick({...late,rows:validRows}));
+  assert.ok(!validQuick({...late,rows:{...validRows,feedback:'clean'}}));
+  assert.ok(!validQuick({...late,rows:{self:'1 / 2',feedback:'repeat:238',alt:validRows.alt}}));
+  const seen:string[][]=[];
+  const gate=new QuickGate(value=>{if(value)seen.push(Object.keys(value.frame.rows));},()=>{});
+  gate.start({...late,rows:validRows});
+  gate.trim(1,['self','build','gold','alt']); // feedback withdrawn -> dependent alt must also withdraw
+  assert.deepEqual(seen.at(-1),['self','build','gold']);
+});

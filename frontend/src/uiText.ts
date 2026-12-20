@@ -66,7 +66,7 @@ export const uiText = {
     evidence:'两段均参战，随后参与拆塔或破高地',
     title: '对局快览', self: '参与击杀 / 死亡', share: '参团率',
     kills: '击杀 · 我方 / 敌方', levels: '等级增量 · 我方 / 敌方',
-    build: '下一件', reference: '排位参考', gold: '金币',
+    build: '下一件', reference: '排位参考', gold: '金币', alt: '备选',
   },
   liveHUD: {
     countdown: (seconds:number) => [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, "0")).join(":"),

@@ -2,6 +2,8 @@ package livegame
 
 import (
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"leaguepingo/internal/core"
@@ -16,6 +18,32 @@ type QuickBuild struct {
 	GoldKnown                      bool
 	Gold, Gap                      int
 	ExpiresAt                      time.Time
+	AltItemID                      int
+	AltName                        string
+	AltRemaining                   int
+	AltOwnedCredit                 int
+	AltDeltaGold                   int
+	AltThreatChampion              int
+}
+
+func (q *QuickBuild) clearAlt() {
+	q.AltItemID = 0
+	q.AltName = ""
+	q.AltRemaining = 0
+	q.AltOwnedCredit = 0
+	q.AltDeltaGold = 0
+	q.AltThreatChampion = 0
+}
+
+func parseRepeatThreat(feedback string) int {
+	if !strings.HasPrefix(feedback, "repeat:") {
+		return 0
+	}
+	id, err := strconv.Atoi(strings.TrimPrefix(feedback, "repeat:"))
+	if err != nil || id <= 0 {
+		return 0
+	}
+	return id
 }
 
 // Called under the runner lock with the guide used by advise. Do not reuse
@@ -37,6 +65,24 @@ func (r *Runner) prepareBuild(s Snapshot, now time.Time) QuickBuild {
 	if s.Gold != nil {
 		q.GoldKnown, q.Gold = true, *s.Gold
 		q.Gap = max(0, q.Remaining-q.Gold)
+	}
+	// Propose a situational defensive pivot only when fresh personal repeat
+	// threat evidence exists, primary is non-defensive, and a mainstream
+	// defensive alternative actually reuses a held component.
+	if threatChamp := parseRepeatThreat(r.quick.Feedback); threatChamp > 0 && !bundledItems.isDefensiveItem(item.ID) {
+		for _, alt := range a.Alternatives {
+			if alt.ID <= 0 || alt.Name == "" || !alt.Defensive || !alt.ReusesHeldComponent ||
+				alt.OwnedCredit <= 0 || alt.Remaining < 0 || alt.TotalGold-alt.OwnedCredit != alt.Remaining {
+				continue
+			}
+			q.AltItemID = alt.ID
+			q.AltName = alt.Name
+			q.AltRemaining = alt.Remaining
+			q.AltOwnedCredit = alt.OwnedCredit
+			q.AltDeltaGold = alt.DeltaGold
+			q.AltThreatChampion = threatChamp
+			break
+		}
 	}
 	return q
 }

@@ -3,7 +3,7 @@ export interface QuickPacket {
   rows:Record<string,string>;
 }
 
-const keys = new Set(['allies','opponents','feedback','self','share','kills','levels','build','reference','gold']);
+const keys = new Set(['allies','opponents','feedback','self','share','kills','levels','build','reference','gold','alt']);
 export const quickKey = (key:unknown) => typeof key === 'string' && keys.has(key);
 
 // Go seals a 120s interval only after the next game second arrives.
@@ -65,6 +65,7 @@ export function validQuick(input:unknown): input is QuickPacket {
     && validFocusRows(p.rows,p.start,p.end,true)
     && (p.rows.feedback===undefined || !!p.rows.self)
     && !(p.rows.build && p.rows.reference) && (!p.rows.gold || !!(p.rows.build || p.rows.reference))
+    && (!p.rows.alt || (!!(p.rows.build || p.rows.reference) && typeof p.rows.feedback==='string' && /^repeat:[1-9]\d{0,3}$/.test(p.rows.feedback)))
     && (!(p.rows.build || p.rows.reference) || p.buildUntil>0 && p.buildUntil<=p.expires);
 }
 
@@ -109,8 +110,9 @@ export class QuickGate {
     if (now>=p.buildUntil) {
       delete p.rows.build; delete p.rows.reference;
     }
-    if (!p.rows.build && !p.rows.reference) delete p.rows.gold;
+    if (!p.rows.build && !p.rows.reference) { delete p.rows.gold; delete p.rows.alt; }
     if (!p.rows.self) delete p.rows.feedback;
+    if (!p.rows.feedback) delete p.rows.alt;
     if (now>=p.expires || p.expires-now>4000 || !Object.keys(p.rows).length) {
       this.clear();
       this.expire();

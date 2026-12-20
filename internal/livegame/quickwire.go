@@ -60,6 +60,15 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 				rows["gold"] = fmt.Sprintf("持有 %d · 金币足够", q.Gold)
 			}
 		}
+		if q.AltItemID != 0 && parseRepeatThreat(h.Facts.Feedback) == q.AltThreatChampion {
+			delta := "差价持平"
+			if q.AltDeltaGold < 0 {
+				delta = fmt.Sprintf("少差 %d", -q.AltDeltaGold)
+			} else if q.AltDeltaGold > 0 {
+				delta = fmt.Sprintf("多差 %d", q.AltDeltaGold)
+			}
+			rows["alt"] = fmt.Sprintf("可转 %s · 复用省 %d · %s", q.AltName, q.AltOwnedCredit, delta)
+		}
 	}
 	if len(rows) == 0 {
 		return nil

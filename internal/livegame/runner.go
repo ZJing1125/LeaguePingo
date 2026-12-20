@@ -191,9 +191,6 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	if r.prepared.Recent.Samples == 0 {
 		r.quick = r.history.warmQuick(s.GameTime, now)
 	}
-	if r.quick.Recent.End > r.quick.Recent.Start {
-		r.quick.Build = r.prepareBuild(s, now)
-	}
 	var evidence RankedEvidence
 	if (r.queue == 420 || r.queue == 440) && r.prepared.Recent.End == s.GameTime {
 		evidence = rankedEvidence(r.prepared, raw)
@@ -201,6 +198,9 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	r.quick.KillGap = evidence.Kills.quick()
 	r.quick.LevelGap = evidence.Levels.quick()
 	r.prepareFocusWith(s.GameTime, evidence)
+	if r.quick.Recent.End > r.quick.Recent.Start {
+		r.quick.Build = r.prepareBuild(s, now)
+	}
 	before := r.hold.frame
 	r.hold.withdraw(now, r.quick)
 	r.trimNative(before)

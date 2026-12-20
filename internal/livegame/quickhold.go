@@ -95,9 +95,14 @@ func (h *quickHold) withdraw(now time.Time, next QuickFacts) {
 	if q.Build.ItemID != 0 {
 		if !now.Before(q.Build.ExpiresAt) || !q.Build.sameQuote(next.Build) {
 			q.Build = QuickBuild{}
-		} else if !next.Build.GoldKnown || q.Build.Gold != next.Build.Gold {
-			q.Build.GoldKnown = false
-			q.Build.Gold, q.Build.Gap = 0, 0
+		} else {
+			if !next.Build.GoldKnown || q.Build.Gold != next.Build.Gold {
+				q.Build.GoldKnown = false
+				q.Build.Gold, q.Build.Gap = 0, 0
+			}
+			if q.Build.AltItemID != 0 && (q.Feedback == "" || !q.Build.sameAlt(next.Build)) {
+				q.Build.clearAlt()
+			}
 		}
 	}
 }
@@ -105,6 +110,12 @@ func (h *quickHold) withdraw(now time.Time, next QuickFacts) {
 func (q QuickBuild) sameQuote(other QuickBuild) bool {
 	return q.ItemID == other.ItemID && q.Name == other.Name && q.Reference == other.Reference &&
 		q.Remaining == other.Remaining && q.OwnedCredit == other.OwnedCredit
+}
+
+func (q QuickBuild) sameAlt(other QuickBuild) bool {
+	return q.AltItemID == other.AltItemID && q.AltName == other.AltName &&
+		q.AltRemaining == other.AltRemaining && q.AltOwnedCredit == other.AltOwnedCredit &&
+		q.AltDeltaGold == other.AltDeltaGold && q.AltThreatChampion == other.AltThreatChampion
 }
 
 func (w *QuickWindow) withdraw(next QuickWindow) {
