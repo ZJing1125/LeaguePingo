@@ -4,6 +4,8 @@
 
 ## 先做什么
 
+**当前接手顺序为 R3.02 → R3.03**。先按[动态出装交接](#动态出装交接)完成 Go 多路线比较，再把有依据的取舍解释接到 U3。两项均未验收。现有采样足够继续离线工程，R1 的个人贡献归属和真实准确率仍待单独复核。下表保留原始批次依赖。
+
 |批次|首先交付|结束条件|
 |---|---|---|
 |第一批|R0.01 定位 Windows 失败，R0.02–05 恢复操作入口和统一结果|同一代码版本有 Windows 检查结果，能在小窗操作、回大厅找回上局，跨页胜负一致|
@@ -11,7 +13,7 @@
 |第三批|R1.05–09 扩展判断，R2 完成位置及阶段调度，R3 补来源和出装|玩家能理解判断为何变化，缺少依据时主动沉默。各途径独立验收|
 |第四批|R4 用同局证据完成桌面深读与复盘，R5 验证海克斯、Windows 和交付|新增界面经评审，实机结果按环境列出。发布与默认切换单独决定|
 
-可并行推进 R0.06–07、R3.01、R4.01 和 R5.01 的核对。现场任务不阻塞回放、契约、撤回和离线 UI 工作。任务中的依赖指验收所需前置结果。涉及未确认的界面，先做可交互预览。
+R0.07 已有回归基线。可并行核对 R0.06、R3.01 的剩余来源覆盖、R4.01 和 R5.01。现场任务不阻塞回放、契约、撤回和离线 UI 工作。任务中的依赖指验收所需前置结果。涉及未确认的界面，先做可交互预览。
 
 **产品边界**沿用[已确认决定](32-decisions.md)、[设计母版](34-frontend-architecture.md)、[分析能力图](26-analysis-map.md)和[合规核查](22-compliance.md)。局内玩家无需切屏。U3 沿用 C 轻字幕与重点高亮快览。主窗负责准备、双屏深读、查询与复盘。保留 Go Sidecar、Electron、Vue 3 和 TypeScript 方向，当前默认交付仍为 Wails。敏感数据留在受限后端，禁止原始回包、身份、凭据进入测试附件。
 
@@ -74,6 +76,29 @@
 - [ ] **R3.03** 局势驱动与理由｜工程｜R3.02、R1.07｜builds.go、quickbuild.go、QuickFrame.vue｜根据可见且新鲜的威胁、本人职责和已有散件解释收益与代价。沿用玩家选择权，不自动购买。｜用当期配方验证无用大棒场景。只有保命路线确实复用该组件且有威胁依据时才提出备选。威胁失效、装备滞后、无主流备选时保留原路线或撤回，禁止硬编码装备结论。
 - [ ] **R3.04** 资源事件与计时校验｜现场｜无｜rules.go、timers.go、raw_types.go、[采样说明](../../docs/LIVEGAME_PROBE.md)｜沿用 16.23 训练营已有观察，另核正常队列的事件名称、击杀时间、刷新规则、先锋转大龙、龙魂与远古龙。单独校验归属。｜按补丁、地图、队列记录规则来源与反例。未知事件、漏事件、重连和跨版本均不生成伪精确计时。不得根据粗补刀声称知道敌方位置。
 - [ ] **R3.05** 接通生产计时｜工程｜R3.04｜runner.go:120、snapshot.go、U3Caption.vue｜替换固定空规则输入，仅按已验证范围注入规则。区分未核验、无资源、有效倒计时与过期。｜用真实 Runner 到字幕链路验证匹配配置能显示，未命中仍为 unverified。关闭或失效后立即撤回。合成测试可先行，生产激活需 R3.04 证据。
+
+### 动态出装交接
+
+**起点**（`dev` · `8a70513`）。[OP.GG 解析](../../internal/guides/opgg.go)每类最多保留三套及其场次。[来源台账](../../internal/guides/ledger.go)已接入，区域偏好不代表实际覆盖。峡谷优先韩服、国服补充，全球数据按全球标注。海克斯独立使用国服优先规则，暂不套用峡谷价格和路线。本轮只改进峡谷候选端，保留[既有单路线行为](../../docs/LIVEGAME.md#已实现的出装基线)作为对照。
+
+**R3.02 · Go 开发先交付可验证的路线比较**
+
+1. 从 [baselineFrom](../../internal/livegame/baseline.go) 的 `section.Options[0]` 入手。沿用版本、时效、英雄、分路、模式、来源及许可校验，逐套核对场次，去掉重复方案。明确记录主流样本的筛选依据。场次缺失的方案不能作主流备选。只有一套可信路线时保留原路线，不凭高胜率或低价格添加备选。
+2. 在 [advise](../../internal/livegame/builds.go) 和 [quote](../../internal/livegame/recipes.go) 中按同一背包独立试算。区分拥有组件抵扣、合成剩余价、扣除本人金币后的缺口。单条路线同一件散件只抵扣一次。校验满背包、互斥、已购升级、出售退款、未知金币和不完整配方。没有足够依据时保留有效原路线或撤回。
+3. 覆盖攻略更新但首选未变、仅备选变化的情况，避免快览沿用旧备选。换局、换号、补丁切换、过期和断流后重新核验。先在 Go 内部比较，当前 [prepareBuild](../../internal/livegame/quickbuild.go) 只接受一条建议，直接向旧接口塞入两条会让快览报价消失。
+
+**验收样例**。使用 [16.24.1 配方](../../internal/livegame/items.json)及余额 800，金额单位为金币。下表可由现有报价函数分别复算，作为待加入 [builds_test.go](../../internal/livegame/builds_test.go) 的多路线回归用例。
+
+| 已有无用大棒 | 死亡之帽剩余价 / 还差 | 中娅沙漏剩余价 / 还差 | 应识别的取舍 |
+|---|---|---|---|
+| 1 根 | 2300 / 1500 | 2050 / 1250 | 沙漏少差 250，单凭价格不能判断是否该转 |
+| 2 根 | 1100 / 300 | 2050 / 1250 | 沙漏只能抵扣一根，改出沙漏多差 950 |
+
+**R3.03 · 局内判断与 U3 联调**
+
+- 有同版本主流备选、组件可复用、本人职责与近期威胁证据充分时，再给出有针对性的备选。解释威胁、收益和代价，保留原路线和玩家决定权。缺少对本人的威胁依据时，敌方核心排名不能单独触发改装。
+- 从 [Go 快览契约](../../internal/livegame/quickwire.go) 追至 [Electron 校验](../../electron/src/quickGate.ts) 和 [Vue 快览](../../frontend/src/components/QuickFrame.vue)。用同一预计算快照，按下即完整可读。战斗中不自动插入新提示，证据过期时撤回，松键即收起。保持原生计分板与快览分工，不重复展示整张装备表。
+- 至少对照同一背包的三种情况，分别为近期威胁成立、威胁失效、缺少主流备选。验证理由随证据变化，过期结论不残留。按[执行与回写](#执行与回写)分列 Go、跨端、实机结果。真实样本不足时不宣称提高胜率。
 
 ## R4 桌面深读、选人和复盘
 
@@ -148,7 +173,7 @@
 |R1.01 / R1.09 · 待现场|16c76d1|史诗野怪和建筑最后一击唯一匹配率，去重、改时、旧报告与零分母|[采样与复核](../../docs/LIVEGAME_PROBE.md#地图事件最后一击覆盖率)|合成报告、Windows x64 交叉编译|正常排位 420、440 各 0 份，真实匹配率 N/A。首次各采一局仅核查字段，不足以校准|
 |R2.02 · 调度与偏好接入|9fe5b22|Vitest 100/100（新增 6 项五分路/未知位置/锁定空槽/单双关/常驻冻结回放）、Electron 84 通过 2 跳过、`test:electron` 新增中单资源+威胁并存断言|[调度器](../../frontend/src/design/u3SlotScheduler.ts)、[U3Caption](../../frontend/src/components/U3Caption.vue)、[偏好](../../frontend/src/design/captionPreferences.ts)与游戏辅助双槽固定项|Windows 编译后浏览器模拟桥接，未接真实资源规则|真实资源行启用仍依赖 R3.05 生产计时；常驻冻结期只刷新数值或撤回，不轮换|
 |R2.04 · 快览层次与同人合标|48e8cbf|`check-copy`/`check-styles`（70 组件）、Vitest 100/100、双构建、CSP、`test:electron`（覆盖双核、核心+黑马+威胁合标、本人黑马、无历史/均势未知、长中文英雄名在 400×320 与 780×480 无溢出/裁切）、Electron 84 通过 2 跳过|[QuickFrame](../../frontend/src/components/QuickFrame.vue)、[uiText](../../frontend/src/uiText.ts)与[浏览器回归](../../frontend/tests/electron-browser.cjs)|Windows 编译后浏览器模拟桥接，双视口边界与文本断言通过|沿用现有 `quickwire` 契约，不改后端字段；真实排位多核与五档局势仍受 R1.06–09 证据约束|
-|R3.01 · 来源与版本台账|本批提交|`cmd/functioncheck`、`go test -race ./internal/guides ./internal/livegame ./internal/liveprobe ./cmd/liveprobe` 全绿（新增 `ledger_test.go` 区域策略/未知不冒充/页与参数覆盖分离/8 项降级门禁 + `builds_test.go` 3 项台账阻断基线回归）|[台账](../../internal/guides/ledger.go)、[opgg.go](../../internal/guides/opgg.go)、[mayhem.go](../../internal/guides/mayhem.go)、[service.go](../../internal/guides/service.go)与[baseline.go](../../internal/livegame/baseline.go)|Windows 本地 Go 竞态与功能检查通过|OP.GG MCP 与公开页均如实标 `global`，不冒充韩服/国服；后续接入韩服/国服授权来源时沿用同一台账校验|
+|R3.01 · 来源与版本台账|ace27b7 / 50abea1|`cmd/functioncheck`、`go test -race ./internal/guides ./internal/livegame ./internal/liveprobe ./cmd/liveprobe` 全绿（新增 `ledger_test.go` 区域策略/未知不冒充/页与参数覆盖分离/8 项降级门禁 + `builds_test.go` 3 项台账阻断基线回归）|[台账](../../internal/guides/ledger.go)、[opgg.go](../../internal/guides/opgg.go)、[mayhem.go](../../internal/guides/mayhem.go)、[service.go](../../internal/guides/service.go)与[baseline.go](../../internal/livegame/baseline.go)|Windows 本地 Go 竞态与功能检查通过|OP.GG MCP 与公开页均如实标 `global`，不冒充韩服/国服；后续接入韩服/国服授权来源时沿用同一台账校验|
 |R1.01 · 名称兼容|08cab17|补齐事件游戏名，复核时按匹配版本隔离|[引擎回归](../../internal/livegame/game_name_test.go)及旧文件复核|旧 440 实机 1 份，另有一次字段检查，合成新报告回归|待新版闭合区间，尚未校准核心或五维评分|
 |R1.01 / R1.09 · 单局回放|c192809|开局前自检、匿名等值关系、十席状态、变化事件流、重算归属与区间|[单局回放](../../internal/liveprobe/replay.go)及[测试](../../internal/liveprobe/match_test.go)|旧 440 数据保留检查，合成两小时回放、断连与截断回归|旧文件不能重建缺失关系，合成回放不计入现场匹配率或独立校准|
 

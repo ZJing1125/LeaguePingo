@@ -7,6 +7,8 @@
 
 ---
 
+**接手开发先看下方第 2 节与 [35 清单](plans/35-review-actions.md#先做什么)**。R0–R5 是功能任务编号，P0–P4 是迁移阶段。
+
 ## 1. 当前基线与大方向
 
 - **迁移起点**：`dev` @ `3747cca` / `main` @ `774a43c`。默认交付仍为 **Wails 3 + Vue 3**；当前工具链与已发布8bbee17均使用Go1.26.12；Sidecar 候选已加入，详见 [本批交接](SIDECAR_PROGRESS.md)。
@@ -21,22 +23,37 @@
 
 ## 2. 下一步行动（Next Action）
 
+**当前先做 35 / R3.02 主流出装路线比较，再做 R3.03 局势驱动的出装解释。两项均待实现。无需等待新对局。** 以 `dev` 的 `8a70513` 为本次交接基线，具体分工、反例和测试见 [35 清单 · 动态出装交接](plans/35-review-actions.md#动态出装交接)。
+
+| 顺序 | 从哪里接手 | 本批交付 |
+|---|---|---|
+| 1 · Go 攻略和局内引擎 | [攻略解析](../internal/guides/opgg.go)已有最多三套方案，[局内基线](../internal/livegame/baseline.go)只取第一套 | 从同版本、同英雄、同分路的有效主流路线计算下一件、散件抵扣和改出其他装备的代价。先用离线测试证明多路线比较可靠 |
+| 2 · Go 判断和 U3 快览 | [快览报价](../internal/livegame/quickbuild.go)目前只接受一条建议 | 结合本人职责和近期可验证的威胁，解释保留原路线或改走备选的收益与代价。玩家自主选择，快览首帧完整，战斗中不突然弹出 |
+
+后续建议依次处理 R2.05 对位教学开关、R3.04 资源事件复核、R4.01 桌面设计评审。新增桌面页面先由用户确认。R1.01 和 R1.09 的现场验收单列，缺少新归档不阻塞上述离线开发。
+
+### 采样与现有实现
+
 **R1.01 · c192809** 本轮最多占用用户一次原本就要玩的排位。只用[单局模式](../docs/LIVEGAME_PROBE.md)（420 或 440 任选实际队列），不再要求单独运行 FieldCheck、五分钟版、补另一队列或针对每个问题再开局。收到单个 .jsonl.gz 后由开发者离线回放，核对终止原因、字段对应、击杀归属、十席计数、事件变化和资源建筑。未覆盖场景先用合成回归并标明实测未知。旧报告仍按原规则保留。独立校准与留出验证不由这一次承担。
 
-**R3.01 · 攻略来源与版本台账已落地 Go 业务层**。新增 [ledger.go](../internal/guides/ledger.go) 与 [ledger_test.go](../internal/guides/ledger_test.go)，并在 [opgg.go](../internal/guides/opgg.go)、[mayhem.go](../internal/guides/mayhem.go)、[rotating.go](../internal/guides/rotating.go)、[service.go](../internal/guides/service.go) 与 [baseline.go](../internal/livegame/baseline.go) 接入 `SourceLedger`：明确记录 `PreferredRegions`（峡谷 `kr`/`cn`，海克斯 `cn`）与 `ActualRegion`（OP.GG MCP 与 `/zh-cn/` 公开页均如实标 `global`，绝不将语言地区或未知区域冒充韩服/国服），区分来源页面、查询参数与实际响应覆盖，并按跨版本、缺版本、过期、队列不符、来源缺失、许可禁用自动降级并阻断局内出装推导。通过 `cmd/functioncheck` 与 `go test -race ./internal/guides ./internal/livegame ./internal/liveprobe ./cmd/liveprobe`。
+**R3.01 · 攻略来源与版本台账已落地 Go 业务层（ace27b7，绑定见 50abea1）**。新增 [ledger.go](../internal/guides/ledger.go) 与 [ledger_test.go](../internal/guides/ledger_test.go)，并在 [opgg.go](../internal/guides/opgg.go)、[mayhem.go](../internal/guides/mayhem.go)、[rotating.go](../internal/guides/rotating.go)、[service.go](../internal/guides/service.go) 与 [baseline.go](../internal/livegame/baseline.go) 接入 `SourceLedger`：明确记录 `PreferredRegions`（峡谷 `kr`/`cn`，海克斯 `cn`）与 `ActualRegion`（OP.GG MCP 与 `/zh-cn/` 公开页均如实标 `global`，绝不将语言地区或未知区域冒充韩服/国服），区分来源页面、查询参数与实际响应覆盖，并按跨版本、缺版本、过期、队列不符、来源缺失、许可禁用自动降级并阻断局内出装推导。通过 `cmd/functioncheck` 与 `go test -race ./internal/guides ./internal/livegame ./internal/liveprobe ./cmd/liveprobe`。
 
 **48e8cbf · R2.04 快览局势层次与核心/黑马/威胁同人合标已接入 Electron 候选**。[QuickFrame.vue](../frontend/src/components/QuickFrame.vue) 与 [uiText.ts](../frontend/src/uiText.ts) 固定按「局势（双方候选、击杀/等级变化）→ 本人状态与反馈 → 装备/金币」三层渲染，并在不改动 `quickwire` 契约的前提下将 `feedback` 的直接威胁来源合并标注至对应敌方候选（如 `劫 · 黑马候选 · 威胁`），撤回即消。[electron-browser.cjs](../frontend/tests/electron-browser.cjs) 已在 `400×320` 与 `780×480` 双视口通过双核、核心兼威胁、本人黑马、无历史/均势未知与长中文英雄名的无溢出错位回归；Electron 宿主 84/86（2 跳过）与 Vitest 100/100 全绿。
 
 **9fe5b22 · R2.02 两个独立智能槽位已接入 Electron 候选**。[u3SlotScheduler.ts](../frontend/src/design/u3SlotScheduler.ts)、[captionPreferences.ts](../frontend/src/design/captionPreferences.ts)、[U3Caption.vue](../frontend/src/components/U3Caption.vue) 与 [AutomationView.vue](../frontend/src/components/AutomationView.vue) 已接通按真实分路/阶段/有效期的双槽自动调度（ADC 遇威胁优先自身生存，中野辅与中后期上单允许资源与威胁并存，位置未知不猜）以及双槽独立固定/关闭偏好；常驻冻结期仅原位刷新数值或撤回、单次空字幕通知去重，不轮换新模块。通过 Vitest 100/100、`check-copy`/`check-styles`（70 组件）、双构建、CSP、`test:electron` 与 Electron 宿主 84/86（2 平台跳过）。真实资源行仍受 R3.05 门禁约束。
 
 
-**7eeff78 / e316771 · R1.07–08** [排位分项变化与位置反馈](../docs/LIVEGAME.md#排位候选的证据展示)已接入 Electron 候选的桌面与快览。未启用五档综合局势、分阶段权重或自动播报。核实真实事件和位置职责后再决定门槛。以下是历史接力记录。
+**7eeff78 / e316771 · R1.07–08** [排位分项变化与位置反馈](../docs/LIVEGAME.md#排位候选的证据展示)已接入 Electron 候选的桌面与快览。未启用五档综合局势、分阶段权重或自动播报。核实真实事件和位置职责后再决定门槛。
+
+### 历史接力记录
+
+以下各条的先后顺序只适用于当时的提交。当前任务以本节顶部及 35 清单为准。
 
 **f948a4d · R1.03 / R1.06** 420、440 的推进候选已接入共享交战跟踪与交接状态机，见[轮转说明](../docs/LIVEGAME.md#实时推进候选轮转)。下一阶段优先补 R1.07 双方局势的实时可观测依据，区分当前差距、变化与证据缺失。并行准备 R1.01、R1.09 正常排位现场报告。其他四条终结途径及五维评分仍受证据约束，不把候选当成最终核心。
 
-**7079fe2 · R1** 结算间复核、个人直接击杀反馈和桌面「本局观察」已接入 Electron 候选。下一步按 [35 清单](plans/35-review-actions.md) 采集 420、440 正常排位报告及独立标注。校准分阶段轮转、位置职责和双方五维，核查其他终结途径是否有可靠归属。无依据保持未知，不开启自动播报。
+**7079fe2 · R1** 结算间复核、个人直接击杀反馈和桌面「本局观察」已接入 Electron 候选。按 [35 清单](plans/35-review-actions.md#采样统计口径)分列已有的 420、440 证据，未覆盖的队列保留未知。校准分阶段轮转、位置职责和双方五维，核查其他终结途径是否有可靠归属。无依据保持未知，不开启自动播报。
 
-**当前入口 · [35 审查后纠正与完善清单](plans/35-review-actions.md)**。R0 窄窗、复盘与统计已完成离线回归。R1 现场门槛独立记录。国服 480 和正常排位各自待采样。现场采样、页面评审、默认切换分别记录。此处 R0–R5 为清单编号，迁移看板仍沿用 P0–P4。
+R0 窄窗、复盘与统计已完成离线回归。现场采样、页面评审、默认切换分别记录。
 
 - 2026-12-18 **前端 M6 候选工作台与 P4 升级事务第四步（历史交接，已校正验证范围）**
   - 前端 M6 记录的候选界面改动包括 `48px` 标题栏与日/夜滑动开关、左侧会话树（个人主页 → 当前对局 → 玩家战绩 → 游戏辅助 → 海克斯大乱斗 + 底部独立内联搜索与自动化浮层 + 侧栏收起/展开）；[HomeView.vue](../frontend/src/components/HomeView.vue) 移除原版「概览」顶栏并将「刷新数据」并入「最近战绩」栏；[PlayerProfileHeader.vue](../frontend/src/components/PlayerProfileHeader.vue) 内联完整「近期分析」与递进查询返回栈（支持鼠标侧键/`Alt+←`）；队列 `480`（快速模式）前后端映射；[AutomationView.vue](../frontend/src/components/AutomationView.vue) 三分类整合（对局自动化 / 浮窗与攻略 / 快捷键）；[SettingsPanel.vue](../frontend/src/components/SettingsPanel.vue) 收口为诊断与关于；[MatchStage.vue](../frontend/src/components/MatchStage.vue) 彻底去除跳转旧 `MatchRoom` 的套娃，改为原画下方独立五阶段步骤条、可点击查战绩的召唤师头像小队卡与右侧备战/自动化面板；[HextechView.vue](../frontend/src/components/HextechView.vue) 定名「海克斯大乱斗」并升级为个人高频强化聚合、实测胜率与组合联动反查；[RankEmblem.vue](../frontend/src/components/RankEmblem.vue) 移除自制矢量兜底，本机拉齐并 SHA-256 核验 10 张 Riot 官方段位 PNG。
@@ -147,7 +164,11 @@
 
 ## 3. 实时进度与实机验收看板
 
-**c192809** 整局归档已通过 Linux Go 竞态、vet、staticcheck、functioncheck、portable 和 Windows x64 交叉编译。旧 440 报告的 1,795 帧、17,950 个席位观察、109 个事件通过保留检查。68 次击杀与全场击杀及死亡总量逐帧增量一致，无法追溯个人归属。模拟两小时 7,201 帧、59 个故意不一致区间可复现。新版实机匹配率、真实团战及核心转移尚未验收。上一轮 Windows CI 已通过原生冒烟，候选打包工作树检查未通过，补齐攻略来源绑定后待 CI 复验。
+**8a70513 · R3 接手前复核**。Linux 上攻略和局内引擎竞态测试通过，另用临时 Go 用例复算 [16.24.1 大棒成本对照](plans/35-review-actions.md#动态出装交接)。现有函数可分别报价，局内仍只选择第一套。多路线筛选和威胁解释待实现，实战效果待验证。
+
+**8a70513 · [Windows 构建复验通过](https://github.com/ZJing1125/LeaguePingo/actions/runs/50640099504/job/156259514800)**。补齐攻略来源绑定后，绑定一致性、Electron 原生离线冒烟、候选打包及隔离安装卸载均通过。国服实机验收单独记录。
+
+**c192809** 整局归档已通过 Linux Go 竞态、vet、staticcheck、functioncheck、portable 和 Windows x64 交叉编译。旧 440 报告的 1,795 帧、17,950 个席位观察、109 个事件通过保留检查。68 次击杀与全场击杀及死亡总量逐帧增量一致，无法追溯个人归属。模拟两小时 7,201 帧、59 个故意不一致区间可复现。新版实机匹配率、真实团战及核心转移尚未验收。
 
 **08cab17 / 972887e** Linux 下复现旧版游戏名归属失败，再验证唯一、跨席冲突、无字段、错误类型、姓名不落盘与新旧报告隔离。Go 竞态、vet、staticcheck、functioncheck、portable、浏览器通过。Vue 100 通过，Electron 85 通过 1 跳过。旧版 440 的 15 段均未匹配，不能从旧报告还原姓名重算。新版采样器已由干净的 972887e 交叉编译为 Windows x64，现场整段结果未知。另修复 [ace27b7 Windows 赛后取消测试](https://github.com/ZJing1125/LeaguePingo/actions/runs/50605462584/job/156151237730)的计时依赖，Linux 竞态重复 100 次通过。未改实际赛后行为、默认产品或发布流程。
 
@@ -208,7 +229,7 @@
 ## 5. 协作回写与隔离约定
 
 ### 回写工作树
-1. 每完成一个模块或一轮实机验收，立即更新本页第 2 节（Next Action）与第 3 节看板，并附上提交哈希、测试环境（Linux / Windows 本机 / CI / 游戏实机）与实测结论。
+1. 每完成一个模块或一轮实机验收，更新本页第 2 节和 [35 清单的当前顺序](plans/35-review-actions.md#先做什么)，将已完成任务移到历史记录。第 3 节看板和[执行记录](plans/35-review-actions.md#执行与回写)注明提交、验证环境和剩余缺口。
 2. 凡新踩的坑、接口变化或平台限制，同步追加到 [PITFALLS.md](PITFALLS.md)，写明复现条件、证据与约束。
 3. 方案内仍有代码缺口或未实机核验项时，严禁标为“已验收”。
 

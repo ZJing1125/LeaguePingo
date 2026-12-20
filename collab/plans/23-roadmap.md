@@ -2,6 +2,8 @@
 
 2026-12-13，复核基线 dev e2de35f。目标仍是低干扰、低占用的局内辅助，兼顾排位和海克斯大乱斗。沿用 Electron、Vue 3、TypeScript 与 Go Sidecar。Tailwind 属于规划。以下施工顺序为建议，未批准改动默认分发、最终视觉或上线新能力。
 
+> 本文保留迁移阶段的历史建议。接手开发请先看[协作首页](../README.md)和 [35 清单](35-review-actions.md#先做什么)。
+
 ## 三条基线
 
 - **代码**。e2de35f 与 4fc63f6 在 collab 以外无差异。[CI 49017871520](https://github.com/ZJing1125/LeaguePingo/actions/runs/49017871520) 六项成功，含 Windows verify and build。
