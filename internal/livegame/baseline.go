@@ -26,6 +26,29 @@ func selfChampion(s core.Snapshot) string {
 	return ""
 }
 
+const minAlternativeRouteGames = 30
+
+func sameRoutes(a, b []buildRoute) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].games != b[i].games || !slices.Equal(a[i].ids, b[i].ids) {
+			return false
+		}
+	}
+	return true
+}
+
+func routeSeen(routes []buildRoute, ids []int) bool {
+	for _, r := range routes {
+		if slices.Equal(r.ids, ids) {
+			return true
+		}
+	}
+	return false
+}
+
 // SetGuide consumes the existing guide publication; it never fetches, selects a
 // guide, or accepts a renderer-provided URL. Old scopes/revisions are ignored.
 func (r *Runner) SetGuide(state guides.State) {
@@ -37,7 +60,7 @@ func (r *Runner) SetGuide(state guides.State) {
 	r.guideRevision = state.Revision
 	next := baselineFrom(state, r.queue, r.gamePatch, r.champion)
 	if r.quick.Build.ItemID != 0 && (next.version != r.baseline.version || next.reference != r.baseline.reference ||
-		!next.expires.Equal(r.baseline.expires) || !slices.Equal(next.ids, r.baseline.ids)) {
+		!next.expires.Equal(r.baseline.expires) || !sameRoutes(next.routes, r.baseline.routes)) {
 		r.quick.Build = QuickBuild{}
 		before := r.hold.frame
 		r.hold.frame.Facts.Build = QuickBuild{}
@@ -72,11 +95,32 @@ func baselineFrom(s guides.State, queue int, gamePatch, champion string) baselin
 		if section.Label != "核心装备" || len(section.Options) == 0 {
 			continue
 		}
-		ids := section.Options[0].IDs
-		if len(ids) == 0 || len(ids) > 6 {
+		primary := section.Options[0]
+		if len(primary.IDs) == 0 || len(primary.IDs) > 6 {
 			return baseline{}
 		}
-		return baseline{champion: champion, patch: gamePatch, version: g.Version, ids: append([]int{}, ids...), reference: s.Reference, expires: g.FetchedAt.Add(6 * time.Hour)}
+		routes := []buildRoute{{ids: append([]int{}, primary.IDs...), games: primary.Games}}
+		for _, opt := range section.Options[1:] {
+			if len(opt.IDs) == 0 || len(opt.IDs) > 6 || opt.Games < minAlternativeRouteGames {
+				continue
+			}
+			if primary.Games > 0 && opt.Games*10 < primary.Games {
+				continue
+			}
+			if routeSeen(routes, opt.IDs) {
+				continue
+			}
+			routes = append(routes, buildRoute{ids: append([]int{}, opt.IDs...), games: opt.Games})
+		}
+		return baseline{
+			champion:  champion,
+			patch:     gamePatch,
+			version:   g.Version,
+			ids:       routes[0].ids,
+			routes:    routes,
+			reference: s.Reference,
+			expires:   g.FetchedAt.Add(6 * time.Hour),
+		}
 	}
 	return baseline{}
 }

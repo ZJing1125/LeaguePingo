@@ -113,3 +113,51 @@ func (c itemCatalog) includes(held, target int, depth int) bool {
 	}
 	return false
 }
+
+func (c itemCatalog) regularItemCount(owned []int) int {
+	count := 0
+	for _, id := range owned {
+		if item, ok := c.Items[id]; ok && item.Total > 0 {
+			count++
+		}
+	}
+	return count
+}
+
+func (c itemCatalog) isBoots(id int) bool {
+	return id == 1001 || c.includes(id, 1001, 0)
+}
+
+func (c itemCatalog) hasCompletedBoots(owned []int) bool {
+	for _, held := range owned {
+		if held != 1001 && c.isBoots(held) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c itemCatalog) sharesHeldComponent(a, b int, owned []int) bool {
+	for _, held := range owned {
+		if held == a || held == b {
+			continue
+		}
+		if c.includes(a, held, 0) && c.includes(b, held, 0) {
+			return true
+		}
+	}
+	return false
+}
+
+// Derived strictly from the current patch's recipe tree (armor, MR, HP, or
+// stasis/spellshield components), never from hardcoded champion conclusions.
+var defensiveComponents = []int{1028, 1011, 1029, 1031, 1033, 1057, 3076, 3082, 3155, 3191, 3211, 4632}
+
+func (c itemCatalog) isDefensiveItem(id int) bool {
+	for _, comp := range defensiveComponents {
+		if id != comp && c.includes(id, comp, 0) {
+			return true
+		}
+	}
+	return false
+}

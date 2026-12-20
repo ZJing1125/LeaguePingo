@@ -9,11 +9,12 @@ import (
 // BuildAdvice is an explainable baseline quote, not a shop command or a claim
 // that the player can buy here/now. Unknown gold omits affordability entirely.
 type BuildAdvice struct {
-	Status         string      `json:"status"`
-	CatalogVersion string      `json:"catalogVersion,omitempty"`
-	GuideVersion   string      `json:"guideVersion,omitempty"`
-	Reference      bool        `json:"reference"`
-	Suggestions    []BuildItem `json:"suggestions"`
+	Status         string             `json:"status"`
+	CatalogVersion string             `json:"catalogVersion,omitempty"`
+	GuideVersion   string             `json:"guideVersion,omitempty"`
+	Reference      bool               `json:"reference"`
+	Suggestions    []BuildItem        `json:"suggestions"`
+	Alternatives   []BuildAlternative `json:"alternatives,omitempty"`
 }
 
 type BuildItem struct {
@@ -26,13 +27,65 @@ type BuildItem struct {
 	Affordable  *bool  `json:"affordable,omitempty"`
 }
 
+type BuildAlternative struct {
+	ID                  int    `json:"itemId"`
+	Name                string `json:"name"`
+	Games               int    `json:"games"`
+	TotalGold           int    `json:"totalGold"`
+	OwnedCredit         int    `json:"ownedCredit"`
+	Remaining           int    `json:"remainingGold"`
+	DeltaGold           int    `json:"deltaGold"`
+	Affordable          *bool  `json:"affordable,omitempty"`
+	ReusesHeldComponent bool   `json:"reusesHeldComponent"`
+	Defensive           bool   `json:"defensive"`
+}
+
+type buildRoute struct {
+	ids   []int
+	games int
+}
+
 type baseline struct {
 	champion  string
 	patch     string
 	version   string
 	ids       []int
+	routes    []buildRoute
 	reference bool
 	expires   time.Time
+}
+
+func (c itemCatalog) evaluateRouteNext(route []int, held []int, champion string, gold *int) (BuildItem, string) {
+	hasBoots := c.hasCompletedBoots(held)
+	fullBag := c.regularItemCount(held) >= 6
+	for _, id := range route {
+		i, valid := c.Items[id]
+		if !valid || !i.Purchasable || i.Total <= 0 || !slices.Contains(i.Maps, 11) || i.RequiredAlly != "" || (i.RequiredChampion != "" && !strings.EqualFold(i.RequiredChampion, champion)) {
+			return BuildItem{}, "item-unavailable"
+		}
+		owned := false
+		for _, h := range held {
+			owned = owned || c.includes(h, id, 0)
+		}
+		if owned || (id != 1001 && c.isBoots(id) && hasBoots) {
+			continue
+		}
+		remaining, valid := c.quote(id, held)
+		if !valid {
+			return BuildItem{}, "recipe-unavailable"
+		}
+		ownedCredit := i.Total - remaining
+		if fullBag && ownedCredit <= 0 {
+			return BuildItem{}, "bag-full"
+		}
+		entry := BuildItem{ID: id, Name: i.Name, Reason: "guide-next-core", TotalGold: i.Total, OwnedCredit: ownedCredit, Remaining: remaining}
+		if gold != nil {
+			affordable := *gold >= remaining
+			entry.Affordable = &affordable
+		}
+		return entry, "ready"
+	}
+	return BuildItem{}, "complete"
 }
 
 func (c itemCatalog) advise(raw Raw, s Snapshot, gamePatch string, b baseline) BuildAdvice {
@@ -46,7 +99,11 @@ func (c itemCatalog) advise(raw Raw, s Snapshot, gamePatch string, b baseline) B
 		a.Status = "version-mismatch"
 		return a
 	}
-	if b.patch != gamePatch || len(b.ids) == 0 || !time.Now().Before(b.expires) {
+	routes := b.routes
+	if len(routes) == 0 && len(b.ids) > 0 {
+		routes = []buildRoute{{ids: b.ids}}
+	}
+	if b.patch != gamePatch || len(routes) == 0 || !time.Now().Before(b.expires) {
 		a.Status = "baseline-unavailable"
 		return a
 	}
@@ -54,33 +111,31 @@ func (c itemCatalog) advise(raw Raw, s Snapshot, gamePatch string, b baseline) B
 		a.Status = "inventory-unavailable"
 		return a
 	}
-	a.Status = "complete"
-	for _, id := range b.ids {
-		i, valid := c.Items[id]
-		if !valid || !i.Purchasable || i.Total <= 0 || !slices.Contains(i.Maps, 11) || i.RequiredAlly != "" || i.RequiredChampion != "" && !strings.EqualFold(i.RequiredChampion, b.champion) {
-			a.Status = "item-unavailable"
-			return a
-		}
-		owned := false
-		for _, held := range raw.inventory.items {
-			owned = owned || c.includes(held, id, 0)
-		}
-		if owned {
+	primary, status := c.evaluateRouteNext(routes[0].ids, raw.inventory.items, b.champion, s.Gold)
+	a.Status = status
+	if status != "ready" {
+		return a
+	}
+	a.Suggestions = append(a.Suggestions, primary)
+	seenAlt := map[int]bool{primary.ID: true}
+	for _, altRoute := range routes[1:] {
+		alt, altStatus := c.evaluateRouteNext(altRoute.ids, raw.inventory.items, b.champion, s.Gold)
+		if altStatus != "ready" || seenAlt[alt.ID] {
 			continue
 		}
-		remaining, valid := c.quote(id, raw.inventory.items)
-		if !valid {
-			a.Status = "recipe-unavailable"
-			return a
-		}
-		entry := BuildItem{ID: id, Name: i.Name, Reason: "guide-next-core", TotalGold: i.Total, OwnedCredit: i.Total - remaining, Remaining: remaining}
-		if s.Gold != nil {
-			affordable := *s.Gold >= remaining
-			entry.Affordable = &affordable
-		}
-		a.Status = "ready"
-		a.Suggestions = append(a.Suggestions, entry)
-		return a // One core baseline; threat-based second suggestion is separate.
+		seenAlt[alt.ID] = true
+		a.Alternatives = append(a.Alternatives, BuildAlternative{
+			ID:                  alt.ID,
+			Name:                alt.Name,
+			Games:               altRoute.games,
+			TotalGold:           alt.TotalGold,
+			OwnedCredit:         alt.OwnedCredit,
+			Remaining:           alt.Remaining,
+			DeltaGold:           alt.Remaining - primary.Remaining,
+			Affordable:          alt.Affordable,
+			ReusesHeldComponent: alt.OwnedCredit > 0 && c.sharesHeldComponent(primary.ID, alt.ID, raw.inventory.items),
+			Defensive:           c.isDefensiveItem(alt.ID),
+		})
 	}
 	return a
 }

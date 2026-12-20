@@ -335,3 +335,138 @@ func TestActiveInventoryJoinDoesNotRetainIdentities(t *testing.T) {
 		t.Fatal("accepted overflowing clock")
 	}
 }
+
+func multiRouteGuideFixture(options []guides.Build) (core.Snapshot, guides.State) {
+	s := core.Snapshot{
+		Connected: true, ConnectionID: 1, SelfKey: "synthetic-self", GameID: 10, QueueID: 420,
+		Phase: "InProgress", GameVersion: fixturePatch + ".999.1",
+		Participants: []core.Participant{{Key: "synthetic-self", ChampionID: 103, ChampionState: "selected"}},
+	}
+	q := guides.Query{Mode: "ranked", Champion: 103, Position: "mid", Patch: fixturePatch}
+	g := &guides.Guide{
+		Query: q, Version: fixturePatch, FetchedAt: time.Now(),
+		Builds: []guides.BuildSection{{Label: "核心装备", Options: options}},
+	}
+	return s, guides.State{Scope: owner(s), Revision: 2, Status: "ready", Query: q, Base: g}
+}
+
+func TestMultiRouteNeedlesslyLargeRodAcceptance(t *testing.T) {
+	// 16.24.1 acceptance table from 35-review-actions.md:
+	// Rod (1058)=1200, Deathcap (3089)=3500 [1058,1058], Zhonya (3157)=3250 [1058,3191].
+	_, state := multiRouteGuideFixture([]guides.Build{
+		{IDs: []int{3089}, Games: 500},
+		{IDs: []int{3157}, Games: 200},
+	})
+	base := baselineFrom(state, 420, fixturePatch, "Ahri")
+	if len(base.routes) != 2 {
+		t.Fatalf("expected 2 verified routes, got %d", len(base.routes))
+	}
+	gold := 800
+	snap := Snapshot{Mode: "rift", Gold: &gold}
+
+	// Case 1: 1 Needlessly Large Rod -> Deathcap 2300 (gap 1500), Zhonya 2050 (gap 1250), delta -250.
+	raw1 := Raw{inventory: &inventory{champion: "Ahri", items: []int{1058}}}
+	a1 := bundledItems.advise(raw1, snap, fixturePatch, base)
+	if a1.Status != "ready" || len(a1.Suggestions) != 1 || len(a1.Alternatives) != 1 {
+		t.Fatalf("1-rod unexpected advice: %+v", a1)
+	}
+	p1, alt1 := a1.Suggestions[0], a1.Alternatives[0]
+	if p1.ID != 3089 || p1.Remaining != 2300 || p1.OwnedCredit != 1200 || p1.Remaining-gold != 1500 {
+		t.Fatalf("1-rod primary mismatch: %+v", p1)
+	}
+	if alt1.ID != 3157 || alt1.Remaining != 2050 || alt1.OwnedCredit != 1200 || alt1.Remaining-gold != 1250 ||
+		alt1.DeltaGold != -250 || !alt1.ReusesHeldComponent || !alt1.Defensive || alt1.Affordable == nil || *alt1.Affordable {
+		t.Fatalf("1-rod alt mismatch: %+v", alt1)
+	}
+
+	// Case 2: 2 Needlessly Large Rods -> Deathcap 1100 (gap 300), Zhonya 2050 (gap 1250), delta +950.
+	raw2 := Raw{inventory: &inventory{champion: "Ahri", items: []int{1058, 1058}}}
+	a2 := bundledItems.advise(raw2, snap, fixturePatch, base)
+	if a2.Status != "ready" || len(a2.Suggestions) != 1 || len(a2.Alternatives) != 1 {
+		t.Fatalf("2-rod unexpected advice: %+v", a2)
+	}
+	p2, alt2 := a2.Suggestions[0], a2.Alternatives[0]
+	if p2.ID != 3089 || p2.Remaining != 1100 || p2.OwnedCredit != 2400 || p2.Remaining-gold != 300 {
+		t.Fatalf("2-rod primary mismatch: %+v", p2)
+	}
+	if alt2.ID != 3157 || alt2.Remaining != 2050 || alt2.OwnedCredit != 1200 || alt2.Remaining-gold != 1250 ||
+		alt2.DeltaGold != 950 || !alt2.ReusesHeldComponent || !alt2.Defensive {
+		t.Fatalf("2-rod alt mismatch: %+v", alt2)
+	}
+
+	// Refund/sell rod -> credit resets cleanly to 0, ReusesHeldComponent becomes false.
+	raw0 := Raw{inventory: &inventory{champion: "Ahri", items: []int{}}}
+	a0 := bundledItems.advise(raw0, Snapshot{Mode: "rift"}, fixturePatch, base)
+	if a0.Status != "ready" || a0.Suggestions[0].OwnedCredit != 0 || a0.Suggestions[0].Affordable != nil ||
+		len(a0.Alternatives) != 1 || a0.Alternatives[0].OwnedCredit != 0 || a0.Alternatives[0].ReusesHeldComponent || a0.Alternatives[0].Affordable != nil {
+		t.Fatalf("refund/unknown-gold mismatch: %+v", a0)
+	}
+}
+
+func TestMultiRouteSampleFilterBagFullAndExclusivity(t *testing.T) {
+	// Missing games, low sample (<30 or <10% of primary), and duplicate routes are excluded.
+	_, state := multiRouteGuideFixture([]guides.Build{
+		{IDs: []int{3089}, Games: 1000},
+		{IDs: []int{3157}, Games: 0},    // missing sample
+		{IDs: []int{3102}, Games: 25},   // below minAlternativeRouteGames
+		{IDs: []int{3118}, Games: 80},   // below 10% of primary (100)
+		{IDs: []int{3089}, Games: 500},  // duplicate of primary
+		{IDs: []int{3157}, Games: 150},  // valid mainstream alt
+		{IDs: []int{3157}, Games: 120},  // duplicate alt
+	})
+	base := baselineFrom(state, 420, fixturePatch, "Ahri")
+	if len(base.routes) != 2 || base.routes[1].ids[0] != 3157 || base.routes[1].games != 150 {
+		t.Fatalf("unexpected filtered routes: %+v", base.routes)
+	}
+
+	// Full 6-slot regular bag without any component of Deathcap (3089) -> bag-full.
+	fullNoComp := Raw{inventory: &inventory{champion: "Ahri", items: []int{1029, 1029, 1029, 1029, 1029, 1029, 3340}}}
+	if a := bundledItems.advise(fullNoComp, Snapshot{Mode: "rift"}, fixturePatch, base); a.Status != "bag-full" || len(a.Suggestions) != 0 {
+		t.Fatalf("expected bag-full without component, got %+v", a)
+	}
+	// Full 6-slot bag WITH 1 Rod (1058) -> allowed because combining consumes the rod slot.
+	fullWithRod := Raw{inventory: &inventory{champion: "Ahri", items: []int{1058, 1029, 1029, 1029, 1029, 1029, 3340}}}
+	if a := bundledItems.advise(fullWithRod, Snapshot{Mode: "rift"}, fixturePatch, base); a.Status != "ready" || len(a.Suggestions) != 1 || len(a.Alternatives) != 1 {
+		t.Fatalf("expected full bag with shared component to succeed, got %+v", a)
+	}
+
+	// Completed boots exclusivity: holding Sorcerer's Shoes (3020) skips Plated Steelcaps (3047) in route.
+	_, bootState := multiRouteGuideFixture([]guides.Build{{IDs: []int{3047, 3089}, Games: 400}})
+	bootBase := baselineFrom(bootState, 420, fixturePatch, "Ahri")
+	holdingSorc := Raw{inventory: &inventory{champion: "Ahri", items: []int{3020}}}
+	if a := bundledItems.advise(holdingSorc, Snapshot{Mode: "rift"}, fixturePatch, bootBase); a.Status != "ready" || a.Suggestions[0].ID != 3089 {
+		t.Fatalf("mutually exclusive boots not skipped: %+v", a)
+	}
+}
+
+func TestSetGuideInvalidatesQuoteWhenOnlyAlternativeChanges(t *testing.T) {
+	r := &Runner{}
+	snap, g1 := multiRouteGuideFixture([]guides.Build{
+		{IDs: []int{3089}, Games: 500},
+		{IDs: []int{3157}, Games: 200},
+	})
+	r.mu.Lock()
+	r.cancel = func() {}
+	r.owner = owner(snap)
+	r.queue = 420
+	r.gamePatch = fixturePatch
+	r.champion = "Ahri"
+	r.baseline = baselineFrom(g1, 420, fixturePatch, "Ahri")
+	r.quick.Build = QuickBuild{ItemID: 3089, Name: "灭世者的死亡之帽", Remaining: 2300, OwnedCredit: 1200, ExpiresAt: time.Now().Add(time.Hour)}
+	r.mu.Unlock()
+
+	_, g2 := multiRouteGuideFixture([]guides.Build{
+		{IDs: []int{3089}, Games: 500},
+		{IDs: []int{3102}, Games: 200},
+	})
+	g2.Revision = 3
+	r.SetGuide(g2)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.quick.Build.ItemID != 0 {
+		t.Fatal("expected quick build to invalidate when alternative route changed")
+	}
+	if len(r.baseline.routes) != 2 || r.baseline.routes[1].ids[0] != 3102 {
+		t.Fatalf("expected updated alternative route, got %+v", r.baseline.routes)
+	}
+}
