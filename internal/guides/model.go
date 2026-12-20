@@ -80,6 +80,7 @@ type Guide struct {
 	AugmentsOmitted   int            `json:"augmentsOmitted,omitempty"`
 	Notice            string         `json:"notice,omitempty"`
 	ReferenceNote     string         `json:"referenceNote,omitempty"`
+	Ledger            *SourceLedger  `json:"ledger,omitempty"`
 }
 type State struct {
 	Revision         uint64 `json:"revision"`
@@ -92,10 +93,11 @@ type State struct {
 	PositionExplicit bool   `json:"positionExplicit"`
 	Base             *Guide `json:"base"`
 	Matchup          *Guide `json:"matchup"`
-	Stale            bool   `json:"stale"`
-	VersionMismatch  bool   `json:"versionMismatch"`
-	SourceURL        string `json:"sourceUrl,omitempty"`
-	Candidates       []int  `json:"candidates,omitempty"`
+	Stale            bool     `json:"stale"`
+	VersionMismatch  bool     `json:"versionMismatch"`
+	DegradeReasons   []string `json:"degradeReasons,omitempty"`
+	SourceURL        string   `json:"sourceUrl,omitempty"`
+	Candidates       []int    `json:"candidates,omitempty"`
 }
 
 func mode(s core.Snapshot) (string, string, bool) {

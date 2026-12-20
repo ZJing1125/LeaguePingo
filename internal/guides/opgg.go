@@ -300,5 +300,22 @@ func normalize(q Query, root map[string]any) (*Guide, error) {
 	if len(g.Builds) == 0 && len(g.Runes) == 0 && len(g.Tips) == 0 {
 		return nil, errors.New("该模式或对位暂无足够攻略数据")
 	}
+	actualRegion := RegionGlobal
+	if raw := strings.TrimSpace(str(data["region"])); raw != "" {
+		actualRegion = NormalizeRegion(raw)
+	} else if raw := strings.TrimSpace(str(root["region"])); raw != "" {
+		actualRegion = NormalizeRegion(raw)
+	}
+	actualMode := q.Mode
+	if raw := strings.TrimSpace(str(data["game_mode"])); raw != "" {
+		actualMode = raw
+	} else if raw := strings.TrimSpace(str(root["game_mode"])); raw != "" {
+		actualMode = raw
+	}
+	actualPos := q.Position
+	if raw := strings.TrimSpace(str(data["position"])); raw != "" {
+		actualPos = strings.ToLower(raw)
+	}
+	g.Ledger = newSourceLedger(g, ProviderOPGGMCP, TransportMCPTool, LicensePublicMCP, actualRegion, actualMode, actualPos)
 	return g, nil
 }

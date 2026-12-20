@@ -21,7 +21,9 @@
 
 ## 2. 下一步行动（Next Action）
 
-**R2.04 · 快览局势层次与核心/黑马/威胁同人合标已接入 Electron 候选**。[QuickFrame.vue](../frontend/src/components/QuickFrame.vue) 与 [uiText.ts](../frontend/src/uiText.ts) 固定按「局势（双方候选、击杀/等级变化）→ 本人状态与反馈 → 装备/金币」三层渲染，并在不改动 `quickwire` 契约的前提下将 `feedback` 的直接威胁来源合并标注至对应敌方候选（如 `劫 · 黑马候选 · 威胁`），撤回即消。[electron-browser.cjs](../frontend/tests/electron-browser.cjs) 已在 `400×320` 与 `780×480` 双视口通过双核、核心兼威胁、本人黑马、无历史/均势未知与长中文英雄名的无溢出错位回归；Electron 宿主 84/86（2 跳过）与 Vitest 100/100 全绿。
+**R3.01 · 攻略来源与版本台账已落地 Go 业务层**。新增 [ledger.go](../internal/guides/ledger.go) 与 [ledger_test.go](../internal/guides/ledger_test.go)，并在 [opgg.go](../internal/guides/opgg.go)、[mayhem.go](../internal/guides/mayhem.go)、[rotating.go](../internal/guides/rotating.go)、[service.go](../internal/guides/service.go) 与 [baseline.go](../internal/livegame/baseline.go) 接入 `SourceLedger`：明确记录 `PreferredRegions`（峡谷 `kr`/`cn`，海克斯 `cn`）与 `ActualRegion`（OP.GG MCP 与 `/zh-cn/` 公开页均如实标 `global`，绝不将语言地区或未知区域冒充韩服/国服），区分来源页面、查询参数与实际响应覆盖，并按跨版本、缺版本、过期、队列不符、来源缺失、许可禁用自动降级并阻断局内出装推导。通过 `cmd/functioncheck` 与 `go test -race ./internal/guides ./internal/livegame ./internal/liveprobe ./cmd/liveprobe`。
+
+**48e8cbf · R2.04 快览局势层次与核心/黑马/威胁同人合标已接入 Electron 候选**。[QuickFrame.vue](../frontend/src/components/QuickFrame.vue) 与 [uiText.ts](../frontend/src/uiText.ts) 固定按「局势（双方候选、击杀/等级变化）→ 本人状态与反馈 → 装备/金币」三层渲染，并在不改动 `quickwire` 契约的前提下将 `feedback` 的直接威胁来源合并标注至对应敌方候选（如 `劫 · 黑马候选 · 威胁`），撤回即消。[electron-browser.cjs](../frontend/tests/electron-browser.cjs) 已在 `400×320` 与 `780×480` 双视口通过双核、核心兼威胁、本人黑马、无历史/均势未知与长中文英雄名的无溢出错位回归；Electron 宿主 84/86（2 跳过）与 Vitest 100/100 全绿。
 
 **9fe5b22 · R2.02 两个独立智能槽位已接入 Electron 候选**。[u3SlotScheduler.ts](../frontend/src/design/u3SlotScheduler.ts)、[captionPreferences.ts](../frontend/src/design/captionPreferences.ts)、[U3Caption.vue](../frontend/src/components/U3Caption.vue) 与 [AutomationView.vue](../frontend/src/components/AutomationView.vue) 已接通按真实分路/阶段/有效期的双槽自动调度（ADC 遇威胁优先自身生存，中野辅与中后期上单允许资源与威胁并存，位置未知不猜）以及双槽独立固定/关闭偏好；常驻冻结期仅原位刷新数值或撤回、单次空字幕通知去重，不轮换新模块。通过 Vitest 100/100、`check-copy`/`check-styles`（70 组件）、双构建、CSP、`test:electron` 与 Electron 宿主 84/86（2 平台跳过）。真实资源行仍受 R3.05 门禁约束。
 

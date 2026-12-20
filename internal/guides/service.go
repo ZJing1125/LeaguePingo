@@ -255,12 +255,22 @@ func (s *Service) update(force bool) {
 func (s *Service) updateFreshness() {
 	s.state.Stale = false
 	s.state.VersionMismatch = false
+	s.state.DegradeReasons = nil
+	now := time.Now().UTC()
+	seen := map[string]bool{}
 	for _, g := range []*Guide{s.state.Base, s.state.Matchup} {
 		if g == nil {
 			continue
 		}
-		s.state.Stale = s.state.Stale || time.Since(g.FetchedAt) > guideCacheFreshness
+		s.state.Stale = s.state.Stale || now.Sub(g.FetchedAt) > guideCacheFreshness
 		s.state.VersionMismatch = s.state.VersionMismatch || (s.state.Query.Patch != "" && patch(g.Version) != "" && patch(g.Version) != s.state.Query.Patch)
+		ledger := ensureGuideLedger(g, s.state.Query, now)
+		for _, reason := range ledger.DegradeReasons {
+			if !seen[reason] {
+				seen[reason] = true
+				s.state.DegradeReasons = append(s.state.DegradeReasons, reason)
+			}
+		}
 	}
 }
 func (s *Service) load(ctx context.Context, token uint64, base, q Query, force bool) {

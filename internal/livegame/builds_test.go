@@ -118,6 +118,15 @@ func TestBaselineRejectsWrongChampionModePatchAndOldData(t *testing.T) {
 		func(s *guides.State) {
 			s.Base.BuildsStatus = &guides.GuidePart{State: "pending", Version: fixturePatch}
 		},
+		func(s *guides.State) {
+			s.Base.Ledger = &guides.SourceLedger{Degraded: true, DegradeReasons: []string{guides.DegradeLicenseProhibited}}
+		},
+		func(s *guides.State) {
+			s.Base.Ledger = &guides.SourceLedger{Degraded: true, DegradeReasons: []string{guides.DegradeModeMismatch}}
+		},
+		func(s *guides.State) {
+			s.Base.Ledger = &guides.SourceLedger{Degraded: true, DegradeReasons: []string{guides.DegradeSourceMissing}}
+		},
 	} {
 		_, s := guideFixture()
 		change(&s)

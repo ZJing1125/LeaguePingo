@@ -26,6 +26,7 @@ func (o *OPgg) fetchRotatingMode(ctx context.Context, q Query) (*Guide, error) {
 	} else {
 		g.ReferenceNote = "来源页面未提供版本，请核对当前轮换模式规则后参考。"
 	}
+	g.Ledger = newSourceLedger(g, ProviderOPGGPage, TransportPublicPage, LicensePublicPageReview, RegionGlobal, q.Mode, "")
 	raw, _ := json.Marshal(g)
 	if len(raw) > 256<<10 {
 		return nil, errors.New("模式攻略内容超出限制")

@@ -53,6 +53,9 @@ func baselineFrom(s guides.State, queue int, gamePatch, champion string) baselin
 	if !supported || s.Status == "disabled" || s.Stale || s.VersionMismatch || g == nil || champion == "" || !strings.EqualFold(bundledItems.Champions[s.Query.Champion], champion) {
 		return baseline{}
 	}
+	if g.Ledger != nil && g.Ledger.BlocksLiveBaseline() {
+		return baseline{}
+	}
 	if s.Query.Mode != spec.Guide || s.Query.Patch != gamePatch || g.Query.Patch != gamePatch || patch(g.Version) != gamePatch || gamePatch == "" {
 		return baseline{}
 	}

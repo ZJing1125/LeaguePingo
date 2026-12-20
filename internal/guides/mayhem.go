@@ -132,6 +132,7 @@ func (o *OPgg) fetchAugmentProgress(ctx context.Context, q Query, publish func(*
 	if berr == nil {
 		g.BuildsStatus = &GuidePart{State: "ready", Version: g.Version, FetchedAt: g.BuildsFetchedAt}
 	}
+	g.Ledger = newSourceLedger(g, ProviderOPGGPage, TransportPublicPage, LicensePublicPageReview, RegionGlobal, q.Mode, "")
 	encoded, _ := json.Marshal(g)
 	if len(encoded) > 256<<10 {
 		return nil, errors.New("模式攻略内容超出限制")
