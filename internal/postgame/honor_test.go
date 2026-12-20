@@ -165,43 +165,46 @@ func TestHonorUserSelectionPreservedIncludingFinalRecheck(t *testing.T) {
 func TestHonorScopeAndCancellation(t *testing.T) {
 	for _, mode := range []string{"mismatch", "account", "cancel", "disable", "disconnect", "new-game"} {
 		t.Run(mode, func(t *testing.T) {
-			f := honorFixture()
-			c := prepare(t, f.fake, true, true)
-			c.ConfigureSkipHonor(true)
-			if mode == "mismatch" {
-				f.ballot = 43
-			}
-			if mode == "account" {
-				f.account = "other"
-			}
-			c.Observe(f, observed("PreEndOfGame"))
-			switch mode {
-			case "mismatch":
-				waitStatus(t, c, "honor-mismatch")
-			case "account":
-				waitStatus(t, c, "cancelled")
-			default:
-				waitStatus(t, c, "honor-countdown")
-				switch mode {
-				case "cancel":
-					_, _ = c.Cancel()
-				case "disable":
-					c.ConfigureSkipHonor(false)
-				case "disconnect":
-					c.Observe(nil, Observation{})
-				case "new-game":
-					o := observed("InProgress")
-					o.GameID = 43
-					c.Observe(f, o)
+			// Keep the 15ms cancellation window open until the test can observe it.
+			synctest.Test(t, func(t *testing.T) {
+				f := honorFixture()
+				c := prepare(t, f.fake, true, true)
+				c.ConfigureSkipHonor(true)
+				if mode == "mismatch" {
+					f.ballot = 43
 				}
-			}
-			time.Sleep(25 * time.Millisecond)
-			if _, n := f.honorCounts(); n != 0 {
-				t.Fatal("cancelled/foreign ceremony submitted")
-			}
-			if r, q := counts(f.fake); r+q != 0 {
-				t.Fatal("cancelled ceremony continued")
-			}
+				if mode == "account" {
+					f.account = "other"
+				}
+				c.Observe(f, observed("PreEndOfGame"))
+				switch mode {
+				case "mismatch":
+					waitStatus(t, c, "honor-mismatch")
+				case "account":
+					waitStatus(t, c, "cancelled")
+				default:
+					waitStatus(t, c, "honor-countdown")
+					switch mode {
+					case "cancel":
+						_, _ = c.Cancel()
+					case "disable":
+						c.ConfigureSkipHonor(false)
+					case "disconnect":
+						c.Observe(nil, Observation{})
+					case "new-game":
+						o := observed("InProgress")
+						o.GameID = 43
+						c.Observe(f, o)
+					}
+				}
+				time.Sleep(25 * time.Millisecond)
+				if _, n := f.honorCounts(); n != 0 {
+					t.Fatal("cancelled/foreign ceremony submitted")
+				}
+				if r, q := counts(f.fake); r+q != 0 {
+					t.Fatal("cancelled ceremony continued")
+				}
+			})
 		})
 	}
 }
