@@ -12,7 +12,7 @@ import GameIcon from './GameIcon.vue';
 import RuneIcon from './RuneIcon.vue';
 import MayhemAugments from './MayhemAugments.vue';
 import ExperimentalBadge from './ExperimentalBadge.vue';
-const props=defineProps<{snapshot:Snapshot|null;compact?:boolean;summary?:boolean}>();
+const props=defineProps<{snapshot:Snapshot|null;compact?:boolean;summary?:boolean;gameTimeSec?:number|null;openingGateConfirmed?:boolean}>();
 const state=useGuide(),error=ref(''),busy=ref(false),expanded=ref(false),showDetail=ref(false);
 const condensed=computed(()=>!!props.summary||(!props.compact&&!showDetail.value));
 const self=computed(()=>props.snapshot?.participants?.find(p=>p.key===props.snapshot?.selfKey));
@@ -29,8 +29,9 @@ const coachingPrefs=useMatchupCoachingPrefs();
 const coachingMode=computed(()=>resolveMatchupCoachingMode({
   prefs: coachingPrefs.value,
   phase: props.snapshot?.phase || '',
-  movementLockedConfirmed: false,
-  userExpanded: showDetail.value && !props.summary,
+  gameTimeSec: props.gameTimeSec ?? null,
+  movementLockedConfirmed: props.openingGateConfirmed === true,
+  userExpanded: showDetail.value,
 }));
 const tips=computed(()=>{
   const raw=guide.value?.tips || [];
@@ -68,8 +69,8 @@ function changeOpponent(event:Event){void select(current.value?.query.position||
    <div class="guide-builds"><section v-for="section in sections" :key="section.label"><h3>{{section.label}}</h3><div v-for="(build,n) in (section.options||[]).slice(0,expanded&&!condensed?3:1)" :key="n" class="guide-build-row"><span class="guide-build-choice"><span class="guide-item-icons"><GameIcon v-for="(id,i) in build.ids" :key="i" :id="id" :kind="section.label===uiText.common.spells?'spells':'items'" :size="compact||summary?26:32" :title="build.names?.[i]||''"/></span><small v-if="missingBuildIcon(build.ids,section.label)" class="guide-build-names">{{(build.ids||[]).map((id,i)=>build.names?.[i]||`#${id}`).join(' · ')}}</small></span><span v-if="!summary" class="guide-build-rate"><b>{{build.winRate==null?'—':`${build.winRate.toFixed(1)}%`}}</b><small>{{build.games?uiText.common.gamesNative(build.games.toLocaleString()):uiText.guidePanel.noSample}}</small></span></div></section></div>
    <section v-if="guide.runes?.length" class="guide-runes"><h3>{{ uiText.common.runes }}</h3><div><RuneIcon v-for="(id,i) in guide.runes" :key="i" :id="id" :size="26" :title="guide.runeNames?.[i]||''"/></div><p v-if="!condensed">{{guide.runeNames?.join(' · ')}}</p></section>
    <section v-if="guide.skills?.length&&!condensed"><h3>{{ uiText.guidePanel.skillOrder }}</h3><ol class="guide-skills"><li v-for="(skill,i) in guide.skills" :key="i"><small>{{i+1}}</small><b>{{skill}}</b></li></ol></section>
-   <section v-if="tips.length" class="guide-tips"><h3>{{current?.query.mode==='arena'?uiText.guidePanel.partners:uiText.guidePanel.matchup}} <small>{{current?.query.mode==='arena'?uiText.guidePanel.arenaSource:uiText.guidePanel.riftReference}}</small> <button v-if="!summary && current?.query.mode!=='arena'" class="text-button" type="button" @click="toggleCoaching">{{ uiText.guidePanel.coachingDisable }}</button></h3><div v-for="tip in tips" :key="tip.label"><h4>{{tip.label}}</h4><p>{{tip.text}}</p></div></section>
-   <p v-else-if="!summary && current?.query.mode!=='arena' && guide.tips?.length && !coachingPrefs.enabled" class="guide-status">{{ uiText.guidePanel.coachingMuted }} <button class="text-button" type="button" @click="toggleCoaching">{{ uiText.guidePanel.coachingEnable }}</button></p>
+   <section v-if="tips.length" class="guide-tips"><h3>{{current?.query.mode==='arena'?uiText.guidePanel.partners:uiText.guidePanel.matchup}} <small>{{current?.query.mode==='arena'?uiText.guidePanel.arenaSource:uiText.guidePanel.riftReference}}</small> <button v-if="summary && current?.query.mode!=='arena' && (guide.tips?.length || 0) > 1" class="text-button" type="button" :aria-expanded="showDetail" @click="showDetail=!showDetail">{{ showDetail ? uiText.guidePanel.collapse : uiText.guidePanel.expand }}</button> <button v-if="current?.query.mode!=='arena'" class="text-button" type="button" @click="toggleCoaching">{{ uiText.guidePanel.coachingDisable }}</button></h3><div v-for="tip in tips" :key="tip.label"><h4>{{tip.label}}</h4><p>{{tip.text}}</p></div></section>
+   <p v-else-if="current?.query.mode!=='arena' && guide.tips?.length && !coachingPrefs.enabled" class="guide-status">{{ uiText.guidePanel.coachingMuted }} <button class="text-button" type="button" @click="toggleCoaching">{{ uiText.guidePanel.coachingEnable }}</button></p>
    <button v-if="!condensed" class="text-button guide-more" @click="expanded=!expanded">{{expanded?uiText.guidePanel.collapseAlternatives:uiText.guidePanel.expandAlternatives}}</button>
    <footer><span>{{ uiText.guidePanel.attribution(guide.version?`${['aram-mayhem','arena','urf','nexus-blitz'].includes(current?.query.mode||'')?uiText.guidePanel.sourceVersion:uiText.common.version} ${guide.version}`:uiText.guidePanel.noVersion, new Date(guide.fetchedAt).toLocaleString()) }}</span><a v-if="!summary" :href="guide.sourceUrl" target="_blank" rel="noopener noreferrer">{{ uiText.guidePanel.sourceLink }}</a></footer>
   </div>

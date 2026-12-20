@@ -38,6 +38,9 @@ type BuildAlternative struct {
 	Affordable          *bool  `json:"affordable,omitempty"`
 	ReusesHeldComponent bool   `json:"reusesHeldComponent"`
 	Defensive           bool   `json:"defensive"`
+	Armor               bool   `json:"armor,omitempty"`
+	MR                  bool   `json:"mr,omitempty"`
+	HP                  bool   `json:"hp,omitempty"`
 }
 
 type buildRoute struct {
@@ -55,9 +58,9 @@ type baseline struct {
 	expires   time.Time
 }
 
-func (c itemCatalog) evaluateRouteNext(route []int, held []int, champion string, gold *int) (BuildItem, string) {
-	hasBoots := c.hasCompletedBoots(held)
-	fullBag := c.regularItemCount(held) >= 6
+func (c itemCatalog) evaluateRouteNext(route []int, inv *inventory, champion string, gold *int) (BuildItem, string) {
+	held := inv.items
+	fullBag := c.regularSlotCount(inv) >= 6
 	for _, id := range route {
 		i, valid := c.Items[id]
 		if !valid || !i.Purchasable || i.Total <= 0 || !slices.Contains(i.Maps, 11) || i.RequiredAlly != "" || (i.RequiredChampion != "" && !strings.EqualFold(i.RequiredChampion, champion)) {
@@ -67,7 +70,7 @@ func (c itemCatalog) evaluateRouteNext(route []int, held []int, champion string,
 		for _, h := range held {
 			owned = owned || c.includes(h, id, 0)
 		}
-		if owned || (id != 1001 && c.isBoots(id) && hasBoots) {
+		if owned || c.mutuallyExclusive(id, held) {
 			continue
 		}
 		remaining, valid := c.quote(id, held)
@@ -111,7 +114,7 @@ func (c itemCatalog) advise(raw Raw, s Snapshot, gamePatch string, b baseline) B
 		a.Status = "inventory-unavailable"
 		return a
 	}
-	primary, status := c.evaluateRouteNext(routes[0].ids, raw.inventory.items, b.champion, s.Gold)
+	primary, status := c.evaluateRouteNext(routes[0].ids, raw.inventory, b.champion, s.Gold)
 	a.Status = status
 	if status != "ready" {
 		return a
@@ -119,11 +122,12 @@ func (c itemCatalog) advise(raw Raw, s Snapshot, gamePatch string, b baseline) B
 	a.Suggestions = append(a.Suggestions, primary)
 	seenAlt := map[int]bool{primary.ID: true}
 	for _, altRoute := range routes[1:] {
-		alt, altStatus := c.evaluateRouteNext(altRoute.ids, raw.inventory.items, b.champion, s.Gold)
+		alt, altStatus := c.evaluateRouteNext(altRoute.ids, raw.inventory, b.champion, s.Gold)
 		if altStatus != "ready" || seenAlt[alt.ID] {
 			continue
 		}
 		seenAlt[alt.ID] = true
+		def := c.defensiveProfile(alt.ID)
 		a.Alternatives = append(a.Alternatives, BuildAlternative{
 			ID:                  alt.ID,
 			Name:                alt.Name,
@@ -134,7 +138,10 @@ func (c itemCatalog) advise(raw Raw, s Snapshot, gamePatch string, b baseline) B
 			DeltaGold:           alt.Remaining - primary.Remaining,
 			Affordable:          alt.Affordable,
 			ReusesHeldComponent: alt.OwnedCredit > 0 && c.sharesHeldComponent(primary.ID, alt.ID, raw.inventory.items),
-			Defensive:           c.isDefensiveItem(alt.ID),
+			Defensive:           def.any(),
+			Armor:               def.Armor,
+			MR:                  def.MR,
+			HP:                  def.HP,
 		})
 	}
 	return a

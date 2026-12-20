@@ -437,6 +437,41 @@ func TestMultiRouteSampleFilterBagFullAndExclusivity(t *testing.T) {
 	if a := bundledItems.advise(holdingSorc, Snapshot{Mode: "rift"}, fixturePatch, bootBase); a.Status != "ready" || a.Suggestions[0].ID != 3089 {
 		t.Fatalf("mutually exclusive boots not skipped: %+v", a)
 	}
+
+	// Sampleless primary must NOT participate in multi-route comparison.
+	_, samplelessPrimary := multiRouteGuideFixture([]guides.Build{
+		{IDs: []int{3089}, Games: 0},
+		{IDs: []int{3157}, Games: 300},
+	})
+	if b := baselineFrom(samplelessPrimary, 420, fixturePatch, "Ahri"); len(b.routes) != 1 {
+		t.Fatalf("sampleless primary must not admit alternatives, got %d routes", len(b.routes))
+	}
+
+	// Non-boots exclusivity: Magic Pen (Void Staff 3135 vs Cryptbloom 3137), Lifeline (Maw 3156 vs Sterak 3053), Hydra (3074 vs 3748).
+	for _, tc := range []struct {
+		name string
+		held int
+		next int
+	}{
+		{"magic-pen", 3135, 3137},
+		{"lifeline", 3156, 3053},
+		{"hydra", 3074, 3748},
+	} {
+		_, exState := multiRouteGuideFixture([]guides.Build{{IDs: []int{tc.next, 3089}, Games: 400}})
+		exBase := baselineFrom(exState, 420, fixturePatch, "Ahri")
+		rawHeld := Raw{inventory: &inventory{champion: "Ahri", items: []int{tc.held}}}
+		if a := bundledItems.advise(rawHeld, Snapshot{Mode: "rift"}, fixturePatch, exBase); a.Status != "ready" || a.Suggestions[0].ID != 3089 {
+			t.Fatalf("%s exclusivity failed: %+v", tc.name, a)
+		}
+	}
+
+	// Physical slot-based full bag: 6 items in slots 0..5 including a 0-gold regular item still triggers bag-full.
+	fullWithZeroGoldSlot := Raw{inventory: &inventory{
+		champion: "Ahri", items: []int{1029, 1029, 1029, 1029, 1029, 3340}, regularSlots: 6, slotsKnown: true,
+	}}
+	if a := bundledItems.advise(fullWithZeroGoldSlot, Snapshot{Mode: "rift"}, fixturePatch, base); a.Status != "bag-full" {
+		t.Fatalf("expected physical 6-slot bag-full regardless of item price, got %+v", a)
+	}
 }
 
 func TestSetGuideInvalidatesQuoteWhenOnlyAlternativeChanges(t *testing.T) {

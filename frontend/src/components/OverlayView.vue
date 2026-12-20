@@ -95,7 +95,7 @@ defineEmits<{ hide: []; pin: [] }>();
       <p v-if="state?.warning || error" class="error-banner" role="status">
         {{ error || state?.warning }}
       </p>
-      <GuidePanel v-if="displayGuide" :snapshot="snapshot" summary/>
+      <GuidePanel v-if="displayGuide" :snapshot="snapshot" :game-time-sec="live?.gameTimeSec ?? null" :opening-gate-confirmed="false" summary/>
       <RosterProgress v-if="players.length && !displayGuide" :players="players" :queue="snapshot?.scoutQueue ?? 0" compact />
       <MatchupSummary v-if="hasEnemy && !holdOrPreview && !displayGuide" :players="players" :queue="effectiveQueue" compact />
       <div v-if="!players.length" class="empty-state">

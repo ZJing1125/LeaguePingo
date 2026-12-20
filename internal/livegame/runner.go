@@ -199,7 +199,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	r.quick.LevelGap = evidence.Levels.quick()
 	r.prepareFocusWith(s.GameTime, evidence)
 	if r.quick.Recent.End > r.quick.Recent.Start {
-		r.quick.Build = r.prepareBuild(s, now)
+		r.quick.Build = r.prepareBuild(raw, s, now)
 	}
 	before := r.hold.frame
 	r.hold.withdraw(now, r.quick)

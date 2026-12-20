@@ -23,12 +23,12 @@
 
 ## 2. 下一步行动（Next Action）
 
-**35 / R3.02 主流出装路线比较（`f85e61f`）、R3.03 局势驱动出装解释及 U3 快览联调（`7d427a3`）与 R2.05 对位教学权限开关（本批提交）已离线闭环落地。**
-- **R3.02（Go 多路线试算）**：[baseline.go](../internal/livegame/baseline.go)、[builds.go](../internal/livegame/builds.go) 与 [recipes.go](../internal/livegame/recipes.go) 按同版本/同英雄/同分路筛选有效主流备选（场次 ≥ 30 且 ≥ 首选 10%，去重、缺场次排除），按同一背包独立试算组件抵扣、满 6 格背包、鞋类互斥、退款与未知金币，并在仅备选变更时主动失效旧报价；[builds_test.go](../internal/livegame/builds_test.go) 已通过 `16.24.1` 1 根/2 根无用大棒对照死亡之帽与中娅沙漏回归。
-- **R3.03（局势驱动与 U3 跨端）**：[quickbuild.go](../internal/livegame/quickbuild.go)、[quickhold.go](../internal/livegame/quickhold.go)、[quickwire.go](../internal/livegame/quickwire.go) → [quickGate.ts](../electron/src/quickGate.ts) → [QuickFrame.vue](../frontend/src/components/QuickFrame.vue) 仅在「可见新鲜个人重复威胁（`repeat:<id>`）+ 当前版本配方推导保命件 + 复用已有散件」同时成立时在快览展示 `备选`（如 `可转 中娅沙漏 · 复用省 1200 · 少差 250` / `多差 950`），威胁失效或无主流备选时撤回、绝不硬编码结论。
-- **R2.05（对位教学与提醒权限）**：新增 [matchupCoachingPolicy.ts](../frontend/src/design/matchupCoachingPolicy.ts) 与 [matchupCoachingPolicy.test.ts](../frontend/tests/unit/matchupCoachingPolicy.test.ts)，并接入 [GuidePanel.vue](../frontend/src/components/GuidePanel.vue) 与 [AutomationView.vue](../frontend/src/components/AutomationView.vue)：局内外均可一键关闭并立即停止，无安全开局信号不自动展开详细教学，上线后仅保留关键提示、不自动推断熟练度；语音独立分类与样音仍按 [14-voice.md](plans/14-voice.md) 独立推进。
+**当前进展口径（区分「离线工程实现 / 自动化验证 / 产品与实机验收」）**：
+- **R3.02 · 主流出装路线比较（离线实现与边界修正已完成，复选框待产品/实机验收）**：[baseline.go](../internal/livegame/baseline.go)、[inventory.go](../internal/livegame/inventory.go)、[builds.go](../internal/livegame/builds.go) 与 [recipes.go](../internal/livegame/recipes.go) 要求首选路线自身样本 ≥ 30 才允许开展多路线比较（备选 ≥ 30 且 ≥ 首选 10%，去重），按物理槽位 `0..5` 计满 6 格背包（不依赖 0 金价判断），覆盖鞋类、穿甲、法穿、救主灵刃、九头蛇、女神泪与水银互斥；通过 `16.24.1` 1/2 根无用大棒与全部边界回归。
+- **R3.03 · 局势驱动出装（基础机制与物理/魔法/混合伤害匹配已落地，深度分析仍待补强，复选框待验收）**：[quickbuild.go](../internal/livegame/quickbuild.go)、[quickwire.go](../internal/livegame/quickwire.go)、[quickGate.ts](../electron/src/quickGate.ts) 与 [QuickFrame.vue](../frontend/src/components/QuickFrame.vue) 基于敌方 2999 可见装备推算物理/魔法/混合伤害类型（无可见装备时拒绝盲猜护甲/魔抗），联动敌方核心标记与已有散件复用筛选针对性防御备选（如物理威胁优先中娅、魔法威胁优先女妖），并严格区分「合成价格差」与「实际金币缺口」（双够买时显示 `均够买(少花 N)` 而非 `少差 N`）。**与最终目标的差距**：尚缺完整分路职责权重、非防御型进攻转装及桌面主窗完整双路线历史对比。
+- **R2.05 · 对位教学与提醒权限（局内外开关与无安全信号门禁已接入，复选框待验收）**：[matchupCoachingPolicy.ts](../frontend/src/design/matchupCoachingPolicy.ts)、[GuidePanel.vue](../frontend/src/components/GuidePanel.vue)、[OverlayView.vue](../frontend/src/components/OverlayView.vue) 与 [AutomationView.vue](../frontend/src/components/AutomationView.vue) 支持局内外（含局内 `summary` 浮窗）一键关闭并持久化，无已确认开局移动受限信号时不自动展开详细教学；**与最终目标的差距**：尚无已核验的开局泉水移动限制信号源（保持安全降级 `false`），U3 常驻字幕未接入对位提示槽，语音独立分类仍按 [14-voice.md](plans/14-voice.md) 独立推进。
 
-**下一步建议依次处理**：`R4.01` 桌面设计差异评审、`R4.03` 选人伴侣五阶段与末十秒稳高、`R3.04` 资源事件实机复核（`liveprobe` 单局归档）。新增桌面页面先由用户确认。`R1.01` 和 `R1.09` 的现场验收单列。
+**下一阶段建议顺序**：先与用户开展 **`R4.01` 桌面设计差异评审**，同步推进 **`R4.03` 选人伴侣五阶段与末十秒稳高**；实机采样（`R1.01`、`R3.04`）待用户原本打排位时顺手用 `liveprobe -match` 录一份单局归档后离线复核。
 
 ### 采样与现有实现
 

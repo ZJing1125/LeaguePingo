@@ -24,6 +24,8 @@ type QuickBuild struct {
 	AltOwnedCredit                 int
 	AltDeltaGold                   int
 	AltThreatChampion              int
+	AltDamageType                  string
+	AltThreatCore                  bool
 }
 
 func (q *QuickBuild) clearAlt() {
@@ -33,6 +35,8 @@ func (q *QuickBuild) clearAlt() {
 	q.AltOwnedCredit = 0
 	q.AltDeltaGold = 0
 	q.AltThreatChampion = 0
+	q.AltDamageType = ""
+	q.AltThreatCore = false
 }
 
 func parseRepeatThreat(feedback string) int {
@@ -46,9 +50,107 @@ func parseRepeatThreat(feedback string) int {
 	return id
 }
 
+func threatDamageProfile(r *roster, threatChamp int) string {
+	if r == nil || threatChamp <= 0 {
+		return "unknown"
+	}
+	var selfTeam optionalTeam
+	for _, s := range r {
+		if s.self {
+			selfTeam = s.team
+			break
+		}
+	}
+	for _, s := range r {
+		if s.team != selfTeam && s.champion == threatChamp {
+			return bundledItems.inferDamageProfile(s.gear, s.gearKnown)
+		}
+	}
+	return "unknown"
+}
+
+func focusContainsChampion(focus string, champ int) bool {
+	if focus == "" || champ <= 0 {
+		return false
+	}
+	_, list, ok := strings.Cut(focus, ":")
+	if !ok {
+		return false
+	}
+	want := strconv.Itoa(champ)
+	for _, token := range strings.Split(list, ",") {
+		cleaned := strings.TrimRight(token, "sb")
+		if cleaned == want {
+			return true
+		}
+	}
+	return false
+}
+
+func altMatchScore(alt BuildAlternative, damageType string) (int, bool) {
+	if alt.ID <= 0 || alt.Name == "" || !alt.Defensive || !alt.ReusesHeldComponent ||
+		alt.OwnedCredit <= 0 || alt.Remaining < 0 || alt.TotalGold-alt.OwnedCredit != alt.Remaining {
+		return 0, false
+	}
+	switch damageType {
+	case "physical":
+		if alt.Armor {
+			return 100, true
+		}
+		if alt.HP && !alt.MR {
+			return 30, true
+		}
+		return 0, false
+	case "magic":
+		if alt.MR {
+			return 100, true
+		}
+		if alt.HP && !alt.Armor {
+			return 30, true
+		}
+		return 0, false
+	case "mixed":
+		if alt.Armor && alt.MR {
+			return 120, true
+		}
+		if alt.HP {
+			return 70, true
+		}
+		return 50, true
+	default:
+		// Unknown enemy damage profile: never blindly guess pure Armor or pure MR.
+		if alt.Armor && alt.MR {
+			return 80, true
+		}
+		if alt.HP && !alt.Armor && !alt.MR {
+			return 40, true
+		}
+		return 0, false
+	}
+}
+
+func selectSituationalAlt(alts []BuildAlternative, damageType string) (BuildAlternative, bool) {
+	var best BuildAlternative
+	bestScore := -1
+	for _, alt := range alts {
+		score, ok := altMatchScore(alt, damageType)
+		if !ok {
+			continue
+		}
+		better := bestScore < 0 || score > bestScore ||
+			(score == bestScore && (alt.OwnedCredit > best.OwnedCredit ||
+				(alt.OwnedCredit == best.OwnedCredit && (alt.DeltaGold < best.DeltaGold ||
+					(alt.DeltaGold == best.DeltaGold && alt.Games > best.Games)))))
+		if better {
+			best, bestScore = alt, score
+		}
+	}
+	return best, bestScore >= 0
+}
+
 // Called under the runner lock with the guide used by advise. Do not reuse
 // a published quote after a guide change, even for the same item.
-func (r *Runner) prepareBuild(s Snapshot, now time.Time) QuickBuild {
+func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 	a := s.Builds
 	if s.Mode != "rift" || s.Status != "active" || a.Status != "ready" || len(a.Suggestions) != 1 ||
 		!now.Before(r.baseline.expires) || a.GuideVersion != r.baseline.version ||
@@ -66,22 +168,17 @@ func (r *Runner) prepareBuild(s Snapshot, now time.Time) QuickBuild {
 		q.GoldKnown, q.Gold = true, *s.Gold
 		q.Gap = max(0, q.Remaining-q.Gold)
 	}
-	// Propose a situational defensive pivot only when fresh personal repeat
-	// threat evidence exists, primary is non-defensive, and a mainstream
-	// defensive alternative actually reuses a held component.
 	if threatChamp := parseRepeatThreat(r.quick.Feedback); threatChamp > 0 && !bundledItems.isDefensiveItem(item.ID) {
-		for _, alt := range a.Alternatives {
-			if alt.ID <= 0 || alt.Name == "" || !alt.Defensive || !alt.ReusesHeldComponent ||
-				alt.OwnedCredit <= 0 || alt.Remaining < 0 || alt.TotalGold-alt.OwnedCredit != alt.Remaining {
-				continue
-			}
+		dmgType := threatDamageProfile(raw.roster, threatChamp)
+		if alt, ok := selectSituationalAlt(a.Alternatives, dmgType); ok {
 			q.AltItemID = alt.ID
 			q.AltName = alt.Name
 			q.AltRemaining = alt.Remaining
 			q.AltOwnedCredit = alt.OwnedCredit
 			q.AltDeltaGold = alt.DeltaGold
 			q.AltThreatChampion = threatChamp
-			break
+			q.AltDamageType = dmgType
+			q.AltThreatCore = focusContainsChampion(r.quick.Focus[1], threatChamp)
 		}
 	}
 	return q

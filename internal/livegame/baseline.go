@@ -100,17 +100,18 @@ func baselineFrom(s guides.State, queue int, gamePatch, champion string) baselin
 			return baseline{}
 		}
 		routes := []buildRoute{{ids: append([]int{}, primary.IDs...), games: primary.Games}}
-		for _, opt := range section.Options[1:] {
-			if len(opt.IDs) == 0 || len(opt.IDs) > 6 || opt.Games < minAlternativeRouteGames {
-				continue
+		// Multi-route comparison requires a verified mainstream primary sample;
+		// sampleless primary routes stay single-route only.
+		if primary.Games >= minAlternativeRouteGames {
+			for _, opt := range section.Options[1:] {
+				if len(opt.IDs) == 0 || len(opt.IDs) > 6 || opt.Games < minAlternativeRouteGames || opt.Games*10 < primary.Games {
+					continue
+				}
+				if routeSeen(routes, opt.IDs) {
+					continue
+				}
+				routes = append(routes, buildRoute{ids: append([]int{}, opt.IDs...), games: opt.Games})
 			}
-			if primary.Games > 0 && opt.Games*10 < primary.Games {
-				continue
-			}
-			if routeSeen(routes, opt.IDs) {
-				continue
-			}
-			routes = append(routes, buildRoute{ids: append([]int{}, opt.IDs...), games: opt.Games})
 		}
 		return baseline{
 			champion:  champion,

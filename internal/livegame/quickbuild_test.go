@@ -155,69 +155,116 @@ func TestPreparedPinnedQuoteBoundedByGuide(t *testing.T) {
 	checkSlots(t, got, 0, 0)
 }
 
+func rosterWithThreatGear(threatChamp int, gear [7]int32, known bool) *roster {
+	var out roster
+	out[0] = seat{champion: 103, team: 1, self: true}
+	out[5] = seat{champion: threatChamp, team: 2, gear: gear, gearKnown: known}
+	return &out
+}
+
 func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 	r, _, _, live := preparedFixture(t)
 	r.gamePatch = fixturePatch
 	r.champion = "Ahri"
+	// Primary Deathcap (3089), mainstream alternatives Zhonya's (3157, Armor) and Banshee's (3102, MR).
 	_, guide := multiRouteGuideFixture([]guides.Build{
 		{IDs: []int{3089}, Games: 500},
-		{IDs: []int{3157}, Games: 200},
+		{IDs: []int{3157}, Games: 220},
+		{IDs: []int{3102}, Games: 180},
 	})
 	r.baseline = baselineFrom(guide, 420, fixturePatch, "Ahri")
 	gold := 800
 	live.Gold = &gold
 	now := time.Now()
 
-	// Scenario 1 (1 Rod + fresh personal repeat threat): Zhonya pivot proposed with -250 delta.
-	raw1 := Raw{inventory: &inventory{champion: "Ahri", items: []int{1058}}}
-	live.Builds = bundledItems.advise(raw1, live, r.gamePatch, r.baseline)
-	r.quick.Feedback = "repeat:238"
-	q1 := r.prepareBuild(live, now)
-	if q1.ItemID != 3089 || q1.AltItemID != 3157 || q1.AltOwnedCredit != 1200 || q1.AltDeltaGold != -250 || q1.AltThreatChampion != 238 {
-		t.Fatalf("expected 1-rod situational pivot, got %+v", q1)
+	// Typical 1 (Physical threat Zed 238 with Serrated Dirk + Long Sword, 1 Rod, 800g) -> Zhonya's (Armor).
+	zedRaw1 := Raw{
+		inventory: &inventory{champion: "Ahri", items: []int{1058}},
+		roster:    rosterWithThreatGear(238, [7]int32{3134, 1036}, true),
 	}
-	pkt1 := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: q1}, ExpiresAt: now.Add(time.Second)}.packet(1)
-	if pkt1 == nil || pkt1.Rows["alt"] != "可转 中娅沙漏 · 复用省 1200 · 少差 250" {
-		t.Fatalf("unexpected 1-rod alt row: %+v", pkt1)
+	live.Builds = bundledItems.advise(zedRaw1, live, r.gamePatch, r.baseline)
+	r.quick.Feedback = "repeat:238"
+	r.quick.Focus[1] = ""
+	qZed := r.prepareBuild(zedRaw1, live, now)
+	if qZed.ItemID != 3089 || qZed.AltItemID != 3157 || qZed.AltDamageType != "physical" || qZed.AltDeltaGold != -250 {
+		t.Fatalf("expected Zhonya for physical threat, got %+v", qZed)
+	}
+	pktZed := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: qZed}, ExpiresAt: now.Add(time.Second)}.packet(1)
+	if pktZed == nil || pktZed.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 复用省 1200 · 少差 250" {
+		t.Fatalf("unexpected physical alt row: %+v", pktZed)
 	}
 
-	// Scenario 1b (2 Rods + fresh personal repeat threat): Zhonya pivot reflects +950 tradeoff.
-	raw2 := Raw{inventory: &inventory{champion: "Ahri", items: []int{1058, 1058}}}
-	live.Builds = bundledItems.advise(raw2, live, r.gamePatch, r.baseline)
-	q2 := r.prepareBuild(live, now)
-	if q2.AltItemID != 3157 || q2.AltOwnedCredit != 1200 || q2.AltDeltaGold != 950 {
-		t.Fatalf("expected 2-rod situational pivot, got %+v", q2)
+	// Contrast 1 (Magic threat LeBlanc 7 with Lost Chapter + Amp Tome, same 1 Rod & same guide order!) -> Banshee's (MR), NOT Zhonya's!
+	lbRaw1 := Raw{
+		inventory: &inventory{champion: "Ahri", items: []int{1058}},
+		roster:    rosterWithThreatGear(7, [7]int32{3802, 1052}, true),
 	}
-	pkt2 := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: q2}, ExpiresAt: now.Add(time.Second)}.packet(2)
-	if pkt2 == nil || pkt2.Rows["alt"] != "可转 中娅沙漏 · 复用省 1200 · 多差 950" {
+	live.Builds = bundledItems.advise(lbRaw1, live, r.gamePatch, r.baseline)
+	r.quick.Feedback = "repeat:7"
+	r.quick.Focus[1] = "push:7b"
+	qLB := r.prepareBuild(lbRaw1, live, now)
+	if qLB.AltItemID != 3102 || qLB.AltDamageType != "magic" || !qLB.AltThreatCore {
+		t.Fatalf("expected Banshee for magic threat core, got %+v", qLB)
+	}
+	pktLB := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:7", Build: qLB}, ExpiresAt: now.Add(time.Second)}.packet(2)
+	if pktLB == nil || pktLB.Rows["alt"] != "防魔法核心 · 可转 女妖面纱 · 复用省 1200 · 少差 500" {
+		t.Fatalf("unexpected magic alt row: %+v", pktLB)
+	}
+
+	// Contrast 2 (2400g: BOTH Deathcap 2300 and Zhonya 2050 affordable!) -> must NOT say "少差 250"!
+	richGold := 2400
+	live.Gold = &richGold
+	live.Builds = bundledItems.advise(zedRaw1, live, r.gamePatch, r.baseline)
+	r.quick.Feedback = "repeat:238"
+	r.quick.Focus[1] = ""
+	qRich := r.prepareBuild(zedRaw1, live, now)
+	pktRich := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: qRich}, ExpiresAt: now.Add(time.Second)}.packet(3)
+	if pktRich == nil || pktRich.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 复用省 1200 · 均够买(少花 250)" {
+		t.Fatalf("rich gold copy confused recipe delta with shortfall: %+v", pktRich)
+	}
+
+	// Contrast 3 (Unknown gold) -> recipe cost delta, never shortfall!
+	live.Gold = nil
+	live.Builds = bundledItems.advise(zedRaw1, live, r.gamePatch, r.baseline)
+	qNoGold := r.prepareBuild(zedRaw1, live, now)
+	pktNoGold := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: qNoGold}, ExpiresAt: now.Add(time.Second)}.packet(4)
+	if pktNoGold == nil || pktNoGold.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 复用省 1200 · 合成少花 250" {
+		t.Fatalf("unknown gold copy mismatch: %+v", pktNoGold)
+	}
+
+	// Typical 2 (2 Rods + physical threat, 800g) -> Zhonya +950 shortfall tradeoff.
+	live.Gold = &gold
+	zedRaw2 := Raw{
+		inventory: &inventory{champion: "Ahri", items: []int{1058, 1058}},
+		roster:    rosterWithThreatGear(238, [7]int32{3134, 1036}, true),
+	}
+	live.Builds = bundledItems.advise(zedRaw2, live, r.gamePatch, r.baseline)
+	q2 := r.prepareBuild(zedRaw2, live, now)
+	pkt2 := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: q2}, ExpiresAt: now.Add(time.Second)}.packet(5)
+	if pkt2 == nil || pkt2.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 复用省 1200 · 多差 950" {
 		t.Fatalf("unexpected 2-rod alt row: %+v", pkt2)
 	}
 
-	// Scenario 2 (Threat expires / enemy core alone without personal threat): no pivot, primary retained.
+	// Counterexample 1 (Threat gear unknown / empty) -> never blindly recommend pure Armor or pure MR!
+	unknownGearRaw := Raw{
+		inventory: &inventory{champion: "Ahri", items: []int{1058}},
+		roster:    rosterWithThreatGear(238, [7]int32{}, false),
+	}
+	live.Builds = bundledItems.advise(unknownGearRaw, live, r.gamePatch, r.baseline)
+	if qUnk := r.prepareBuild(unknownGearRaw, live, now); qUnk.ItemID != 3089 || qUnk.AltItemID != 0 {
+		t.Fatalf("must not blindly guess Armor/MR when threat gear is unknown: %+v", qUnk)
+	}
+
+	// Failure / withdrawal (Threat expires while held) -> alt clears, primary stays intact.
 	r.quick.Feedback = "clean"
-	live.Builds = bundledItems.advise(raw1, live, r.gamePatch, r.baseline)
-	qNoThreat := r.prepareBuild(live, now)
+	live.Builds = bundledItems.advise(zedRaw1, live, r.gamePatch, r.baseline)
+	qNoThreat := r.prepareBuild(zedRaw1, live, now)
 	if qNoThreat.ItemID != 3089 || qNoThreat.AltItemID != 0 {
 		t.Fatalf("pivot must not trigger without personal repeat threat: %+v", qNoThreat)
 	}
-	// Held withdrawal: threat withdraws while key is held -> alt clears, primary stays intact.
-	held := quickHold{down: true, frame: HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: q1}, ExpiresAt: now.Add(time.Second)}}
+	held := quickHold{down: true, frame: HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: qZed}, ExpiresAt: now.Add(time.Second)}}
 	held.withdraw(now, QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "clean", Build: qNoThreat})
 	if held.frame.Facts.Build.ItemID != 3089 || held.frame.Facts.Build.AltItemID != 0 {
 		t.Fatalf("expected held alt withdrawal without dropping primary: %+v", held.frame.Facts.Build)
-	}
-
-	// Scenario 3 (No mainstream alternative or refunded rod): no pivot, primary retained.
-	r.quick.Feedback = "repeat:238"
-	rawEmpty := Raw{inventory: &inventory{champion: "Ahri", items: []int{}}}
-	live.Builds = bundledItems.advise(rawEmpty, live, r.gamePatch, r.baseline)
-	if qEmpty := r.prepareBuild(live, now); qEmpty.ItemID != 3089 || qEmpty.AltItemID != 0 {
-		t.Fatalf("pivot must require reused held component: %+v", qEmpty)
-	}
-	_, singleGuide := multiRouteGuideFixture([]guides.Build{{IDs: []int{3089}, Games: 500}})
-	r.baseline = baselineFrom(singleGuide, 420, fixturePatch, "Ahri")
-	live.Builds = bundledItems.advise(raw1, live, r.gamePatch, r.baseline)
-	if qSingle := r.prepareBuild(live, now); qSingle.ItemID != 3089 || qSingle.AltItemID != 0 {
-		t.Fatalf("pivot must require mainstream alternative: %+v", qSingle)
 	}
 }

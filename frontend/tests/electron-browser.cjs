@@ -262,7 +262,7 @@ async function run() {
               kills: 'gap:closing:-5:-1', levels: 'gap:overtook:-2:1',
               feedback: 'repeat:238', self: '4 / 1', share: '75%',
               build: '灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2300',
-              alt: '可转 中娅沙漏 · 复用省 1200 · 少差 250',
+              alt: '防物理 · 可转 中娅沙漏 · 复用省 1200 · 均够买(少花 250)',
             },
             expectThreat: true,
             expectAlt: true,
@@ -299,7 +299,7 @@ async function run() {
           if (tc.expectAlt) {
             const altRow = quick.locator('[data-fact="alt"]');
             assert.equal(await altRow.count(), 1, 'R3.03 situational alt row must render');
-            assert.match(await altRow.innerText(), /备选.*可转 中娅沙漏.*少差 250/s);
+            assert.match(await altRow.innerText(), /备选.*防物理.*可转 中娅沙漏.*均够买\(少花 250\)/s);
           }
           await page.evaluate(() => window.testEmit('leaguepingo:quick', null));
         }

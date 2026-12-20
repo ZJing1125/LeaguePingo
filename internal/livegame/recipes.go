@@ -114,10 +114,18 @@ func (c itemCatalog) includes(held, target int, depth int) bool {
 	return false
 }
 
-func (c itemCatalog) regularItemCount(owned []int) int {
+var trinketItemIDs = map[int]bool{3340: true, 3363: true, 3364: true, 3330: true, 3513: true}
+
+func (c itemCatalog) regularSlotCount(inv *inventory) int {
+	if inv == nil {
+		return 0
+	}
+	if inv.slotsKnown {
+		return inv.regularSlots
+	}
 	count := 0
-	for _, id := range owned {
-		if item, ok := c.Items[id]; ok && item.Total > 0 {
+	for _, id := range inv.items {
+		if !trinketItemIDs[id] {
 			count++
 		}
 	}
@@ -128,9 +136,41 @@ func (c itemCatalog) isBoots(id int) bool {
 	return id == 1001 || c.includes(id, 1001, 0)
 }
 
-func (c itemCatalog) hasCompletedBoots(owned []int) bool {
+var (
+	// Standard Summoner's Rift unique-group exclusivity sets.
+	exclusiveLineRoots = []int{1001, 3070, 3077, 3140}
+	exclusiveSets      = [][]int{
+		{3036, 3033, 6694, 3071, 3302}, // Armor Pen / Last Whisper
+		{3135, 3137, 8010, 3302},       // Magic Pen / Blight
+		{3053, 3156, 6673, 3003, 3040}, // Lifeline
+	}
+)
+
+func (c itemCatalog) sharesExclusivityGroup(a, b int) bool {
+	if a == b {
+		return false
+	}
+	for _, root := range exclusiveLineRoots {
+		if a != root && b != root && c.includes(a, root, 0) && c.includes(b, root, 0) {
+			return true
+		}
+	}
+	for _, group := range exclusiveSets {
+		hasA, hasB := false, false
+		for _, member := range group {
+			hasA = hasA || c.includes(a, member, 0)
+			hasB = hasB || c.includes(b, member, 0)
+		}
+		if hasA && hasB {
+			return true
+		}
+	}
+	return false
+}
+
+func (c itemCatalog) mutuallyExclusive(id int, owned []int) bool {
 	for _, held := range owned {
-		if held != 1001 && c.isBoots(held) {
+		if c.sharesExclusivityGroup(id, held) {
 			return true
 		}
 	}
@@ -149,13 +189,85 @@ func (c itemCatalog) sharesHeldComponent(a, b int, owned []int) bool {
 	return false
 }
 
-// Derived strictly from the current patch's recipe tree (armor, MR, HP, or
-// stasis/spellshield components), never from hardcoded champion conclusions.
-var defensiveComponents = []int{1028, 1011, 1029, 1031, 1033, 1057, 3076, 3082, 3155, 3191, 3211, 4632}
+type defensiveProfile struct {
+	Armor bool
+	MR    bool
+	HP    bool
+}
+
+func (d defensiveProfile) any() bool { return d.Armor || d.MR || d.HP }
+
+// Derived strictly from the current patch's recipe tree (armor, MR, HP
+// components), never from hardcoded champion conclusions.
+var (
+	armorComponents = []int{1029, 1031, 2420, 3076, 3082}
+	mrComponents    = []int{1033, 1057, 3155, 3211, 4632}
+	hpComponents    = []int{1028, 1011}
+	physComponents  = []int{1036, 1037, 1038, 2020, 3035, 3077, 3133, 3134, 6670}
+	magicComponents = []int{1026, 1052, 1058, 1082, 3108, 3145, 3802, 3916, 4630}
+)
+
+func (c itemCatalog) includesAny(id int, comps []int) bool {
+	for _, comp := range comps {
+		if id != comp && c.includes(id, comp, 0) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c itemCatalog) defensiveProfile(id int) defensiveProfile {
+	return defensiveProfile{
+		Armor: c.includesAny(id, armorComponents),
+		MR:    c.includesAny(id, mrComponents),
+		HP:    c.includesAny(id, hpComponents),
+	}
+}
 
 func (c itemCatalog) isDefensiveItem(id int) bool {
-	for _, comp := range defensiveComponents {
-		if id != comp && c.includes(id, comp, 0) {
+	return c.defensiveProfile(id).any()
+}
+
+// inferDamageProfile classifies an opponent's observed offensive gear from
+// current-patch recipe components without hardcoding champion identities.
+func (c itemCatalog) inferDamageProfile(gear [7]int32, gearKnown bool) string {
+	if !gearKnown {
+		return "unknown"
+	}
+	physWeight, magicWeight := 0, 0
+	for slot := 0; slot < 6; slot++ {
+		id := int(gear[slot])
+		if id <= 0 || trinketItemIDs[id] || c.isBoots(id) {
+			continue
+		}
+		item, ok := c.Items[id]
+		if !ok || item.Total <= 0 {
+			continue
+		}
+		isPhys := c.includesAny(id, physComponents) || containsInt(physComponents, id)
+		isMagic := c.includesAny(id, magicComponents) || containsInt(magicComponents, id)
+		if isPhys {
+			physWeight += item.Total
+		}
+		if isMagic {
+			magicWeight += item.Total
+		}
+	}
+	if physWeight == 0 && magicWeight == 0 {
+		return "unknown"
+	}
+	if physWeight >= 2*magicWeight {
+		return "physical"
+	}
+	if magicWeight >= 2*physWeight {
+		return "magic"
+	}
+	return "mixed"
+}
+
+func containsInt(list []int, target int) bool {
+	for _, v := range list {
+		if v == target {
 			return true
 		}
 	}

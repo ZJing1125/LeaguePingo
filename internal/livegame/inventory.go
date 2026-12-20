@@ -6,8 +6,10 @@ import (
 )
 
 type inventory struct {
-	champion string
-	items    []int
+	champion     string
+	items        []int
+	regularSlots int
+	slotsKnown   bool
 }
 
 type wireItem struct {
@@ -104,13 +106,16 @@ func parseInventory(p wirePlayer) *inventory {
 	if p.Items == nil || len(*p.Items) > 7 || !strings.HasPrefix(p.Champion, prefix) {
 		return nil
 	}
-	inv := &inventory{champion: strings.TrimPrefix(p.Champion, prefix), items: []int{}}
+	inv := &inventory{champion: strings.TrimPrefix(p.Champion, prefix), items: []int{}, slotsKnown: true}
 	seen := map[int]bool{}
 	for _, i := range *p.Items {
 		if i.ID == nil || i.Slot == nil || i.Count == nil || *i.ID <= 0 || *i.Slot < 0 || *i.Slot > 6 || *i.Count < 1 || *i.Count > 100 || seen[*i.Slot] {
 			return nil
 		}
 		seen[*i.Slot] = true
+		if *i.Slot <= 5 {
+			inv.regularSlots++
+		}
 		// Recipe components are non-stacking; consumable stack counts must not
 		// multiply component credits. One reservation per physical slot.
 		inv.items = append(inv.items, *i.ID)
