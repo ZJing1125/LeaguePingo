@@ -43,7 +43,7 @@
 
 ### 采样统计口径
 
-依照[显式采样说明](../../docs/LIVEGAME_PROBE.md)独立运行。离线使用 `go run ./cmd/liveprobe -review artifacts/liveprobe/ranked-01.jsonl`。同一来源去重后累计计数，禁止直接平均每局百分比。
+依照[显式采样说明](../../docs/LIVEGAME_PROBE.md)一次运行单局模式。由开发者在本地以 `go run ./cmd/liveprobe -replay artifacts/liveprobe/match-example.jsonl.gz` 反复重算。同轮不向用户追加对局，不要求凑齐两个队列。按实际声明分组，缺覆盖记未知。旧版 Schema 3 仅使用 `go run ./cmd/liveprobe -review artifacts/liveprobe/ranked-01.jsonl`。同一来源去重后累计计数，禁止直接平均每局百分比。
 
 |指标|分子|分母|
 |---|---|---|
@@ -150,6 +150,7 @@
 |R2.04 · 快览层次与同人合标|48e8cbf|`check-copy`/`check-styles`（70 组件）、Vitest 100/100、双构建、CSP、`test:electron`（覆盖双核、核心+黑马+威胁合标、本人黑马、无历史/均势未知、长中文英雄名在 400×320 与 780×480 无溢出/裁切）、Electron 84 通过 2 跳过|[QuickFrame](../../frontend/src/components/QuickFrame.vue)、[uiText](../../frontend/src/uiText.ts)与[浏览器回归](../../frontend/tests/electron-browser.cjs)|Windows 编译后浏览器模拟桥接，双视口边界与文本断言通过|沿用现有 `quickwire` 契约，不改后端字段；真实排位多核与五档局势仍受 R1.06–09 证据约束|
 |R3.01 · 来源与版本台账|本批提交|`cmd/functioncheck`、`go test -race ./internal/guides ./internal/livegame ./internal/liveprobe ./cmd/liveprobe` 全绿（新增 `ledger_test.go` 区域策略/未知不冒充/页与参数覆盖分离/8 项降级门禁 + `builds_test.go` 3 项台账阻断基线回归）|[台账](../../internal/guides/ledger.go)、[opgg.go](../../internal/guides/opgg.go)、[mayhem.go](../../internal/guides/mayhem.go)、[service.go](../../internal/guides/service.go)与[baseline.go](../../internal/livegame/baseline.go)|Windows 本地 Go 竞态与功能检查通过|OP.GG MCP 与公开页均如实标 `global`，不冒充韩服/国服；后续接入韩服/国服授权来源时沿用同一台账校验|
 |R1.01 · 名称兼容|08cab17|补齐事件游戏名，复核时按匹配版本隔离|[引擎回归](../../internal/livegame/game_name_test.go)及旧文件复核|旧 440 实机 1 份，另有一次字段检查，合成新报告回归|待新版闭合区间，尚未校准核心或五维评分|
+|R1.01 / R1.09 · 单局回放|c192809|开局前自检、匿名等值关系、十席状态、变化事件流、重算归属与区间|[单局回放](../../internal/liveprobe/replay.go)及[测试](../../internal/liveprobe/match_test.go)|旧 440 数据保留检查，合成两小时回放、断连与截断回归|旧文件不能重建缺失关系，合成回放不计入现场匹配率或独立校准|
 
 ### R1.09 离线标注与复核
 

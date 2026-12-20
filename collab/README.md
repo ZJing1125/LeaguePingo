@@ -21,7 +21,7 @@
 
 ## 2. 下一步行动（Next Action）
 
-**R1.01 · 08cab17** 已收到一份旧版 440 脱敏报告，另有一次不含队列与补丁的字段诊断。事件参与者补充匹配 `riotIdGameName` 后，新报告按 `game-name-v1` 分开复核。[现场口径](plans/35-review-actions.md#采样统计口径)。下一步任选 440 或 420 复核新版，优先同队列，先采 5 分钟并覆盖新增击杀。不要同时运行多个采样器。不要求补齐两个队列才排查问题。独立校准及留出样本仍待收集。
+**R1.01 · c192809** 本轮最多占用用户一次原本就要玩的排位。只用[单局模式](../docs/LIVEGAME_PROBE.md)（420 或 440 任选实际队列），不再要求单独运行 FieldCheck、五分钟版、补另一队列或针对每个问题再开局。收到单个 .jsonl.gz 后由开发者离线回放，核对终止原因、字段对应、击杀归属、十席计数、事件变化和资源建筑。未覆盖场景先用合成回归并标明实测未知。旧报告仍按原规则保留。独立校准与留出验证不由这一次承担。
 
 **R3.01 · 攻略来源与版本台账已落地 Go 业务层**。新增 [ledger.go](../internal/guides/ledger.go) 与 [ledger_test.go](../internal/guides/ledger_test.go)，并在 [opgg.go](../internal/guides/opgg.go)、[mayhem.go](../internal/guides/mayhem.go)、[rotating.go](../internal/guides/rotating.go)、[service.go](../internal/guides/service.go) 与 [baseline.go](../internal/livegame/baseline.go) 接入 `SourceLedger`：明确记录 `PreferredRegions`（峡谷 `kr`/`cn`，海克斯 `cn`）与 `ActualRegion`（OP.GG MCP 与 `/zh-cn/` 公开页均如实标 `global`，绝不将语言地区或未知区域冒充韩服/国服），区分来源页面、查询参数与实际响应覆盖，并按跨版本、缺版本、过期、队列不符、来源缺失、许可禁用自动降级并阻断局内出装推导。通过 `cmd/functioncheck` 与 `go test -race ./internal/guides ./internal/livegame ./internal/liveprobe ./cmd/liveprobe`。
 
@@ -146,6 +146,8 @@
 ---
 
 ## 3. 实时进度与实机验收看板
+
+**c192809** 整局归档已通过 Linux Go 竞态、vet、staticcheck、functioncheck、portable 和 Windows x64 交叉编译。旧 440 报告的 1,795 帧、17,950 个席位观察、109 个事件通过保留检查。68 次击杀与全场击杀及死亡总量逐帧增量一致，无法追溯个人归属。模拟两小时 7,201 帧、59 个故意不一致区间可复现。新版实机匹配率、真实团战及核心转移尚未验收。上一轮 Windows CI 已通过原生冒烟，候选打包工作树检查未通过，补齐攻略来源绑定后待 CI 复验。
 
 **08cab17 / 972887e** Linux 下复现旧版游戏名归属失败，再验证唯一、跨席冲突、无字段、错误类型、姓名不落盘与新旧报告隔离。Go 竞态、vet、staticcheck、functioncheck、portable、浏览器通过。Vue 100 通过，Electron 85 通过 1 跳过。旧版 440 的 15 段均未匹配，不能从旧报告还原姓名重算。新版采样器已由干净的 972887e 交叉编译为 Windows x64，现场整段结果未知。另修复 [ace27b7 Windows 赛后取消测试](https://github.com/ZJing1125/LeaguePingo/actions/runs/50605462584/job/156151237730)的计时依赖，Linux 竞态重复 100 次通过。未改实际赛后行为、默认产品或发布流程。
 
