@@ -21,6 +21,8 @@
 
 ## 2. 下一步行动（Next Action）
 
+**R2.02 · 两个独立智能槽位已接入 Electron 候选**。[u3SlotScheduler.ts](../frontend/src/design/u3SlotScheduler.ts)、[captionPreferences.ts](../frontend/src/design/captionPreferences.ts)、[U3Caption.vue](../frontend/src/components/U3Caption.vue) 与 [AutomationView.vue](../frontend/src/components/AutomationView.vue) 已接通按真实分路/阶段/有效期的双槽自动调度（ADC 遇威胁优先自身生存，中野辅与中后期上单允许资源与威胁并存，位置未知不猜）以及双槽独立固定/关闭偏好；常驻冻结期仅原位刷新数值或撤回、单次空字幕通知去重，不轮换新模块。通过 Vitest 100/100、`check-copy`/`check-styles`（70 组件）、双构建、CSP、`test:electron` 与 Electron 宿主 84/86（2 平台跳过）。真实资源行仍受 R3.05 门禁约束。
+
 **R1 下一项需要国服正常排位采样。** [16c76d1 采样说明](../docs/LIVEGAME_PROBE.md)新增地图事件最后一击的匿名匹配计数。先按实际补丁取得 420、440 各一份独立报告，每份建议覆盖整局，至少连续 5 分钟并尽量包含击杀、建筑和野怪事件。报告可分批复核。不要同时运行 Sidecar 采样，不提交身份、原始响应或凭据。首轮只核查数据覆盖。R1.09 另需独立标注，按局隔离校准与留出样本。
 
 **7eeff78 / e316771 · R1.07–08** [排位分项变化与位置反馈](../docs/LIVEGAME.md#排位候选的证据展示)已接入 Electron 候选的桌面与快览。未启用五档综合局势、分阶段权重或自动播报。核实真实事件和位置职责后再决定门槛。以下是历史接力记录。

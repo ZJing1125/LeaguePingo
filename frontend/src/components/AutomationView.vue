@@ -5,7 +5,7 @@ import type { AppInfo, OverlayState } from "../../bindings/leaguepingo/models";
 import { errorMessage } from "../presentation";
 import { applyBriefConfiguration, useAutomation } from "../composables/useAutomation";
 import { workspaceEnabled } from "../design/workspace";
-import { readCaptionRows, saveCaptionRows } from "../design/captionPreferences";
+import { readCaptionRows, readCaptionSlotPrefs, saveCaptionRows, saveCaptionSlotPrefs, type CaptionSlotPin } from "../design/captionPreferences";
 import { hostBridge } from "../hostBridge";
 import ExperimentalBadge from "./ExperimentalBadge.vue";
 import { uiText } from "../uiText";
@@ -33,6 +33,15 @@ const briefEnabled = ref(false), briefAudience = ref("team"), briefSelf = ref(tr
 const skipHonor = ref(false), returnEnabled = ref(false), queueEnabled = ref(false), queueDelay = ref(10);
 const rows = ref(resident ? readCaptionRows() : { resource: true, item: true });
 const savedRows = ref({ ...rows.value });
+const slotPrefs = ref(resident ? readCaptionSlotPrefs() : { slot1: 'auto' as CaptionSlotPin, slot2: 'auto' as CaptionSlotPin });
+const savedSlotPrefs = ref({ ...slotPrefs.value });
+const slotPinOptions: { value: CaptionSlotPin; label: string }[] = [
+  { value: 'auto', label: uiText.captionPreferences.pins.auto },
+  { value: 'resource', label: uiText.captionPreferences.pins.resource },
+  { value: 'threat', label: uiText.captionPreferences.pins.threat },
+  { value: 'item', label: uiText.captionPreferences.pins.item },
+  { value: 'off', label: uiText.captionPreferences.pins.off },
+];
 const holdEnabled = ref(true), holdKey = ref("Backquote"), shortcut = ref("Ctrl+Shift+P");
 const sidebarEnabled = ref(true), previewEnabled = ref(true), sidebarWidth = ref(320);
 const guidesEnabled = ref(true);
@@ -116,6 +125,8 @@ const dirty = computed(() => !!info.value && (
 const overlayDirty = computed(() => !!info.value && (
   rows.value.resource !== savedRows.value.resource ||
   rows.value.item !== savedRows.value.item ||
+  slotPrefs.value.slot1 !== savedSlotPrefs.value.slot1 ||
+  slotPrefs.value.slot2 !== savedSlotPrefs.value.slot2 ||
   shortcut.value !== info.value.shortcut ||
   holdEnabled.value !== (info.value.holdEnabled ?? true) ||
   holdKey.value !== (info.value.holdKey || 'Backquote') ||
@@ -198,7 +209,10 @@ async function saveOverlay() {
     if (guidesEnabled.value !== (latest.guidesEnabled ?? true)) {
       latest = await Service.ConfigureGuides(guidesEnabled.value); applied = true;
     }
-    if (resident) { saveCaptionRows(rows.value); savedRows.value = { ...rows.value }; }
+    if (resident) {
+      saveCaptionRows(rows.value); savedRows.value = { ...rows.value };
+      saveCaptionSlotPrefs(slotPrefs.value); savedSlotPrefs.value = { ...slotPrefs.value };
+    }
     apply(latest);
     message.value = uiText.settingsPanel.saved;
   } catch (reason) {
@@ -211,7 +225,10 @@ function resetOverlayDefaults() {
   holdEnabled.value = true;
   holdKey.value = 'Backquote';
   sidebarEnabled.value = true;
-  if (resident) rows.value = { resource: true, item: true };
+  if (resident) {
+    rows.value = { resource: true, item: true };
+    slotPrefs.value = { slot1: 'auto', slot2: 'auto' };
+  }
   else previewEnabled.value = true;
   if (!fixedWidth) sidebarWidth.value = 320;
   guidesEnabled.value = true;
@@ -331,6 +348,16 @@ onMounted(() => { void load(); });
         <div class="automation-rows">
           <label class="automation-switch"><input v-model="rows.resource" type="checkbox" :disabled="unavailable" />{{ uiText.captionPreferences.resource }}</label>
           <label class="automation-switch"><input v-model="rows.item" type="checkbox" :disabled="unavailable" />{{ uiText.captionPreferences.item }}</label>
+          <label class="automation-field">{{ uiText.captionPreferences.slot1 }}
+            <select v-model="slotPrefs.slot1" :aria-label="uiText.captionPreferences.slot1" :disabled="unavailable">
+              <option v-for="opt in slotPinOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+            </select>
+          </label>
+          <label class="automation-field">{{ uiText.captionPreferences.slot2 }}
+            <select v-model="slotPrefs.slot2" :aria-label="uiText.captionPreferences.slot2" :disabled="unavailable">
+              <option v-for="opt in slotPinOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+            </select>
+          </label>
         </div>
       </article>
 

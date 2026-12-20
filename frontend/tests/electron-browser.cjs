@@ -161,6 +161,19 @@ async function run() {
           await page.evaluate(o=>window.testEmit('leaguepingo:overlay',{...o,mode:'caption',visible:true,revision:7}),overlay);
           assert.equal(await caption.count(),0);
           assert.deepEqual(await page.evaluate(()=>window.empty),[3,7]);
+          // R2.02: verify role-aware resource + threat coexistence & independent pin expiry
+          await page.evaluate(o=>{
+            window.testEmit('leaguepingo:overlay',{...o,mode:'hidden',visible:false,revision:8});
+            localStorage.setItem('leaguepingo.caption.rows.v1','11');
+            localStorage.setItem('leaguepingo.caption.pins.v1','auto,auto');
+          },overlay);
+          await push({...live,seq:11,rulesStatus:'configured',focus:{
+            generation:1,start:840,end:960,expiresAtMs:Date.now()+4000,role:'mid',repeatedKiller:238
+          }});
+          await page.evaluate(o=>window.testEmit('leaguepingo:overlay',{...o,mode:'caption',visible:true,revision:9}),overlay);
+          assert.equal(await caption.locator('[data-kind="resource"]').count(),1);
+          assert.equal(await caption.locator('[data-kind="threat"]').count(),1);
+          assert.equal(await caption.locator('[data-kind="item"]').count(),0);
           assert.deepEqual(errors,[]);
           await context.close();
           continue;

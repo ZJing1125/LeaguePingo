@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import type { LiveSnapshot } from '../../src/composables/useLiveGame';
+import {
+  refreshFrozenU3CaptionSlots,
+  scheduleU3CaptionSlots,
+} from '../../src/design/u3SlotScheduler';
+
+const NOW = 1_700_000_000_000;
+
+function makeLive(overrides: Partial<LiveSnapshot> = {}): LiveSnapshot {
+  return {
+    connectionId: 1,
+    gameId: 42,
+    queueId: 420,
+    seq: 10,
+    capturedAtMs: NOW,
+    status: 'active',
+    modeKind: 'rift',
+    gameTimeSec: 960, // 16:00 mid-game
+    playerGold: 850,
+    rulesStatus: 'configured',
+    timers: [
+      { key: 'dragon', label: '小龙', state: 'upcoming', remainingSec: 26, urgent: true },
+    ],
+    buildAdvice: {
+      status: 'ready',
+      reference: false,
+      suggestions: [{ itemId: 3089, name: '灭世者的死亡之帽', remainingGold: 1200, ownedCredit: 2400 }],
+    },
+    focus: {
+      generation: 1,
+      start: 840,
+      end: 960,
+      expiresAtMs: NOW + 15_000,
+      role: 'mid',
+      repeatedKiller: 238, // Zed
+    },
+    ...overrides,
+  };
+}
+
+const ALL_ROWS = { resource: true, item: true };
+const AUTO_PINS = { slot1: 'auto' as const, slot2: 'auto' as const };
+
+describe('R2.02 U3 dual-slot scheduling', () => {
+  it('compares all five roles at the exact same game timestamp and facts', () => {
+    const roles = ['mid', 'jungle', 'support', 'top', 'adc'] as const;
+    const byRole = Object.fromEntries(
+      roles.map((role) => {
+        const live = makeLive({
+          focus: { generation: 1, start: 840, end: 960, expiresAtMs: NOW + 15_000, role, repeatedKiller: 238 },
+        });
+        return [role, scheduleU3CaptionSlots(live, ALL_ROWS, AUTO_PINS, NOW).map((s) => s?.kind)];
+      }),
+    );
+
+    // ADC facing verified threat prioritizes survival ('threat') first over resource.
+    expect(byRole.adc).toEqual(['threat', 'item']);
+    // Jungle, Mid, Support, and mid/late Top prioritize resource contesting while coexisting with threat.
+    expect(byRole.jungle).toEqual(['resource', 'threat']);
+    expect(byRole.mid).toEqual(['resource', 'threat']);
+    expect(byRole.support).toEqual(['resource', 'threat']);
+    expect(byRole.top).toEqual(['resource', 'threat']);
+
+    // Early laning Top (<14m) prioritizes threat & item over cross-map resource.
+    const earlyTop = makeLive({
+      gameTimeSec: 600,
+      focus: { generation: 1, start: 480, end: 600, expiresAtMs: NOW + 15_000, role: 'top', repeatedKiller: 238 },
+    });
+    expect(scheduleU3CaptionSlots(earlyTop, ALL_ROWS, AUTO_PINS, NOW).map((s) => s?.kind)).toEqual(['threat', 'item']);
+  });
+
+  it('never guesses when role is unknown and keeps conservative default order', () => {
+    const unknownRole = makeLive({
+      focus: { generation: 1, start: 840, end: 960, expiresAtMs: NOW + 15_000, repeatedKiller: 238 },
+    });
+    expect(scheduleU3CaptionSlots(unknownRole, ALL_ROWS, AUTO_PINS, NOW).map((s) => s?.kind)).toEqual([
+      'resource',
+      'item',
+    ]);
+  });
+
+  it('keeps a locked/pinned slot empty when its candidate is missing or expired (never stolen)', () => {
+    const expiredThreat = makeLive({
+      focus: { generation: 1, start: 840, end: 960, expiresAtMs: NOW - 1, role: 'adc', repeatedKiller: 238 },
+    });
+    const slots = scheduleU3CaptionSlots(
+      expiredThreat,
+      ALL_ROWS,
+      { slot1: 'threat', slot2: 'auto' },
+      NOW,
+    );
+    expect(slots[0]).toBeUndefined();
+    expect(slots[1]?.kind).toBe('resource'); // urgent resource fills auto slot 2 without stealing slot 1
+  });
+
+  it('supports single-off, dual-off, and independent re-enable', () => {
+    const live = makeLive();
+    expect(
+      scheduleU3CaptionSlots(live, ALL_ROWS, { slot1: 'off', slot2: 'auto' }, NOW).map((s) => s?.kind),
+    ).toEqual([undefined, 'resource']);
+    expect(
+      scheduleU3CaptionSlots(live, ALL_ROWS, { slot1: 'auto', slot2: 'off' }, NOW).map((s) => s?.kind),
+    ).toEqual(['resource', undefined]);
+    expect(
+      scheduleU3CaptionSlots(live, ALL_ROWS, { slot1: 'off', slot2: 'off' }, NOW),
+    ).toEqual([undefined, undefined]);
+    // Re-enabling slot1 as pinned threat and slot2 as pinned resource works independently
+    expect(
+      scheduleU3CaptionSlots(live, ALL_ROWS, { slot1: 'threat', slot2: 'resource' }, NOW).map((s) => s?.kind),
+    ).toEqual(['threat', 'resource']);
+  });
+
+  it('freezes during resident display: refreshes numbers in place and withdraws expired facts without rotating', () => {
+    const live = makeLive();
+    const initial = scheduleU3CaptionSlots(live, ALL_ROWS, AUTO_PINS, NOW);
+    expect(initial.map((s) => s?.kind)).toEqual(['resource', 'threat']);
+
+    // Timer ticks down in-place, threat still valid
+    const ticked = refreshFrozenU3CaptionSlots(
+      initial,
+      makeLive({ timers: [{ key: 'dragon', label: '小龙', state: 'upcoming', remainingSec: 18, urgent: true }] }),
+      ALL_ROWS,
+      NOW + 8_000,
+    );
+    expect(ticked[0]?.kind === 'resource' && ticked[0].timer.remainingSec).toBe(18);
+    expect(ticked[1]?.kind).toBe('threat');
+
+    // Threat expires -> slot 2 withdraws to undefined, MUST NOT rotate in 'item'
+    const expired = refreshFrozenU3CaptionSlots(ticked, live, ALL_ROWS, NOW + 20_000);
+    expect(expired[0]?.kind).toBe('resource');
+    expect(expired[1]).toBeUndefined();
+  });
+
+  it('does not show unverified resource timers when rulesStatus is not configured', () => {
+    const unverified = makeLive({ rulesStatus: 'unverified' });
+    const slots = scheduleU3CaptionSlots(unverified, ALL_ROWS, AUTO_PINS, NOW);
+    expect(slots.map((s) => s?.kind)).toEqual(['threat', 'item']);
+  });
+});

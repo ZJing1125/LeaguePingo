@@ -5,7 +5,9 @@ import { toDisplayString } from "vue";
 // Compatibility fragments (lookup tokens, role keys, selectors) must change together with their consumers.
 export const uiText = {
   captionPreferences: {
-    title:'松开快览后保留', resource:'地图资源', item:'下一件装备',
+    title:'松开快览后保留', resource:'地图资源', item:'下一件装备', threat:'个人威胁',
+    slot1:'智能槽位 1', slot2:'智能槽位 2',
+    pins: { auto:'自动（按分路与阶段）', resource:'固定：地图资源', threat:'固定：个人威胁', item:'固定：下一件装备', off:'关闭该槽位' },
     help:'仅显示已确认的数据。保存后下次松开快览键生效。全部取消可关闭常驻字幕。',
     width:'选人伴侣预览宽度为 324 DIP，收起后为 44 DIP。',
   },
