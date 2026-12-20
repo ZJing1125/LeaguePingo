@@ -21,13 +21,14 @@
 
 ## 2. 下一步行动（Next Action）
 
+**R1.01 · 08cab17** 已收到一份旧版 440 脱敏报告，另有一次不含队列与补丁的字段诊断。事件参与者补充匹配 `riotIdGameName` 后，新报告按 `game-name-v1` 分开复核。[现场口径](plans/35-review-actions.md#采样统计口径)。下一步任选 440 或 420 复核新版，优先同队列，先采 5 分钟并覆盖新增击杀。不要同时运行多个采样器。不要求补齐两个队列才排查问题。独立校准及留出样本仍待收集。
+
 **R3.01 · 攻略来源与版本台账已落地 Go 业务层**。新增 [ledger.go](../internal/guides/ledger.go) 与 [ledger_test.go](../internal/guides/ledger_test.go)，并在 [opgg.go](../internal/guides/opgg.go)、[mayhem.go](../internal/guides/mayhem.go)、[rotating.go](../internal/guides/rotating.go)、[service.go](../internal/guides/service.go) 与 [baseline.go](../internal/livegame/baseline.go) 接入 `SourceLedger`：明确记录 `PreferredRegions`（峡谷 `kr`/`cn`，海克斯 `cn`）与 `ActualRegion`（OP.GG MCP 与 `/zh-cn/` 公开页均如实标 `global`，绝不将语言地区或未知区域冒充韩服/国服），区分来源页面、查询参数与实际响应覆盖，并按跨版本、缺版本、过期、队列不符、来源缺失、许可禁用自动降级并阻断局内出装推导。通过 `cmd/functioncheck` 与 `go test -race ./internal/guides ./internal/livegame ./internal/liveprobe ./cmd/liveprobe`。
 
 **48e8cbf · R2.04 快览局势层次与核心/黑马/威胁同人合标已接入 Electron 候选**。[QuickFrame.vue](../frontend/src/components/QuickFrame.vue) 与 [uiText.ts](../frontend/src/uiText.ts) 固定按「局势（双方候选、击杀/等级变化）→ 本人状态与反馈 → 装备/金币」三层渲染，并在不改动 `quickwire` 契约的前提下将 `feedback` 的直接威胁来源合并标注至对应敌方候选（如 `劫 · 黑马候选 · 威胁`），撤回即消。[electron-browser.cjs](../frontend/tests/electron-browser.cjs) 已在 `400×320` 与 `780×480` 双视口通过双核、核心兼威胁、本人黑马、无历史/均势未知与长中文英雄名的无溢出错位回归；Electron 宿主 84/86（2 跳过）与 Vitest 100/100 全绿。
 
 **9fe5b22 · R2.02 两个独立智能槽位已接入 Electron 候选**。[u3SlotScheduler.ts](../frontend/src/design/u3SlotScheduler.ts)、[captionPreferences.ts](../frontend/src/design/captionPreferences.ts)、[U3Caption.vue](../frontend/src/components/U3Caption.vue) 与 [AutomationView.vue](../frontend/src/components/AutomationView.vue) 已接通按真实分路/阶段/有效期的双槽自动调度（ADC 遇威胁优先自身生存，中野辅与中后期上单允许资源与威胁并存，位置未知不猜）以及双槽独立固定/关闭偏好；常驻冻结期仅原位刷新数值或撤回、单次空字幕通知去重，不轮换新模块。通过 Vitest 100/100、`check-copy`/`check-styles`（70 组件）、双构建、CSP、`test:electron` 与 Electron 宿主 84/86（2 平台跳过）。真实资源行仍受 R3.05 门禁约束。
 
-**R1 下一项需要国服正常排位采样。** [16c76d1 采样说明](../docs/LIVEGAME_PROBE.md)新增地图事件最后一击的匿名匹配计数。先按实际补丁取得 420、440 各一份独立报告，每份建议覆盖整局，至少连续 5 分钟并尽量包含击杀、建筑和野怪事件。报告可分批复核。不要同时运行 Sidecar 采样，不提交身份、原始响应或凭据。首轮只核查数据覆盖。R1.09 另需独立标注，按局隔离校准与留出样本。
 
 **7eeff78 / e316771 · R1.07–08** [排位分项变化与位置反馈](../docs/LIVEGAME.md#排位候选的证据展示)已接入 Electron 候选的桌面与快览。未启用五档综合局势、分阶段权重或自动播报。核实真实事件和位置职责后再决定门槛。以下是历史接力记录。
 
@@ -145,6 +146,8 @@
 ---
 
 ## 3. 实时进度与实机验收看板
+
+**08cab17 / 972887e** Linux 下复现旧版游戏名归属失败，再验证唯一、跨席冲突、无字段、错误类型、姓名不落盘与新旧报告隔离。Go 竞态、vet、staticcheck、functioncheck、portable、浏览器通过。Vue 100 通过，Electron 85 通过 1 跳过。旧版 440 的 15 段均未匹配，不能从旧报告还原姓名重算。新版采样器已由干净的 972887e 交叉编译为 Windows x64，现场整段结果未知。另修复 [ace27b7 Windows 赛后取消测试](https://github.com/ZJing1125/LeaguePingo/actions/runs/50605462584/job/156151237730)的计时依赖，Linux 竞态重复 100 次通过。未改实际赛后行为、默认产品或发布流程。
 
 **7eeff78 / e316771 / 16c76d1** Linux 竞态、vet、staticcheck、functioncheck、portable、Vue 94、Electron 85 通过 1 跳过，Chromium 桌面与快览、更正撤回、7 项回放、4 项校准、6 项贡献测试通过。合成按住释放约 660 ns/op，只计 Go 函数。无国服正常排位报告，不报真实命中率。开发采样器 Windows x64 交叉编译并核对干净提交，尚未在游戏机运行。无登记交付包。
 

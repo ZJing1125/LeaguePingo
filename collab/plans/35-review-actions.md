@@ -51,7 +51,11 @@
 |十席计数一致率|十席一致区间|一致区间加不一致区间|
 |可用区间占比|十席一致区间|所有闭合区间，含不可比区间|
 
-复核报告自洽、核实事件归属、判断交战是否独立是三项独立工作。当前没有可用于以上统计的正常排位实测分母。
+复核报告自洽、核实事件归属、判断交战是否独立是三项独立工作。以下数据分开记录，不用单帧字段覆盖率替代完整区间匹配率。
+
+- 旧版 Schema 3，声明 16.24 / 440，一份实机报告。1795 次成功、3 次末尾连接失败，15 个闭合区间全部 unmatched。击杀匹配 0/66，一致率 N/A（可比较区间为零），可用区间 0/15。建筑最后一击与完整参与各 0/18，野怪最后一击 0/9。共 68 次英雄击杀，末两次未进入闭合区间。未观测到 GameEnd。
+- 单独一次字段诊断，未声明队列、补丁或与前份报告的关联。十席均有三个名称字段。37 次击杀、37 次受害、46 次击杀助攻、7 次野怪末击、2 次建筑末击和 1 次建筑助攻，共 130 条非空名称引用均为 gameNameOnly。另有 8 份击杀和 1 份建筑空助攻列表，不计入名称分母。只有名称覆盖，不含逐事件阵营和十席增量核验。
+- 新版 `game-name-v1` 参与者使用当前十席全部明确名称字段的唯一匹配，跨席同名不归属。真实排位指标待新报告，历史报告不可追算。
 
 ## R2 U3 实际接入
 
@@ -145,6 +149,7 @@
 |R2.02 · 调度与偏好接入|9fe5b22|Vitest 100/100（新增 6 项五分路/未知位置/锁定空槽/单双关/常驻冻结回放）、Electron 84 通过 2 跳过、`test:electron` 新增中单资源+威胁并存断言|[调度器](../../frontend/src/design/u3SlotScheduler.ts)、[U3Caption](../../frontend/src/components/U3Caption.vue)、[偏好](../../frontend/src/design/captionPreferences.ts)与游戏辅助双槽固定项|Windows 编译后浏览器模拟桥接，未接真实资源规则|真实资源行启用仍依赖 R3.05 生产计时；常驻冻结期只刷新数值或撤回，不轮换|
 |R2.04 · 快览层次与同人合标|48e8cbf|`check-copy`/`check-styles`（70 组件）、Vitest 100/100、双构建、CSP、`test:electron`（覆盖双核、核心+黑马+威胁合标、本人黑马、无历史/均势未知、长中文英雄名在 400×320 与 780×480 无溢出/裁切）、Electron 84 通过 2 跳过|[QuickFrame](../../frontend/src/components/QuickFrame.vue)、[uiText](../../frontend/src/uiText.ts)与[浏览器回归](../../frontend/tests/electron-browser.cjs)|Windows 编译后浏览器模拟桥接，双视口边界与文本断言通过|沿用现有 `quickwire` 契约，不改后端字段；真实排位多核与五档局势仍受 R1.06–09 证据约束|
 |R3.01 · 来源与版本台账|本批提交|`cmd/functioncheck`、`go test -race ./internal/guides ./internal/livegame ./internal/liveprobe ./cmd/liveprobe` 全绿（新增 `ledger_test.go` 区域策略/未知不冒充/页与参数覆盖分离/8 项降级门禁 + `builds_test.go` 3 项台账阻断基线回归）|[台账](../../internal/guides/ledger.go)、[opgg.go](../../internal/guides/opgg.go)、[mayhem.go](../../internal/guides/mayhem.go)、[service.go](../../internal/guides/service.go)与[baseline.go](../../internal/livegame/baseline.go)|Windows 本地 Go 竞态与功能检查通过|OP.GG MCP 与公开页均如实标 `global`，不冒充韩服/国服；后续接入韩服/国服授权来源时沿用同一台账校验|
+|R1.01 · 名称兼容|08cab17|补齐事件游戏名，复核时按匹配版本隔离|[引擎回归](../../internal/livegame/game_name_test.go)及旧文件复核|旧 440 实机 1 份，另有一次字段检查，合成新报告回归|待新版闭合区间，尚未校准核心或五维评分|
 
 ### R1.09 离线标注与复核
 
