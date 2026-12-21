@@ -1,10 +1,16 @@
 package livegame
 
 import (
+	"slices"
 	"time"
 
 	"leaguepingo/internal/core"
 )
+
+type objectiveFinisher struct {
+	champion int
+	allied   bool
+}
 
 // ClosedContribution uses (Start, End]. Each interval shares only its baseline
 // with the previous one. A fight may still span both: route proofs must retain
@@ -13,7 +19,7 @@ type ClosedContribution struct {
 	Generation, Segment, Revision uint64
 	Summary                       Summary
 	recentKills, previousKills    killGroups
-	objectiveFinishers            [2][5]int
+	objectiveFinishers            [10]objectiveFinisher
 }
 
 type contributionWindows struct {
@@ -61,11 +67,7 @@ func (c *contributionWindows) observe(h *timeline, generation, revision uint64, 
 	c.updatePressure(raw, w.start.sampled, w.end.sampled)
 	for i, seat := range m.Recent.Seats {
 		if c.objectives.paired&(1<<i) != 0 {
-			side := 0
-			if !seat.Allied {
-				side = 1
-			}
-			c.latest.objectiveFinishers[side][i%5] = seat.ChampionID
+			c.latest.objectiveFinishers[i] = objectiveFinisher{champion: seat.ChampionID, allied: seat.Allied}
 		}
 	}
 	c.advanceRotation(&m.Recent)
@@ -76,7 +78,8 @@ func (c *contributionWindows) observe(h *timeline, generation, revision uint64, 
 }
 
 // ContributionAfter returns the latest closed pair at most once per caller
-// cursor. Consumers must check segment and adjacency if they missed updates.
+// cursor. A newer revision with the same bounds is a correction, never a new interval.
+// Consumers must check segment and adjacency if they missed updates.
 func (r *Runner) ContributionAfter(current core.Snapshot, after uint64) (ClosedContribution, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -87,17 +90,8 @@ func (r *Runner) ContributionAfter(current core.Snapshot, after uint64) (ClosedC
 }
 
 // HasObjectiveFollowup reports only a repeated fight-to-last-hit sequence
-// as of this seal. False includes missing evidence. It does not establish
+// as of this revision. False includes missing evidence. It does not establish
 // objective control, causation, or a second fight if a tower also fell.
 func (c *ClosedContribution) HasObjectiveFollowup(allied bool, champion int) bool {
-	side := 0
-	if !allied {
-		side = 1
-	}
-	for _, id := range c.objectiveFinishers[side] {
-		if champion > 0 && id == champion {
-			return true
-		}
-	}
-	return false
+	return champion > 0 && slices.Contains(c.objectiveFinishers[:], objectiveFinisher{champion: champion, allied: allied})
 }

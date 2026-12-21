@@ -129,3 +129,53 @@ func TestConversionRoutesDoNotBorrowOrMultiplyEpisodes(t *testing.T) {
 		})
 	}
 }
+
+func TestObjectiveCorrectionSameSecond(t *testing.T) {
+	r, g := summaryFixture(t, timeline{})
+	r.emit = func(string, any) {}
+	raw := readTen(t, tenRows(true))
+	live := normalize(raw, g.QueueID, nil)
+	now := time.Now()
+	for sec := 0; sec <= 241; sec++ {
+		*raw.Game.Time = float64(sec)
+		live.GameTime = sec
+		switch sec % 120 {
+		case 14:
+			addConversion(&raw, sec, sec*10, 1, 1)
+		case 64:
+			addConversion(&raw, sec, sec*10, 32, 1)
+		default:
+			r.recordLocked(raw, live, now)
+			continue
+		}
+		e := raw.pushes[0]
+		e.kind = "DragonKill"
+		raw.objectives = append(raw.objectives, e)
+		raw.pushes = nil
+		r.recordLocked(raw, live, now)
+	}
+	first, ok := r.ContributionAfter(g, 0)
+	ally, enemy := raw.roster[0].champion, raw.roster[5].champion
+	if !ok || !first.HasObjectiveFollowup(true, ally) || !first.HasObjectiveFollowup(false, enemy) || !r.needsKillEvents(241) {
+		t.Fatal("missing pair or stopped revalidation")
+	}
+	raw.objectives[0].participants = 2
+	r.recordLocked(raw, live, now)
+	revised, ok := r.ContributionAfter(g, first.Revision)
+	if !ok || revised.Summary != first.Summary || revised.Segment != first.Segment ||
+		revised.HasObjectiveFollowup(true, ally) || revised.HasObjectiveFollowup(true, raw.roster[1].champion) ||
+		!revised.HasObjectiveFollowup(false, enemy) {
+		t.Fatal("same-second correction failed")
+	}
+	raw.objectives[0].participants = 1
+	r.recordLocked(raw, live, now)
+	if _, ok := r.ContributionAfter(g, revised.Revision); ok {
+		t.Fatal("old feed resurrected or republished corrected fact")
+	}
+	raw.kills = nil
+	r.recordLocked(raw, live, now)
+	revoked, ok := r.ContributionAfter(g, revised.Revision)
+	if !ok || revoked.HasObjectiveFollowup(false, enemy) || r.needsKillEvents(241) {
+		t.Fatal("lost fight did not retire remaining evidence")
+	}
+}

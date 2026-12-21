@@ -3,13 +3,13 @@ package livegame
 // Guard a bounded interval backing a visible judgment. Raw
 // identities never enter the guard. A correction may withdraw, never promote.
 type activeProofs struct {
-	start, end float64
-	kills      map[int]killRecord
-	pushes     map[int]conversionEvent
+	start, end         float64
+	kills              map[int]killRecord
+	pushes, objectives map[int]conversionEvent
 }
 
 func (c *contributionWindows) activeEvidence() bool {
-	return c.rotation.visible != 0 || c.exposure.champion != 0
+	return c.rotation.visible != 0 || c.exposure.champion != 0 || c.objectives.paired != 0
 }
 
 func (c *contributionWindows) guardProofs(raw Raw, end float64) {
@@ -19,6 +19,7 @@ func (c *contributionWindows) guardProofs(raw Raw, end float64) {
 	if c.rotation.window.Continuing != "" {
 		old := c.guard
 		old.end = c.previousStart
+		old.objectives = nil
 		for id, e := range old.kills {
 			if e.at > old.end {
 				delete(old.kills, id)
@@ -43,14 +44,65 @@ func (c *contributionWindows) guardProofs(raw Raw, end float64) {
 			g.kills[e.id] = e
 		}
 	}
-	if c.rotation.visible == 0 {
+	if c.objectives.paired != 0 {
+		g.objectives = g.capture(raw.objectives)
+	}
+	if c.rotation.visible != 0 {
+		g.pushes = g.capture(raw.pushes)
+	}
+}
+
+func (g *activeProofs) capture(events []conversionEvent) map[int]conversionEvent {
+	out := make(map[int]conversionEvent)
+	for _, e := range events {
+		if e.at > g.start && e.at <= g.end {
+			out[e.id] = e
+		}
+	}
+	return out
+}
+
+// A changed final hitter invalidates both sides of the edit. Unrelated
+// finishers remain valid. A missing or edited fight invalidates every route.
+func (g *activeProofs) changedFinishers(events []conversionEvent) uint16 {
+	if g.objectives == nil {
+		return 0
+	}
+	var changed uint16
+	seen := make(map[int]bool, len(g.objectives))
+	for _, e := range events {
+		if e.at <= g.start || e.at > g.end {
+			continue
+		}
+		old := g.objectives[e.id]
+		if old != e || seen[e.id] {
+			changed |= old.participants | e.participants
+		}
+		seen[e.id] = true
+	}
+	for id, e := range g.objectives {
+		if !seen[id] {
+			changed |= e.participants
+		}
+	}
+	return changed
+}
+
+func (c *contributionWindows) withdrawFinishers(mask uint16) {
+	mask &= c.objectives.paired
+	if mask == 0 {
 		return
 	}
-	g.pushes = make(map[int]conversionEvent)
-	for _, e := range raw.pushes {
-		if e.at > g.start && e.at <= g.end {
-			g.pushes[e.id] = e
+	for i := range c.objectives.proofs {
+		if mask&(1<<i) == 0 {
+			continue
 		}
+		c.objectives.proofs[i] = conversionProof{}
+		c.latest.objectiveFinishers[i] = objectiveFinisher{}
+	}
+	c.objectives.paired &^= mask
+	if c.objectives.paired == 0 {
+		c.guard.objectives = nil
 	}
 }
 
@@ -60,17 +112,19 @@ func (c *contributionWindows) checkProofs(raw Raw) {
 	}
 	killsOK, pushesOK := c.guard.matches(raw)
 	if !killsOK {
+		c.withdrawFinishers(c.objectives.paired)
 		c.withdrawRotation()
 		c.exposure.champion = 0
 		c.guard = activeProofs{}
 		return
 	}
+	c.withdrawFinishers(c.guard.changedFinishers(raw.objectives))
 	if !pushesOK {
 		c.withdrawRotation()
 		c.guard.pushes = nil
-		if !c.activeEvidence() {
-			c.guard = activeProofs{}
-		}
+	}
+	if !c.activeEvidence() {
+		c.guard = activeProofs{}
 		return
 	}
 	if c.rotation.window.Continuing != "" {

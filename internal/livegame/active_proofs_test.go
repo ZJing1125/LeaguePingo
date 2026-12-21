@@ -39,3 +39,37 @@ func TestActiveEvidenceCorrections(t *testing.T) {
 		}
 	}
 }
+
+func TestActiveConversionsWithdrawIndependently(t *testing.T) {
+	raw := killSample(t, tenRows(false), conversionEvents(0)+","+conversionEvents(120))
+	raw.objectives = []conversionEvent{{kind: "DragonKill", id: 10, at: 52, participants: 1}, {kind: "HeraldKill", id: 130, at: 175, participants: 1}}
+	for _, tc := range []string{"objective", "building", "fight", "future", "reorder", "missing"} {
+		var c contributionWindows
+		c.rotation.visible = 3
+		c.exposure.champion = 103
+		c.objectives.paired = 1
+		c.guardProofs(raw, 240)
+		next := Raw{kills: slices.Clone(raw.kills), pushes: slices.Clone(raw.pushes), objectives: slices.Clone(raw.objectives)}
+		switch tc {
+		case "objective":
+			next.objectives[1].at++
+		case "building":
+			next.pushes = nil
+		case "fight":
+			next.kills[1].at++
+		case "future":
+			next.objectives = append(next.objectives, conversionEvent{kind: "BaronKill", id: 250, at: 250, participants: 1})
+		case "reorder":
+			slices.Reverse(next.objectives)
+		case "missing":
+			next.objectives = nil
+		}
+		c.checkProofs(next)
+		c.checkProofs(raw)
+		if (c.rotation.visible != 0) != (tc != "building" && tc != "fight") ||
+			(c.objectives.paired != 0) != (tc != "objective" && tc != "missing" && tc != "fight") ||
+			(c.exposure.champion != 0) != (tc != "fight") {
+			t.Fatal(tc)
+		}
+	}
+}
