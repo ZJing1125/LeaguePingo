@@ -1,12 +1,17 @@
 const assert = require('node:assert/strict');
 
+const roster = JSON.parse(require('node:child_process').execFileSync('go', ['run', './frontend/tests/testdata/roster.go'], {
+  cwd: require('node:path').resolve(__dirname, '../..'), encoding: 'utf8',
+}));
+const roles = ['上路', '打野', '中路', '下路', '辅助'];
+
 module.exports = async function workspace(page, desktop, snapshot, overlay) {
   const emit = (event,data) => page.evaluate(([event,data])=>window.testEmit('leaguepingo:'+event,data),[event,data]);
-  const players = [23,64,103,51,117,81].map((id,index)=>({
+  const players = roster.map((p,index)=>({
+    ...p,
     key:'slot'+index,connectionId:3,displayName:index===5?'SECRET_ENEMY':index===1?'SECRET_ALLY':'模拟玩家 '+index,
-    team:index===5?'enemy':'ally',cellId:index,identityState:index===1?'unavailable':'known',privacyState:'unknown',
-    historyState:'pending',history:[],stats:{},championId:id,championState:index===2?'intent':'selected',
-    position:['TOP','JUNGLE','MIDDLE','BOTTOM','UTILITY',''][index],
+    cellId:index,identityState:index===1?'unavailable':'known',privacyState:'unknown',
+    historyState:'pending',history:[],stats:{},
   }));
   let generation=2;
   const draft={...snapshot,connected:true,connectionId:3,gameId:42,queueId:420,scoutQueue:420,selfKey:'slot2',
@@ -38,6 +43,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     await stage.waitFor({timeout:3000});
     assert.doesNotMatch(await stage.innerText(),/SECRET_/);
     assert.match(await stage.innerText(),/预选被禁/);
+    assert.deepEqual(await stage.locator('article em').allTextContents(),roles);
     await page.keyboard.press('Control+k');
     await page.locator('.inline-search input').waitFor({timeout:2000});
     await page.keyboard.press('Escape');
@@ -239,6 +245,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
   assert.doesNotMatch(await panel.innerText(),/SECRET_/);
   assert.match(await panel.innerText(),/预选被禁/);
   assert.equal(await panel.locator('article').count(),5);
+  assert.deepEqual((await panel.locator('.who span').allTextContents()).map(text=>text.split(' · ')[0]),roles);
   await push({draftBans:[103,55,22,21,7,16,17,18,19,20]});
   assert.equal(await panel.locator('.bans .game-icon').count(),10);
   assert.ok(await panel.locator('header').evaluate(e=>e.scrollWidth<=e.clientWidth));

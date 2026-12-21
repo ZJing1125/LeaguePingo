@@ -203,11 +203,12 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 	r.quick.Feedback = "repeat:7"
 	r.quick.Focus[1] = "push:7b"
 	qLB := r.prepareBuild(lbRaw1, live, now)
-	if qLB.AltItemID != 3102 || qLB.AltDamageType != "magic" || !qLB.AltThreatCore {
-		t.Fatalf("expected Banshee for magic threat core, got %+v", qLB)
+	if qLB.AltItemID != 3102 || qLB.AltDamageType != "magic" {
+		t.Fatalf("expected Banshee for magic threat, got %+v", qLB)
 	}
-	pktLB := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:7", Build: qLB}, ExpiresAt: now.Add(time.Second)}.packet(2)
-	if pktLB == nil || pktLB.Rows["alt"] != "防魔法核心 · 可转 女妖面纱 · 复用省 1200 · 合成少花 500" || pktLB.Rows["gold"] != "持有 800 · 原路线差 1500 · 备选差 1000" {
+	pktLB := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:7", Focus: r.quick.Focus, Build: qLB}, ExpiresAt: now.Add(time.Second)}.packet(2)
+	if pktLB == nil || pktLB.Rows["opponents"] != "push:7b" ||
+		pktLB.Rows["alt"] != "防魔法 · 可转 女妖面纱 · 复用省 1200 · 合成少花 500" || pktLB.Rows["gold"] != "持有 800 · 原路线差 1500 · 备选差 1000" {
 		t.Fatalf("unexpected magic alt row: %+v", pktLB)
 	}
 
@@ -290,6 +291,52 @@ func TestMissingGearRejectsEvenHealthAlternative(t *testing.T) {
 		got := r.prepareBuild(raw, live, time.Now())
 		if got.ItemID != 4645 || got.AltItemID != tc.want {
 			t.Fatalf("case %+v: unexpected decision %+v", tc, got)
+		}
+	}
+}
+
+func TestGuideRevokesAllPublishedQuotesBeforeNextPoll(t *testing.T) {
+	for _, warm := range []bool{false, true} {
+		r, current, raw, live := preparedFixture(t)
+		r.cancel = func() {}
+		_, g := guideFixture()
+		r.SetGuide(g)
+		live.Builds = bundledItems.advise(raw, live, r.gamePatch, r.baseline)
+		r.recordLocked(raw, live, time.Now())
+		before := r.SnapshotFor(current)
+		if before.Builds.Status != "ready" || r.quick.Build.ItemID == 0 {
+			t.Fatal("missing initial quote")
+		}
+		if warm {
+			r.quick.Build = QuickBuild{}
+		} else {
+			r.press = 1
+			r.hold = quickHold{down: true, frame: HeldQuick{Facts: r.quick, ExpiresAt: time.Now().Add(time.Second)}}
+		}
+		var sent []Snapshot
+		trimmed := false
+		r.emit = func(k string, v any) {
+			if k == "live.snapshot" {
+				sent = append(sent, v.(Snapshot))
+			}
+			if k == "hold.trim" {
+				trimmed = true
+			}
+		}
+		old := g
+		g.Revision++
+		g.Status = "disabled"
+		g.Base = nil
+		r.SetGuide(g)
+		r.SetGuide(old)
+		r.SetGuide(g)
+		after := r.SnapshotFor(current)
+		if len(sent) != 1 || sent[0].Builds.Status != "baseline-unavailable" ||
+			sent[0].Seq <= before.Seq || sent[0].CapturedAt != before.CapturedAt ||
+			sent[0].Builds.Suggestions == nil || len(sent[0].Builds.Suggestions)+len(sent[0].Builds.Alternatives) != 0 ||
+			after.Builds.Status != "baseline-unavailable" || r.quick.Build.ItemID != 0 || r.hold.frame.Facts.Build.ItemID != 0 ||
+			trimmed == warm || len(r.baseline.ids) != 0 {
+			t.Fatalf("inconsistent guide withdrawal warm=%v trimmed=%v events=%d", warm, trimmed, len(sent))
 		}
 	}
 }

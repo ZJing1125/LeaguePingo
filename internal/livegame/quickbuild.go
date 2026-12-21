@@ -25,7 +25,6 @@ type QuickBuild struct {
 	AltDeltaGold                   int
 	AltThreatChampion              int
 	AltDamageType                  string
-	AltThreatCore                  bool
 }
 
 func (q *QuickBuild) clearAlt() {
@@ -36,7 +35,6 @@ func (q *QuickBuild) clearAlt() {
 	q.AltDeltaGold = 0
 	q.AltThreatChampion = 0
 	q.AltDamageType = ""
-	q.AltThreatCore = false
 }
 
 func parseRepeatThreat(feedback string) int {
@@ -67,24 +65,6 @@ func threatDamageProfile(r *roster, threatChamp int) string {
 		}
 	}
 	return "unknown"
-}
-
-func focusContainsChampion(focus string, champ int) bool {
-	if focus == "" || champ <= 0 {
-		return false
-	}
-	_, list, ok := strings.Cut(focus, ":")
-	if !ok {
-		return false
-	}
-	want := strconv.Itoa(champ)
-	for _, token := range strings.Split(list, ",") {
-		cleaned := strings.TrimRight(token, "sb")
-		if cleaned == want {
-			return true
-		}
-	}
-	return false
 }
 
 func altMatchScore(alt BuildAlternative, damageType string) (int, bool) {
@@ -172,7 +152,6 @@ func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 			q.AltDeltaGold = alt.DeltaGold
 			q.AltThreatChampion = threatChamp
 			q.AltDamageType = dmgType
-			q.AltThreatCore = focusContainsChampion(r.quick.Focus[1], threatChamp)
 		}
 	}
 	return q

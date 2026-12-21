@@ -26,7 +26,10 @@ export function heroInfo(p: Participant, snapshot: Snapshot) {
     && !!p.championId && snapshot.draftBans?.includes(p.championId);
   const id = banned ? 0 : p.championId || 0;
   const label = banned ? uiText.workspace.banned : id ? championName(id).split('·').at(-1) : uiText.workspace.waiting;
-  return { id, label, role: roleNames[p.position?.toUpperCase() ?? ''] || '', banned };
+  const position = p.position?.toLowerCase() ?? '';
+  const roles = uiText.rankedEvidence.roles;
+  const role = Object.hasOwn(roles, position) ? roles[position as keyof typeof roles] : roleNames[position.toUpperCase()] ?? '';
+  return { id, label, role, banned };
 }
 
 // Both windows use the same checked build. Never carry advice across a swap,

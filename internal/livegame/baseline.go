@@ -59,15 +59,28 @@ func (r *Runner) SetGuide(state guides.State) {
 	}
 	r.guideRevision = state.Revision
 	next := baselineFrom(state, r.queue, r.gamePatch, r.champion)
-	if r.quick.Build.ItemID != 0 && (next.version != r.baseline.version || next.reference != r.baseline.reference ||
-		!next.expires.Equal(r.baseline.expires) || !sameRoutes(next.routes, r.baseline.routes)) {
+	changed := next.version != r.baseline.version || next.reference != r.baseline.reference ||
+		!next.expires.Equal(r.baseline.expires) || !sameRoutes(next.routes, r.baseline.routes)
+	r.baseline = next
+	if !changed {
+		return
+	}
+	if r.quick.Build.ItemID != 0 || r.hold.frame.Facts.Build.ItemID != 0 {
 		r.quick.Build = QuickBuild{}
 		before := r.hold.frame
 		r.hold.frame.Facts.Build = QuickBuild{}
 		r.trimNative(before)
-		r.frameRevision++
 	}
-	r.baseline = next
+	// A guide change is not a new game sample. Revoke both live surfaces
+	// immediately, preserving the original capture and focus expiry times.
+	if r.latest.Builds.Status == "ready" {
+		r.latest.Builds = BuildAdvice{Status: "baseline-unavailable", Suggestions: []BuildItem{}}
+		r.seq++
+		r.latest.Seq = r.seq
+		r.last = ""
+		r.emit("live.snapshot", r.latest)
+	}
+	r.frameRevision++
 }
 
 func baselineFrom(s guides.State, queue int, gamePatch, champion string) baseline {

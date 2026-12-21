@@ -83,9 +83,6 @@ func formatQuickAlt(q QuickBuild) string {
 	case "mixed":
 		prefix = "防混合"
 	}
-	if q.AltThreatCore && prefix != "保命备选" {
-		prefix += "核心"
-	}
 	// The held frame can only lose rows. Keep balance-dependent claims in gold.
 	costText := "合成同价"
 	if q.AltDeltaGold < 0 {
