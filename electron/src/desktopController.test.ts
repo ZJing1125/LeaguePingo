@@ -225,7 +225,7 @@ test('reopening HUD aborts a pending native focus return',async()=>{
  finish();f.controller.close();
 });
 
-const press = {get quick(){return {press:1,expires:Date.now()+4000,buildUntil:0,start:10,end:130,rows:{self:"1 / 0"}};},visible:true,available:true,connectionId:1,gameId:7,gameRevision:1};
+const press = {get quick(){return {generation:1,liveSeq:8,press:1,expires:Date.now()+4000,buildUntil:0,start:10,end:130,rows:{self:"1 / 0"}};},visible:true,available:true,connectionId:1,gameId:7,gameRevision:1};
 const gameFrame = {connectionId:1,gameId:7,gameRevision:1,gameAvailable:true,gameActive:true,
   supported:true,clientActive:false,client:{x:0,y:0,width:0,height:0}};
 

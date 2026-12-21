@@ -37,8 +37,9 @@ type AuditSample struct {
 	seats *roster
 	kills []killRecord
 
-	mapEvents []auditMapEvent
-	validFeed bool
+	pushes, objectives []conversionEvent
+	mapEvents          []auditMapEvent
+	validFeed          bool
 }
 
 func ProjectAudit(rows []AuditSeat, self int, events []AuditEvent) AuditSample {
@@ -71,7 +72,9 @@ func ProjectAudit(rows []AuditSeat, self int, events []AuditEvent) AuditSample {
 	out := AuditSample{seats: seats, kills: kills, validFeed: events != nil && (len(events) == 0 || kills != nil)}
 	if out.validFeed {
 		matched := map[int]bool{}
-		for _, p := range projectPushes(events, aliases) {
+		out.pushes = projectPushes(events, aliases)
+		out.objectives = projectObjectives(events, aliases)
+		for _, p := range out.pushes {
 			matched[p.id] = true
 		}
 		for _, e := range events {
@@ -99,6 +102,7 @@ type auditMapEvent struct {
 // ParticipationAudit follows the production ring and sealing rules. One
 // instance belongs to one recording. Its private fields are never serialized.
 type ParticipationAudit struct {
+	review     RotationAudit
 	history    timeline
 	windows    contributionWindows
 	revision   uint64
@@ -134,16 +138,19 @@ func (a *ParticipationAudit) Observe(sample AuditSample, clock float64, patch st
 	}
 	raw := Raw{roster: sample.seats, Game: rawGame{Time: &clock}}
 	live := Snapshot{Status: "active", Mode: "rift", GameTime: int(clock)}
+	raw.kills, raw.pushes, raw.objectives = sample.kills, sample.pushes, sample.objectives
+	a.review.correct(&a.windows, raw)
 	if !a.history.observe(raw, live, champion, patch, now) {
 		return AuditResult{}
 	}
 	a.revision++
 	old := a.windows.segment
-	a.windows.observe(&a.history, 1, a.revision, Raw{kills: sample.kills})
+	a.windows.observe(&a.history, 1, a.revision, raw)
 	if a.windows.latest.Revision != a.revision {
 		return AuditResult{Reset: old != 0 && old != a.windows.segment}
 	}
 	end := a.history.frames[(a.history.next+len(a.history.frames)-2)%len(a.history.frames)].sampled
+	a.review.seal(&a.windows)
 	return a.auditResult(sample, end)
 }
 

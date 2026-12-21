@@ -185,3 +185,37 @@ func TestSealedEventLimitAndSegmentReset(t *testing.T) {
 		t.Fatal("new segment did not recover")
 	}
 }
+
+func TestEarlierObjectivePushSurvivesLaterUnlinkedEvents(t *testing.T) {
+	for _, edit := range []string{"none", "earlier tower", "earlier resource", "reused resource"} {
+		t.Run(edit, func(t *testing.T) {
+			var c contributionWindows
+			c.latest.recentKills.known = true
+			raw := readTen(t, tenRows(true))
+			for start := 0; start <= 120; start += 120 {
+				addConversion(&raw, start+10, start, 1, 1)
+				id := start + 3
+				if start > 0 && edit == "reused resource" {
+					id = 4
+				}
+				raw.objectives = append(raw.objectives, conversionEvent{kind: "DragonKill", id: id, at: float64(start + 13), participants: 1}, conversionEvent{kind: "HeraldKill", id: start + 4, at: float64(start + 18), participants: 1})
+				addConversion(&raw, start+65, start+5, 1, 1)
+				if start > 0 {
+					switch edit {
+					case "earlier tower":
+						raw.pushes[0].at++
+					case "earlier resource":
+						raw.objectives[0].at++
+					case "reused resource":
+						raw.objectives = append(raw.objectives[:1], raw.objectives[2:]...)
+					}
+				}
+				c.latest.previousKills.known = start > 0
+				c.updatePressure(raw, float64(start), float64(start+120))
+			}
+			if (c.latest.objectivePushes == 1) != (edit == "none") || c.pressure.proofs[0].target.id != 127 {
+				t.Fatalf("linked %d, push %d", c.latest.objectivePushes, c.pressure.proofs[0].target.id)
+			}
+		})
+	}
+}

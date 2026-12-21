@@ -86,6 +86,9 @@ type pressureState struct {
 func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 	c.latest.objectivePushes = 0
 	defer c.rememberEvents(raw, end)
+	oldLinked := c.linked
+	c.linked = linkedProofs{}
+	var previousLinks linkedProofs
 	old, priorResources := c.pressure, c.objectives
 	c.pressure, c.objectives = pressureState{}, pressureState{}
 	if !c.latest.recentKills.known || (len(raw.pushes) == 0 && len(raw.objectives) == 0) {
@@ -106,37 +109,52 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 			continue
 		}
 		dst, obj := &c.pressure.proofs, &c.objectives.proofs
+		links := &c.linked
 		limit := end
 		if first.at <= start {
 			if !c.latest.previousKills.known || first.at <= c.previousStart || last.at+quietSeconds > start {
 				continue
 			}
 			dst, obj = &prior, &priorObjectives
+			links = &previousLinks
 			limit = start
 		}
 		fight := conversionFight{group: group, eligible: eligibleSeats(group)}
 		fight.credit(raw.pushes, limit, dst)
 		fight.credit(raw.objectives, limit, obj)
+		links.capture(&fight, raw.objectives, dst)
 	}
 	c.rejectReused(&c.pressure)
 	c.rejectReused(&c.objectives)
 	c.pressure.recheck(&prior, &old)
 	c.objectives.recheck(&priorObjectives, &priorResources)
-	// The two routes can independently select different fights in one window.
-	// Require the very same episode and strict ordering in each window.
-	for i := range c.objectives.proofs {
-		bit := uint16(1 << i)
-		if c.pressure.paired&c.objectives.paired&bit != 0 &&
-			followedByStructure(priorObjectives[i], prior[i]) &&
-			followedByStructure(c.objectives.proofs[i], c.pressure.proofs[i]) {
-			c.latest.objectivePushes |= bit
-		}
-	}
+	// Retain the latest complete combination independently of later
+	// standalone credits. Each leg must survive revision and reuse checks.
+	c.rejectReused(&c.linked.resources)
+	c.rejectReused(&c.linked.structures)
+	c.linked.resources.recheck(&previousLinks.resources.proofs, &oldLinked.resources)
+	c.linked.structures.recheck(&previousLinks.structures.proofs, &oldLinked.structures)
+	c.latest.objectivePushes = c.pressure.paired & c.objectives.paired & c.linked.resources.paired & c.linked.structures.paired
 }
 
-func followedByStructure(objective, structure conversionProof) bool {
-	return len(objective.kills) > 0 && objective.target.at < structure.target.at &&
-		slices.Equal(objective.kills, structure.kills)
+type linkedProofs struct{ resources, structures pressureState }
+
+func (l *linkedProofs) capture(f *conversionFight, resources []conversionEvent, pushes *[10]conversionProof) {
+	if len(f.evidence) == 0 || len(resources) == 0 {
+		return
+	}
+	last := f.group[len(f.group)-1].at
+	for i, push := range pushes {
+		if push.target.at <= last || !slices.Equal(push.kills, f.group) {
+			continue
+		}
+		for _, e := range resources {
+			if e.at > last && e.at < push.target.at && e.participants&(1<<i) != 0 {
+				l.resources.proofs[i] = conversionProof{target: e, kills: f.evidence}
+				l.structures.proofs[i] = push
+			}
+		}
+	}
 }
 
 func (s *pressureState) recheck(prior *[10]conversionProof, old *pressureState) {

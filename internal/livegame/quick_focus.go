@@ -50,12 +50,8 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 		pair = nil
 	}
 	if q.Recent.End-q.Recent.Start >= previewSeconds && second == q.Recent.End {
-		role := ""
-		if pair != nil {
-			role = pair.role
-		}
 		killer, _, _ := r.contributions.exposureAt(second)
-		q.Feedback = personalFeedback(q, &r.prepared, role, killer, evidence)
+		q.Feedback = personalFeedback(q, &r.prepared, r.opening.verifiedRole(), killer, evidence)
 	}
 	for i := range q.Focus {
 		var h *handoff
@@ -166,9 +162,7 @@ func (r *Runner) focusWithEvidence(s Snapshot, evidence RankedEvidence) *FocusSn
 	if strings.HasPrefix(out.Feedback, "repeat:") {
 		out.Feedback = ""
 	}
-	if r.opening.active != nil {
-		out.Role = r.opening.active.role
-	}
+	out.Role = r.opening.verifiedRole()
 	if a := r.prepared.Activity(); a.TakedownRate.Known && a.DeathRate.Known && r.prepared.Recent.End == q.Recent.End {
 		out.ActivityTrend = focusDirection(a.TakedownRate.Sign)
 		out.DeathTrend = focusDirection(a.DeathRate.Sign)

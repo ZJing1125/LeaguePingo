@@ -110,6 +110,9 @@ func replayFile(path string, out, errout io.Writer) int {
 	printStats(m.Summary, out)
 	fmt.Fprintf(out, "First observations (anonymous references): game-only %d, legacy %d, ambiguous %d, absent/invalid %d, unlisted %d.\n", m.GameOnly, m.Exact, m.Ambiguous, m.Missing, m.Unlisted)
 	fmt.Fprintf(out, "Roster unavailable: %d frames. Resets: %d. Event revisions: %d. Removals: %d.\n", m.Participation.MissingRoster, m.Participation.Resets, m.Corrections, m.Removed)
+	a := m.Rotation
+	fmt.Fprintf(out, "Candidate replay only (%d windows, not accuracy). Push seat transitions: entered %d, continued %d, unconfirmed %d, lost %d.\n", a.Windows, a.Entered, a.Continued, a.Unconfirmed, a.Lost)
+	fmt.Fprintf(out, "Objective seat-windows %d (also pushed %d). Personal risk windows %d. Withdrawals: push %d, objective %d, linked %d, risk %d.\n", a.Objective, a.ObjectivePush, a.PersonalRisk, a.PushWithdrawals, a.ObjectiveWithdrawals, a.LinkedWithdrawals, a.RiskWithdrawals)
 	if m.ChangedWindows != 0 {
 		fmt.Fprintln(errout, "Recomputed intervals differ. Keep the archive for investigation.")
 		return 1

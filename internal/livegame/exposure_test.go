@@ -6,7 +6,7 @@ import (
 )
 
 func TestExposureIsPersonalAndRetractable(t *testing.T) {
-	for _, scenario := range []string{"verified", "correction", "one fight", "other victim", "unverified", "ambiguous"} {
+	for _, scenario := range []string{"verified", "correction", "one fight", "other victim", "unverified", "ambiguous", "recycled"} {
 		var c contributionWindows
 		p := Period{End: 120}
 		p.Seats[0].Self = true
@@ -20,6 +20,9 @@ func TestExposureIsPersonalAndRetractable(t *testing.T) {
 		c.previous = p
 		p.Start, p.End = 120, 240
 		c.latest.previousKills.known = scenario != "unverified"
+		if scenario == "recycled" {
+			c.sealedEvents = map[int]struct{}{b.id: {}}
+		}
 		if scenario == "correction" {
 			a.at++
 		}

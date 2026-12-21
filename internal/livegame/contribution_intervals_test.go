@@ -2,10 +2,16 @@ package livegame
 
 import (
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
 func TestContributionSealsCorrectedBoundaryOnce(t *testing.T) {
+	// Match time advances via the replay. CPU load must not expire the snapshot.
+	synctest.Test(t, replayContributionSealsCorrectedBoundaryOnce)
+}
+
+func replayContributionSealsCorrectedBoundaryOnce(t *testing.T) {
 	r, s := summaryFixture(t, timeline{})
 	r.emit = func(string, any) {}
 	raw := readTen(t, tenRows(true))

@@ -45,6 +45,19 @@ class Calibration(unittest.TestCase):
             with self.assertRaises(ValueError):
                 summarize([first, bad])
 
+    def test_policy_may_abstain_but_not_drop_cases(self):
+        first = annotation(1, "no", "yes")
+        second = annotation(2, "yes", "yes")
+        revised = first.copy()
+        revised[6] = "v2"
+        with self.assertRaises(ValueError):
+            summarize([first, second, revised])
+        missing = second.copy()
+        missing[6], missing[-1] = "v2", "unknown"
+        a, b = summarize([first, second, revised, missing])
+        self.assertEqual(a["cases"], b["cases"])
+        self.assertEqual(b["unknown"]["rate"], .5)
+
     def test_reject_invalid(self):
         row = annotation(1, "same", "same")
         for batch in [[], [row, row], [annotation(2, "yes", "same")], [["PRIVATE", *row[1:]]]]:

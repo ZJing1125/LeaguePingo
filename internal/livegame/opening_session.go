@@ -11,6 +11,7 @@ import (
 type openingSession struct {
 	pending, active *openingPair
 	interrupted     bool
+	recoveredRole   string // verified independently of opening-history continuity
 }
 
 func (r *Runner) observeOpeningLocked(s core.Snapshot) {
@@ -50,6 +51,7 @@ func (o *openingSession) invalidate() {
 		o.interrupted = true
 	}
 	o.active, o.pending = nil, nil
+	o.recoveredRole = ""
 }
 
 func (o *openingSession) reconcile(live *roster) {
@@ -66,8 +68,11 @@ func (o *openingSession) reconcile(live *roster) {
 		o.invalidate()
 		return
 	}
+	// A fresh roster match can restore the role after a gap. Opening
+	// expectations and surprise comparisons must stay retired.
 	if o.active == nil {
 		if o.interrupted {
+			o.recoveredRole = next.role
 			return
 		}
 		o.active = next
@@ -79,4 +84,11 @@ func (o *openingSession) reconcile(live *roster) {
 		return
 	}
 	o.active.role = next.role
+}
+
+func (o *openingSession) verifiedRole() string {
+	if o.active != nil {
+		return o.active.role
+	}
+	return o.recoveredRole
 }

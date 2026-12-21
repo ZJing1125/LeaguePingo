@@ -3,6 +3,7 @@ package livegame
 import (
 	"strconv"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -33,6 +34,11 @@ func addConversion(raw *Raw, at, id int, side, credited uint16) {
 }
 
 func TestRunnerLiveRotationBothSides(t *testing.T) {
+	// Match time advances via the replay. CPU load must not expire the snapshot.
+	synctest.Test(t, replayRunnerLiveRotationBothSides)
+}
+
+func replayRunnerLiveRotationBothSides(t *testing.T) {
 	r, _, game := bindingFixture(t)
 	r.history = timeline{}
 	r.emit = func(string, any) {}
@@ -152,6 +158,11 @@ func TestLiveRotationRejectsRecycledGroup(t *testing.T) {
 }
 
 func TestRetimedAssistCannotKeepQuickCandidate(t *testing.T) {
+	// Match time advances via the replay. CPU load must not expire the snapshot.
+	synctest.Test(t, replayRetimedAssistCannotKeepQuickCandidate)
+}
+
+func replayRetimedAssistCannotKeepQuickCandidate(t *testing.T) {
 	r, _, game := bindingFixture(t)
 	r.history = timeline{}
 	r.emit = func(string, any) {}

@@ -1,5 +1,5 @@
 export interface QuickPacket {
-  press:number; expires:number; buildUntil:number; start:number; end:number;
+  generation:number; liveSeq:number; press:number; expires:number; buildUntil:number; start:number; end:number;
   rows:Record<string,string>;
 }
 
@@ -57,8 +57,8 @@ function validGapRow(row:string|undefined,duration:number) {
 export function validQuick(input:unknown): input is QuickPacket {
   if (!input || typeof input !== 'object') return false;
   const p = input as QuickPacket;
-  if (![p.press,p.expires,p.buildUntil,p.start,p.end].every(n=>Number.isSafeInteger(n) && n>=0) ||
-      !p.press || p.start>=p.end || !p.rows || typeof p.rows!=='object' || Array.isArray(p.rows)) return false;
+  if (![p.generation,p.liveSeq,p.press,p.expires,p.buildUntil,p.start,p.end].every(n=>Number.isSafeInteger(n) && n>=0) ||
+      !p.generation || !p.liveSeq || !p.press || p.start>=p.end || !p.rows || typeof p.rows!=='object' || Array.isArray(p.rows)) return false;
   const names=Object.keys(p.rows);
   return names.length>0 && names.every(k=>quickKey(k) && typeof p.rows[k]==='string' && p.rows[k].length<=160)
     && validGapRow(p.rows.kills,p.end-p.start) && validGapRow(p.rows.levels,p.end-p.start)
@@ -72,6 +72,19 @@ export function validQuick(input:unknown): input is QuickPacket {
 // Only one generation of the hidden renderer can authorize a native show.
 export class QuickGate {
   private packet?: QuickPacket;
+  private liveSeq=0;
+  private generation=0;
+
+  // Live events and native presses share the same sidecar. Only compare
+  // new presses: the already held historical frame remains trim-only.
+  observeLive(seq:unknown,generation:unknown) {
+    if(typeof seq!=='number' || !Number.isSafeInteger(seq) || seq<this.liveSeq) return;
+    this.liveSeq=seq;
+    if(typeof generation==='number' && Number.isSafeInteger(generation) && generation>this.generation) {
+      this.generation=generation;
+      if(this.packet && this.packet.generation<generation) this.clear();
+    }
+  }
   private timer?: ReturnType<typeof setTimeout>;
   private token=0;
   private shown=false;
@@ -90,6 +103,8 @@ export class QuickGate {
   }
 
   start(p:QuickPacket) {
+    if(p.liveSeq<this.liveSeq || p.generation<this.generation) return;
+    this.observeLive(p.liveSeq,p.generation);
     this.clear();
     this.packet={...p,rows:{...p.rows}};
     this.refresh();

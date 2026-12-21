@@ -98,6 +98,7 @@ func (c *contributionWindows) withdrawFinishers(mask uint16) {
 			continue
 		}
 		c.objectives.proofs[i] = conversionProof{}
+		c.linked.resources.proofs[i] = conversionProof{}
 		c.latest.objectiveFinishers[i] = objectiveFinisher{}
 	}
 	c.latest.objectivePushes &^= mask

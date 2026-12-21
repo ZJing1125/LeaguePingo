@@ -8,6 +8,8 @@ import (
 // NativeQuick is a bounded, anonymous projection. Later messages contain
 // only a subset of the original keys, never replacement values.
 type NativeQuick struct {
+	Generation uint64            `json:"generation"`
+	LiveSeq    uint64            `json:"liveSeq"`
 	Press      uint64            `json:"press"`
 	Expires    int64             `json:"expires"`
 	BuildUntil int64             `json:"buildUntil"`
@@ -22,7 +24,7 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 	}
 	w := h.Facts.Recent
 	rows := make(map[string]string, 6)
-	p := &NativeQuick{Press: id, Expires: h.ExpiresAt.UnixMilli(), Start: w.Start, End: w.End, Rows: rows}
+	p := &NativeQuick{Generation: h.Generation, LiveSeq: h.LiveSeq, Press: id, Expires: h.ExpiresAt.UnixMilli(), Start: w.Start, End: w.End, Rows: rows}
 	for i, key := range []string{"allies", "opponents"} {
 		if v := h.Facts.Focus[i]; v != "" {
 			rows[key] = v
@@ -111,15 +113,22 @@ func (r *Runner) PublishNativeHold(connection uint64, game int64, down bool, pub
 		publish(nil)
 		return
 	}
+	now := time.Now()
+	valid := !r.closed && r.parent.Err() == nil && r.connection == connection && game > 0 && r.game == game
 	if !r.hold.down {
 		r.press++
-		now := time.Now()
 		r.hold.down = true
-		if !r.closed && r.parent.Err() == nil && r.connection == connection && game > 0 && r.game == game {
+		if valid {
 			if q, expires, ok := r.preparedQuickLocked(now); ok {
-				r.hold.frame = HeldQuick{Facts: q, ExpiresAt: expires}
+				r.hold.frame = r.captureQuick(q, expires)
 			}
 		}
+	}
+	// Repeat callbacks can only preserve or revoke the original press.
+	if !valid || !now.Before(r.hold.frame.ExpiresAt) {
+		r.hold.frame = HeldQuick{}
+	} else {
+		r.hold.withdraw(now, r.quick)
 	}
 	publish(r.hold.frame.packet(r.press))
 }

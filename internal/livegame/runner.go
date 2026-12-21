@@ -168,11 +168,12 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	// The fixed-capacity ring keeps its backing array for corrections and
 	// wraps. A reset allocates a new ring, even at the same game second.
 	var prior *moment
-	if len(r.history.frames) > 0 && r.opening.active != nil {
+	bound := r.opening.active != nil || r.opening.recoveredRole != ""
+	if len(r.history.frames) > 0 && bound {
 		prior = &r.history.frames[0]
 	}
 	changed := r.history.observe(raw, s, r.champion, r.gamePatch, now)
-	if r.opening.active != nil || r.opening.pending != nil {
+	if bound || r.opening.pending != nil {
 		if len(r.history.frames) == 0 || r.history.mode != "rift" || prior != nil && prior != &r.history.frames[0] {
 			r.opening.invalidate()
 		} else {

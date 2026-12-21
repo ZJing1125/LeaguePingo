@@ -8,6 +8,8 @@ import (
 	"io"
 	"reflect"
 	"time"
+
+	"leaguepingo/internal/livegame"
 )
 
 var errArchive = errors.New("incomplete or inconsistent match archive")
@@ -15,6 +17,7 @@ var errArchive = errors.New("incomplete or inconsistent match archive")
 // MatchReport distinguishes all observed references (including pre-start
 // and tail events) from the narrower, sealed participation intervals.
 type MatchReport struct {
+	Rotation livegame.RotationAudit
 	Summary
 	Queue                                         int
 	Patch                                         string
@@ -187,6 +190,7 @@ func ReplayMatch(in io.Reader) (MatchReport, error) {
 				return r.report, errArchive
 			}
 			r.report.Reason = line.End
+			r.report.Rotation = r.audit.Rotation()
 			return r.report, nil
 		}
 		if err := r.accept(&line); err != nil {

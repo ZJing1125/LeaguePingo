@@ -23,6 +23,7 @@ def rate(errors, total):
 def summarize(rows):
     games, seen, references = {}, set(), {}
     totals, coverage = defaultdict(Counter), defaultdict(set)
+    policies, cases = defaultdict(set), defaultdict(set)
     for row in rows:
         game, case, patch, queue, role, split, policy, route, truth, prediction = row
         if not (re.fullmatch(r"g[0-9]{1,6}", game) and re.fullmatch(r"c[0-9]{1,6}", case)
@@ -44,6 +45,8 @@ def summarize(rows):
             raise ValueError
         key = (*scope, policy, route)
         coverage[key].add(game)
+        policies[scope].add(policy)
+        cases[scope].add((game, case))
         counts = totals[key]
         counts["cases"] += 1
         if prediction == "unknown":
@@ -59,6 +62,11 @@ def summarize(rows):
             counts["withdrawals"] += 1
             counts["late"] += prediction == "late"
     if not seen:
+        raise ValueError
+    # One version must not silently drop a difficult case. Explicit unknown
+    # keeps the denominator intact and remains visible in the report.
+    if any((game, case, policy) not in seen for scope in cases
+           for game, case in cases[scope] for policy in policies[scope]):
         raise ValueError
     return [dict(zip(COLUMNS[2:8], key), games=len(coverage[key]), cases=c["cases"],
                  merge=rate(c["separate_wrong"], c["separate"]),

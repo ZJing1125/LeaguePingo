@@ -37,6 +37,9 @@ func (c *contributionWindows) observeExposure(events []killRecord, p Period, sta
 		if e.at > c.previousStart && e.at <= start && e == old[i] {
 			confirmed[i] = true
 		}
+		if _, reused := c.sealedEvents[e.id]; reused || len(c.sealedEvents) >= sealedEventLimit {
+			continue
+		}
 		if e.at > start && e.at <= end && e.at > c.exposure.previous[i].at {
 			c.exposure.previous[i] = e
 		}

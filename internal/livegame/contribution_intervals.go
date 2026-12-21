@@ -29,6 +29,7 @@ type contributionWindows struct {
 	rotation      liveRotation
 	exposure      exposure
 	pressure      pressureState
+	linked        linkedProofs
 	objectives    pressureState // independent diagnostics only, never promoted by advanceRotation
 	anchor        int
 	segment       uint64

@@ -18,13 +18,16 @@ type PushWindow struct {
 type liveRotation struct {
 	sides   [2]episodeTracker
 	visible uint16
+	changes pushChanges
 	window  PushWindow
 	prior   activeProofs
 }
 
 func (c *contributionWindows) withdrawRotation() {
 	c.pressure = pressureState{}
+	c.linked = linkedProofs{}
 	c.rotation.visible = 0
+	c.rotation.changes = pushChanges{}
 	c.rotation.window = PushWindow{}
 	c.rotation.prior = activeProofs{}
 	// Retire both ends of the comparison, but never recycle a consumed fight.
@@ -43,6 +46,7 @@ func (c *contributionWindows) withdrawRotation() {
 func (c *contributionWindows) advanceRotation(p *Period) {
 	paired := c.pressure.paired
 	c.rotation.visible = 0
+	c.rotation.changes = pushChanges{}
 	c.rotation.window = PushWindow{}
 	var continuing []string
 	for side := range c.rotation.sides {
@@ -58,12 +62,15 @@ func (c *contributionWindows) advanceRotation(p *Period) {
 		h := lane.team
 		batch := make([]carryWindow, 0, 5)
 		claims := make([]episodeClaim, 0, 5)
-		var retained uint16
+		var retained, current uint16
 		for i, v := range p.Seats {
 			if v.Allied != h.allied {
 				continue
 			}
 			s := h.seats[v.ChampionID]
+			if s.current {
+				current |= 1 << i
+			}
 			if s.reasons[teamfight] {
 				retained |= 1 << i
 			}
@@ -86,16 +93,26 @@ func (c *contributionWindows) advanceRotation(p *Period) {
 			return
 		}
 		for i, v := range p.Seats {
-			if v.Allied != h.allied || paired&(1<<i) == 0 {
+			if v.Allied != h.allied {
 				continue
 			}
 			s := h.seats[v.ChampionID]
-			if !s.current || !s.reasons[teamfight] {
+			bit := uint16(1 << i)
+			if current&bit != 0 && !s.current && s.weak {
+				c.rotation.changes.lost |= bit
+			}
+			if !s.current || !s.reasons[teamfight] || paired&bit == 0 {
+				if retained&bit != 0 && s.current {
+					c.rotation.changes.unconfirmed |= bit
+				}
 				continue
 			}
 			c.rotation.visible |= 1 << i
 			if retained&(1<<i) != 0 {
+				c.rotation.changes.continued |= bit
 				continuing = append(continuing, strconv.Itoa(v.ChampionID))
+			} else {
+				c.rotation.changes.entered |= bit
 			}
 		}
 	}

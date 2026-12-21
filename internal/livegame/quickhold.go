@@ -9,8 +9,9 @@ import (
 
 // HeldQuick is a value snapshot. The first deadline never moves forward.
 type HeldQuick struct {
-	Facts     QuickFacts
-	ExpiresAt time.Time
+	Generation, LiveSeq uint64
+	Facts               QuickFacts
+	ExpiresAt           time.Time
 }
 
 type quickHold struct {
@@ -32,7 +33,7 @@ func (r *Runner) QuickWhileHeld(current core.Snapshot, down bool) (HeldQuick, bo
 	if !r.hold.down {
 		r.hold.down = true
 		if ok {
-			r.hold.frame = HeldQuick{Facts: quick, ExpiresAt: expires}
+			r.hold.frame = r.captureQuick(quick, expires)
 		}
 	}
 	if !ok {
@@ -139,4 +140,10 @@ func (w *QuickWindow) withdraw(next QuickWindow) {
 		a.ParticipationKnown = false
 		a.Participation = 0
 	}
+}
+
+// Freeze the exact source version. A later withdrawal may trim rows but
+// cannot make a held packet appear to originate from a newer snapshot.
+func (r *Runner) captureQuick(q QuickFacts, expires time.Time) HeldQuick {
+	return HeldQuick{Generation: r.generation, LiveSeq: r.latest.Seq, Facts: q, ExpiresAt: expires}
 }

@@ -172,6 +172,14 @@ export class DesktopController {
     this.reconcile();
   }
 
+  observeLive(live:Record<string,unknown>) {
+    const focus=live.focus;
+    const generation=focus && typeof focus==='object' && 'generation' in focus ? focus.generation : undefined;
+    const held=this.quick.active;
+    this.quick.observeLive(live.seq,generation);
+    if(held && !this.quick.active) this.hide(false);
+  }
+
   private holdTargetReady() {
     const frame = this.frame;
     return this.ready && !this.disposed && !this.transportPaused && this.state.holdEnabled &&

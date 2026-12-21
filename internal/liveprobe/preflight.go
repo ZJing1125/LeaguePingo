@@ -17,7 +17,7 @@ func CheckArchive() error {
 	if err != nil {
 		return invalid
 	}
-	for sec := 0; sec <= 121; sec++ {
+	for sec := 0; sec <= 241; sec++ {
 		var l links
 		o, err := decode(preflightFrame(sec), &l)
 		if err != nil {
@@ -28,46 +28,48 @@ func CheckArchive() error {
 			return invalid
 		}
 	}
-	if r.finish(122*time.Second, "cancelled") != nil {
+	if r.finish(242*time.Second, "cancelled") != nil {
 		return invalid
 	}
 	m, err := ReplayMatch(&buf)
-	if err != nil || m.ChangedWindows != 0 || m.Successes != 122 || m.GameOnly != 5 {
+	if err != nil || m.ChangedWindows != 0 || m.Successes != 242 || m.GameOnly != 18 {
 		return invalid
 	}
 	p := m.Participation
-	if p.Outcomes["consistent"] != 1 || p.Matched != 1 || p.LastHits == nil ||
-		p.LastHits.MatchedStructures != 1 || p.LastHits.MatchedResources != 1 {
+	if p.Outcomes["consistent"] != 2 || p.Matched != 4 || p.LastHits == nil ||
+		p.LastHits.MatchedStructures != 2 || p.LastHits.MatchedResources != 2 ||
+		m.Rotation.Entered != 1 || m.Rotation.ObjectivePush != 1 || m.Rotation != r.audit.Rotation() {
 		return invalid
 	}
 	return nil
 }
 
-func preflightFrame(sec int) []byte {
-	var seats []string
-	for i, hero := range []string{"Ahri", "Ashe", "Lux", "Garen", "Jinx", "Ziggs", "Ekko", "Jax", "Sona", "Leona"} {
+func preflightFrame(second int) []byte {
+	n := min(3, (second+80)/120)
+	var rows, events []string
+	for i, champ := range []string{"Ahri", "Jinx", "Lux", "Garen", "Ashe", "Ahri", "Ekko", "Jax", "Ziggs", "Leona"} {
 		team := "ORDER"
 		if i >= 5 {
 			team = "CHAOS"
 		}
-		kills, deaths, assists := 0, 0, 0
-		if sec >= 120 {
-			switch i {
-			case 0:
-				kills++
-			case 1:
-				assists++
-			case 5:
-				deaths++
-			}
+		k, d, a := 0, 0, 0
+		switch i {
+		case 0, 1:
+			k, a = n, n
+		case 2:
+			a = n
+		case 5, 6:
+			d = n
 		}
-		seats = append(seats, fmt.Sprintf(`{"riotId":"demo%d#A","riotIdGameName":"demo%d","rawChampionName":"game_character_displayname_%s","team":"%s","scores":{"kills":%d,"deaths":%d,"assists":%d}}`, i, i, hero, team, kills, deaths, assists))
+		rows = append(rows, fmt.Sprintf(`{"riotId":"P%d#X","riotIdGameName":"P%d","team":"%s","rawChampionName":"game_character_displayname_%s","scores":{"kills":%d,"deaths":%d,"assists":%d}}`, i, i, team, champ, k, d, a))
 	}
-	events := ""
-	if sec >= 120 {
-		events = `{"EventID":1,"EventName":"ChampionKill","EventTime":120,"KillerName":"demo0","VictimName":"demo5","Assisters":["demo1"]},
-  {"EventID":2,"EventName":"DragonKill","EventTime":120,"KillerName":"demo0","DragonType":"Air"},
-  {"EventID":3,"EventName":"TurretKilled","EventTime":120,"KillerName":"demo1","Assisters":[]}`
+	for j := 0; j < n; j++ {
+		base := j * 120
+		events = append(events, fmt.Sprintf(`{"EventID":%d,"EventName":"ChampionKill","EventTime":%d,"KillerName":"P0","VictimName":"P5","Assisters":["P1","P2"]},
+   {"EventID":%d,"EventName":"ChampionKill","EventTime":%d,"KillerName":"P1","VictimName":"P6","Assisters":["P0"]},
+   {"EventID":%d,"EventName":"DragonKill","EventTime":%d,"KillerName":"P0"},
+   {"EventID":%d,"EventName":"TurretKilled","EventTime":%d,"KillerName":"P0","Assisters":[]}`, base+1, base+15, base+2, base+20, base+3, base+28, base+4, base+38))
 	}
-	return []byte(fmt.Sprintf(`{"activePlayer":{"riotId":"demo0#A"},"gameData":{"gameMode":"CLASSIC","gameTime":%d,"mapNumber":11},"allPlayers":[%s],"events":{"Events":[%s]}}`, sec, strings.Join(seats, ","), events))
+	body := fmt.Sprintf(`{"activePlayer":{"riotId":"P0#X"},"allPlayers":[%s],"gameData":{"gameTime":%d.5,"mapNumber":11,"gameMode":"CLASSIC"},"events":{"Events":[%s]}}`, strings.Join(rows, ","), second, strings.Join(events, ","))
+	return []byte(body)
 }

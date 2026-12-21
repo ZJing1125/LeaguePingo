@@ -157,3 +157,33 @@ func TestOpeningExpiresOnBothSurfacesWithoutInventingSuccessor(t *testing.T) {
 		}
 	}
 }
+
+func TestRoleRecoversWithoutRecreatingOpening(t *testing.T) {
+	r, _, game := bindingFixture(t)
+	r.emit = func(string, any) {}
+	for i, p := range game.Participants {
+		if p.Key == game.SelfKey {
+			game.Participants[i].Position = "jungle"
+		}
+	}
+	r.observeOpeningLocked(game)
+	r.recordLocked(Raw{}, Snapshot{Status: "unavailable"}, time.Now())
+	r.observeOpeningLocked(game)
+	raw := readTen(t, tenRows(false))
+	raw.mapSides = map[int]string{7: "self"}
+	raw.Events.Events = []Event{{7, "DragonKill", 505}}
+	for sec := 400; sec <= 521; sec++ {
+		*raw.Game.Time = float64(sec)
+		r.recordLocked(raw, normalize(raw, game.QueueID, nil), time.Now())
+	}
+	f := r.Snapshot().Focus
+	if r.opening.active != nil || f == nil || f.Role != "jungle" || f.Feedback != "objectiveClean" || f.Allies != "" || f.Opponents != "" {
+		t.Fatalf("lost role or revived opening: %+v", f)
+	}
+	r.recordLocked(Raw{}, Snapshot{Status: "unavailable"}, time.Now())
+	*raw.Game.Time = 522
+	r.recordLocked(raw, normalize(raw, game.QueueID, nil), time.Now())
+	if f := r.Snapshot().Focus; f != nil && f.Role != "" {
+		t.Fatal("unverified role after second interruption")
+	}
+}

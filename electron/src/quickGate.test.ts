@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { QuickGate, validQuick } from './quickGate';
 import { readEvent } from './contracts';
 
-const packet={press:1,start:100,end:220,expires:5000,buildUntil:2000,rows:{self:'2 / 1',build:'item',gold:'200'}};
+const packet={generation:1,liveSeq:8,press:1,start:100,end:220,expires:5000,buildUntil:2000,rows:{self:'2 / 1',build:'item',gold:'200'}};
 
 test('build expiry withdraws dependent rows and never backfills',t=>{
   t.mock.timers.enable({apis:['Date','setTimeout'],now:1000});
@@ -91,4 +91,22 @@ test('situational build alternative requires build and repeat threat, and withdr
   gate.start({...late,rows:validRows});
   gate.trim(1,['self','build','gold','alt']); // feedback withdrawn -> dependent alt must also withdraw
   assert.deepEqual(seen.at(-1),['self','build','gold']);
+});
+
+test('late native packets cannot replace a newer live version or refill an existing press',t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1000});
+  const gate=new QuickGate(()=>{},()=>{});
+  for(const bad of [{generation:0},{liveSeq:0},{generation:1.5},{liveSeq:undefined}]) {
+    assert.equal(validQuick({...packet,...bad}),false);
+  }
+  gate.observeLive(9,1);
+  gate.start(packet);
+  assert.equal(gate.active,false);
+  gate.start({...packet,liveSeq:9});
+  gate.observeLive(10,1);
+  assert.equal(gate.active,true);
+  gate.observeLive(11,2);
+  assert.equal(gate.active,false);
+  gate.start({...packet,liveSeq:11});
+  assert.equal(gate.active,false);
 });

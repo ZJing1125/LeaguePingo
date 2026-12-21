@@ -64,6 +64,7 @@ function showMain() {
 
 function apply(event: HostEvent) {
   if (event.topic === 'engine.snapshot') controller.observe(event.payload);
+  if (event.topic === 'live.snapshot') controller.observeLive(event.payload);
   if (event.topic === 'hold.trim') controller.trimQuick(event.payload.press,event.payload.keys);
   if (event.topic === 'hold.state') controller.holdChanged(event.payload);
   if (event.topic === 'window.frame') controller.frameChanged(event.payload);
@@ -92,6 +93,7 @@ async function resynchronize() {
     }
     send('leaguepingo:snapshot',data.snapshot);
     send('leaguepingo:guide',data.guides);
+    controller.observeLive(data.live);
     send('leaguepingo:live',data.live);
     for (const event of replay) apply(event);
     controller.resume();reconnects = 0;

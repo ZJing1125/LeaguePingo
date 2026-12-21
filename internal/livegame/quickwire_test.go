@@ -17,6 +17,10 @@ func TestNativeQuickFirstFrameAndWithdrawal(t *testing.T) {
 	if initial == nil || initial.Press == 0 || initial.End != 401 || initial.Rows["kills"] == "" || initial.Expires != r.history.last.Add(observationLifetime).UnixMilli() {
 		t.Fatalf("missing first frame: %+v", initial)
 	}
+	seq := initial.LiveSeq
+	if seq == 0 || seq != r.Snapshot().Seq || initial.Generation != r.generation {
+		t.Fatal("first frame lost source version")
+	}
 	id := initial.Press
 	data, _ := json.Marshal(initial)
 	if strings.Contains(string(data), "private") || strings.Contains(string(data), "champion") {
@@ -51,7 +55,7 @@ func TestNativeQuickFirstFrameAndWithdrawal(t *testing.T) {
 		t.Fatalf("%d withdrawals", calls)
 	}
 	send(true)
-	if initial.Press != id || initial.Rows["kills"] != "" {
+	if initial.Press != id || initial.LiveSeq != seq || initial.Rows["kills"] != "" {
 		t.Fatal("late refill")
 	}
 	send(false)
@@ -176,5 +180,38 @@ func TestHeldAlternativeGoldDependencies(t *testing.T) {
 		if keep["gold"] || !keep["build"] || keep["alt"] != (reason != "withdrawn") {
 			t.Fatalf("%s: %+v", reason, keep)
 		}
+	}
+}
+
+func TestRepeatedNativePressCannotReplayExpiredOrForeignFrame(t *testing.T) {
+	for _, cause := range []string{"game", "connection", "expiry", "closed"} {
+		t.Run(cause, func(t *testing.T) {
+			r, s, _, _ := preparedFixture(t)
+			var packet *NativeQuick
+			send := func(p *NativeQuick) { packet = p }
+			r.PublishNativeHold(s.ConnectionID, s.GameID, true, send)
+			if packet == nil {
+				t.Fatal("missing valid first press")
+			}
+			game, conn := s.GameID, s.ConnectionID
+			switch cause {
+			case "game":
+				game++
+			case "connection":
+				conn++
+			case "expiry":
+				r.hold.frame.ExpiresAt = time.Now().Add(-time.Second)
+			case "closed":
+				r.closed = true
+			}
+			r.PublishNativeHold(conn, game, true, send)
+			if packet != nil {
+				t.Fatal("replayed invalid press")
+			}
+			r.PublishNativeHold(s.ConnectionID, s.GameID, true, send)
+			if packet != nil {
+				t.Fatal("repopulated a withdrawn press")
+			}
+		})
 	}
 }

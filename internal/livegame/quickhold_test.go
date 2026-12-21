@@ -91,7 +91,7 @@ func TestQuickHoldPersonalAndBuild(t *testing.T) {
 		HasPrevious: true, SelfChangeKnown: true,
 		Build: QuickBuild{ItemID: 3006, Gold: 100, GoldKnown: true, Gap: 200, ExpiresAt: now.Add(time.Second)},
 	}
-	h := quickHold{true, HeldQuick{q, now.Add(3 * time.Second)}}
+	h := quickHold{true, HeldQuick{Facts: q, ExpiresAt: now.Add(3 * time.Second)}}
 	next := q
 	next.Build.Gold++
 	next.Recent.Self.Participation = 0.4
