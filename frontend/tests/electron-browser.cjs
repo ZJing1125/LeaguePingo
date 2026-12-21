@@ -207,7 +207,8 @@ async function run() {
         const frozen=await quick.innerText();
         assert.match(frozen,/4 \/ 1/);
         assert.match(frozen,/75%/);
-        await push({...live,seq:6,playerGold:9999});
+        const heldSeq=6;
+        await push({...live,seq:heldSeq,playerGold:9999});
         assert.equal(await quick.innerText(),frozen);
         assert.equal(await bar.count(),0);
         const before=await quick.locator('dd').last().boundingBox();
@@ -262,7 +263,8 @@ async function run() {
               kills: 'gap:closing:-5:-1', levels: 'gap:overtook:-2:1',
               feedback: 'repeat:238', self: '4 / 1', share: '75%',
               build: '灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2300',
-              alt: '防物理 · 可转 中娅沙漏 · 复用省 1200 · 均够买(少花 250)',
+              gold: '持有 2400 · 原路线够买 · 备选够买',
+              alt: '防物理 · 可转 中娅沙漏 · 复用省 1200 · 合成少花 250',
             },
             expectThreat: true,
             expectAlt: true,
@@ -299,12 +301,12 @@ async function run() {
           if (tc.expectAlt) {
             const altRow = quick.locator('[data-fact="alt"]');
             assert.equal(await altRow.count(), 1, 'R3.03 situational alt row must render');
-            assert.match(await altRow.innerText(), /备选.*防物理.*可转 中娅沙漏.*均够买\(少花 250\)/s);
+            assert.match(await altRow.innerText(), /备选.*防物理.*可转 中娅沙漏.*合成少花 250/s);
           }
           await page.evaluate(() => window.testEmit('leaguepingo:quick', null));
         }
         await page.setViewportSize({width:1280,height:800});
-        const last=await require('./hud-layout.cjs')(page,playing,overlay,live,push);
+        const last=await require('./hud-layout.cjs')(page,playing,overlay,{...live,seq:heldSeq},push);
         await page.evaluate(s=>window.testEmit('leaguepingo:snapshot',s),{...snapshot,generation:last.generation+1});
         await bar.waitFor({state:'detached',timeout:1000});
         await page.evaluate(state=>window.testEmit('leaguepingo:overlay',state),{...overlay,revision:last.revision+1,mode:'sidebar'});

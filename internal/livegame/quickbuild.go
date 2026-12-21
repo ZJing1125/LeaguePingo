@@ -118,13 +118,7 @@ func altMatchScore(alt BuildAlternative, damageType string) (int, bool) {
 		}
 		return 50, true
 	default:
-		// Unknown enemy damage profile: never blindly guess pure Armor or pure MR.
-		if alt.Armor && alt.MR {
-			return 80, true
-		}
-		if alt.HP && !alt.Armor && !alt.MR {
-			return 40, true
-		}
+		// Missing or unclassified gear cannot justify a situational pivot.
 		return 0, false
 	}
 }

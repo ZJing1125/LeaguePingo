@@ -185,10 +185,18 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     await page.locator('.sessions>button').nth(3).click();
     await page.locator('#assist-tab-overlay').click();
     const save=page.locator('.assist-form .automation-actions .primary');
+    const key='leaguepingo.coaching.prefs.v1';
+    const other=await page.context().newPage();
+    await other.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<body></body>'}));
+    await other.goto(new URL('/settings-peer',page.url()).href);
+    await other.evaluate(k=>localStorage.setItem(k,'01'),key);
+    await page.waitForFunction(()=>!document.querySelector('.assist-form article:last-of-type .automation-rows input').checked);
     await page.locator('.caption-preferences input').last().uncheck();
     await save.click();
     assert.equal(await page.evaluate(()=>localStorage.getItem('leaguepingo.caption.rows.v1')),'10');
     assert.ok(await save.isDisabled());
+    assert.equal(await other.evaluate(k=>localStorage.getItem(k),key),'01');
+    await other.close();
     await page.locator('.sessions>button').nth(1).click();
 
     // A result started in lobby must not navigate away from the new draft.

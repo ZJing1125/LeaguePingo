@@ -1,4 +1,4 @@
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 
 const STORAGE_KEY = 'leaguepingo.coaching.prefs.v1';
 const OPENING_MOVEMENT_LOCK_MAX_SEC = 15;
@@ -59,6 +59,29 @@ export function saveMatchupCoachingPrefs(next: MatchupCoachingPrefs) {
 export function useMatchupCoachingPrefs() {
   ensureStorageSync();
   return sharedPrefs;
+}
+
+// Preserve edits to individual fields while another window changes the others.
+export function useCoachingDraft() {
+  const current = useMatchupCoachingPrefs();
+  const draft = ref({ ...current.value });
+  watch(current, (next, previous) => {
+    for (const key of ['enabled', 'inGameHints'] as const) {
+      if (draft.value[key] === previous[key]) draft.value[key] = next[key];
+    }
+  }, { flush: 'sync' });
+
+  function commit() {
+    const changes: Partial<MatchupCoachingPrefs> = {};
+    for (const key of ['enabled', 'inGameHints'] as const) {
+      if (draft.value[key] !== current.value[key]) changes[key] = draft.value[key];
+    }
+    if (Object.keys(changes).length) {
+      // A storage notification may still be queued after an async host call.
+      saveMatchupCoachingPrefs({ ...readMatchupCoachingPrefs(), ...changes });
+    }
+  }
+  return { current, draft, commit };
 }
 
 function isInGamePhase(phase: string): boolean {

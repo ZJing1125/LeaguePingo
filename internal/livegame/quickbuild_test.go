@@ -190,7 +190,7 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 		t.Fatalf("expected Zhonya for physical threat, got %+v", qZed)
 	}
 	pktZed := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: qZed}, ExpiresAt: now.Add(time.Second)}.packet(1)
-	if pktZed == nil || pktZed.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 复用省 1200 · 少差 250" {
+	if pktZed == nil || pktZed.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 复用省 1200 · 合成少花 250" || pktZed.Rows["gold"] != "持有 800 · 原路线差 1500 · 备选差 1250" {
 		t.Fatalf("unexpected physical alt row: %+v", pktZed)
 	}
 
@@ -207,7 +207,7 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 		t.Fatalf("expected Banshee for magic threat core, got %+v", qLB)
 	}
 	pktLB := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:7", Build: qLB}, ExpiresAt: now.Add(time.Second)}.packet(2)
-	if pktLB == nil || pktLB.Rows["alt"] != "防魔法核心 · 可转 女妖面纱 · 复用省 1200 · 少差 500" {
+	if pktLB == nil || pktLB.Rows["alt"] != "防魔法核心 · 可转 女妖面纱 · 复用省 1200 · 合成少花 500" || pktLB.Rows["gold"] != "持有 800 · 原路线差 1500 · 备选差 1000" {
 		t.Fatalf("unexpected magic alt row: %+v", pktLB)
 	}
 
@@ -219,7 +219,7 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 	r.quick.Focus[1] = ""
 	qRich := r.prepareBuild(zedRaw1, live, now)
 	pktRich := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: qRich}, ExpiresAt: now.Add(time.Second)}.packet(3)
-	if pktRich == nil || pktRich.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 复用省 1200 · 均够买(少花 250)" {
+	if pktRich == nil || pktRich.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 复用省 1200 · 合成少花 250" || pktRich.Rows["gold"] != "持有 2400 · 原路线够买 · 备选够买" {
 		t.Fatalf("rich gold copy confused recipe delta with shortfall: %+v", pktRich)
 	}
 
@@ -241,7 +241,7 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 	live.Builds = bundledItems.advise(zedRaw2, live, r.gamePatch, r.baseline)
 	q2 := r.prepareBuild(zedRaw2, live, now)
 	pkt2 := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: q2}, ExpiresAt: now.Add(time.Second)}.packet(5)
-	if pkt2 == nil || pkt2.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 复用省 1200 · 多差 950" {
+	if pkt2 == nil || pkt2.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 复用省 1200 · 合成多花 950" || pkt2.Rows["gold"] != "持有 800 · 原路线差 300 · 备选差 1250" {
 		t.Fatalf("unexpected 2-rod alt row: %+v", pkt2)
 	}
 
@@ -266,5 +266,30 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 	held.withdraw(now, QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "clean", Build: qNoThreat})
 	if held.frame.Facts.Build.ItemID != 3089 || held.frame.Facts.Build.AltItemID != 0 {
 		t.Fatalf("expected held alt withdrawal without dropping primary: %+v", held.frame.Facts.Build)
+	}
+}
+
+func TestMissingGearRejectsEvenHealthAlternative(t *testing.T) {
+	r, _, _, live := preparedFixture(t)
+	r.gamePatch = fixturePatch
+	_, guide := multiRouteGuideFixture([]guides.Build{
+		{IDs: []int{4645}, Games: 500}, {IDs: []int{3152}, Games: 220},
+	})
+	r.baseline = baselineFrom(guide, 420, fixturePatch, "Ahri")
+	r.quick.Feedback = "repeat:238"
+	raw := Raw{inventory: &inventory{champion: "Ahri", items: []int{3145}}}
+	live.Builds = bundledItems.advise(raw, live, r.gamePatch, r.baseline)
+	for _, tc := range []struct {
+		known bool
+		gear  int32
+		want  int
+	}{
+		{true, 3134, 3152}, {false, 0, 0}, {true, 0, 0}, {true, 1001, 0},
+	} {
+		raw.roster = rosterWithThreatGear(238, [7]int32{tc.gear}, tc.known)
+		got := r.prepareBuild(raw, live, time.Now())
+		if got.ItemID != 4645 || got.AltItemID != tc.want {
+			t.Fatalf("case %+v: unexpected decision %+v", tc, got)
+		}
 	}
 }

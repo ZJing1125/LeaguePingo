@@ -5,6 +5,7 @@ import {
   readMatchupCoachingPrefs,
   resolveMatchupCoachingMode,
   saveMatchupCoachingPrefs,
+  useCoachingDraft,
 } from '../../src/design/matchupCoachingPolicy';
 
 function installMockStorage() {
@@ -25,6 +26,25 @@ describe('R2.05 matchup coaching policy', () => {
     installMockStorage();
     localStorage.clear();
     saveMatchupCoachingPrefs(defaultMatchupCoachingPrefs());
+  });
+
+  it('merges a remote toggle without losing the unsaved hints edit', () => {
+    const { draft, commit } = useCoachingDraft();
+    draft.value.inGameHints = false;
+    saveMatchupCoachingPrefs({ enabled: false, inGameHints: true });
+    expect(draft.value).toEqual({ enabled: false, inGameHints: false });
+    commit();
+    expect(readMatchupCoachingPrefs()).toEqual(draft.value);
+  });
+
+  it('preserves queued remote changes on unrelated saves and partial edits', () => {
+    const { draft, commit } = useCoachingDraft();
+    localStorage.setItem('leaguepingo.coaching.prefs.v1', '01');
+    commit();
+    expect(readMatchupCoachingPrefs().enabled).toBe(false);
+    draft.value.inGameHints = false;
+    commit();
+    expect(readMatchupCoachingPrefs()).toEqual({ enabled: false, inGameHints: false });
   });
 
   it('never auto-expands in-game without a confirmed opening movement-locked signal', () => {

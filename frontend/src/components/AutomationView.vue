@@ -6,7 +6,7 @@ import { errorMessage } from "../presentation";
 import { applyBriefConfiguration, useAutomation } from "../composables/useAutomation";
 import { workspaceEnabled } from "../design/workspace";
 import { readCaptionRows, readCaptionSlotPrefs, saveCaptionRows, saveCaptionSlotPrefs, type CaptionSlotPin } from "../design/captionPreferences";
-import { defaultMatchupCoachingPrefs, readMatchupCoachingPrefs, saveMatchupCoachingPrefs } from "../design/matchupCoachingPolicy";
+import { defaultMatchupCoachingPrefs, useCoachingDraft } from "../design/matchupCoachingPolicy";
 import { hostBridge } from "../hostBridge";
 import ExperimentalBadge from "./ExperimentalBadge.vue";
 import { uiText } from "../uiText";
@@ -46,8 +46,7 @@ const slotPinOptions: { value: CaptionSlotPin; label: string }[] = [
 const holdEnabled = ref(true), holdKey = ref("Backquote"), shortcut = ref("Ctrl+Shift+P");
 const sidebarEnabled = ref(true), previewEnabled = ref(true), sidebarWidth = ref(320);
 const guidesEnabled = ref(true);
-const coachingPrefs = ref(readMatchupCoachingPrefs());
-const savedCoachingPrefs = ref({ ...coachingPrefs.value });
+const { draft: coachingPrefs, current: savedCoachingPrefs, commit: saveCoaching } = useCoachingDraft();
 const live = useAutomation();
 async function muteBrief() {try {applyAnalysisBrief(await Service.MuteAnalysisBrief());} catch(reason) {error.value=errorMessage(reason);} }
 const { acceptText, postText, acceptVisible, postVisible, accept, post, skipAccept, cancelPost, error: liveError, activeCount, warning } = live;
@@ -218,7 +217,7 @@ async function saveOverlay() {
       saveCaptionRows(rows.value); savedRows.value = { ...rows.value };
       saveCaptionSlotPrefs(slotPrefs.value); savedSlotPrefs.value = { ...slotPrefs.value };
     }
-    saveMatchupCoachingPrefs(coachingPrefs.value); savedCoachingPrefs.value = { ...coachingPrefs.value };
+    saveCoaching();
     apply(latest);
     message.value = uiText.settingsPanel.saved;
   } catch (reason) {

@@ -39,7 +39,7 @@ function measureRoster() {
 module.exports = async function checkRoster(page, playing, overlay, live, push) {
   let generation = playing.generation;
   let revision = overlay.revision;
-  let seq = 5;
+  let seq = live.seq;
   const fits = async label => assert.deepEqual(await page.evaluate(measureRoster),
     { counts: [5, 5], overflowX: 0, clipped: 0, overlaps: 0 }, label);
   const emit = (name, value) => page.evaluate(([key, data]) => window.testEmit('leaguepingo:' + key, data), [name, value]);
@@ -60,6 +60,7 @@ module.exports = async function checkRoster(page, playing, overlay, live, push) 
       assert.doesNotMatch(await page.locator('.live-bar').innerText(), /小龙|死亡之帽/);
     }
     if (queueId === 420) {
+      assert.match(await page.locator('.live-bar').innerText(), /还差 350 金/);
       // Deliberately overfill one line. This is a layout stress case, not a spawn rule.
       const timers = ['小龙', '峡谷先锋', '纳什男爵', '虚空巢虫', '远古巨龙']
         .map((label, i) => ({ ...live.timers[0], label, key: String(i) }));

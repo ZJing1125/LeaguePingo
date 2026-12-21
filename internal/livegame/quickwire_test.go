@@ -134,3 +134,47 @@ func TestFocusDeadlineFollowsQuickObservation(t *testing.T) {
 		t.Fatal("closed runner retained focus")
 	}
 }
+
+func TestHeldAlternativeGoldDependencies(t *testing.T) {
+	now := time.Now()
+	until := now.Add(time.Second)
+	f := QuickFacts{Recent: QuickWindow{Start: 180, End: 300}, Feedback: "repeat:238",
+		Build: QuickBuild{ItemID: 3089, Remaining: 2300, GoldKnown: true, Gold: 2100, Gap: 200, ExpiresAt: until,
+			AltItemID: 3157, AltThreatChampion: 238, AltDamageType: "physical", AltRemaining: 2050, AltDeltaGold: -250}}
+	f.Recent.Self.Known = true
+	f.Recent.Self.Deaths = 2
+	before := HeldQuick{Facts: f, ExpiresAt: until}
+	first := before.packet(1)
+	if first.Rows["gold"] != "持有 2100 · 原路线差 200 · 备选够买" || !strings.HasSuffix(first.Rows["alt"], "合成少花 250") {
+		t.Fatal(first.Rows)
+	}
+	for _, reason := range []string{"missing", "changed", "withdrawn"} {
+		next := f
+		next.Recent.End++
+		switch reason {
+		case "missing":
+			next.Build.GoldKnown = false
+		case "changed":
+			next.Build.Gold++
+		case "withdrawn":
+			next.Build.clearAlt()
+		}
+		r := Runner{press: 1, hold: quickHold{down: true, frame: before}}
+		keep := map[string]bool{}
+		r.emit = func(topic string, v any) {
+			var event struct{ Keys []string }
+			data, _ := json.Marshal(v)
+			if topic != "hold.trim" || json.Unmarshal(data, &event) != nil {
+				t.Fatal(topic)
+			}
+			for _, k := range event.Keys {
+				keep[k] = true
+			}
+		}
+		r.hold.withdraw(now, next)
+		r.trimNative(before)
+		if keep["gold"] || !keep["build"] || keep["alt"] != (reason != "withdrawn") {
+			t.Fatalf("%s: %+v", reason, keep)
+		}
+	}
+}

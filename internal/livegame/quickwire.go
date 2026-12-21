@@ -62,6 +62,9 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 		}
 		if q.AltItemID != 0 && parseRepeatThreat(h.Facts.Feedback) == q.AltThreatChampion {
 			rows["alt"] = formatQuickAlt(q)
+			if q.GoldKnown {
+				rows["gold"] = fmt.Sprintf("持有 %d · 原路线%s · 备选%s", q.Gold, gapText(q.Gap), gapText(q.AltRemaining-q.Gold))
+			}
 		}
 	}
 	if len(rows) == 0 {
@@ -83,43 +86,21 @@ func formatQuickAlt(q QuickBuild) string {
 	if q.AltThreatCore && prefix != "保命备选" {
 		prefix += "核心"
 	}
-	costText := formatQuickAltCost(q)
+	// The held frame can only lose rows. Keep balance-dependent claims in gold.
+	costText := "合成同价"
+	if q.AltDeltaGold < 0 {
+		costText = fmt.Sprintf("合成少花 %d", -q.AltDeltaGold)
+	} else if q.AltDeltaGold > 0 {
+		costText = fmt.Sprintf("合成多花 %d", q.AltDeltaGold)
+	}
 	return fmt.Sprintf("%s · 可转 %s · 复用省 %d · %s", prefix, q.AltName, q.AltOwnedCredit, costText)
 }
 
-func formatQuickAltCost(q QuickBuild) string {
-	if !q.GoldKnown {
-		if q.AltDeltaGold < 0 {
-			return fmt.Sprintf("合成少花 %d", -q.AltDeltaGold)
-		}
-		if q.AltDeltaGold > 0 {
-			return fmt.Sprintf("合成多花 %d", q.AltDeltaGold)
-		}
-		return "合成同价"
+func gapText(gap int) string {
+	if gap <= 0 {
+		return "够买"
 	}
-	altGap := max(0, q.AltRemaining-q.Gold)
-	if q.Gap == 0 && altGap == 0 {
-		if q.AltDeltaGold < 0 {
-			return fmt.Sprintf("均够买(少花 %d)", -q.AltDeltaGold)
-		}
-		if q.AltDeltaGold > 0 {
-			return fmt.Sprintf("均够买(多花 %d)", q.AltDeltaGold)
-		}
-		return "均够买(同价)"
-	}
-	if q.Gap > 0 && altGap == 0 {
-		return fmt.Sprintf("现可直购(主路线差 %d)", q.Gap)
-	}
-	if q.Gap == 0 && altGap > 0 {
-		return fmt.Sprintf("主路线够买(转装差 %d)", altGap)
-	}
-	if altGap < q.Gap {
-		return fmt.Sprintf("少差 %d", q.Gap-altGap)
-	}
-	if altGap > q.Gap {
-		return fmt.Sprintf("多差 %d", altGap-q.Gap)
-	}
-	return "缺口相同"
+	return fmt.Sprintf("差 %d", gap)
 }
 
 // PublishNativeHold is called off the keyboard hook. The engine may already

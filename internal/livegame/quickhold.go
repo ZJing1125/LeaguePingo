@@ -96,11 +96,13 @@ func (h *quickHold) withdraw(now time.Time, next QuickFacts) {
 		if !now.Before(q.Build.ExpiresAt) || !q.Build.sameQuote(next.Build) {
 			q.Build = QuickBuild{}
 		} else {
-			if !next.Build.GoldKnown || q.Build.Gold != next.Build.Gold {
+			// The original gold row includes both gaps when an alternative is shown.
+			dropAlt := q.Build.AltItemID != 0 && (q.Feedback == "" || !q.Build.sameAlt(next.Build))
+			if dropAlt || !next.Build.GoldKnown || q.Build.Gold != next.Build.Gold {
 				q.Build.GoldKnown = false
 				q.Build.Gold, q.Build.Gap = 0, 0
 			}
-			if q.Build.AltItemID != 0 && (q.Feedback == "" || !q.Build.sameAlt(next.Build)) {
+			if dropAlt {
 				q.Build.clearAlt()
 			}
 		}
