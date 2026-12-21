@@ -20,10 +20,12 @@ type ClosedContribution struct {
 	Summary                       Summary
 	recentKills, previousKills    killGroups
 	objectiveFinishers            [10]objectiveFinisher
+	objectivePushes               uint16 // subset of objectiveFinishers, indexed by anonymous roster seat
 }
 
 type contributionWindows struct {
 	guard         activeProofs
+	sealedEvents  map[int]struct{}
 	rotation      liveRotation
 	exposure      exposure
 	pressure      pressureState
@@ -94,4 +96,15 @@ func (r *Runner) ContributionAfter(current core.Snapshot, after uint64) (ClosedC
 // objective control, causation, or a second fight if a tower also fell.
 func (c *ClosedContribution) HasObjectiveFollowup(allied bool, champion int) bool {
 	return champion > 0 && slices.Contains(c.objectiveFinishers[:], objectiveFinisher{champion: champion, allied: allied})
+}
+
+// HasObjectivePush reports a strict subset of HasObjectiveFollowup. The
+// same participant was credited on a later structure in both episodes.
+// Never count this as a separate fight or infer that the buff caused it.
+func (c *ClosedContribution) HasObjectivePush(allied bool, champion int) bool {
+	if champion <= 0 {
+		return false
+	}
+	i := slices.Index(c.objectiveFinishers[:], objectiveFinisher{champion: champion, allied: allied})
+	return i >= 0 && c.objectivePushes&(1<<i) != 0
 }

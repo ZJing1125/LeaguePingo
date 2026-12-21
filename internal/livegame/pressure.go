@@ -84,6 +84,8 @@ type pressureState struct {
 }
 
 func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
+	c.latest.objectivePushes = 0
+	defer c.rememberEvents(raw, end)
 	old, priorResources := c.pressure, c.objectives
 	c.pressure, c.objectives = pressureState{}, pressureState{}
 	if !c.latest.recentKills.known || (len(raw.pushes) == 0 && len(raw.objectives) == 0) {
@@ -116,8 +118,25 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 		fight.credit(raw.pushes, limit, dst)
 		fight.credit(raw.objectives, limit, obj)
 	}
+	c.rejectReused(&c.pressure)
+	c.rejectReused(&c.objectives)
 	c.pressure.recheck(&prior, &old)
 	c.objectives.recheck(&priorObjectives, &priorResources)
+	// The two routes can independently select different fights in one window.
+	// Require the very same episode and strict ordering in each window.
+	for i := range c.objectives.proofs {
+		bit := uint16(1 << i)
+		if c.pressure.paired&c.objectives.paired&bit != 0 &&
+			followedByStructure(priorObjectives[i], prior[i]) &&
+			followedByStructure(c.objectives.proofs[i], c.pressure.proofs[i]) {
+			c.latest.objectivePushes |= bit
+		}
+	}
+}
+
+func followedByStructure(objective, structure conversionProof) bool {
+	return len(objective.kills) > 0 && objective.target.at < structure.target.at &&
+		slices.Equal(objective.kills, structure.kills)
 }
 
 func (s *pressureState) recheck(prior *[10]conversionProof, old *pressureState) {
@@ -188,6 +207,51 @@ func (f *conversionFight) credit(targets []conversionEvent, end float64, dst *[1
 					f.evidence = slices.Clone(f.group)
 				}
 				dst[i] = conversionProof{target: p, kills: f.evidence}
+			}
+		}
+	}
+}
+
+// IDs are game-local and shared by kills, buildings and objectives. Keep
+// only a bounded set for this continuous segment. Never evict an old ID
+// to let a truncated or retimed feed extend a candidate's streak.
+const sealedEventLimit = 2048
+
+func (c *contributionWindows) rememberEvents(raw Raw, end float64) {
+	remember := func(id int, at float64) {
+		if at > end || id < 0 || len(c.sealedEvents) >= sealedEventLimit {
+			return
+		}
+		if c.sealedEvents == nil {
+			c.sealedEvents = make(map[int]struct{})
+		}
+		c.sealedEvents[id] = struct{}{}
+	}
+	for _, k := range raw.kills {
+		remember(k.id, k.at)
+	}
+	for _, events := range [][]conversionEvent{raw.pushes, raw.objectives} {
+		for _, e := range events {
+			remember(e.id, e.at)
+		}
+	}
+}
+
+// Rechecking the old interval is allowed. A current proof must be fresh
+// in its entirety, including non-leading kills and the credited target.
+func (c *contributionWindows) rejectReused(state *pressureState) {
+	for i, p := range state.proofs {
+		if len(p.kills) == 0 {
+			continue
+		}
+		if _, used := c.sealedEvents[p.target.id]; used || len(c.sealedEvents) >= sealedEventLimit {
+			state.proofs[i] = conversionProof{}
+			continue
+		}
+		for _, k := range p.kills {
+			if _, used := c.sealedEvents[k.id]; used {
+				state.proofs[i] = conversionProof{}
+				break
 			}
 		}
 	}

@@ -150,3 +150,38 @@ func TestLiveRotationRejectsRecycledGroup(t *testing.T) {
 		c.previous = p
 	}
 }
+
+func TestRetimedAssistCannotKeepQuickCandidate(t *testing.T) {
+	r, _, game := bindingFixture(t)
+	r.history = timeline{}
+	r.emit = func(string, any) {}
+	raw := readTen(t, tenRows(true))
+	live := normalize(raw, game.QueueID, nil)
+	now := time.Now()
+	for sec := 0; sec <= 721; sec++ {
+		*raw.Game.Time = float64(sec)
+		live.GameTime = sec
+		if sec%120 == 14 {
+			addConversion(&raw, sec, (sec/120)*10, 1, 1)
+			if sec == 374 {
+				// The second kill of the first fight moved past both sealed windows.
+				raw.kills = append(raw.kills[:1], raw.kills[2:]...)
+				raw.kills[len(raw.kills)-1].id = 1
+			}
+		}
+		sample := raw
+		if !r.needsKillEvents(sec - 1) {
+			sample.kills, sample.pushes = nil, nil
+		}
+		r.recordLocked(sample, live, now)
+		if sec < 121 || sec%120 != 1 {
+			continue
+		}
+		want := sec == 241 || sec == 361 || sec == 721
+		focus := r.Snapshot().Focus
+		if (r.quick.Focus[0] != "") != want || (focus != nil && focus.Allies != "") != want ||
+			(focus != nil && focus.Push.Continuing != "") != (sec == 361) {
+			t.Fatalf("second %d: quick=%v focus=%+v", sec, r.quick.Focus, focus)
+		}
+	}
+}

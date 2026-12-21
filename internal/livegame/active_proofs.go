@@ -47,7 +47,7 @@ func (c *contributionWindows) guardProofs(raw Raw, end float64) {
 	if c.objectives.paired != 0 {
 		g.objectives = g.capture(raw.objectives)
 	}
-	if c.rotation.visible != 0 {
+	if c.rotation.visible != 0 || c.latest.objectivePushes != 0 {
 		g.pushes = g.capture(raw.pushes)
 	}
 }
@@ -100,6 +100,7 @@ func (c *contributionWindows) withdrawFinishers(mask uint16) {
 		c.objectives.proofs[i] = conversionProof{}
 		c.latest.objectiveFinishers[i] = objectiveFinisher{}
 	}
+	c.latest.objectivePushes &^= mask
 	c.objectives.paired &^= mask
 	if c.objectives.paired == 0 {
 		c.guard.objectives = nil
@@ -120,6 +121,7 @@ func (c *contributionWindows) checkProofs(raw Raw) {
 	}
 	c.withdrawFinishers(c.guard.changedFinishers(raw.objectives))
 	if !pushesOK {
+		c.latest.objectivePushes = 0
 		c.withdrawRotation()
 		c.guard.pushes = nil
 	}
