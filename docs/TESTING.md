@@ -19,6 +19,8 @@
 | `npm --prefix frontend run test:unit` | Vue 实际模块的 Node 环境纯逻辑测试，无浏览器/游戏 |
 | `npm --prefix frontend run test:smoke` | 合成桥接的浏览器交互、错误/缓存/身份隔离和布局；先构建 frontend 并设置 `BROWSER_EXECUTABLE` |
 | `node --test scripts/publish-release.test.mjs` | 发布包身份/哈希校验、草稿上传失败、远端冲突拒绝及重跑不覆盖；不连接GitHub |
+| `node scripts/check-handoff.mjs` | 开发工作树只读核对 35 清单、协作首页、优先级和验收勾选。仅显式加 `--sync` 更新首页表格。源码归档不包含 collab，通用验证自动跳过该表 |
+| `node --test scripts/check-handoff.test.mjs` | 临时夹具覆盖同步、历史保留、重复任务、非法等级和提前验收。dev 推送涉及 collab 时另有只读检查，不发布产物 |
 | `node scripts/workflow.mjs check` | 构建/CI/依赖配置等工程策略 |
 | `npm --prefix electron test` | TypeScript、窗口策略/休眠合并/请求取消/白名单，以及真实 Go HTTP/WS/退出集成；不创建原生窗口 |
 | `npm --prefix frontend run build:electron` | 独立构建 dist-electron/index.html 与 hud.html、注入 CSP，不覆盖 Wails 的 dist |

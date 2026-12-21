@@ -4,7 +4,20 @@
 
 ## 先做什么
 
-**当前接手顺序为 R3.02 → R3.03**。先按[动态出装交接](#动态出装交接)完成 Go 多路线比较，再把有依据的取舍解释接到 U3。两项均未验收。现有采样足够继续离线工程，R1 的个人贡献归属和真实准确率仍待单独复核。下表保留原始批次依赖。
+当前表为唯一编辑入口，按[验收等级](../ACCEPTANCE_CRITERIA.md)记录整项进度。先解决已发现的玩家决策问题。独立验收与桌面预览可并行，已有数据足够继续工程工作。
+
+<!-- handoff:start -->
+|优先级|任务|等级|依据|下一步|
+|---|---|---|---|---|
+|P0|R3.03 动态出装|L2|3c1fa5f 已按可见装备倾向比较防御备选|补本人职责与取舍解释，验证相同威胁换装备、证据失效和按住撤回|
+|P0|R3.02 主流路线比较|L3|3c1fa5f 样本、背包、互斥与报价回归通过|独立复核原路线和备选的真实可购性，核对版本与缺口|
+|P1|R2.05 对位教学|L2|3c1fa5f 设置和手动浮窗已有开关|验证跨窗关闭、重连和新局，补 U3 的提醒权限与撤回|
+|P1|R4.01 桌面设计评审|L1|34 母版及已确认的 U3 边界|准备桌面设计差异预览，新增页面逐页确认后再实现|
+|P2|R4.03 选人伴侣|L2|已有选人伴侣与五阶段布局|按 R4.01 评审结果核对最后十秒稳高、换英雄和隐藏身份|
+|P2|R3.04 资源事件|L1|已有旧版排位事件，刷新规则待复核|复用已有数据核对资源事件，缺证据的计时保持关闭|
+<!-- handoff:end -->
+
+R1 的个人贡献归属、真实准确率和独立校准另记。下表是历史批次依赖，当前顺序以上表为准。
 
 |批次|首先交付|结束条件|
 |---|---|---|
@@ -79,26 +92,38 @@ R0.07 已有回归基线。可并行核对 R0.06、R3.01 的剩余来源覆盖�
 
 ### 动态出装交接
 
-**起点**（`dev` · `8a70513`）。[OP.GG 解析](../../internal/guides/opgg.go)每类最多保留三套及其场次。[来源台账](../../internal/guides/ledger.go)已接入，区域偏好不代表实际覆盖。峡谷优先韩服、国服补充，全球数据按全球标注。海克斯独立使用国服优先规则，暂不套用峡谷价格和路线。本轮只改进峡谷候选端，保留[既有单路线行为](../../docs/LIVEGAME.md#已实现的出装基线)作为对照。
+**复核基线为 3c1fa5f**。下列整改和回归范围继承[已确认决定](32-decisions.md)。[3c1fa5f 自动化记录](https://github.com/ZJing1125/LeaguePingo/actions/runs/50647964943)只覆盖对应代码及测试环境。三项均待独立产品复核，未做国服实机验收。
 
-**R3.02 · Go 开发先交付可验证的路线比较**
+**R3.02 · 复核主流路线与实际可购性**
 
-1. 从 [baselineFrom](../../internal/livegame/baseline.go) 的 `section.Options[0]` 入手。沿用版本、时效、英雄、分路、模式、来源及许可校验，逐套核对场次，去掉重复方案。明确记录主流样本的筛选依据。场次缺失的方案不能作主流备选。只有一套可信路线时保留原路线，不凭高胜率或低价格添加备选。
-2. 在 [advise](../../internal/livegame/builds.go) 和 [quote](../../internal/livegame/recipes.go) 中按同一背包独立试算。区分拥有组件抵扣、合成剩余价、扣除本人金币后的缺口。单条路线同一件散件只抵扣一次。校验满背包、互斥、已购升级、出售退款、未知金币和不完整配方。没有足够依据时保留有效原路线或撤回。
-3. 覆盖攻略更新但首选未变、仅备选变化的情况，避免快览沿用旧备选。换局、换号、补丁切换、过期和断流后重新核验。先在 Go 内部比较，当前 [prepareBuild](../../internal/livegame/quickbuild.go) 只接受一条建议，直接向旧接口塞入两条会让快览报价消失。
-
-**验收样例**。使用 [16.24.1 配方](../../internal/livegame/items.json)及余额 800，金额单位为金币。下表可由现有报价函数分别复算，作为待加入 [builds_test.go](../../internal/livegame/builds_test.go) 的多路线回归用例。
+- [攻略解析](../../internal/guides/opgg.go)每类最多三套。[基线](../../internal/livegame/baseline.go)要求首选至少 30 场才允许比较，备选至少 30 场且达到首选场次的 10%。这些是当前实现参数，尚无实战最优性结论。保留原路线与独立备选，区域偏好和实际来源分列。
+- [背包](../../internal/livegame/inventory.go)按物理槽位处理。[配方](../../internal/livegame/recipes.go)与[报价](../../internal/livegame/builds.go)需对照满包、重复散件、已购升级、装备互斥、退款、换局及补丁变化。仅备选变化时也应撤回旧建议。复核不同版本真实可购性，未核实的配方不报价。
+- [多路线测试](../../internal/livegame/builds_test.go)已包含以下 16.24.1 配方对照。余额 800，单位为金币。两件装备分别用同一个背包试算，同一路线里只允许抵扣一次同一件散件。
 
 | 已有无用大棒 | 死亡之帽剩余价 / 还差 | 中娅沙漏剩余价 / 还差 | 应识别的取舍 |
 |---|---|---|---|
 | 1 根 | 2300 / 1500 | 2050 / 1250 | 沙漏少差 250，单凭价格不能判断是否该转 |
 | 2 根 | 1100 / 300 | 2050 / 1250 | 沙漏只能抵扣一根，改出沙漏多差 950 |
 
-**R3.03 · 局内判断与 U3 联调**
+**R3.03 · 核对威胁依据和局势解释**
 
-- 有同版本主流备选、组件可复用、本人职责与近期威胁证据充分时，再给出有针对性的备选。解释威胁、收益和代价，保留原路线和玩家决定权。缺少对本人的威胁依据时，敌方核心排名不能单独触发改装。
-- 从 [Go 快览契约](../../internal/livegame/quickwire.go) 追至 [Electron 校验](../../electron/src/quickGate.ts) 和 [Vue 快览](../../frontend/src/components/QuickFrame.vue)。用同一预计算快照，按下即完整可读。战斗中不自动插入新提示，证据过期时撤回，松键即收起。保持原生计分板与快览分工，不重复展示整张装备表。
-- 至少对照同一背包的三种情况，分别为近期威胁成立、威胁失效、缺少主流备选。验证理由随证据变化，过期结论不残留。按[执行与回写](#执行与回写)分列 Go、跨端、实机结果。真实样本不足时不宣称提高胜率。
+[备选筛选](../../internal/livegame/quickbuild.go)已根据重复直接威胁及可见装备估计物理、魔法或混合倾向。[快览文案](../../internal/livegame/quickwire.go)区分配方价格和金币缺口。核心标记用于说明来源，不能单独触发转装。现有[回归](../../internal/livegame/quickbuild_test.go)覆盖部分组合。待补本人职责、收益与机会成本的解释，核实建议随证据更新或消失。
+
+| 复核场景 | 预期与反例 |
+|---|---|
+| 同一对手、同一背包，仅切换可见装备 | 比较护甲、魔抗及混合防护证据。更换英雄但保持证据相同时，检查有无按英雄编号硬编码。保留原路线也是有效结论 |
+| 同一威胁，切换本人职责或阶段 | 解释为什么值得牺牲输出换生存，或为什么继续原路线。结果相同须能解释依据。不能把装备倾向说成实际伤害占比 |
+| 一根大棒，余额改为 2400 或未知 | 前者两件都够买，价格差 250。后者只说合成价格，不能断言能否购买 |
+| 只剩核心标签、无主流备选或装备过期 | 撤回依赖失效证据的建议。未知伤害不盲猜纯护甲或纯魔抗 |
+| 按住快览后金币变化、失焦或断流 | 逐层核对 [Go 撤回](../../internal/livegame/quickhold.go)、[Electron 校验](../../electron/src/quickGate.ts)、[Vue 首帧](../../frontend/src/components/QuickFrame.vue)。过期缺口和旧理由不得残留，不插入新行，不抢焦点 |
+
+**R2.05 · 走完局内和局外操作**
+
+[设置](../../frontend/src/components/AutomationView.vue)和[手动浮窗](../../frontend/src/components/GuidePanel.vue)已有开关。[浮窗调用](../../frontend/src/components/OverlayView.vue)仍传入未确认移动受限，维持主动展开。没有可靠信号时不得凭开局秒数自动展开。
+
+1. 在局内浮窗关闭，确认当前内容撤回、已打开的设置页同步，另存其他设置不应覆盖关闭状态。重连、换局后仍按偏好执行。
+2. 对照总开关、仅关局内提示和主动展开，逐项检查 [U3 字幕](../../frontend/src/components/U3Caption.vue)和[策略](../../frontend/src/design/matchupCoachingPolicy.ts)是否一致。战斗或状态未知时不得突现详情。保留快览纯穿透，关闭入口放在可交互面板。
+3. 记录各入口实际结果和待补路径。语音分类、样音及新增桌面设计独立推进。
 
 ## R4 桌面深读、选人和复盘
 
@@ -178,9 +203,9 @@ R0.07 已有回归基线。可并行核对 R0.06、R3.01 的剩余来源覆盖�
 |R1.01 / R1.09 · 单局回放|c192809|开局前自检、匿名等值关系、十席状态、变化事件流、重算归属与区间|[单局回放](../../internal/liveprobe/replay.go)及[测试](../../internal/liveprobe/match_test.go)|旧 440 数据保留检查，合成两小时回放、断连与截断回归|旧文件不能重建缺失关系，合成回放不计入现场匹配率或独立校准|
 |R3.02 · 主流多路线比较|f85e61f|`cmd/functioncheck`、`go test -race ./internal/livegame ./internal/guides ./internal/liveprobe ./cmd/liveprobe` 全绿（覆盖 16.24.1 无用大棒 1/2 根对照死亡之帽与中娅沙漏、缺场次/低样本/重复过滤、满 6 格背包、鞋类互斥、退款/未知金币与仅备选变更失效）|[baseline.go](../../internal/livegame/baseline.go)、[builds.go](../../internal/livegame/builds.go)、[recipes.go](../../internal/livegame/recipes.go)与[builds_test.go](../../internal/livegame/builds_test.go)|Windows 本地 Go 竞态通过|仅限峡谷 16.24.1 配方验证；海克斯不套峡谷价格与路线|
 |R3.03 · 局势驱动出装与 U3 联调|7d427a3|`cmd/functioncheck`、Go 竞态、`check-copy`/`check-styles`（70 组件）、Vitest 100/100、双构建、CSP、`test:electron`（400×320 与 780×480 `备选` 行无裁切）与 Electron 宿主 85 通过 2 跳过|[quickbuild.go](../../internal/livegame/quickbuild.go)、[quickhold.go](../../internal/livegame/quickhold.go)、[quickwire.go](../../internal/livegame/quickwire.go)、[quickGate.ts](../../electron/src/quickGate.ts)与[QuickFrame.vue](../../frontend/src/components/QuickFrame.vue)|Windows Go 竞态与编译后浏览器模拟桥接通过|仅在可见新鲜个人重复威胁 + 配方推导保命件 + 复用已有散件同时成立时显示 `备选`，不硬编码结论；威胁/构建过期即撤回|
-|R3.02 · 边界修正（离线实现）|本批提交|`cmd/functioncheck`、Go 竞态全绿；补齐首选缺样本禁比较、物理槽位 0..5 满包（含 0 金装备）与穿甲/法穿/救主灵刃/九头蛇/女神泪/水银互斥回归|[baseline.go](../../internal/livegame/baseline.go)、[inventory.go](../../internal/livegame/inventory.go)、[recipes.go](../../internal/livegame/recipes.go)与[builds_test.go](../../internal/livegame/builds_test.go)|Windows 本地 Go 竞态通过，未做国服实机验收|仅限峡谷 16.24.1 配方；待产品/实机验收后再勾选|
-|R3.03 · 伤害画像与文案修正（离线实现）|本批提交|Go 竞态、`test:electron`（400×320/780×480 无裁切）与 Electron 宿主回归通过；新增物理（劫→中娅）vs 魔法（妖姬→女妖）对照、2400 金双够买文案（`均够买(少花 250)`）、未知金币与未知敌方装备拒猜回归|[quickbuild.go](../../internal/livegame/quickbuild.go)、[quickwire.go](../../internal/livegame/quickwire.go)与[quickbuild_test.go](../../internal/livegame/quickbuild_test.go)|Windows 离线自动化通过，未做国服实机验收|尚缺分路职责权重、非防御转装与桌面双路线完整对比，未达最终目标前不勾选|
-|R2.05 · 局内浮窗开关补齐（离线实现）|本批提交|`check-copy`/`check-styles`、Vitest 105/105、双构建、CSP、`test:electron` 与 Electron 宿主通过；局内 `summary` 浮窗已开放关闭/展开按钮并接入 `gameTimeSec` 属性|[GuidePanel.vue](../../frontend/src/components/GuidePanel.vue)与[OverlayView.vue](../../frontend/src/components/OverlayView.vue)|Windows 离线自动化通过，未做国服实机验收|开局泉水移动限制信号仍缺真实来源保持安全降级 `false`；U3 常驻字幕与语音另行推进|
+|R3.02 · 边界修正（离线实现）|3c1fa5f|`cmd/functioncheck`、Go 竞态全绿；补齐首选缺样本禁比较、物理槽位 0..5 满包（含 0 金装备）与穿甲/法穿/救主灵刃/九头蛇/女神泪/水银互斥回归|[baseline.go](../../internal/livegame/baseline.go)、[inventory.go](../../internal/livegame/inventory.go)、[recipes.go](../../internal/livegame/recipes.go)与[builds_test.go](../../internal/livegame/builds_test.go)|Windows 本地 Go 竞态通过，未做国服实机验收|仅限峡谷 16.24.1 配方；待产品/实机验收后再勾选|
+|R3.03 · 伤害画像与文案修正（离线实现）|3c1fa5f|Go 竞态、`test:electron`（400×320/780×480 无裁切）与 Electron 宿主回归通过；新增物理（劫→中娅）vs 魔法（妖姬→女妖）对照、2400 金双够买文案（`均够买(少花 250)`）、未知金币与未知敌方装备拒猜回归|[quickbuild.go](../../internal/livegame/quickbuild.go)、[quickwire.go](../../internal/livegame/quickwire.go)与[quickbuild_test.go](../../internal/livegame/quickbuild_test.go)|Windows 离线自动化通过，未做国服实机验收|尚缺分路职责权重、非防御转装与桌面双路线完整对比，未达最终目标前不勾选|
+|R2.05 · 局内浮窗开关补齐（离线实现）|3c1fa5f|`check-copy`/`check-styles`、Vitest 105/105、双构建、CSP、`test:electron` 与 Electron 宿主通过；局内 `summary` 浮窗已开放关闭/展开按钮并接入 `gameTimeSec` 属性|[GuidePanel.vue](../../frontend/src/components/GuidePanel.vue)与[OverlayView.vue](../../frontend/src/components/OverlayView.vue)|Windows 离线自动化通过，未做国服实机验收|开局泉水移动限制信号仍缺真实来源保持安全降级 `false`；U3 常驻字幕与语音另行推进|
 
 ### R1.09 离线标注与复核
 

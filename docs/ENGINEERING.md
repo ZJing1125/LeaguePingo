@@ -9,7 +9,8 @@
 | 流程和安全不变量 | 脚本、实现、针对性测试 | 允许正常路径并拒绝破坏约束的变体 |
 | 当前行为与使用方法 | docs 对应专题 | 与代码和测试一起更新 |
 | 问题复现与当时结果 | [修复记录](../BUGFIX_LOG.md) | 注明提交、主机、未覆盖项 |
-| 进度、债务与验收 | 开发工作树 collab/README.md 与 TECH_DEBT.md | 记录用户可见程度，独立列出自动化与实机证据 |
+| 产品目标与验收 | 开发工作树的 `collab/PRODUCT_INTENT.md` 和 `collab/ACCEPTANCE_CRITERIA.md` | 先复核工程链路，再按典型、对照、反例和失效场景独立复核玩家体验 |
+| 进度与技术债 | `collab/plans/35-review-actions.md` 的当前表同步至协作首页，技术债见 `collab/TECH_DEBT.md` | `node scripts/check-handoff.mjs` 只检查结构一致性，证据仍由复核人核对 |
 
 修改规则时运行 [测试指南](TESTING.md)中的治理检查。新增领域文件时同时更新根索引和 scripts/workflow.mjs 中的领域清单。入口检查处理本仓库的相对 Markdown 文件链接，不验证远程网页、锚点或自然语言含义。构建顺序、受管清理、用户验收后回退轮转仍由工作流及产物测试验证。源归档不依赖 collab 或本机配置。
 

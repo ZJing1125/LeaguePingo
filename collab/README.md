@@ -23,12 +23,20 @@
 
 ## 2. 下一步行动（Next Action）
 
-**当前进展口径（区分「离线工程实现 / 自动化验证 / 产品与实机验收」）**：
-- **R3.02 · 主流出装路线比较（离线实现与边界修正已完成，复选框待产品/实机验收）**：[baseline.go](../internal/livegame/baseline.go)、[inventory.go](../internal/livegame/inventory.go)、[builds.go](../internal/livegame/builds.go) 与 [recipes.go](../internal/livegame/recipes.go) 要求首选路线自身样本 ≥ 30 才允许开展多路线比较（备选 ≥ 30 且 ≥ 首选 10%，去重），按物理槽位 `0..5` 计满 6 格背包（不依赖 0 金价判断），覆盖鞋类、穿甲、法穿、救主灵刃、九头蛇、女神泪与水银互斥；通过 `16.24.1` 1/2 根无用大棒与全部边界回归。
-- **R3.03 · 局势驱动出装（基础机制与物理/魔法/混合伤害匹配已落地，深度分析仍待补强，复选框待验收）**：[quickbuild.go](../internal/livegame/quickbuild.go)、[quickwire.go](../internal/livegame/quickwire.go)、[quickGate.ts](../electron/src/quickGate.ts) 与 [QuickFrame.vue](../frontend/src/components/QuickFrame.vue) 基于敌方 2999 可见装备推算物理/魔法/混合伤害类型（无可见装备时拒绝盲猜护甲/魔抗），联动敌方核心标记与已有散件复用筛选针对性防御备选（如物理威胁优先中娅、魔法威胁优先女妖），并严格区分「合成价格差」与「实际金币缺口」（双够买时显示 `均够买(少花 N)` 而非 `少差 N`）。**与最终目标的差距**：尚缺完整分路职责权重、非防御型进攻转装及桌面主窗完整双路线历史对比。
-- **R2.05 · 对位教学与提醒权限（局内外开关与无安全信号门禁已接入，复选框待验收）**：[matchupCoachingPolicy.ts](../frontend/src/design/matchupCoachingPolicy.ts)、[GuidePanel.vue](../frontend/src/components/GuidePanel.vue)、[OverlayView.vue](../frontend/src/components/OverlayView.vue) 与 [AutomationView.vue](../frontend/src/components/AutomationView.vue) 支持局内外（含局内 `summary` 浮窗）一键关闭并持久化，无已确认开局移动受限信号时不自动展开详细教学；**与最终目标的差距**：尚无已核验的开局泉水移动限制信号源（保持安全降级 `false`），U3 常驻字幕未接入对位提示槽，语音独立分类仍按 [14-voice.md](plans/14-voice.md) 独立推进。
+先读[产品意图](PRODUCT_INTENT.md)、[验收等级和场景模板](ACCEPTANCE_CRITERIA.md)及[产品复核](REVIEW_PRINCIPLES.md#产品复核)。当前表由 [35 清单](plans/35-review-actions.md#先做什么)同步生成，按行接手，同优先级可并行。P0–P2 在这里表示任务优先级，迁移阶段另见第 3 节。
 
-**下一阶段建议顺序**：先与用户开展 **`R4.01` 桌面设计差异评审**，同步推进 **`R4.03` 选人伴侣五阶段与末十秒稳高**；实机采样（`R1.01`、`R3.04`）待用户原本打排位时顺手用 `liveprobe -match` 录一份单局归档后离线复核。
+<!-- handoff:start -->
+|优先级|任务|等级|依据|下一步|
+|---|---|---|---|---|
+|P0|R3.03 动态出装|L2|3c1fa5f 已按可见装备倾向比较防御备选|补本人职责与取舍解释，验证相同威胁换装备、证据失效和按住撤回|
+|P0|R3.02 主流路线比较|L3|3c1fa5f 样本、背包、互斥与报价回归通过|独立复核原路线和备选的真实可购性，核对版本与缺口|
+|P1|R2.05 对位教学|L2|3c1fa5f 设置和手动浮窗已有开关|验证跨窗关闭、重连和新局，补 U3 的提醒权限与撤回|
+|P1|R4.01 桌面设计评审|L1|34 母版及已确认的 U3 边界|准备桌面设计差异预览，新增页面逐页确认后再实现|
+|P2|R4.03 选人伴侣|L2|已有选人伴侣与五阶段布局|按 R4.01 评审结果核对最后十秒稳高、换英雄和隐藏身份|
+|P2|R3.04 资源事件|L1|已有旧版排位事件，刷新规则待复核|复用已有数据核对资源事件，缺证据的计时保持关闭|
+<!-- handoff:end -->
+
+[出装与教学复核用例](plans/35-review-actions.md#动态出装交接)覆盖玩家端的取舍和撤回。下方为实现及历史证据，不能替代当前验收等级。
 
 ### 采样与现有实现
 
@@ -162,6 +170,10 @@ R0 窄窗、复盘与统计已完成离线回归。现场采样、页面评审�
 
 ## 3. 实时进度与实机验收看板
 
+**3c1fa5f · [CI 记录](https://github.com/ZJing1125/LeaguePingo/actions/runs/50647964943)**。Linux、Windows 构建与候选安装验证通过，来源样本、物理槽位、伤害倾向、双够买文案和局内教学开关已有更新。[执行记录](plans/35-review-actions.md#执行与回写)区分代码、自动化与缺口。未取得这三项的独立产品验收或国服实机结论。默认下载仍为 Wails。
+
+### 历史验证记录
+
 **8a70513 · R3 接手前复核**。Linux 上攻略和局内引擎竞态测试通过，另用临时 Go 用例复算 [16.24.1 大棒成本对照](plans/35-review-actions.md#动态出装交接)。现有函数可分别报价，局内仍只选择第一套。多路线筛选和威胁解释待实现，实战效果待验证。
 
 **8a70513 · [Windows 构建复验通过](https://github.com/ZJing1125/LeaguePingo/actions/runs/50640099504/job/156259514800)**。补齐攻略来源绑定后，绑定一致性、Electron 原生离线冒烟、候选打包及隔离安装卸载均通过。国服实机验收单独记录。
@@ -227,13 +239,14 @@ R0 窄窗、复盘与统计已完成离线回归。现场采样、页面评审�
 ## 5. 协作回写与隔离约定
 
 ### 回写工作树
-1. 每完成一个模块或一轮实机验收，更新本页第 2 节和 [35 清单的当前顺序](plans/35-review-actions.md#先做什么)，将已完成任务移到历史记录。第 3 节看板和[执行记录](plans/35-review-actions.md#执行与回写)注明提交、验证环境和剩余缺口。
+1. 维护 [35 清单](plans/35-review-actions.md#先做什么)的当前表、复选框和执行证据。按[交接步骤](ACCEPTANCE_CRITERIA.md#维护当前任务)执行 `node scripts/check-handoff.mjs --sync`，核对首页差异。第 3 节按提交记录验证范围。
+
 2. 凡新踩的坑、接口变化或平台限制，同步追加到 [PITFALLS.md](PITFALLS.md)，写明复现条件、证据与约束。
 3. 方案内仍有代码缺口或未实机核验项时，严禁标为“已验收”。
 
 ### 禁止打包与部署隔离清单
 - **Git 归档与语言统计**：[.gitattributes](../.gitattributes) 已配置 `collab/** export-ignore linguist-documentation=true`，`git archive` 与 GitHub Release 源码包自动剔除本目录。
-- **CI 触发隔离**：[.github/workflows/ci.yml](../.github/workflows/ci.yml) 的 `on.push.paths-ignore` 已忽略 `collab/**`，仅同步进度不会触发 Windows 构建、发版、COS 上传或官网部署。
+- **CI 触发隔离**：[.github/workflows/ci.yml](../.github/workflows/ci.yml) 的 `on.push.paths-ignore` 已忽略 `collab/**`，仅同步协作文档会运行[只读交接检查](../.github/workflows/handoff.yml)，不会触发 Windows 构建、发版、COS 上传或官网部署。
 - **现有产物链路**：`main.go` 仅嵌入 `frontend/dist`；NSIS / CI 下载包只收编译产物；`.github/workflows/website.yml` 仅处理 `website/**`。
 - **未来 Electron 打包要求**：P2/P4 新增 `electron-builder` 配置时，**必须显式排除 `collab/**`**，禁止进入 `app.asar` 或 `extraResources`。
 
