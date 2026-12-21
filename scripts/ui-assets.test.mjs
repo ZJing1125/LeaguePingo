@@ -90,3 +90,25 @@ test('raw differences retain mechanism text, additions, removals and stats', () 
     {A:{version:'old'},B:{stats:{hp:1}}}, {A:{version:'new'},B:{stats:{hp:2}}}),
     {B:['stats']});
 });
+
+test('image downloads recover transient errors only and stop after three attempts', async () => {
+  const { download } = await import('./game-image-fetch.mjs');
+  const waits = [], signals = new Set();
+  const wait = async ms => { waits.push(ms); };
+  const data = await download('test', 2, async (_, {signal}) => {
+    signals.add(signal);
+    if (signals.size === 1) throw new DOMException('timeout', 'TimeoutError');
+    if (signals.size === 2) return new Response(null, {status:503});
+    return new Response('ok');
+  }, wait);
+  assert.deepEqual(waits, [1000, 2000]);
+  assert.equal(data.toString(), 'ok');
+  for (const [status, expected] of [[503,3],[404,1],[200,1]]) {
+    let calls = 0;
+    await assert.rejects(download('test', 1, async () => {
+      calls++;
+      return new Response('too large', {status});
+    }, wait), /Download failed|size limit/);
+    assert.equal(calls, expected);
+  }
+});

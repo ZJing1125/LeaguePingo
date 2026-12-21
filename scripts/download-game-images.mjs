@@ -10,6 +10,7 @@
 // (portraits/manifest.json) from catalog.json on first run.
 //
 // Usage: node scripts/download-game-images.mjs
+import { download } from './game-image-fetch.mjs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
@@ -17,14 +18,6 @@ import { fileURLToPath } from 'node:url'
 const root = new URL('../frontend/src/assets/game/', import.meta.url)
 const readJson = async (path) => JSON.parse(await readFile(new URL(path, root), 'utf8'))
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
-
-async function download(url, limitBytes) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(60000) })
-  if (!response.ok) throw Error(`Download failed ${response.status}: ${url}`)
-  const bytes = Buffer.from(await response.arrayBuffer())
-  if (bytes.length > limitBytes) throw Error(`Resource size limit exceeded: ${url}`)
-  return bytes
-}
 
 async function fetchImage(url, dest, expectedSha, limitBytes, magic) {
   const bytes = await download(url, limitBytes)
