@@ -7,17 +7,17 @@ import (
 	"slices"
 )
 
-// Candidate evidence only. A structure must have an explicitly resolved
-// champion credited by the feed. Never attribute minion kills to nearby players.
-type pushEvent struct {
-	inhibitor    bool
+// Anonymous map-event evidence. Structures require explicit participation,
+// objectives retain only the uniquely matched final hitter.
+type conversionEvent struct {
+	kind         string
 	id           int
 	at           float64
 	participants uint16
 }
 
-func projectPushes(events []wireEvent, aliases map[string]uint16) []pushEvent {
-	var out []pushEvent
+func projectPushes(events []wireEvent, aliases map[string]uint16) []conversionEvent {
+	var out []conversionEvent
 	for _, e := range events {
 		if e.Name != "TurretKilled" && e.Name != "InhibKilled" {
 			continue
@@ -41,10 +41,31 @@ func projectPushes(events []wireEvent, aliases map[string]uint16) []pushEvent {
 			mask |= a
 		}
 		if mask != 0 {
-			out = append(out, pushEvent{id: *e.ID, at: e.Time, participants: mask, inhibitor: e.Name == "InhibKilled"})
+			out = append(out, conversionEvent{id: *e.ID, at: e.Time, participants: mask, kind: e.Name})
 		}
 	}
-	slices.SortFunc(out, func(a, b pushEvent) int { return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.id, b.id)) })
+	slices.SortFunc(out, func(a, b conversionEvent) int { return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.id, b.id)) })
+	return out
+}
+
+// A neutral objective may omit assists. Only a unique, explicit final
+// hitter can be correlated with the preceding fight. Never credit the team.
+func projectObjectives(events []wireEvent, aliases map[string]uint16) []conversionEvent {
+	var out []conversionEvent
+	for _, e := range events {
+		if mapCategory(e.Name) != "resource" || e.ID == nil || *e.ID < 0 || e.Time <= 0 || len(e.Killer) > 512 {
+			continue
+		}
+		var actor string
+		if json.Unmarshal(e.Killer, &actor) != nil || actor == "" {
+			continue
+		}
+		mask := aliases[actor]
+		if bits.OnesCount16(mask) == 1 {
+			out = append(out, conversionEvent{kind: e.Name, id: *e.ID, at: e.Time, participants: mask})
+		}
+	}
+	slices.SortFunc(out, func(a, b conversionEvent) int { return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.id, b.id)) })
 	return out
 }
 
@@ -52,25 +73,25 @@ func projectPushes(events []wireEvent, aliases map[string]uint16) []pushEvent {
 // combat flag. Merge chains across both windows before assigning any credit.
 const quietSeconds = 30
 
-type pushProof struct {
-	structure pushEvent
-	kills     []killRecord
+type conversionProof struct {
+	target conversionEvent
+	kills  []killRecord
 }
 
 type pressureState struct {
-	proofs [10]pushProof
+	proofs [10]conversionProof
 	paired uint16 // provisional only, subject to episode deduplication
 }
 
 func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
-	old := c.pressure
-	c.pressure = pressureState{}
-	if !c.latest.recentKills.known || len(raw.pushes) == 0 {
+	old, priorResources := c.pressure, c.objectives
+	c.pressure, c.objectives = pressureState{}, pressureState{}
+	if !c.latest.recentKills.known || (len(raw.pushes) == 0 && len(raw.objectives) == 0) {
 		return
 	}
 	kills := slices.Clone(raw.kills)
 	slices.SortFunc(kills, func(a, b killRecord) int { return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.id, b.id)) })
-	var prior [10]pushProof
+	var prior, priorObjectives [10]conversionProof
 	for len(kills) > 0 {
 		n := 1
 		for n < len(kills) && kills[n].at-kills[n-1].at <= quietSeconds {
@@ -82,41 +103,51 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 		if n < 2 || last.at+quietSeconds > end {
 			continue
 		}
-		dst := &c.pressure.proofs
+		dst, obj := &c.pressure.proofs, &c.objectives.proofs
 		limit := end
 		if first.at <= start {
 			if !c.latest.previousKills.known || first.at <= c.previousStart || last.at+quietSeconds > start {
 				continue
 			}
-			dst = &prior
+			dst, obj = &prior, &priorObjectives
 			limit = start
 		}
-		creditPush(group, raw.pushes, limit, dst)
+		fight := conversionFight{group: group, eligible: eligibleSeats(group)}
+		fight.credit(raw.pushes, limit, dst)
+		fight.credit(raw.objectives, limit, obj)
 	}
-	for i, p := range c.pressure.proofs {
+	c.pressure.recheck(&prior, &old)
+	c.objectives.recheck(&priorObjectives, &priorResources)
+}
+
+func (s *pressureState) recheck(prior *[10]conversionProof, old *pressureState) {
+	for i, p := range s.proofs {
 		prev := prior[i]
 		// Identical KDA totals do not guarantee identical participants or timing.
-		if len(p.kills) == 0 || len(prev.kills) == 0 || prev.structure.id == p.structure.id || prev.kills[len(prev.kills)-1].id == p.kills[0].id {
+		if len(p.kills) == 0 || len(prev.kills) == 0 || prev.target.id == p.target.id || prev.kills[len(prev.kills)-1].id == p.kills[0].id {
 			continue
 		}
-		if prev.structure == old.proofs[i].structure && slices.Equal(prev.kills, old.proofs[i].kills) {
-			c.pressure.paired |= 1 << i
+		if prev.target == old.proofs[i].target && slices.Equal(prev.kills, old.proofs[i].kills) {
+			s.paired |= 1 << i
 		}
 	}
 }
 
+type conversionFight struct {
+	group, evidence []killRecord
+	eligible        uint16
+}
+
 // Two distinct victims, three contributing teammates and personal involvement
-// in at least two takedowns followed by a credited structure. The same group
-// contributes at most one proof per seat, even if several towers fall.
-func creditPush(group []killRecord, pushes []pushEvent, end float64, dst *[10]pushProof) {
-	last := group[len(group)-1]
+// in at least two takedowns. Compute once for both routes.
+func eligibleSeats(group []killRecord) uint16 {
 	// Time proximity alone cannot tie an unrelated solo kill to a duo.
 	// Merge overlapping teammate sets, including a later connecting assist.
 	var components [10]struct{ players, victims uint16 }
 	var once, twice uint16
 	for _, e := range group {
 		if e.killer == 0 || e.killer&e.participants == 0 || e.participants >= 1<<10 {
-			return
+			return 0
 		}
 		players, victims := e.participants, e.victim
 		twice |= once & players
@@ -138,21 +169,25 @@ func creditPush(group []killRecord, pushes []pushEvent, end float64, dst *[10]pu
 			eligible |= part.players & twice
 		}
 	}
-	if eligible == 0 {
+	return eligible
+}
+
+// Both outcomes share a single anonymous fight record, never the whole feed.
+func (f *conversionFight) credit(targets []conversionEvent, end float64, dst *[10]conversionProof) {
+	if f.eligible == 0 || len(targets) == 0 {
 		return
 	}
-	var evidence []killRecord
-	for _, p := range pushes {
+	last := f.group[len(f.group)-1]
+	for _, p := range targets {
 		if p.at <= last.at || p.at > min(end, last.at+quietSeconds) {
 			continue
 		}
 		for i := range dst {
-			if eligible&p.participants&(1<<i) != 0 {
-				if evidence == nil {
-					// Share one bounded, anonymous copy without retaining the entire feed.
-					evidence = slices.Clone(group)
+			if f.eligible&p.participants&(1<<i) != 0 {
+				if f.evidence == nil {
+					f.evidence = slices.Clone(f.group)
 				}
-				dst[i] = pushProof{structure: p, kills: evidence}
+				dst[i] = conversionProof{target: p, kills: f.evidence}
 			}
 		}
 	}

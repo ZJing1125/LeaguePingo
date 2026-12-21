@@ -22,7 +22,7 @@ func TestActiveEvidenceCorrections(t *testing.T) {
 		case "kill":
 			next.kills[0].at++
 		case "building":
-			next.pushes[0].inhibitor = true
+			next.pushes[0].kind = "InhibKilled"
 		case "missing":
 			next = Raw{}
 		case "duplicate":

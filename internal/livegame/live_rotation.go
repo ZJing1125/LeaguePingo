@@ -107,7 +107,7 @@ func (c *contributionWindows) advanceRotation(p *Period) {
 // A fight belongs to all its participants, even if credited on different
 // towers. Offset the first event ID because zero is legal in the live feed.
 // Fractional event times were already checked against sampled endpoints.
-func (c *contributionWindows) pushClaim(p pushProof, v SeatChanges) episodeClaim {
+func (c *contributionWindows) pushClaim(p conversionProof, v SeatChanges) episodeClaim {
 	first, last := p.kills[0], p.kills[len(p.kills)-1]
 	w := c.latest.Summary.Recent
 	return episodeClaim{generation: c.latest.Generation, segment: c.latest.Segment, group: uint64(first.id) + 1,

@@ -156,7 +156,7 @@ func TestCorrectionWithdrawsPressure(t *testing.T) {
 		c.latest.recentKills.known = true
 		c.updatePressure(raw, 0, 120)
 		corrected := raw
-		corrected.pushes = append([]pushEvent(nil), raw.pushes...)
+		corrected.pushes = append([]conversionEvent(nil), raw.pushes...)
 		c.latest.previousKills.known = change != "counter"
 		if change == "retimed kill" {
 			corrected.kills = append([]killRecord(nil), raw.kills...)
@@ -166,7 +166,7 @@ func TestCorrectionWithdrawsPressure(t *testing.T) {
 			corrected.pushes[0].participants |= 4
 		}
 		if change == "changed structure type" {
-			corrected.pushes[0].inhibitor = true
+			corrected.pushes[0].kind = "InhibKilled"
 		}
 		if change == "old structure" {
 			corrected.pushes[0].at++
@@ -192,7 +192,7 @@ func TestPressureRotationAndSideIsolation(t *testing.T) {
 		raw.kills = append(raw.kills,
 			killRecord{id: 10*i + 1, at: at + 34, killer: 1, victim: 32, participants: 7},
 			killRecord{id: 10*i + 2, at: at + 39, killer: 2, victim: 64, participants: 7})
-		raw.pushes = append(raw.pushes, pushEvent{id: 10*i + 3, at: at + 50, participants: mask})
+		raw.pushes = append(raw.pushes, conversionEvent{id: 10*i + 3, at: at + 50, participants: mask})
 		c.latest.previousKills.known = i > 0
 		c.previousStart = at - 120
 		c.updatePressure(raw, at, at+120)
@@ -247,7 +247,7 @@ func TestQuietBoundaryAndReorderedFeed(t *testing.T) {
 		for i := range 2 {
 			base := float64(i * 120)
 			raw.kills = append(raw.kills, killRecord{id: 3*i + 2, at: base + 10 + gap, killer: 2, victim: 64, participants: 7}, killRecord{id: 3*i + 1, at: base + 10, killer: 1, victim: 32, participants: 7})
-			raw.pushes = append(raw.pushes, pushEvent{id: 3*i + 3, at: base + 50, participants: 3})
+			raw.pushes = append(raw.pushes, conversionEvent{id: 3*i + 3, at: base + 50, participants: 3})
 			c.latest.previousKills.known = i > 0
 			c.updatePressure(raw, base, base+120)
 		}
@@ -280,7 +280,7 @@ func TestPushRequiresConnectedParticipants(t *testing.T) {
 				for j, mask := range []uint16{3, tc.second, tc.third} {
 					raw.kills = append(raw.kills, killRecord{id: 10*i + j, at: base + 20 + float64(j), killer: (mask & -mask) * tc.side, participants: mask * tc.side, victim: v << j})
 				}
-				raw.pushes = append(raw.pushes, pushEvent{id: 10*i + 4, at: base + 34, participants: 3 * tc.side})
+				raw.pushes = append(raw.pushes, conversionEvent{id: 10*i + 4, at: base + 34, participants: 3 * tc.side})
 				c.latest.recentKills.known = true
 				c.latest.previousKills.known = i > 0
 				c.updatePressure(raw, base, base+120)
@@ -297,7 +297,7 @@ func TestFiveKillsAndMultipleTowersRemainOneProof(t *testing.T) {
 	for i := range 5 {
 		raw.kills = append(raw.kills, killRecord{id: i, at: float64(60 + i), killer: 1, participants: 7, victim: 32 << i})
 	}
-	raw.pushes = []pushEvent{{id: 6, at: 68, participants: 7}, {id: 7, at: 73, participants: 7}}
+	raw.pushes = []conversionEvent{{id: 6, at: 68, participants: 7}, {id: 7, at: 73, participants: 7}}
 	var c contributionWindows
 	c.latest.recentKills.known = true
 	c.updatePressure(raw, 0, 120)
@@ -312,14 +312,16 @@ func TestFiveKillsAndMultipleTowersRemainOneProof(t *testing.T) {
 }
 
 func TestLateAssistJoinsTwoGroups(t *testing.T) {
-	var dst [10]pushProof
-	creditPush([]killRecord{
+	var dst [10]conversionProof
+	group := []killRecord{
 		{id: 1, at: 20, killer: 1, participants: 3, victim: 32},
 		{id: 2, at: 22, killer: 4, participants: 12, victim: 64},
 		{id: 3, at: 24, killer: 2, participants: 6, victim: 128},
-	}, []pushEvent{{id: 4, at: 25, participants: 15}}, 60, &dst)
+	}
+	fight := conversionFight{group: group, eligible: eligibleSeats(group)}
+	fight.credit([]conversionEvent{{id: 4, at: 25, participants: 15}}, 60, &dst)
 	for i, p := range dst {
-		if (p.structure.id == 4) != (i == 1 || i == 2) {
+		if (p.target.id == 4) != (i == 1 || i == 2) {
 			t.Fatalf("seat %d received wrong credit", i)
 		}
 	}

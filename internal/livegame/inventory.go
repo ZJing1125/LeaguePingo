@@ -70,6 +70,7 @@ func (r *Raw) decodeContribution(data []byte) error {
 		r.kills = projectKillList(events, aliases)
 		if len(r.kills) > 0 {
 			r.pushes = projectPushes(events, aliases)
+			r.objectives = projectObjectives(events, aliases)
 		}
 	}
 	for _, e := range events {

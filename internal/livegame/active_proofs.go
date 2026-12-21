@@ -5,7 +5,7 @@ package livegame
 type activeProofs struct {
 	start, end float64
 	kills      map[int]killRecord
-	pushes     map[int]pushEvent
+	pushes     map[int]conversionEvent
 }
 
 func (c *contributionWindows) activeEvidence() bool {
@@ -46,7 +46,7 @@ func (c *contributionWindows) guardProofs(raw Raw, end float64) {
 	if c.rotation.visible == 0 {
 		return
 	}
-	g.pushes = make(map[int]pushEvent)
+	g.pushes = make(map[int]conversionEvent)
 	for _, e := range raw.pushes {
 		if e.at > g.start && e.at <= g.end {
 			g.pushes[e.id] = e

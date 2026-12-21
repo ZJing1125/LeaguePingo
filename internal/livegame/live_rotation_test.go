@@ -29,7 +29,7 @@ func addConversion(raw *Raw, at, id int, side, credited uint16) {
 			}
 		}
 	}
-	raw.pushes = append(raw.pushes, pushEvent{id: id + 2, at: float64(at + 6), participants: side * credited})
+	raw.pushes = append(raw.pushes, conversionEvent{id: id + 2, at: float64(at + 6), participants: side * credited})
 }
 
 func TestRunnerLiveRotationBothSides(t *testing.T) {
@@ -139,7 +139,7 @@ func TestLiveRotationRejectsRecycledGroup(t *testing.T) {
 		}
 		m := Measurements{Recent: p, Previous: c.previous, HasPrevious: i > 0}
 		c.latest = ClosedContribution{Generation: 7, Segment: 2, Revision: uint64(i + 1), Summary: m.summary("rift"), recentKills: killGroups{known: true}}
-		c.pressure.proofs[0] = pushProof{kills: []killRecord{{id: id, at: float64(p.Start + 20)}, {id: id + 1, at: float64(p.Start + 21)}}}
+		c.pressure.proofs[0] = conversionProof{kills: []killRecord{{id: id, at: float64(p.Start + 20)}, {id: id + 1, at: float64(p.Start + 21)}}}
 		if i > 0 {
 			c.pressure.paired = 1
 		}

@@ -13,6 +13,7 @@ type ClosedContribution struct {
 	Generation, Segment, Revision uint64
 	Summary                       Summary
 	recentKills, previousKills    killGroups
+	objectiveFinishers            [2][5]int
 }
 
 type contributionWindows struct {
@@ -20,6 +21,7 @@ type contributionWindows struct {
 	rotation      liveRotation
 	exposure      exposure
 	pressure      pressureState
+	objectives    pressureState // independent diagnostics only, never promoted by advanceRotation
 	anchor        int
 	segment       uint64
 	previous      Period
@@ -57,6 +59,15 @@ func (c *contributionWindows) observe(h *timeline, generation, revision uint64, 
 	}
 	c.observeExposure(raw.kills, m.Recent, w.start.sampled, w.end.sampled)
 	c.updatePressure(raw, w.start.sampled, w.end.sampled)
+	for i, seat := range m.Recent.Seats {
+		if c.objectives.paired&(1<<i) != 0 {
+			side := 0
+			if !seat.Allied {
+				side = 1
+			}
+			c.latest.objectiveFinishers[side][i%5] = seat.ChampionID
+		}
+	}
 	c.advanceRotation(&m.Recent)
 	c.guardProofs(raw, w.end.sampled)
 	c.previousStart = w.start.sampled
@@ -73,4 +84,20 @@ func (r *Runner) ContributionAfter(current core.Snapshot, after uint64) (ClosedC
 		return ClosedContribution{}, false
 	}
 	return r.contributions.latest, true
+}
+
+// HasObjectiveFollowup reports only a repeated fight-to-last-hit sequence
+// as of this seal. False includes missing evidence. It does not establish
+// objective control, causation, or a second fight if a tower also fell.
+func (c *ClosedContribution) HasObjectiveFollowup(allied bool, champion int) bool {
+	side := 0
+	if !allied {
+		side = 1
+	}
+	for _, id := range c.objectiveFinishers[side] {
+		if champion > 0 && id == champion {
+			return true
+		}
+	}
+	return false
 }

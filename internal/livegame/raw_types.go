@@ -3,14 +3,14 @@ package livegame
 // Identity is used only during decoding to match inventory and event participants, then
 // discarded. It is never retained in Raw or in a HUD snapshot.
 type Raw struct {
-	mapSides  map[int]string // Local-team perspective for ranked map events only.
-	pushes    []pushEvent
-	kills     []killRecord
-	roster    *roster
-	inventory *inventory
-	Active    rawActive `json:"activePlayer"`
-	Events    rawEvents `json:"events"`
-	Game      rawGame   `json:"gameData"`
+	mapSides           map[int]string // Local-team perspective for ranked map events only.
+	pushes, objectives []conversionEvent
+	kills              []killRecord
+	roster             *roster
+	inventory          *inventory
+	Active             rawActive `json:"activePlayer"`
+	Events             rawEvents `json:"events"`
+	Game               rawGame   `json:"gameData"`
 }
 
 type rawActive struct {
