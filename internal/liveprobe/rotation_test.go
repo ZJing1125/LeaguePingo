@@ -32,6 +32,16 @@ func TestRotationReplay(t *testing.T) {
 		t.Fatalf("unexpected rotation counts: %+v, shifted %d/%d, arrival %+v", m.Counters, m.ShiftedConsistent, m.ShiftedWindows, m.Arrival)
 	}
 	a := m.Rotation
+	// The sweep re-runs the same archive: it must exist, stay within the
+	// recorded window budget and never feed the primary (unpooled) counters.
+	if len(m.Sweep) != len(sweepOffsets) || m.Sweep[0].Offset != 30 || m.Sweep[1].Offset != 90 {
+		t.Fatalf("unexpected sweep points: %+v", m.Sweep)
+	}
+	for _, p := range m.Sweep {
+		if p.Windows < 0 || p.Consistent < 0 || p.Consistent > p.Windows || p.Windows > m.Successes {
+			t.Fatalf("inconsistent sweep point: %+v", p)
+		}
+	}
 	if err != nil || m.ChangedWindows != 0 || a.Windows != 5 || a.Entered != 1 || a.Continued != 1 || a.Unconfirmed != 1 || a.Lost != 1 || a.Objective != 2 || a.ObjectivePush != 2 || a.PersonalRisk != 0 || a != r.audit.Rotation() {
 		t.Fatalf("incorrect replay: %+v changed=%d error=%v", a, m.ChangedWindows, err)
 	}

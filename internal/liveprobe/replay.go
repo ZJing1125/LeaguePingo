@@ -20,8 +20,11 @@ type MatchReport struct {
 	Rotation                          livegame.RotationAudit
 	Shifted                           livegame.CounterAudit
 	ShiftedWindows, ShiftedConsistent int
-	TrailingFailures                  int
-	Counters                          livegame.CounterAudit
+	// Sweep re-runs the same unchanged archive with other window anchors so
+	// boundary sensitivity is measured, never tuned away or pooled.
+	Sweep            []SweepPoint
+	TrailingFailures int
+	Counters         livegame.CounterAudit
 	Summary
 	Queue                                         int
 	Patch                                         string
@@ -29,10 +32,24 @@ type MatchReport struct {
 	Exact, GameOnly, Ambiguous, Missing, Unlisted int
 	Corrections, Removed, ChangedWindows          int
 }
+
+// SweepPoint is one shadow anchor (seconds after the first observation).
+type SweepPoint struct {
+	Offset                int
+	Windows, Consistent   int
+	PushProofs, Resources int
+	PushPairs             int
+}
+
+// sweepOffsets are diagnostic anchors only; 60 stays the published shadow.
+var sweepOffsets = [...]int{30, 90}
+
 type replayState struct {
 	recorder
 	report   MatchReport
 	shifted  livegame.ParticipationAudit
+	sweep    [len(sweepOffsets)]livegame.ParticipationAudit
+	sweepWin [len(sweepOffsets)][2]int
 	arrivals arrivalAudit
 	feed     *[]linkEvent
 	seen     map[int]linkEvent
@@ -134,6 +151,9 @@ func (r *replayState) accept(line *matchLine) error {
 		m.TrailingFailures++
 		r.audit.Interrupt()
 		r.shifted.Interrupt()
+		for i := range r.sweep {
+			r.sweep[i].Interrupt()
+		}
 		r.arrivals.observe(0, "", nil)
 		r.feed = nil
 		return nil
@@ -163,6 +183,18 @@ func (r *replayState) accept(line *matchLine) error {
 		}
 		if result.Outcome == "consistent" {
 			m.ShiftedConsistent++
+		}
+	}
+	for i, offset := range sweepOffsets {
+		if m.Last-m.First < float64(offset) {
+			continue
+		}
+		result := r.sweep[i].Observe(o.audit, m.Last, r.patch, time.UnixMilli(line.Elapsed))
+		if result.Closed {
+			r.sweepWin[i][0]++
+		}
+		if result.Outcome == "consistent" {
+			r.sweepWin[i][1]++
 		}
 	}
 	check := r.inspect(*o, line.Elapsed)
@@ -216,6 +248,11 @@ func ReplayMatch(in io.Reader) (MatchReport, error) {
 			r.report.Rotation = r.audit.Rotation()
 			r.report.Counters = r.audit.Counters()
 			r.report.Shifted = r.shifted.Counters()
+			for i, offset := range sweepOffsets {
+				c := r.sweep[i].Counters()
+				r.report.Sweep = append(r.report.Sweep, SweepPoint{Offset: offset, Windows: r.sweepWin[i][0], Consistent: r.sweepWin[i][1],
+					PushProofs: c.PushProofs, Resources: c.ResourceProofs, PushPairs: c.PushPairs})
+			}
 			r.report.Arrival = r.arrivals.EventArrival
 			return r.report, nil
 		}

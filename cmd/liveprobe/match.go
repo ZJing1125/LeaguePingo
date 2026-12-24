@@ -116,6 +116,11 @@ func replayFile(path string, out, errout io.Writer) int {
 	c := m.Counters
 	fmt.Fprintf(out, "Counter mismatches: %d windows, assist-only %d, offsetting adjacent pairs %d (no reclassification).\n", m.Participation.Outcomes["mismatch"], c.AssistOnly, c.OffsetPairs)
 	fmt.Fprintf(out, "Single-window seat proofs: push %d, resource %d. Paired push seat-windows: %d.\n", c.PushProofs, c.ResourceProofs, c.PushPairs)
+	for _, p := range m.Sweep {
+		if p.Windows > 0 {
+			fmt.Fprintf(out, "Boundary sweep +%ds (diagnostic, not pooled): %d/%d consistent, single-window push %d, resource %d, paired push %d.\n", p.Offset, p.Consistent, p.Windows, p.PushProofs, p.Resources, p.PushPairs)
+		}
+	}
 	if m.ShiftedWindows > 0 {
 		fmt.Fprintf(out, "Offline +60s start (different coverage, not pooled): %d/%d consistent, single-window push %d, resource %d, paired push %d.\n", m.ShiftedConsistent, m.ShiftedWindows, m.Shifted.PushProofs, m.Shifted.ResourceProofs, m.Shifted.PushPairs)
 	}
