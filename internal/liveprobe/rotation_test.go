@@ -42,7 +42,7 @@ func TestRotationReplay(t *testing.T) {
 			t.Fatalf("inconsistent sweep point: %+v", p)
 		}
 	}
-	if err != nil || m.ChangedWindows != 0 || a.Windows != 5 || a.Entered != 1 || a.Continued != 1 || a.Unconfirmed != 1 || a.Lost != 1 || a.Objective != 2 || a.ObjectivePush != 2 || a.PersonalRisk != 0 || a != r.audit.Rotation() {
+	if err != nil || m.ChangedWindows != 0 || a.Windows != 5 || a.Entered != 1 || a.Continued != 3 || a.Unconfirmed != 0 || a.Lost != 0 || a.Objective != 2 || a.ObjectivePush != 2 || a.PersonalRisk != 0 || a != r.audit.Rotation() {
 		t.Fatalf("incorrect replay: %+v changed=%d error=%v", a, m.ChangedWindows, err)
 	}
 }

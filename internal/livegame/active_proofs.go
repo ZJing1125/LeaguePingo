@@ -9,7 +9,7 @@ type activeProofs struct {
 }
 
 func (c *contributionWindows) activeEvidence() bool {
-	return c.rotation.visible != 0 || c.exposure.champion != 0 || c.objectives.paired != 0
+	return c.rotation.visible != 0 || c.ledger.hasEvidence() || c.exposure.champion != 0 || c.objectives.paired != 0
 }
 
 func (c *contributionWindows) guardProofs(raw Raw, end float64) {
@@ -109,6 +109,16 @@ func (c *contributionWindows) withdrawFinishers(mask uint16) {
 }
 
 func (c *contributionWindows) checkProofs(raw Raw) {
+	if c.ledger.revalidate(raw) {
+		c.rotation.visible = c.ledger.core
+		if c.rotation.visible == 0 {
+			c.rotation.window = PushWindow{}
+		} else {
+			start, end := c.ledger.span(c.latest.Summary.Recent.End)
+			c.rotation.window = PushWindow{Start: start, End: end}
+		}
+		c.rotation.prior = activeProofs{}
+	}
 	if c.guard.kills == nil {
 		return
 	}

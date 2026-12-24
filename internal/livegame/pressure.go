@@ -91,7 +91,7 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 	var previousLinks linkedProofs
 	old, priorResources := c.pressure, c.objectives
 	c.pressure, c.objectives = pressureState{}, pressureState{}
-	if !c.latest.recentKills.killsVerified() || (len(raw.pushes) == 0 && len(raw.objectives) == 0) {
+	if !c.latest.recentKills.killsVerified() || len(raw.kills) == 0 {
 		return
 	}
 	kills := slices.Clone(raw.kills)
@@ -137,7 +137,21 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 			}
 		}
 		fight := conversionFight{group: group, eligible: eligibleSeats(group, uncertain)}
-		fight.credit(raw.pushes, limit, dst)
+		if dst == &c.pressure.proofs {
+			c.ledger.observeFight(group, uncertain)
+			var onePush [10]conversionProof
+			fight.credit(raw.pushes, limit, &onePush)
+			oneState := pressureState{proofs: onePush}
+			c.rejectReused(&oneState)
+			for i, p := range oneState.proofs {
+				if len(p.kills) > 0 {
+					c.ledger.add(i, coreEvidence{fight: group[0].id, target: p.target, kills: p.kills, sealedAt: int(end)})
+					dst[i] = p
+				}
+			}
+		} else {
+			fight.credit(raw.pushes, limit, dst)
+		}
 		fight.credit(raw.objectives, limit, obj)
 		links.capture(&fight, raw.objectives, dst)
 	}

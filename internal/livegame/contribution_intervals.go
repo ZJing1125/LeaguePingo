@@ -26,6 +26,7 @@ type ClosedContribution struct {
 type contributionWindows struct {
 	guard         activeProofs
 	sealedEvents  map[int]struct{}
+	ledger        coreLedger
 	rotation      liveRotation
 	exposure      exposure
 	pressure      pressureState
@@ -57,7 +58,9 @@ func (c *contributionWindows) observe(h *timeline, generation, revision uint64, 
 	}
 	w, ok := h.endingAt(end-c.anchor, 2)
 	if !ok || w.start.at != c.anchor {
-		*c = contributionWindows{anchor: end, segment: revision}
+		// Preserve ledger and sealed event IDs across a disconnect inside the same game.
+		savedLedger, savedSealed := c.ledger, c.sealedEvents
+		*c = contributionWindows{anchor: end, segment: revision, ledger: savedLedger, sealedEvents: savedSealed}
 		return
 	}
 	m := Measurements{Recent: w.measure(), Previous: c.previous, HasPrevious: c.previous.Samples > 0}

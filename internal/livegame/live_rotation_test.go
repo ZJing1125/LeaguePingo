@@ -48,8 +48,9 @@ func replayRunnerLiveRotationBothSides(t *testing.T) {
 	second := strconv.Itoa(raw.roster[1].champion)
 	third := strconv.Itoa(raw.roster[2].champion)
 	enemy := strconv.Itoa(raw.roster[5].champion)
-	ally := []string{"", "push:" + first, "push:" + first + "," + second, "push:" + second + "," + third, "push:" + third}
-	kept := []string{"", "", first + "," + enemy, second + "," + enemy, third + "," + enemy}
+	ally := []string{"", "push:" + first, "push:" + first + "," + second, "push:" + first + "," + second + "," + third, "push:" + first + "," + second + "," + third}
+	kept := []string{"", "", first + "," + enemy, first + "," + second + "," + enemy, first + "," + second + "," + third + "," + enemy}
+	pushStart := []int{0, 14, 14, 65, 65}
 	now := time.Now()
 	for sec := 0; sec <= 601; sec++ {
 		*raw.Game.Time = float64(sec)
@@ -84,19 +85,19 @@ func replayRunnerLiveRotationBothSides(t *testing.T) {
 			}
 			continue
 		}
-		if f.Opponents != "push:"+enemy || f.Push != (PushWindow{Start: sec - 241, End: sec - 1, Continuing: kept[i-1]}) {
+		if f.Opponents != "push:"+enemy || f.Push != (PushWindow{Start: pushStart[i-1], End: sec - 50, Continuing: kept[i-1]}) {
 			t.Fatalf("second %d: %+v", sec, f)
 		}
 		if sec == 361 {
 			if r.hold.frame.Facts.Focus != [2]string{"", "push:" + enemy} {
-				t.Fatal("held roster changed in place")
+				t.Fatalf("held roster changed in place: %+v", r.hold.frame.Facts.Focus)
 			}
 			r.QuickWhileHeld(game, false)
 			raw.kills[0].at++
 			r.recordLocked(raw, live, now)
 			revised := r.Snapshot().Focus
-			if revised == nil || revised.Push.Continuing != "" || revised.Allies != f.Allies || revised.Opponents != f.Opponents || revised.Push.Start != 120 || revised.Push.End != 360 {
-				t.Fatalf("older correction must only retire continuity: %+v", revised)
+			if revised == nil || revised.Push.Continuing != "" || revised.Allies != f.Allies || revised.Opponents != f.Opponents || revised.Push.Start != 65 || revised.Push.End != 311 {
+				t.Fatalf("older correction must only retire tampered evidence and continuity: %+v", revised)
 			}
 		}
 		if sec == 601 {
@@ -134,26 +135,54 @@ func TestLiveRotationUnknownIsNotAConfirmedLoss(t *testing.T) {
 	}
 }
 
-// A revised event can move to a later window with new timestamps. A pair
-// check alone cannot tell it was already used outside the current pair.
+// A revised event can move to a later window with new timestamps. The ledger
+// deduplicates by fight ID and target ID so recycled events cannot promote.
 func TestLiveRotationRejectsRecycledGroup(t *testing.T) {
 	var c contributionWindows
-	for i, id := range []int{0, 10, 0, 30, 40} {
-		p := Period{Start: i * 120, End: (i + 1) * 120, Samples: 121}
-		for j := range p.Seats {
-			p.Seats[j] = SeatChanges{ChampionID: j + 1, Self: j == 0, Allied: j < 5, KDAKnown: true, Takedowns: 2}
-		}
-		m := Measurements{Recent: p, Previous: c.previous, HasPrevious: i > 0}
-		c.latest = ClosedContribution{Generation: 7, Segment: 2, Revision: uint64(i + 1), Summary: m.summary("rift"), recentKills: killGroups{known: true}}
-		c.pressure.proofs[0] = conversionProof{kills: []killRecord{{id: id, at: float64(p.Start + 20)}, {id: id + 1, at: float64(p.Start + 21)}}}
-		if i > 0 {
-			c.pressure.paired = 1
-		}
-		c.advanceRotation(&p)
-		if (c.rotation.visible != 0) != (i == 1 || i == 4) || c.rotation.window.Continuing != "" {
-			t.Fatalf("window %d reused an old fight or carried stale evidence: %+v", i, c.rotation.window)
-		}
-		c.previous = p
+	p := Period{Start: 0, End: 120, Samples: 121}
+	for j := range p.Seats {
+		p.Seats[j] = SeatChanges{ChampionID: j + 1, Self: j == 0, Allied: j < 5, KDAKnown: true, Takedowns: 2}
+	}
+	ev1 := coreEvidence{
+		fight:  10,
+		target: conversionEvent{id: 12, at: 30, participants: 1},
+		kills:  []killRecord{{id: 10, at: 20}, {id: 11, at: 21}},
+	}
+	c.ledger.add(0, ev1)
+	c.advanceRotation(&p)
+	if c.rotation.visible != 0 {
+		t.Fatalf("single conversion must not promote: %b", c.rotation.visible)
+	}
+	// Recycled fight ID with a new target ID must be ignored.
+	c.ledger.add(0, coreEvidence{
+		fight:  10,
+		target: conversionEvent{id: 22, at: 150, participants: 1},
+		kills:  []killRecord{{id: 10, at: 140}, {id: 11, at: 141}},
+	})
+	c.advanceRotation(&p)
+	if c.rotation.visible != 0 {
+		t.Fatalf("recycled fight ID must not promote: %b", c.rotation.visible)
+	}
+	// Recycled target ID with a new fight ID must also be ignored.
+	c.ledger.add(0, coreEvidence{
+		fight:  30,
+		target: conversionEvent{id: 12, at: 150, participants: 1},
+		kills:  []killRecord{{id: 30, at: 140}, {id: 31, at: 141}},
+	})
+	c.advanceRotation(&p)
+	if c.rotation.visible != 0 {
+		t.Fatalf("recycled target ID must not promote: %b", c.rotation.visible)
+	}
+	// Distinct fight + distinct target promotes.
+	c.ledger.add(0, coreEvidence{
+		fight:  40,
+		target: conversionEvent{id: 42, at: 270, participants: 1},
+		kills:  []killRecord{{id: 40, at: 260}, {id: 41, at: 261}},
+	})
+	p.End = 360
+	c.advanceRotation(&p)
+	if c.rotation.visible != 1 {
+		t.Fatalf("two distinct conversions must promote: %b", c.rotation.visible)
 	}
 }
 
@@ -169,16 +198,21 @@ func replayRetimedAssistCannotKeepQuickCandidate(t *testing.T) {
 	raw := readTen(t, tenRows(true))
 	live := normalize(raw, game.QueueID, nil)
 	now := time.Now()
-	for sec := 0; sec <= 721; sec++ {
+	for sec := 0; sec <= 601; sec++ {
 		*raw.Game.Time = float64(sec)
 		live.GameTime = sec
-		if sec%120 == 14 {
-			addConversion(&raw, sec, (sec/120)*10, 1, 1)
-			if sec == 374 {
-				// The second kill of the first fight moved past both sealed windows.
-				raw.kills = append(raw.kills[:1], raw.kills[2:]...)
-				raw.kills[len(raw.kills)-1].id = 1
-			}
+		switch sec {
+		case 14:
+			addConversion(&raw, sec, 0, 1, 1)
+		case 134:
+			addConversion(&raw, sec, 10, 1, 1)
+		case 254:
+			// Tamper fight 0 by moving its second kill out of the original fight.
+			raw.kills[1].at = 255
+		case 374:
+			addConversion(&raw, sec, 30, 1, 1)
+		case 494:
+			addConversion(&raw, sec, 40, 1, 1)
 		}
 		sample := raw
 		if !r.needsKillEvents(sec - 1) {
@@ -188,11 +222,10 @@ func replayRetimedAssistCannotKeepQuickCandidate(t *testing.T) {
 		if sec < 121 || sec%120 != 1 {
 			continue
 		}
-		want := sec == 241 || sec == 361 || sec == 721
+		want := sec == 241 || sec == 601
 		focus := r.Snapshot().Focus
-		if (r.quick.Focus[0] != "") != want || (focus != nil && focus.Allies != "") != want ||
-			(focus != nil && focus.Push.Continuing != "") != (sec == 361) {
-			t.Fatalf("second %d: quick=%v focus=%+v", sec, r.quick.Focus, focus)
+		if (r.quick.Focus[0] != "") != want || (focus != nil && focus.Allies != "") != want {
+			t.Fatalf("second %d: want=%v quick=%v focus=%+v", sec, want, r.quick.Focus, focus)
 		}
 	}
 }
@@ -251,40 +284,30 @@ func TestCrossBoundaryFightPairsWithNextWindow(t *testing.T) {
 func TestPerSeatExclusionUnderSingleSeatAssistMismatch(t *testing.T) {
 	run := func(uncertainMask uint16) (lost uint16, stillCurrent bool) {
 		var c contributionWindows
-		for i := range 4 {
-			p := Period{Start: i * 120, End: (i + 1) * 120, Samples: 121}
-			for j := range p.Seats {
-				td := 2
-				if i >= 2 && j == 0 {
-					td = 0
-				}
-				p.Seats[j] = SeatChanges{ChampionID: j + 1, Self: j == 0, Allied: j < 5, KDAKnown: true, Takedowns: td}
-			}
-			m := Measurements{Recent: p, Previous: c.previous, HasPrevious: i > 0}
-			kg := killGroups{known: true, killsKnown: true}
-			if i >= 2 {
-				kg = killGroups{known: false, killsKnown: true, uncertainAssists: uncertainMask}
-			}
-			c.latest = ClosedContribution{Generation: 9, Segment: 1, Revision: uint64(i + 1), Summary: m.summary("rift"), recentKills: kg}
-			if i < 2 {
-				c.pressure.proofs[0] = conversionProof{kills: []killRecord{{id: i*10 + 1, at: float64(p.Start + 20)}, {id: i*10 + 2, at: float64(p.Start + 21)}}}
-				if i == 1 {
-					c.pressure.paired = 1
-				}
-			} else {
-				c.pressure = pressureState{}
-			}
-			c.advanceRotation(&p)
-			c.previous = p
+		p := Period{Start: 0, End: 240, Samples: 121}
+		for j := range p.Seats {
+			p.Seats[j] = SeatChanges{ChampionID: j + 1, Self: j == 0, Allied: j < 5, KDAKnown: true, Takedowns: 2}
 		}
-		return c.rotation.changes.lost, c.rotation.sides[0].team.seats[1].current
+		c.ledger.add(0, coreEvidence{fight: 1, target: conversionEvent{id: 3, at: 30}, kills: []killRecord{{id: 1, at: 20}, {id: 2, at: 21}}})
+		c.ledger.add(0, coreEvidence{fight: 11, target: conversionEvent{id: 13, at: 150}, kills: []killRecord{{id: 11, at: 140}, {id: 12, at: 141}}})
+		c.advanceRotation(&p)
+		// Three consecutive >=3-ally teamfights (seats 1, 2, 3) where seat 0 has 0 kills/assists.
+		for k := range coreMissLimit {
+			group := []killRecord{
+				{id: 100 + k*10, at: float64(300 + k*120), killer: 1 << 1, participants: (1 << 1) | (1 << 2) | (1 << 3), victim: 1 << 5},
+			}
+			c.ledger.observeFight(group, uncertainMask)
+			p.Start, p.End = (k+2)*120, (k+3)*120
+			c.advanceRotation(&p)
+		}
+		return c.rotation.changes.lost, c.ledger.core&1 != 0
 	}
-	// Seat 4 has uncertain assists; seat 0 is strictly verified with 0 takedowns in windows 2 & 3 -> confirmed loss.
+	// Seat 4 has uncertain assists; seat 0 is strictly verified with 0 contribution in 3 teamfights -> confirmed loss.
 	if lost, cur := run(1 << 4); lost&1 == 0 || cur {
 		t.Fatalf("unrelated seat mismatch must not block verified loss for seat 0: lost=%b cur=%v", lost, cur)
 	}
-	// Seat 0 itself has uncertain assists -> missing evidence, must NOT be declared lost.
+	// Seat 0 itself has uncertain assists -> never penalized, stays core.
 	if lost, cur := run(1 << 0); lost&1 != 0 || !cur {
-		t.Fatalf("uncertain seat must stay unconfirmed rather than lost: lost=%b cur=%v", lost, cur)
+		t.Fatalf("uncertain seat must not be penalized: lost=%b cur=%v", lost, cur)
 	}
 }
