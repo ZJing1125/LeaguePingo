@@ -71,7 +71,7 @@ test('only coherent ranked comparisons can cross the hold bridge',()=>{
 });
 
 test('role observations require a complete consistent personal row',()=>{
-  for (const feedback of ['objectiveClean','pushClean','assistClean','tempoClean']) {
+  for (const feedback of ['objectiveClean','pushClean','assistClean','tempoClean','surviveClean']) {
     const f={...packet,start:120,end:240};
     assert.ok(validQuick({...f,rows:{self:'2 / 0',feedback}}));
     assert.ok(!validQuick({...f,rows:{self:'2 / 1',feedback}}));
@@ -79,6 +79,7 @@ test('role observations require a complete consistent personal row',()=>{
   }
   assert.ok(!validQuick({...packet,rows:{self:'2 / 0',feedback:'tempoClean'}}));
   assert.ok(!validQuick({...packet,rows:{self:'1 / 0',feedback:'assistClean'}}));
+  assert.ok(!validQuick({...packet,rows:{self:'1 / 0',feedback:'surviveClean'}}));
 });
 
 test('situational build alternative requires build and repeat threat, and withdraws on trim',t=>{

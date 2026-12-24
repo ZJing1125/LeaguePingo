@@ -11,6 +11,7 @@ const copy=uiText.rankedEvidence;
 const quick=uiText.quick;
 const sides=['allies','opponents'] as const;
 const time=(sec:number)=>clock(sec*1000);
+const axisList=(raw?:string)=>(raw??'').split(',').filter(Boolean).map(k=>copy.situation.axes[k]??k).join(' · ');
 function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.side) {
   return time(sec)+' '+(side ? copy.side[side] : copy.unresolved)+' · '+copy.events[name];
 }
@@ -22,6 +23,14 @@ function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.
       <span v-if="focus.role || focus.feedback" class="self-pill">{{ focus.role ? copy.roles[focus.role] : '' }} {{ focus.feedback ? quick[focus.feedback] : '' }}</span>
     </summary>
     <div class="focus-rows">
+      <p v-if="focus.situation && focus.situation.state" class="situation-row" :class="focus.situation.state">
+        <span v-if="focus.situation.phase" class="sit-phase">{{ copy.situation.phase[focus.situation.phase] }}</span>
+        <strong class="sit-state">{{ copy.situation.state[focus.situation.state] }}</strong>
+        <em v-if="focus.situation.trend" class="sit-trend" :class="focus.situation.trend">{{ copy.situation.trend[focus.situation.trend] }}</em>
+        <em v-if="focus.situation.reversal" class="sit-reversal">{{ copy.situation.reversal }}</em>
+        <span v-if="focus.situation.strengths" class="sit-edge">{{ copy.situation.strengths }}：{{ axisList(focus.situation.strengths) }}</span>
+        <span v-if="focus.situation.shortfalls" class="sit-gap">{{ copy.situation.shortfalls }}：{{ axisList(focus.situation.shortfalls) }}</span>
+      </p>
       <p v-if="focus.push" class="push-meta"><small>{{ copy.pushRange(time(focus.push.start),time(focus.push.end)) }}</small></p>
       <template v-for="side in sides" :key="side">
         <p v-if="focus[side]" class="camp-row" :class="side">
@@ -59,6 +68,17 @@ summary:focus-visible{outline:2px solid var(--lp-brand);outline-offset:4px;borde
 .self-pill{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;background:var(--lp-brand-soft);color:var(--lp-brand);font-size:12px;font-weight:600}
 .focus-rows{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .focus-rows p{margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12.5px}
+.situation-row{padding:6px 10px;border-radius:8px;background:var(--lp-bg);border:1px solid var(--lp-line)}
+.sit-phase{font-size:11px;padding:1px 6px;border-radius:4px;background:var(--lp-elev);color:var(--lp-ink-2);font-weight:600}
+.sit-state{color:var(--lp-ink);font-weight:700}
+.situation-row.strongLead .sit-state,.situation-row.lead .sit-state,.situation-row.ahead .sit-state{color:var(--lp-ally)}
+.situation-row.strongDeficit .sit-state,.situation-row.deficit .sit-state,.situation-row.behind .sit-state{color:var(--lp-enemy)}
+.sit-trend{font-style:normal;font-size:11.5px;color:var(--lp-ink-2)}
+.sit-trend.improving{color:var(--lp-ally)}
+.sit-trend.worsening{color:var(--lp-enemy)}
+.sit-reversal{font-style:normal;font-size:11px;padding:1px 6px;border-radius:4px;background:var(--lp-gold-soft);color:var(--lp-gold);font-weight:650}
+.sit-edge{font-size:12px;color:var(--lp-ally)}
+.sit-gap{font-size:12px;color:var(--lp-enemy)}
 .camp-row.allies strong{color:var(--lp-ally)}
 .camp-row.opponents strong{color:var(--lp-enemy)}
 .hero-tag{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:6px;background:var(--lp-elev);color:var(--lp-ink);font-weight:600}

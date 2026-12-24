@@ -6,7 +6,7 @@ import "strconv"
 // A role-specific fact must also disappear on a role correction.
 func roleFeedback(code string) bool {
 	switch code {
-	case "objectiveClean", "pushClean", "assistClean", "tempoClean":
+	case "objectiveClean", "pushClean", "assistClean", "tempoClean", "surviveClean":
 		return true
 	}
 	return false
@@ -38,6 +38,10 @@ func personalFeedback(q *QuickFacts, s *Summary, role string, killer int, eviden
 		case "mid":
 			if trend := s.Activity().TakedownRate; trend.Known && trend.Sign > 0 && p.Takedowns >= 2 && p.ParticipationKnown {
 				return "tempoClean"
+			}
+		case "adc":
+			if p.Takedowns >= 2 && p.ParticipationKnown {
+				return "surviveClean"
 			}
 		}
 	}

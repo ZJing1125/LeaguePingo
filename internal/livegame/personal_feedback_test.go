@@ -10,10 +10,16 @@ func TestRoleFeedbackUsesSpecificEvidence(t *testing.T) {
 	s := Summary{Mode: "rift", HasPrevious: true, Previous: WindowSummary{End: 120, Self: SeatChanges{KDAKnown: true}},
 		Recent: WindowSummary{Start: 120, End: 240, Self: SeatChanges{KDAKnown: true, Takedowns: 2, Assists: 2}}}
 	own := RankedEvidence{Resource: "DragonKill", ResourceSide: "self", Structure: "InhibKilled", StructureSide: "self"}
-	for role, want := range map[string]string{"top": "pushClean", "jungle": "objectiveClean", "support": "assistClean", "mid": "tempoClean", "adc": "clean", "": "clean"} {
+	for role, want := range map[string]string{"top": "pushClean", "jungle": "objectiveClean", "support": "assistClean", "mid": "tempoClean", "adc": "surviveClean", "": "clean"} {
 		if got := personalFeedback(&q, &s, role, 0, own); got != want {
 			t.Fatal(role, got)
 		}
+	}
+	// ADC without verified participation share falls back to generic clean.
+	noShare := q
+	noShare.Recent.Self.ParticipationKnown = false
+	if got := personalFeedback(&noShare, &s, "adc", 0, own); got != "clean" {
+		t.Fatalf("adc without participation share should fall back to clean, got %q", got)
 	}
 	// The team took the objective. No evidence that self did.
 	own.ResourceSide = "allies"

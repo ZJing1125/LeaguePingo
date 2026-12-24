@@ -75,6 +75,18 @@ export const uiText = {
     roles:{top:'上路',jungle:'打野',mid:'中路',adc:'下路',support:'辅助'},
     trend:{up:'上升',down:'下降',flat:'持平'},
     activity:(a:string,d:string)=>'参战频率'+a+' · 阵亡频率'+d,
+    situation:{
+      phase:{early:'前期',mid:'中期',late:'后期'},
+      state:{
+        strongLead:'我方明显优势',lead:'我方小优',ahead:'我方占优',even:'局势胶着',
+        deficit:'我方小劣',strongDeficit:'我方明显劣势',behind:'对方占优',
+        conflicting:'证据冲突',unknown:'局势待明朗',
+      },
+      trend:{improving:'态势改善',flat:'态势持平',worsening:'态势走弱'},
+      reversal:'疑似反转',
+      strengths:'我方优势',shortfalls:'我方短板',
+      axes:{development:'发育',combat:'战斗',objectives:'资源',structure:'推进'} as Record<string,string>,
+    },
     events:{DragonKill:'小龙',BaronKill:'大龙',HeraldKill:'峡谷先锋',HordeKill:'虚空巢虫',VoidGrubKill:'虚空巢虫',TurretKilled:'防御塔被摧毁',InhibKilled:'召唤水晶被摧毁'},
   },
   quick: {
@@ -82,6 +94,7 @@ export const uiText = {
     repeated:(name:string)=>name+' 连续两段击杀过我',
     objectiveClean:'拿下史诗野怪，保持零阵亡', pushClean:'摧毁建筑，保持零阵亡',
     assistClean:'多次助攻，保持零阵亡', tempoClean:'参战更频繁，保持零阵亡',
+    surviveClean:'团战持续输出，保持零阵亡',
     clean:'参与击杀，保持零阵亡', steady:'阵亡减少，参战节奏保持', deaths:'这段阵亡偏多',
     seed:(count:string)=>`开局预期 · ${count}/5`, push:'本局核心', expected:'预期', surprise:'黑马候选', threat:'威胁', me:'我',
     evidence:'两次以上团战转化为拆塔或史诗野怪',

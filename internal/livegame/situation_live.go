@@ -1,0 +1,151 @@
+package livegame
+
+import "strings"
+
+// SituationSummary is the live, anonymous projection of RiftScale.Explain.
+// Scaling remains unverified (Known=false) until a calibrated model exists.
+// Strengths and Shortfalls are comma-separated axis keys so FocusSnapshot stays comparable.
+type SituationSummary struct {
+	Phase      string `json:"phase,omitempty"`
+	State      string `json:"state,omitempty"`
+	Trend      string `json:"trend,omitempty"`
+	Reversal   bool   `json:"reversal,omitempty"`
+	Strengths  string `json:"strengths,omitempty"`
+	Shortfalls string `json:"shortfalls,omitempty"`
+}
+
+var liveRiftScale = RiftScale{Slight: 30, Strong: 80}
+
+func riftPhase(second int) (string, Dimensions[int]) {
+	switch {
+	case second < 900:
+		return "early", Dimensions[int]{Development: 40, Combat: 30, Objectives: 15, Scaling: 0, Structure: 15}
+	case second < 1500:
+		return "mid", Dimensions[int]{Development: 25, Combat: 35, Objectives: 25, Scaling: 0, Structure: 15}
+	default:
+		return "late", Dimensions[int]{Development: 15, Combat: 35, Objectives: 30, Scaling: 0, Structure: 20}
+	}
+}
+
+func gapContrast(g GapFact, slight, strong int) Contrast {
+	if !g.Known {
+		return Contrast{}
+	}
+	switch {
+	case g.End >= strong:
+		return Contrast{Value: 2, Known: true}
+	case g.End >= slight:
+		return Contrast{Value: 1, Known: true}
+	case g.End <= -strong:
+		return Contrast{Value: -2, Known: true}
+	case g.End <= -slight:
+		return Contrast{Value: -1, Known: true}
+	default:
+		return Contrast{Value: 0, Known: true}
+	}
+}
+
+func eventContrast(name, side string, major ...string) Contrast {
+	if name == "" {
+		return Contrast{}
+	}
+	mag := 1
+	for _, m := range major {
+		if name == m {
+			mag = 2
+			break
+		}
+	}
+	switch side {
+	case "self", "allies":
+		return Contrast{Value: mag, Known: true}
+	case "enemy", "opponents":
+		return Contrast{Value: -mag, Known: true}
+	default:
+		return Contrast{}
+	}
+}
+
+func buildSituationWindow(generation uint64, start, end int, ev RankedEvidence) (SituationWindow, string) {
+	phase, weights := riftPhase(end)
+	return SituationWindow{
+		Mode:       "rift",
+		Generation: generation,
+		Start:      start,
+		End:        end,
+		Weights:    weights,
+		Evidence: Dimensions[Contrast]{
+			Development: gapContrast(ev.Levels, 2, 4),
+			Combat:      gapContrast(ev.Kills, 3, 6),
+			Objectives:  eventContrast(ev.Resource, ev.ResourceSide, "BaronKill", "AtakhanKill"),
+			Scaling:     Contrast{}, // Unverified: never fabricated from live counts.
+			Structure:   eventContrast(ev.Structure, ev.StructureSide, "InhibKilled"),
+		},
+	}, phase
+}
+
+func summarizeSituation(prev, cur SituationWindow, phase string) SituationSummary {
+	if !cur.validScope() {
+		return SituationSummary{}
+	}
+	comp, axes := liveRiftScale.Explain(prev, cur)
+	out := SituationSummary{
+		Phase:    phase,
+		State:    assessmentState(comp.Current),
+		Reversal: comp.ReversalCandidate,
+	}
+	if comp.TrendKnown {
+		switch {
+		case comp.Trend > 0:
+			out.Trend = "improving"
+		case comp.Trend < 0:
+			out.Trend = "worsening"
+		default:
+			out.Trend = "flat"
+		}
+	}
+	var strengths, shortfalls []string
+	names := [5]string{"development", "combat", "objectives", "scaling", "structure"}
+	for i, ax := range axes.axes() {
+		if !ax.Current.Known || ax.Current.Conflict {
+			continue
+		}
+		if ax.Current.Value > 0 {
+			strengths = append(strengths, names[i])
+		} else if ax.Current.Value < 0 {
+			shortfalls = append(shortfalls, names[i])
+		}
+	}
+	out.Strengths = strings.Join(strengths, ",")
+	out.Shortfalls = strings.Join(shortfalls, ",")
+	if out.State == "unknown" && out.Strengths == "" && out.Shortfalls == "" {
+		return SituationSummary{}
+	}
+	return out
+}
+
+func assessmentState(a Assessment) string {
+	switch a.Kind {
+	case Conflicting:
+		return "conflicting"
+	case DirectionOnly:
+		if a.Band > 0 {
+			return "ahead"
+		}
+		return "behind"
+	case ExactBand:
+		switch a.Band {
+		case 2:
+			return "strongLead"
+		case 1:
+			return "lead"
+		case 0:
+			return "even"
+		case -1:
+			return "deficit"
+		case -2:
+			return "strongDeficit"
+		}
+	}
+	return "unknown"
+}

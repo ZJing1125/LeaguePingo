@@ -40,7 +40,7 @@ function feedback(value:string) {
   }
   switch (value) {
     case 'clean': case 'steady': case 'deaths': case 'objectiveClean':
-    case 'pushClean': case 'tempoClean': case 'assistClean': return copy[value];
+    case 'pushClean': case 'tempoClean': case 'assistClean': case 'surviveClean': return copy[value];
     default: return '';
   }
 }

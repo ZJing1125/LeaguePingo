@@ -57,6 +57,16 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 		if strings.HasPrefix(q.Feedback, "repeat:") && expEnd > expStart {
 			q.ExposureStart, q.ExposureEnd = expStart, expEnd
 		}
+		cur, phase := buildSituationWindow(r.generation, q.Recent.Start, q.Recent.End, evidence)
+		if cur.follows(r.lastSituation) {
+			r.prevSituation = r.lastSituation
+		} else if !cur.follows(r.prevSituation) {
+			r.prevSituation = SituationWindow{}
+		}
+		r.lastSituation = cur
+		r.situation = summarizeSituation(r.prevSituation, cur, phase)
+	} else {
+		r.situation = SituationSummary{}
 	}
 	for i := range q.Focus {
 		var h *handoff
@@ -136,9 +146,10 @@ func (c *contributionWindows) focusSide(live *roster, team optionalTeam, allied 
 // The enclosing live snapshot supplies scope, sequence and observation time.
 // Absence on a newer frame withdraws all previous conclusions.
 type FocusSnapshot struct {
-	Push           PushWindow     `json:"push,omitzero"`
-	Evidence       RankedEvidence `json:"evidence,omitzero"`
-	ExpiresAt      int64          `json:"expiresAtMs"`
+	Push           PushWindow       `json:"push,omitzero"`
+	Evidence       RankedEvidence   `json:"evidence,omitzero"`
+	Situation      SituationSummary `json:"situation,omitzero"`
+	ExpiresAt      int64            `json:"expiresAtMs"`
 	Role           string         `json:"role,omitempty"`
 	ActivityTrend  string         `json:"activityTrend,omitempty"`
 	DeathTrend     string         `json:"deathTrend,omitempty"`
@@ -171,7 +182,7 @@ func (r *Runner) focusWithEvidence(s Snapshot, evidence RankedEvidence) *FocusSn
 		q.Recent.End != s.GameTime || (evidence == (RankedEvidence{}) && killer == 0 && q.Focus == [2]string{} && q.Feedback == "") {
 		return nil
 	}
-	out := &FocusSnapshot{Evidence: evidence, ExpiresAt: r.history.last.Add(observationLifetime).UnixMilli(), RepeatedKiller: killer, ExposureStart: start, ExposureEnd: end, Generation: r.generation, Start: q.Recent.Start, End: q.Recent.End, Allies: q.Focus[0], Opponents: q.Focus[1], Feedback: q.Feedback}
+	out := &FocusSnapshot{Evidence: evidence, Situation: r.situation, ExpiresAt: r.history.last.Add(observationLifetime).UnixMilli(), RepeatedKiller: killer, ExposureStart: start, ExposureEnd: end, Generation: r.generation, Start: q.Recent.Start, End: q.Recent.End, Allies: q.Focus[0], Opponents: q.Focus[1], Feedback: q.Feedback}
 
 	if strings.HasPrefix(out.Allies, "push:") || strings.HasPrefix(out.Opponents, "push:") {
 		out.Push = r.contributions.rotation.window

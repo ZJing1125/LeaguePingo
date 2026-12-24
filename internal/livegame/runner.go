@@ -54,6 +54,9 @@ type Runner struct {
 	summaryRevision uint64
 	frameRevision   uint64
 	reviewMem       liveReviewMemory
+	prevSituation   SituationWindow
+	lastSituation   SituationWindow
+	situation       SituationSummary
 }
 
 func NewRunner(ctx context.Context, reader Reader, emit func(string, any)) *Runner {
@@ -185,6 +188,9 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 		}
 	}
 	if changed || len(r.history.frames) == 0 {
+		if len(r.history.frames) == 0 {
+			r.prevSituation, r.lastSituation, r.situation = SituationWindow{}, SituationWindow{}, SituationSummary{}
+		}
 		if r.queue == 420 || r.queue == 440 {
 			r.contributions.observe(&r.history, r.generation, r.frameRevision+1, raw)
 		}

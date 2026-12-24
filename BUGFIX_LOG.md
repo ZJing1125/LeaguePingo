@@ -4,6 +4,11 @@
 
 历史条目描述当时行为；如后续需求调整，以较新条目为准。当前局内请求边界见 BUG-0043；BUG-0045 仅为临时按住快览恢复鼠标穿透，手动模式保持可交互。
 
+## BUG-0245 / R1.07 实时五维局势综合与 R1.08 五位置可核验个人正向反馈
+
+- **R1.07（实时五维局势、优势与短板）**：新增 `situation_live.go`，将已有的 `RiftScale.Explain` 接入实时 `RankedEvidence`（发育/战斗/资源/推进 4 个可观测维度 + `Scaling` 诚实保持 `Known=false` 未核验），按前/中/后期权重输出 `SituationSummary`（阶段、局势档位、相邻窗趋势、反转候选、我方优势轴与短板轴）。跨阶段权重变化在证据不变时严格保持 `flat` 不伪造趋势，断流或代次变更自动撤回趋势。已同步生成 Wails TS 绑定、补齐 Electron `contracts.ts` 契约校验，并在 `RankedEvidence.vue` 顶部直观呈现。
+- **R1.08（五位置可核验正向反馈）**：`personal_feedback.go` 为 `adc` 新增 `surviveClean`（「团战持续输出，保持零阵亡」，需零阵亡且 `Takedowns >= 2` 且 `ParticipationKnown`），与 `top`(`pushClean`)、`jungle`(`objectiveClean`)、`mid`(`tempoClean`)、`support`(`assistClean`) 形成五位置同击杀数差异化依据；缺依据回退 `clean`，死亡率下降但零参与脱战不误报 `steady`，个人重复受击仍优先于 `steady`。
+
 ## BUG-0244 / R1.05–R1.06 核心/黑马引擎六项重构（P1–P6：证据账本、团战失势、处决兼容、史诗野怪 60s 转化与开局预期延续）
 
 原有排位核心晋升硬性依赖相邻 120 秒固定窗（`recheck`）与纯推塔（`pushOnly: true`），且任何无团战发育窗即触发失势、120 秒直接清空开局预期、塔/野怪处决整窗作废，导致真实 16.24/440 归档核心晋升长期为 0。现按已确认方案分四步完成重构：
