@@ -20,6 +20,7 @@ export type {
     HistoryQueueVerification,
     HistoryServiceState,
     HorsePerformance,
+    LiveReviewSummary,
     Match,
     MatchDetail,
     MatchPeer,
