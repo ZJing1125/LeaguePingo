@@ -1,20 +1,29 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import type { Match, Participant } from "../../bindings/leaguepingo/internal/core/models";
+import type { Augment } from "../../bindings/leaguepingo/internal/guides/models";
 import augmentCatalog from "../assets/game/match-augments.json";
+import * as Service from "../apiClient";
 import { championName, championSplash } from "../gameAssets";
 import { matchAugmentName } from "../matchMode";
-import { augmentStats, hextechMatches } from "../hextechStats";
-import { decimal, percent, sampleStats } from "../presentation";
+import { augmentCooccurrence, augmentStats, formatHextechSource, hextechChampions, hextechMatches } from "../hextechStats";
+import { decimal, errorMessage, percent, sampleStats } from "../presentation";
 import { uiText } from "../uiText";
+import { acceptGuide, useGuide } from "../useGuide";
 import AppIcon from "./AppIcon.vue";
 import GameIcon from "./GameIcon.vue";
 
 const props = defineProps<{ player?: Participant | null }>();
 const copy = uiText.hextechView;
-const scope = ref<"used" | "all">("used");
+const mayhemText = uiText.mayhemAugments;
+const scope = ref<"used" | "all" | "guide">("used");
 const query = ref("");
+const rarityFilter = ref(0);
 const selectedAugmentId = ref<number | null>(null);
+const selectedHeroId = ref<number>(0);
+const guideBusy = ref(false);
+const guideError = ref("");
+const guideState = useGuide();
 
 const mayhemCatalog = (augmentCatalog as Record<string, Record<string, string>>)["aram-mayhem"] ?? {};
 
@@ -22,8 +31,9 @@ const matches = computed<Match[]>(() =>
   hextechMatches(props.player?.history ?? []),
 );
 const stats = computed(() => sampleStats(matches.value));
-
 const usedAugments = computed(() => augmentStats(matches.value));
+const heroPool = computed(() => hextechChampions(matches.value));
+const cooccurrences = computed(() => augmentCooccurrence(matches.value, selectedAugmentId.value).slice(0, 6));
 
 const usedMap = computed(() => new Map(usedAugments.value.map((a) => [a.id, a])));
 
@@ -45,9 +55,29 @@ const filteredAll = computed(() => {
   return allCatalogEntries.value.filter((item) => item.name.toLowerCase().includes(q) || String(item.id).includes(q));
 });
 
+const activeGuide = computed(() => {
+  const g = guideState.value?.base;
+  if (!g || g.query?.mode !== "aram-mayhem" || !g.augments?.length) {
+    return null;
+  }
+  return g;
+});
+
+const guideSource = computed(() => formatHextechSource(activeGuide.value));
+
+const filteredGuideAugments = computed(() => {
+  const list = activeGuide.value?.augments ?? [];
+  const q = query.value.trim().toLowerCase();
+  return list.filter((a) => {
+    if (rarityFilter.value && a.rarity !== rarityFilter.value) return false;
+    if (!q) return true;
+    return a.name.toLowerCase().includes(q) || a.description.toLowerCase().includes(q);
+  });
+});
+
 const topAugment = computed(() => usedAugments.value[0] ?? null);
 const heroSplash = computed(() => {
-  const firstChamp = matches.value[0]?.championId ?? 0;
+  const firstChamp = selectedHeroId.value || matches.value[0]?.championId || 0;
   return championSplash(firstChamp);
 });
 
@@ -71,6 +101,35 @@ function matchAugments(match: Match): { id: number; name: string }[] {
     .filter((id) => id > 0)
     .map((id) => ({ id, name: matchAugmentName(match, id) ?? mayhemCatalog[String(id)] ?? `#${id}` }));
 }
+
+function qualityLabel(a: Augment) {
+  return ({ 1: mayhemText.silver, 4: mayhemText.gold, 8: mayhemText.prismatic } as Record<number, string>)[a.rarity] || mayhemText.unknownQuality;
+}
+
+function tierLabel(a: Augment) {
+  return a.tier === 0 ? mayhemText.overpowered : mayhemText.tier(a.tier);
+}
+
+async function refreshActiveGuide() {
+  if (guideBusy.value) return;
+  guideBusy.value = true;
+  guideError.value = "";
+  try {
+    acceptGuide(await Service.SelectGuide("", 0, true));
+  } catch (e) {
+    guideError.value = errorMessage(e);
+  } finally {
+    guideBusy.value = false;
+  }
+}
+
+function selectHero(championId: number) {
+  selectedHeroId.value = selectedHeroId.value === championId ? 0 : championId;
+}
+
+function openGuideTab() {
+  scope.value = "guide";
+}
 </script>
 
 <template>
@@ -87,6 +146,10 @@ function matchAugments(match: Match): { id: number; name: string }[] {
           <div><span>{{ copy.statKda }}</span><strong>{{ decimal(stats.kda) }}</strong></div>
           <div v-if="topAugment"><span>{{ copy.statTopAug }}</span><strong class="accent">{{ topAugment.name }}</strong></div>
         </div>
+        <div class="source-strip" :aria-label="copy.sourceLayers">
+          <span>{{ copy.layerPersonal }}</span>
+          <span>{{ copy.layerCnPending }}</span>
+        </div>
       </div>
     </header>
 
@@ -96,6 +159,9 @@ function matchAugments(match: Match): { id: number; name: string }[] {
           <div class="scope-tabs" role="tablist">
             <button type="button" role="tab" :aria-selected="scope === 'used'" @click="scope = 'used'">
               {{ copy.tabUsed(usedAugments.length) }}
+            </button>
+            <button type="button" role="tab" :aria-selected="scope === 'guide'" @click="openGuideTab">
+              {{ copy.tabGuide }}
             </button>
             <button type="button" role="tab" :aria-selected="scope === 'all'" @click="scope = 'all'">
               {{ copy.tabAll(allCatalogEntries.length) }}
@@ -134,6 +200,59 @@ function matchAugments(match: Match): { id: number; name: string }[] {
           <p v-else class="empty-hint">{{ matches.length ? copy.searchEmpty : copy.recentEmpty }}</p>
         </template>
 
+        <template v-else-if="scope === 'guide'">
+          <div v-if="heroPool.length" class="hero-picker">
+            <p class="picker-hint">{{ copy.guidePickHero }}</p>
+            <div class="hero-chips">
+              <button
+                v-for="h in heroPool.slice(0, 10)"
+                :key="h.championId"
+                type="button"
+                class="hero-chip"
+                :class="{ selected: selectedHeroId === h.championId }"
+                @click="selectHero(h.championId)"
+              >
+                <GameIcon :id="h.championId" :size="20" />
+                <span>{{ championName(h.championId).split('·')[0] }}</span>
+                <small>{{ copy.pickCount(h.games) }} · {{ percent(h.winRate) }}</small>
+              </button>
+            </div>
+          </div>
+          <p v-else class="empty-hint">{{ copy.guideEmptyHeroes }}</p>
+
+          <div class="guide-panel">
+            <div class="guide-meta">
+              <span v-if="guideSource.available" class="source-pill">
+                {{ guideSource.regionKind === 'cn' ? copy.guideSourceCn(guideSource.provider, guideSource.version) : guideSource.regionKind === 'global' ? copy.guideSourceGlobal(guideSource.provider, guideSource.version) : copy.guideSourceUnknown }}
+              </span>
+              <span v-else class="source-pill muted">{{ copy.guideUnavailable }}</span>
+              <select v-if="guideSource.available" v-model="rarityFilter" class="rarity-select" :aria-label="mayhemText.qualityFilter">
+                <option :value="0">{{ mayhemText.allQualities }}</option>
+                <option :value="1">{{ mayhemText.silver }}</option>
+                <option :value="4">{{ mayhemText.gold }}</option>
+                <option :value="8">{{ mayhemText.prismatic }}</option>
+              </select>
+              <button v-if="guideSource.available" type="button" class="clear-btn" :disabled="guideBusy" @click="refreshActiveGuide">
+                {{ copy.guideRetry }}
+              </button>
+            </div>
+            <p v-if="guideBusy" class="empty-hint">{{ copy.guideLoading }}</p>
+            <p v-else-if="guideError" class="guide-err">{{ guideError }}</p>
+            <div v-else-if="filteredGuideAugments.length" class="guide-aug-list">
+              <article v-for="a in filteredGuideAugments.slice(0, 24)" :key="a.id" class="guide-aug-card">
+                <div class="guide-aug-head">
+                  <span class="tier-tag">{{ tierLabel(a) }}</span>
+                  <strong>{{ a.name }}</strong>
+                  <small class="rarity-tag">{{ qualityLabel(a) }}</small>
+                </div>
+                <p class="guide-aug-desc">{{ a.description }}</p>
+                <small class="guide-aug-scores">{{ mayhemText.scores(a.performance == null ? '—' : a.performance.toFixed(1), a.popularity == null ? '—' : a.popularity.toFixed(2)) }}</small>
+              </article>
+            </div>
+            <p v-else-if="guideSource.available" class="empty-hint">{{ copy.searchEmpty }}</p>
+          </div>
+        </template>
+
         <template v-else>
           <div v-if="filteredAll.length" class="catalog-grid">
             <button
@@ -153,6 +272,26 @@ function matchAugments(match: Match): { id: number; name: string }[] {
       </section>
 
       <aside class="combo-column">
+        <section v-if="matches.length" class="cooccur-block">
+          <div class="combo-head">
+            <h2>{{ selectedAugmentId != null ? copy.cooccurFiltered(selectedAugmentName) : copy.cooccurTitle }}</h2>
+          </div>
+          <p class="cooccur-note">{{ copy.cooccurDisclaimer }}</p>
+          <div v-if="cooccurrences.length" class="cooccur-list">
+            <button
+              v-for="pair in cooccurrences"
+              :key="`${pair.firstId}:${pair.secondId}`"
+              type="button"
+              class="cooccur-row"
+              @click="toggleAugment(pair.secondId)"
+            >
+              <span class="cooccur-names">{{ selectedAugmentId != null ? pair.secondName : `${pair.firstName} + ${pair.secondName}` }}</span>
+              <span class="cooccur-meta">{{ copy.pickCount(pair.games) }} · {{ percent(pair.winRate) }}</span>
+            </button>
+          </div>
+          <p v-else class="empty-hint">{{ copy.cooccurEmpty }}</p>
+        </section>
+
         <div class="combo-head">
           <h2>{{ selectedAugmentId != null ? copy.comboFiltered(selectedAugmentName, comboMatches.length) : copy.comboTitle }}</h2>
           <button v-if="selectedAugmentId != null" type="button" class="clear-btn" @click="selectedAugmentId = null">
@@ -253,6 +392,35 @@ function matchAugments(match: Match): { id: number; name: string }[] {
 .hero-stats span { font-size: 11.5px; color: var(--lp-ink-2); }
 .hero-stats strong { font-size: 15px; font-weight: 700; color: var(--lp-ink); }
 .hero-stats strong.accent { color: var(--hx); }
+.source-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.source-strip span { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: var(--lp-solid); border: 1px solid var(--lp-line); color: var(--lp-ink-2); }
+.hero-picker { margin-bottom: 14px; }
+.picker-hint { margin: 0 0 8px; font-size: 12px; color: var(--lp-ink-2); }
+.hero-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.hero-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 8px; border: 1px solid var(--lp-line); background: var(--lp-solid); color: var(--lp-ink); font-size: 12px; cursor: pointer; }
+.hero-chip.selected { border-color: var(--hx); background: var(--hx-soft); color: var(--hx); font-weight: 600; }
+.hero-chip small { font-size: 11px; color: var(--lp-ink-2); }
+.guide-panel { display: flex; flex-direction: column; gap: 10px; }
+.guide-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.source-pill { font-size: 11.5px; padding: 3px 9px; border-radius: 6px; background: var(--hx-soft); color: var(--hx); font-weight: 600; }
+.source-pill.muted { background: var(--lp-solid); color: var(--lp-ink-2); border: 1px solid var(--lp-line); font-weight: 500; }
+.rarity-select { font: inherit; font-size: 12px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--lp-line); background: var(--lp-solid); color: var(--lp-ink); }
+.guide-err { margin: 0; font-size: 12px; color: var(--lp-enemy); }
+.guide-aug-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.guide-aug-card { padding: 11px 13px; border-radius: 10px; border: 1px solid var(--lp-line); background: var(--lp-solid); display: flex; flex-direction: column; gap: 6px; }
+.guide-aug-head { display: flex; align-items: center; gap: 7px; }
+.tier-tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--hx-soft); color: var(--hx); }
+.guide-aug-head strong { font-size: 13px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rarity-tag { margin-left: auto; font-size: 11px; color: var(--lp-ink-2); white-space: nowrap; }
+.guide-aug-desc { margin: 0; font-size: 12px; line-height: 1.55; color: var(--lp-ink-2); white-space: pre-line; }
+.guide-aug-scores { font-size: 11px; color: var(--lp-ink-2); }
+.cooccur-block { margin-bottom: 18px; }
+.cooccur-note { margin: -6px 0 10px; font-size: 11px; color: var(--lp-ink-2); }
+.cooccur-list { display: flex; flex-direction: column; gap: 6px; }
+.cooccur-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--lp-line); background: var(--lp-solid); color: var(--lp-ink); font-size: 12px; cursor: pointer; text-align: left; }
+.cooccur-row:hover { border-color: var(--hx-border); }
+.cooccur-names { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cooccur-meta { font-size: 11.5px; color: var(--hx); font-weight: 600; white-space: nowrap; }
 .hextech-body {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.95fr);

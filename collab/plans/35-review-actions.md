@@ -23,6 +23,7 @@
 |P2|R4.03 选人伴侣|L3|已覆盖 324 DIP、5+5 分阵营禁用、敌方已选、已核验符文技能与手查兜底、末秒换位/换英雄撤回与 0px 稳高回归|待国服实机选人验收（含真实计时字段与 DPI）|
 |P2|R3.04 资源事件|L2|已核对 16.24 峡谷（Map 11 / CLASSIC）9 次史诗野怪末击（DragonKill×5、HordeKill×3、BaronKill×1，未知事件 0），并在 timers.go 补齐 StopAfterKills 与 BUG-0246 `eventsComplete` 断线残缺事件防护|待补核大龙二刷、龙魂/远古龙与先锋转大龙样本后统一激活（420/440 峡谷机制一致，无需按队列重复核验），生产 `DefaultRuleRegistry()` 保持空表（unverified）|
 |P2|R3.05 生产计时接入|L3|BUG-0246 已替换 `runner.go` 固定 `nil` 规则，接入 `RuleRegistry(Patch, MapNumber, Mode)` 精确匹配、断线撤回与 U3 四态调度回归（Go 竞态 + Vitest 115/115 全绿）|用户确认全部野怪规则齐备后再统一激活，待 R3.04 补齐剩余样本后向 `DefaultRuleRegistry()` 登记|
+|P2|R5.01 海克斯独立数据|L3|BUG-0247 完成 2400 四层数据隔离（个人实选、个人同局共现、公开版本强化效果与梯队来源台账、国服统计/官方协同暂未接入声明），`check-copy`/`check-styles`/Vitest/双构建与浏览器回归全绿|待接入国服海克斯版本统计数据源，并按 R5.02 推进三卡轻贴标实机可行性核验|
 <!-- handoff:end -->
 
 R1 的个人贡献归属、真实准确率和独立校准另记。下表是历史批次依赖，当前顺序以上表为准。

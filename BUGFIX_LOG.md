@@ -4,6 +4,10 @@
 
 历史条目描述当时行为；如后续需求调整，以较新条目为准。当前局内请求边界见 BUG-0043；BUG-0045 仅为临时按住快览恢复鼠标穿透，手动模式保持可交互。
 
+## BUG-0247 / R5.01 海克斯大乱斗四层独立数据拆分与来源透明展示
+
+`HextechView.vue` 原先仅展示个人强化频率与无效果词条列表，缺少个人同局共现、英雄池维度与真实版本强化效果/来源边界。现已在 `hextechStats.ts` 新增 `augmentCooccurrence`（按场去重、零有效场次保留 `winRate: null`）、`hextechChampions` 与 `formatHextechSource`（读取 `SourceLedger.actualRegion`/`actualPatch`，不将 OP.GG 全球页冒充国服），并在 `HextechView.vue` 显式分层展示：① 个人 2400 实选记录（排除重开与非 2400）、② 个人同局共现（标明非版本协同证明）、③ 英雄适配与公开强化效果/梯队参考（无版本依据时保持诚实未知与手查）、④ 国服版本统计与官方组合协同（诚实标注暂未接入）；全程零峡谷分路、野区、价格或推塔指标。
+
 ## BUG-0246 / R3.04–R3.05 接通按版本/地图/队列精确匹配的野区规则注册表与断线残缺事件门禁
 
 - **R3.05（生产链路接入，未验证范围严格静默）**：替换 `runner.go` 固定 `normalize(raw, queue, nil)`，在 `rules.go` 新增 `RuleScope(Patch, MapNumber, QueueID)`、`RuleRegistry` 与 `DefaultRuleRegistry()`；`Runner.lookupRules` 仅在 `major.minor` 补丁、地图编号与队列 ID 三者精确命中时注入规则，任何跨补丁、跨队列、海克斯大乱斗或默认空注册表均严格保持 `RulesStatus: "unverified"` 与空 `Timers`。
