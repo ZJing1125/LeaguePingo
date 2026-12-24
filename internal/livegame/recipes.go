@@ -228,8 +228,12 @@ func (c itemCatalog) isDefensiveItem(id int) bool {
 	return c.defensiveProfile(id).any()
 }
 
+const minThreatOffensiveGold = 800
+
 // inferDamageProfile classifies an opponent's observed offensive gear from
 // current-patch recipe components without hardcoding champion identities.
+// Require at least one mid-tier offensive item (800g) so lagged starter-only
+// gear never drives a premature resistance pivot.
 func (c itemCatalog) inferDamageProfile(gear [7]int32, gearKnown bool) string {
 	if !gearKnown {
 		return "unknown"
@@ -253,7 +257,7 @@ func (c itemCatalog) inferDamageProfile(gear [7]int32, gearKnown bool) string {
 			magicWeight += item.Total
 		}
 	}
-	if physWeight == 0 && magicWeight == 0 {
+	if max(physWeight, magicWeight) < minThreatOffensiveGold {
 		return "unknown"
 	}
 	if physWeight >= 2*magicWeight {

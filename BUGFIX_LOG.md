@@ -4,6 +4,10 @@
 
 历史条目描述当时行为；如后续需求调整，以较新条目为准。当前局内请求边界见 BUG-0043；BUG-0045 仅为临时按住快览恢复鼠标穿透，手动模式保持可交互。
 
+## BUG-0236 / 动态出装补齐分路职责、闲置散件代价与滞后出门装门禁
+
+`R3.03` 原先在推荐防御备选时未解释本人分路职责与推迟原核心装的代价（如双大棒转中娅会闲置 1200 金散件），且敌方仅持有 350 金出门长剑等滞后装备时也可能推算为单系物理威胁。现已在 `recipes.go` 要求敌方可见进攻装备总价至少 800 金才判定伤害倾向（避免滞后出门装误触发），并在 `quickbuild.go`/`quickwire.go` 接入 `AltRole`（已核验分路）与 `AltLostCredit`（不可复用散件成本），在快览 `备选` 行清晰输出「保输出延后原装 / 补抗性延后原装 / 闲置散件 N」；同步通过 Go 竞态与 `400×320` 完整 10 行包零裁切回归。
+
 ## BUG-0235 / 选人伴侣补全敌方已公开英雄与可区分的双方禁用来源
 
 `readDraft` 原先将双方禁用合并为单一列表，且 `DraftCompanion.vue` 仅渲染我方五人、未展示选人期已公开的敌方英雄。现已在 `source.readDraft`、`core.Snapshot` 与 `engine` 中新增 `DraftAllyBans` / `DraftEnemyBans`（仅依据 `myTeamBans`/`theirTeamBans` 与已知阵营 `actorCellId` 归类，未知来源不猜测并保留兼容 `DraftBans`）；`DraftCompanion.vue` 与 `MatchStage.vue` 区分展示我方/敌方禁用（324 DIP 宽度下十禁零溢出），并在伴侣内新增「敌方已选」紧凑区，仅展示 `championState === 'selected'` 的已公开敌方英雄、绝不猜测隐藏身份或未锁预选，保持底部 `footer` 跨阶段零位移。

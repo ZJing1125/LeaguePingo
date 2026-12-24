@@ -128,7 +128,8 @@ func (q QuickBuild) sameAlt(other QuickBuild) bool {
 	return q.AltItemID == other.AltItemID && q.AltName == other.AltName &&
 		q.AltRemaining == other.AltRemaining && q.AltOwnedCredit == other.AltOwnedCredit &&
 		q.AltDeltaGold == other.AltDeltaGold && q.AltThreatChampion == other.AltThreatChampion &&
-		q.AltDamageType == other.AltDamageType
+		q.AltDamageType == other.AltDamageType && q.AltRole == other.AltRole &&
+		q.AltLostCredit == other.AltLostCredit
 }
 
 func (w *QuickWindow) withdraw(next QuickWindow) {

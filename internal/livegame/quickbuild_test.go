@@ -190,8 +190,20 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 		t.Fatalf("expected Zhonya for physical threat, got %+v", qZed)
 	}
 	pktZed := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: qZed}, ExpiresAt: now.Add(time.Second)}.packet(1)
-	if pktZed == nil || pktZed.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 复用省 1200 · 合成少花 250" || pktZed.Rows["gold"] != "持有 800 · 原路线差 1500 · 备选差 1250" {
+	if pktZed == nil || pktZed.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 换生存延后原装 · 复用省 1200 · 合成少花 250" || pktZed.Rows["gold"] != "持有 800 · 原路线差 1500 · 备选差 1250" {
 		t.Fatalf("unexpected physical alt row: %+v", pktZed)
+	}
+
+	// Role contrast: mid carry vs top/support explains role-specific survival tradeoff.
+	qMid := qZed
+	qMid.AltRole = "mid"
+	if got := formatQuickAlt(qMid); got != "防物理 · 可转 中娅沙漏 · 保输出延后原装 · 复用省 1200 · 合成少花 250" {
+		t.Fatalf("mid role tradeoff mismatch: %s", got)
+	}
+	qTop := qZed
+	qTop.AltRole = "top"
+	if got := formatQuickAlt(qTop); got != "防物理 · 可转 中娅沙漏 · 补抗性延后原装 · 复用省 1200 · 合成少花 250" {
+		t.Fatalf("top role tradeoff mismatch: %s", got)
 	}
 
 	// Contrast 1 (Magic threat LeBlanc 7 with Lost Chapter + Amp Tome, same 1 Rod & same guide order!) -> Banshee's (MR), NOT Zhonya's!
@@ -208,7 +220,7 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 	}
 	pktLB := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:7", Focus: r.quick.Focus, Build: qLB}, ExpiresAt: now.Add(time.Second)}.packet(2)
 	if pktLB == nil || pktLB.Rows["opponents"] != "push:7b" ||
-		pktLB.Rows["alt"] != "防魔法 · 可转 女妖面纱 · 复用省 1200 · 合成少花 500" || pktLB.Rows["gold"] != "持有 800 · 原路线差 1500 · 备选差 1000" {
+		pktLB.Rows["alt"] != "防魔法 · 可转 女妖面纱 · 换生存延后原装 · 复用省 1200 · 合成少花 500" || pktLB.Rows["gold"] != "持有 800 · 原路线差 1500 · 备选差 1000" {
 		t.Fatalf("unexpected magic alt row: %+v", pktLB)
 	}
 
@@ -220,7 +232,7 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 	r.quick.Focus[1] = ""
 	qRich := r.prepareBuild(zedRaw1, live, now)
 	pktRich := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: qRich}, ExpiresAt: now.Add(time.Second)}.packet(3)
-	if pktRich == nil || pktRich.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 复用省 1200 · 合成少花 250" || pktRich.Rows["gold"] != "持有 2400 · 原路线够买 · 备选够买" {
+	if pktRich == nil || pktRich.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 换生存延后原装 · 复用省 1200 · 合成少花 250" || pktRich.Rows["gold"] != "持有 2400 · 原路线够买 · 备选够买" {
 		t.Fatalf("rich gold copy confused recipe delta with shortfall: %+v", pktRich)
 	}
 
@@ -229,11 +241,11 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 	live.Builds = bundledItems.advise(zedRaw1, live, r.gamePatch, r.baseline)
 	qNoGold := r.prepareBuild(zedRaw1, live, now)
 	pktNoGold := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: qNoGold}, ExpiresAt: now.Add(time.Second)}.packet(4)
-	if pktNoGold == nil || pktNoGold.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 复用省 1200 · 合成少花 250" {
+	if pktNoGold == nil || pktNoGold.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 换生存延后原装 · 复用省 1200 · 合成少花 250" {
 		t.Fatalf("unknown gold copy mismatch: %+v", pktNoGold)
 	}
 
-	// Typical 2 (2 Rods + physical threat, 800g) -> Zhonya +950 shortfall tradeoff.
+	// Typical 2 (2 Rods + physical threat, 800g) -> Zhonya +950 tradeoff AND 1200g unreused rod cost.
 	live.Gold = &gold
 	zedRaw2 := Raw{
 		inventory: &inventory{champion: "Ahri", items: []int{1058, 1058}},
@@ -242,8 +254,18 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 	live.Builds = bundledItems.advise(zedRaw2, live, r.gamePatch, r.baseline)
 	q2 := r.prepareBuild(zedRaw2, live, now)
 	pkt2 := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: q2}, ExpiresAt: now.Add(time.Second)}.packet(5)
-	if pkt2 == nil || pkt2.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 复用省 1200 · 合成多花 950" || pkt2.Rows["gold"] != "持有 800 · 原路线差 300 · 备选差 1250" {
+	if pkt2 == nil || pkt2.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 闲置散件 1200 · 复用省 1200 · 合成多花 950" || pkt2.Rows["gold"] != "持有 800 · 原路线差 300 · 备选差 1250" {
 		t.Fatalf("unexpected 2-rod alt row: %+v", pkt2)
+	}
+
+	// Counterexample: stale starter-only gear (< 800g) must not trigger a resistance pivot.
+	starterOnlyRaw := Raw{
+		inventory: &inventory{champion: "Ahri", items: []int{1058}},
+		roster:    rosterWithThreatGear(238, [7]int32{1036}, true),
+	}
+	live.Builds = bundledItems.advise(starterOnlyRaw, live, r.gamePatch, r.baseline)
+	if qStarter := r.prepareBuild(starterOnlyRaw, live, now); qStarter.ItemID != 3089 || qStarter.AltItemID != 0 {
+		t.Fatalf("stale starter-only gear must not trigger resistance pivot: %+v", qStarter)
 	}
 
 	// Counterexample 1 (Threat gear unknown / empty) -> never blindly recommend pure Armor or pure MR!

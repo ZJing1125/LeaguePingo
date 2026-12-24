@@ -294,7 +294,7 @@ async function run() {
               feedback: 'repeat:238', self: '3 / 2', share: '75%',
               build: '灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2300',
               gold: '持有 750 · 还差 1550',
-              alt: '防物理 · 可转 中娅沙漏 · 复用省 1200 · 合成少花 250',
+              alt: '防物理 · 可转 中娅沙漏 · 保输出延后原装 · 复用省 1200 · 合成少花 250',
             },
             expectThreat: true,
             expectAlt: true,

@@ -96,6 +96,14 @@ func formatQuickAlt(q QuickBuild) string {
 	case "mixed":
 		prefix = "防混合"
 	}
+	tradeoff := "换生存延后原装"
+	if q.AltLostCredit > 0 {
+		tradeoff = fmt.Sprintf("闲置散件 %d", q.AltLostCredit)
+	} else if q.AltRole == "mid" || q.AltRole == "adc" {
+		tradeoff = "保输出延后原装"
+	} else if q.AltRole == "top" || q.AltRole == "jungle" || q.AltRole == "support" {
+		tradeoff = "补抗性延后原装"
+	}
 	// The held frame can only lose rows. Keep balance-dependent claims in gold.
 	costText := "合成同价"
 	if q.AltDeltaGold < 0 {
@@ -103,7 +111,7 @@ func formatQuickAlt(q QuickBuild) string {
 	} else if q.AltDeltaGold > 0 {
 		costText = fmt.Sprintf("合成多花 %d", q.AltDeltaGold)
 	}
-	return fmt.Sprintf("%s · 可转 %s · 复用省 %d · %s", prefix, q.AltName, q.AltOwnedCredit, costText)
+	return fmt.Sprintf("%s · 可转 %s · %s · 复用省 %d · %s", prefix, q.AltName, tradeoff, q.AltOwnedCredit, costText)
 }
 
 func gapText(gap int) string {

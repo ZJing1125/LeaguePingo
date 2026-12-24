@@ -25,6 +25,8 @@ type QuickBuild struct {
 	AltDeltaGold                   int
 	AltThreatChampion              int
 	AltDamageType                  string
+	AltRole                        string
+	AltLostCredit                  int
 }
 
 func (q *QuickBuild) clearAlt() {
@@ -35,6 +37,8 @@ func (q *QuickBuild) clearAlt() {
 	q.AltDeltaGold = 0
 	q.AltThreatChampion = 0
 	q.AltDamageType = ""
+	q.AltRole = ""
+	q.AltLostCredit = 0
 }
 
 func parseRepeatThreat(feedback string) int {
@@ -152,6 +156,8 @@ func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 			q.AltDeltaGold = alt.DeltaGold
 			q.AltThreatChampion = threatChamp
 			q.AltDamageType = dmgType
+			q.AltRole = r.opening.verifiedRole()
+			q.AltLostCredit = max(0, q.OwnedCredit-alt.OwnedCredit)
 		}
 	}
 	return q
