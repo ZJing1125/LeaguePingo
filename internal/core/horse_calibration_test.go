@@ -103,7 +103,7 @@ func TestRescaledScoresSpreadAcrossTiersWhenGamesVary(t *testing.T) {
 	}
 }
 
-func TestBaseTierCascadesDownwardAndAllowsMultipleLowestTier(t *testing.T) {
+func TestIndependentTieringAllowsSameTierAndPreservesArchivedV3(t *testing.T) {
 	players := rankedHorsePlayers()
 	for i := range players {
 		score := 60.0 + float64(i)
@@ -111,12 +111,10 @@ func TestBaseTierCascadesDownwardAndAllowsMultipleLowestTier(t *testing.T) {
 		players[i].Scout.Queues[0].Analysis.Grade = "中等马"
 	}
 	ApplyTeamRatings(players, 420)
-	// Scores 60..64 all start at base tier 中等马: seat 5 (64) gets 中等马, seat 4 (63)
-	// cascades to 下等马, and seats 3/2/1 cascade to 纯牛马 (only pure cattle can repeat).
-	wantCascade := []string{"纯牛马", "纯牛马", "纯牛马", "下等马", "中等马"}
+	// Scores 60..64 all map to independent tier 中等马 while Place preserves team rank (5..1).
 	for i, p := range players {
-		if p.TeamRating.Label != wantCascade[i] || p.TeamRating.Place != 5-i {
-			t.Fatalf("seat %d: got %+v want %s", i+1, p.TeamRating, wantCascade[i])
+		if p.TeamRating.Label != "中等马" || p.TeamRating.Place != 5-i {
+			t.Fatalf("seat %d: got %+v want 中等马 place %d", i+1, p.TeamRating, 5-i)
 		}
 	}
 	for i := range players {

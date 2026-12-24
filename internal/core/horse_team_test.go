@@ -20,24 +20,22 @@ func rankedHorsePlayers() []Participant {
 	return out
 }
 
-func TestTeamRankAssignsFiveDistinctLabelsAndKeepsPhysicalFloors(t *testing.T) {
+func TestTeamRankAssignsIndependentLabelsAndKeepsPhysicalFloors(t *testing.T) {
 	players := rankedHorsePlayers()
 	ApplyTeamRatings(players, 420)
-	// Base tiers 中 / 千 / 下 / 上 / 中 cascade seat 5 (second 65.6) to 下等马 and
-	// seat 3 (46.0) to 纯牛马 -> 中等马 / 千里马 / 纯牛马 / 上等马 / 下等马.
-	seen := map[string]bool{}
-	for i, label := range []string{"中等马", "千里马", "纯牛马", "上等马", "下等马"} {
+	// V5 assigns personal horse tiers independently (allowing same-tier peers)
+	// while keeping team Place distinct: 中等马 / 千里马 / 下等马 / 上等马 / 中等马.
+	for i, label := range []string{"中等马", "千里马", "下等马", "上等马", "中等马"} {
 		if players[i].TeamRating.Label != label {
-			t.Fatalf("floor %d got %s", i+1, players[i].TeamRating.Label)
+			t.Fatalf("floor %d got %s want %s", i+1, players[i].TeamRating.Label, label)
 		}
-		seen[label] = true
 	}
-	if len(seen) != 5 {
-		t.Fatal("a horse tier was reused inside one team")
+	if players[0].TeamRating.Place != 3 || players[4].TeamRating.Place != 4 {
+		t.Fatalf("expected distinct team places for equal-tier peers, got %d and %d", players[0].TeamRating.Place, players[4].TeamRating.Place)
 	}
 	lines, _, rated := HorseBriefLines(Snapshot{QueueID: 420, Participants: players}, true)
 	body := AnalysisBriefBody(lines)
-	if rated != 5 || !strings.Contains(body, "1楼(上) 🐎中等马") || !strings.Contains(body, "2楼(野) 🦄千里马") || !strings.Contains(body, "5楼(辅) 🐂下等马") || strings.Count(body, "\n") != 5 || !ValidAnalysisBriefBody(body) {
+	if rated != 5 || !strings.Contains(body, "1楼(上) 🐎中等马") || !strings.Contains(body, "2楼(野) 🦄千里马") || !strings.Contains(body, "5楼(辅) 🐎中等马") || strings.Count(body, "\n") != 5 || !ValidAnalysisBriefBody(body) {
 		t.Fatal("multiline format changed seats or lost grades", body)
 	}
 	players[0].Scout.Queues[0].FetchStatus = StatusPending
@@ -78,9 +76,32 @@ func TestTeamRankAssignsFiveDistinctLabelsAndKeepsPhysicalFloors(t *testing.T) {
 		players[i].Scout.Queues[0].Analysis.Score = &val
 	}
 	ApplyTeamRatings(players, 420)
-	for i, label := range map[int]string{1: "下等马", 2: "纯牛马", 3: "纯牛马", 4: "纯牛马"} {
+	for i, label := range map[int]string{1: "下等马", 2: "下等马", 3: "下等马", 4: "纯牛马"} {
 		if players[i].TeamRating.Label != label {
-			t.Fatalf("hidden peer promoted low score at index %d: got %s want %s", i, players[i].TeamRating.Label, label)
+			t.Fatalf("hidden peer misrated low score at index %d: got %s want %s", i, players[i].TeamRating.Label, label)
+		}
+	}
+	// Five identical 75-score peers must all receive 上等马 (never cascade to 4 tiers),
+	// and swapping seats/positions must not alter any player's horse tier.
+	equal := rankedHorsePlayers()
+	for i := range equal {
+		val := 75.0
+		equal[i].Scout.Queues[0].Analysis.Score = &val
+		equal[i].Scout.Queues[0].Analysis.Grade = "上等马"
+	}
+	ApplyTeamRatings(equal, 420)
+	for i, p := range equal {
+		if p.TeamRating.Label != "上等马" || p.TeamRating.Place != i+1 {
+			t.Fatalf("equal 75-score seat %d: got %+v, want 上等马 place %d", i+1, p.TeamRating, i+1)
+		}
+	}
+	// Swap seat cells & roles: every player's tier stays 上等马.
+	*equal[0].CellID, *equal[4].CellID = *equal[4].CellID, *equal[0].CellID
+	equal[0].Position, equal[4].Position = equal[4].Position, equal[0].Position
+	ApplyTeamRatings(equal, 420)
+	for i, p := range equal {
+		if p.TeamRating.Label != "上等马" {
+			t.Fatalf("seat swap changed horse tier at index %d: %+v", i, p.TeamRating)
 		}
 	}
 }

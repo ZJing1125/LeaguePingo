@@ -123,9 +123,13 @@ footer {color:var(--lp-ink-2);font-size:.85em;text-align:right}
 [data-fact="allies"] dd,[data-fact="feedback"] dd {color:var(--lp-ally)}
 [data-fact="opponents"] dd,.caution dd {color:var(--lp-enemy)}
 @media(max-height:380px) {
-  .dense {font-size:12.5px;padding:7px 10px}
-  .dense dl div {min-height:1.45em;padding-block:.06em}
+  .dense {font-size:12px;line-height:1.28;padding:6px 10px}
+  .dense header {padding-bottom:.3em}
+  .dense dl {margin-top:.2em;display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
+  .dense dl div {grid-column:1/-1;min-height:1.35em;padding-block:.05em;gap:6px}
+  .dense dl :is([data-fact="self"],[data-fact="share"],[data-fact="kills"],[data-fact="levels"]) {grid-column:auto}
   .dense .candidates {gap:2px 5px}
+  .dense footer {font-size:.8em;line-height:1.25}
 }
 @media(max-width:440px) {
   dl div {gap:8px}
@@ -134,8 +138,8 @@ footer {color:var(--lp-ink-2);font-size:.85em;text-align:right}
 @media(max-width:540px) {
  .crowded .candidates {gap:2px 6px;font-size:12px}
  .crowded .candidates span {white-space:nowrap}
- .crowded.dense dl {display:grid;grid-template-columns:1fr 1fr;column-gap:10px;font-size:12px}
- .crowded.dense dl div {grid-column:1/-1;gap:4px}
- .crowded.dense dl :is([data-fact="self"],[data-fact="share"],[data-fact="kills"],[data-fact="levels"]) {grid-column:auto}
+ .dense dl {display:grid;grid-template-columns:1fr 1fr;column-gap:10px;font-size:12px}
+ .dense dl div {grid-column:1/-1;gap:4px}
+ .dense dl :is([data-fact="self"],[data-fact="share"],[data-fact="kills"],[data-fact="levels"]) {grid-column:auto}
 }
 </style>

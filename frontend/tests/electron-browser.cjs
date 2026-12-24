@@ -283,6 +283,19 @@ async function run() {
             rows: { self: '1 / 0', share: '50%' }, // no history / even unknown
             expectThreat: false,
           },
+          {
+            token: 23, width: 400, height: 320,
+            rows: {
+              allies: 'push:103sb,51b', opponents: 'push:136b,238b',
+              kills: 'gap:closing:-5:-1', levels: 'gap:overtook:-2:1',
+              feedback: 'repeat:238', self: '3 / 2', share: '75%',
+              build: '灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2300',
+              gold: '持有 750 · 还差 1550',
+              alt: '防物理 · 可转 中娅沙漏 · 复用省 1200 · 合成少花 250',
+            },
+            expectThreat: true,
+            expectAlt: true,
+          },
         ];
         for (const tc of r204Cases) {
           await page.setViewportSize({ width: tc.width, height: tc.height });

@@ -104,13 +104,11 @@ func TestHorseBriefMixedStatesAndSeatGrades(t *testing.T) {
 		snapshot.Participants = append(snapshot.Participants, p)
 	}
 	ApplyTeamRatings(snapshot.Participants, 420)
-	// Five equal 60-score players start at base tier 中等马 and cascade downward
-	// by seat order (中等马, 下等马, 纯牛马x3), never promoting 60 into 千里马/上等马.
-	wantByCell := []string{"中等马", "下等马", "纯牛马", "纯牛马", "纯牛马"}
+	// Five equal 60-score players all receive independent tier 中等马, while Place
+	// breaks ties by seat order (1..5), never cascading down or promoting into 上等/千里马.
 	for _, p := range snapshot.Participants {
-		want := wantByCell[*p.CellID]
-		if p.TeamRating.Label != want || p.TeamRating.Place != *p.CellID+1 {
-			t.Fatal("equal scores did not follow base-tier cascade and seat tie-break", p.TeamRating)
+		if p.TeamRating.Label != "中等马" || p.TeamRating.Place != *p.CellID+1 {
+			t.Fatal("equal scores did not preserve independent tier and seat tie-break", p.TeamRating)
 		}
 	}
 	snapshot.Participants[0].Scout = nil

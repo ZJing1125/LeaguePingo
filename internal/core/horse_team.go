@@ -60,7 +60,6 @@ func rateHorseTeam(players []Participant, queue int, team string, version int) {
 		}
 		return left.Key < right.Key
 	})
-	nextSlot := 0
 	for place, index := range rows {
 		r := players[index].TeamRating
 		r.Rated = len(rows)
@@ -68,14 +67,10 @@ func rateHorseTeam(players []Participant, queue int, team string, version int) {
 			r.Place = place + 1
 			slot := place
 			if version >= 5 {
+				// V5 assigns each player's horse tier independently by personal
+				// score so equal peers share the same tier; Place stays distinct.
 				a := participantScoutQueue(players[index], queue).Analysis
-				slot = max(horseScoreIndex(*a.Score), nextSlot)
-				if slot >= len(horseTeamLabels)-1 {
-					slot = len(horseTeamLabels) - 1
-					nextSlot = slot
-				} else {
-					nextSlot = slot + 1
-				}
+				slot = horseScoreIndex(*a.Score)
 			}
 			r.Label = horseTeamLabels[slot]
 		}
