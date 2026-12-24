@@ -13,7 +13,7 @@ type exposure struct {
 func (c *contributionWindows) observeExposure(events []killRecord, p Period, start, end float64) {
 	old := c.exposure.previous
 	c.exposure = exposure{}
-	if !c.latest.recentKills.known {
+	if !c.latest.recentKills.killsVerified() {
 		return
 	}
 	var self uint16
@@ -44,7 +44,7 @@ func (c *contributionWindows) observeExposure(events []killRecord, p Period, sta
 			c.exposure.previous[i] = e
 		}
 	}
-	if !c.latest.previousKills.known {
+	if !c.latest.previousKills.killsVerified() {
 		return
 	}
 	for i, e := range c.exposure.previous {

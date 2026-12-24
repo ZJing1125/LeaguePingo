@@ -91,7 +91,7 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 	var previousLinks linkedProofs
 	old, priorResources := c.pressure, c.objectives
 	c.pressure, c.objectives = pressureState{}, pressureState{}
-	if !c.latest.recentKills.known || (len(raw.pushes) == 0 && len(raw.objectives) == 0) {
+	if !c.latest.recentKills.killsVerified() || (len(raw.pushes) == 0 && len(raw.objectives) == 0) {
 		return
 	}
 	kills := slices.Clone(raw.kills)
@@ -111,15 +111,23 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 		dst, obj := &c.pressure.proofs, &c.objectives.proofs
 		links := &c.linked
 		limit := end
+		uncertain := c.latest.recentKills.uncertainAssists
 		if first.at <= start {
-			if !c.latest.previousKills.known || first.at <= c.previousStart || last.at+quietSeconds > start {
+			if !c.latest.previousKills.killsVerified() || first.at <= c.previousStart {
 				continue
 			}
-			dst, obj = &prior, &priorObjectives
-			links = &previousLinks
-			limit = start
+			if last.at+quietSeconds <= start {
+				dst, obj = &prior, &priorObjectives
+				links = &previousLinks
+				limit = start
+				uncertain = c.latest.previousKills.uncertainAssists
+			} else {
+				// Cross-boundary fight: started in previous window, finished in current.
+				// Require verified kills in both windows and mask uncertain assists from both.
+				uncertain |= c.latest.previousKills.uncertainAssists
+			}
 		}
-		fight := conversionFight{group: group, eligible: eligibleSeats(group)}
+		fight := conversionFight{group: group, eligible: eligibleSeats(group, uncertain)}
 		fight.credit(raw.pushes, limit, dst)
 		fight.credit(raw.objectives, limit, obj)
 		links.capture(&fight, raw.objectives, dst)
@@ -176,8 +184,9 @@ type conversionFight struct {
 }
 
 // Two distinct victims, three contributing teammates and personal involvement
-// in at least two takedowns. Compute once for both routes.
-func eligibleSeats(group []killRecord) uint16 {
+// in at least two takedowns. Seats with uncertain assist counters are excluded
+// from assist credit and eligibility without invalidating unaffected seats.
+func eligibleSeats(group []killRecord, uncertainAssists uint16) uint16 {
 	// Time proximity alone cannot tie an unrelated solo kill to a duo.
 	// Merge overlapping teammate sets, including a later connecting assist.
 	var components [10]struct{ players, victims uint16 }
@@ -186,7 +195,8 @@ func eligibleSeats(group []killRecord) uint16 {
 		if e.killer == 0 || e.killer&e.participants == 0 || e.participants >= 1<<10 {
 			return 0
 		}
-		players, victims := e.participants, e.victim
+		players := e.participants &^ (uncertainAssists &^ e.killer)
+		victims := e.victim
 		twice |= once & players
 		once |= players
 		for i := range components {
@@ -206,7 +216,7 @@ func eligibleSeats(group []killRecord) uint16 {
 			eligible |= part.players & twice
 		}
 	}
-	return eligible
+	return eligible &^ uncertainAssists
 }
 
 // Both outcomes share a single anonymous fight record, never the whole feed.
@@ -236,8 +246,8 @@ func (f *conversionFight) credit(targets []conversionEvent, end float64, dst *[1
 const sealedEventLimit = 2048
 
 func (c *contributionWindows) rememberEvents(raw Raw, end float64) {
-	remember := func(id int, at float64) {
-		if at > end || id < 0 || len(c.sealedEvents) >= sealedEventLimit {
+	remember := func(id int) {
+		if id < 0 || len(c.sealedEvents) >= sealedEventLimit {
 			return
 		}
 		if c.sealedEvents == nil {
@@ -245,12 +255,44 @@ func (c *contributionWindows) rememberEvents(raw Raw, end float64) {
 		}
 		c.sealedEvents[id] = struct{}{}
 	}
-	for _, k := range raw.kills {
-		remember(k.id, k.at)
+	// Seal only finished kill groups (last.at + quietSeconds <= end) so an
+	// unfinished fight spanning the boundary can close once in the next window.
+	kills := slices.Clone(raw.kills)
+	slices.SortFunc(kills, func(a, b killRecord) int { return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.id, b.id)) })
+	for len(kills) > 0 {
+		n := 1
+		for n < len(kills) && kills[n].at-kills[n-1].at <= quietSeconds {
+			n++
+		}
+		group := kills[:n]
+		kills = kills[n:]
+		if group[n-1].at+quietSeconds <= end {
+			for _, k := range group {
+				remember(k.id)
+			}
+		}
 	}
 	for _, events := range [][]conversionEvent{raw.pushes, raw.objectives} {
 		for _, e := range events {
-			remember(e.id, e.at)
+			if e.at+quietSeconds <= end {
+				remember(e.id)
+			}
+		}
+	}
+	for _, state := range []*pressureState{&c.pressure, &c.objectives, &c.linked.resources, &c.linked.structures} {
+		for _, p := range state.proofs {
+			if len(p.kills) == 0 {
+				continue
+			}
+			remember(p.target.id)
+			for _, k := range p.kills {
+				remember(k.id)
+			}
+		}
+	}
+	for _, e := range c.exposure.previous {
+		if e.killer != 0 {
+			remember(e.id)
 		}
 	}
 }

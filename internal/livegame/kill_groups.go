@@ -1,10 +1,16 @@
 package livegame
 
 // Retain only a histogram per side, never an event stream or player names.
+// killsKnown holds when all ten seats match kills and deaths; uncertainAssists
+// marks only the specific seats whose assist counter drifted.
 type killGroups struct {
-	known bool
-	sides [2][32]uint16
+	known            bool
+	killsKnown       bool
+	uncertainAssists uint16
+	sides            [2][32]uint16
 }
+
+func (g killGroups) killsVerified() bool { return g.known || g.killsKnown }
 
 func checkedGroups(events []killRecord, p *Period, start, end float64) killGroups {
 	if len(events) == 0 || start >= end {
@@ -37,14 +43,18 @@ func checkedGroups(events []killRecord, p *Period, start, end float64) killGroup
 		}
 	}
 	for i, s := range p.Seats {
-		if !s.KDAKnown || s.Kills != k[i] || s.Deaths != d[i] || s.Assists != a[i] {
+		if !s.KDAKnown || s.Kills != k[i] || s.Deaths != d[i] {
 			return killGroups{}
+		}
+		if s.Assists != a[i] {
+			out.uncertainAssists |= 1 << i
 		}
 	}
 	if p.Seats[5].Allied {
 		out.sides[0], out.sides[1] = out.sides[1], out.sides[0]
 	}
-	out.known = true
+	out.killsKnown = true
+	out.known = out.uncertainAssists == 0
 	return out
 }
 

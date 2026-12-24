@@ -318,11 +318,114 @@ func TestLateAssistJoinsTwoGroups(t *testing.T) {
 		{id: 2, at: 22, killer: 4, participants: 12, victim: 64},
 		{id: 3, at: 24, killer: 2, participants: 6, victim: 128},
 	}
-	fight := conversionFight{group: group, eligible: eligibleSeats(group)}
+	fight := conversionFight{group: group, eligible: eligibleSeats(group, 0)}
 	fight.credit([]conversionEvent{{id: 4, at: 25, participants: 15}}, 60, &dst)
 	for i, p := range dst {
 		if (p.target.id == 4) != (i == 1 || i == 2) {
 			t.Fatalf("seat %d received wrong credit", i)
 		}
+	}
+}
+
+func TestSingleSeatAssistDriftIsolatesUncertainSeat(t *testing.T) {
+	// Typical & contrast: 10 seats match Kills & Deaths, only seat 4 (unrelated) has
+	// assist drift -> known stays false (honest 10-seat audit), killsVerified is true,
+	// unaffected seats 0 & 1 still earn push proofs, and direct-kill exposure stays active.
+	events := []killRecord{
+		{id: 1, at: 30, killer: 1 << 0, victim: 1 << 5, participants: (1 << 0) | (1 << 1) | (1 << 2)},
+		{id: 2, at: 36, killer: 1 << 1, victim: 1 << 6, participants: (1 << 0) | (1 << 1) | (1 << 2)},
+	}
+	period := Period{}
+	for i := range period.Seats {
+		period.Seats[i].KDAKnown = true
+		period.Seats[i].Allied = i < 5
+		period.Seats[i].ChampionID = 100 + i
+	}
+	period.Seats[0].Kills, period.Seats[0].Assists = 1, 1
+	period.Seats[1].Kills, period.Seats[1].Assists = 1, 1
+	period.Seats[2].Assists = 2
+	period.Seats[5].Deaths = 1
+	period.Seats[6].Deaths = 1
+	// Unrelated seat 4 drifts by +1 assist.
+	period.Seats[4].Assists = 1
+
+	g := checkedGroups(events, &period, 0, 120)
+	if g.known || !g.killsVerified() || g.uncertainAssists != 1<<4 {
+		t.Fatalf("expected isolated assist uncertainty on seat 4, got %+v", g)
+	}
+	raw := Raw{
+		kills:  events,
+		pushes: []conversionEvent{{id: 3, at: 48, kind: "TurretKilled", participants: (1 << 0) | (1 << 1)}},
+	}
+	c := contributionWindows{latest: ClosedContribution{recentKills: g}}
+	c.updatePressure(raw, 0, 120)
+	if len(c.pressure.proofs[0].kills) == 0 || len(c.pressure.proofs[1].kills) == 0 {
+		t.Fatalf("unaffected seats lost push proof on unrelated assist drift: %+v", c.pressure.proofs)
+	}
+
+	// Contrast: assist drift on seat 0 itself excludes seat 0 from eligibility and
+	// strips seat 0's assist from contributing toward teammates' 3-player threshold.
+	period.Seats[4].Assists = 0
+	period.Seats[0].Assists = 2 // drift on seat 0
+	g0 := checkedGroups(events, &period, 0, 120)
+	if g0.uncertainAssists != 1<<0 {
+		t.Fatalf("expected seat 0 uncertain, got %+v", g0)
+	}
+	c0 := contributionWindows{latest: ClosedContribution{recentKills: g0}}
+	c0.updatePressure(raw, 0, 120)
+	if len(c0.pressure.proofs[0].kills) != 0 {
+		t.Fatal("uncertain seat 0 must not receive push proof")
+	}
+
+	// Counterexample: kill or death mismatch on ANY seat fails closed completely.
+	period.Seats[0].Assists = 1
+	period.Seats[5].Deaths = 0
+	if gBad := checkedGroups(events, &period, 0, 120); gBad.known || gBad.killsVerified() {
+		t.Fatalf("kill/death mismatch must fail closed: %+v", gBad)
+	}
+}
+
+func TestCrossBoundaryFightCreditedOnce(t *testing.T) {
+	// Fight spans boundary at 120s: kill 1 at 110s, kill 2 at 125s, turret at 138s.
+	raw1 := Raw{
+		kills: []killRecord{
+			{id: 10, at: 110, killer: 1 << 0, victim: 1 << 5, participants: (1 << 0) | (1 << 1) | (1 << 2)},
+		},
+	}
+	raw2 := Raw{
+		kills: []killRecord{
+			{id: 10, at: 110, killer: 1 << 0, victim: 1 << 5, participants: (1 << 0) | (1 << 1) | (1 << 2)},
+			{id: 11, at: 125, killer: 1 << 1, victim: 1 << 6, participants: (1 << 0) | (1 << 1) | (1 << 2)},
+		},
+		pushes: []conversionEvent{
+			{id: 12, at: 138, kind: "TurretKilled", participants: (1 << 0) | (1 << 1)},
+		},
+	}
+	var c contributionWindows
+	c.latest.recentKills.known = true
+	// Window 1 (0, 120]: fight is still open (110 + 30 > 120), must NOT credit or seal id 10.
+	c.updatePressure(raw1, 0, 120)
+	if len(c.pressure.proofs[0].kills) != 0 {
+		t.Fatal("unfinished boundary fight credited early")
+	}
+	if _, sealed := c.sealedEvents[10]; sealed {
+		t.Fatal("unfinished boundary kill prematurely sealed")
+	}
+	// Window 2 (120, 240]: fight closes (125 + 30 <= 240), must credit ONCE.
+	c.previousStart = 0
+	c.latest.previousKills.known = true
+	c.latest.recentKills.known = true
+	c.updatePressure(raw2, 120, 240)
+	if len(c.pressure.proofs[0].kills) != 2 || c.pressure.proofs[0].target.id != 12 {
+		t.Fatalf("cross-boundary fight dropped by both windows: %+v", c.pressure.proofs[0])
+	}
+	if c.pressure.paired != 0 {
+		t.Fatal("single cross-boundary fight must not self-pair")
+	}
+	// Window 3 (240, 360]: already sealed, must NOT credit again.
+	c.previousStart = 120
+	c.updatePressure(raw2, 240, 360)
+	if len(c.pressure.proofs[0].kills) != 0 || c.pressure.paired != 0 {
+		t.Fatalf("cross-boundary fight credited twice: %+v paired=%b", c.pressure.proofs[0], c.pressure.paired)
 	}
 }
