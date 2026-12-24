@@ -20,7 +20,7 @@
 |P0|R3.02 主流路线比较|L3|3c1fa5f 样本、背包、互斥与报价回归通过|独立复核原路线和备选的真实可购性，核对版本与缺口|
 |P1|R2.05 对位教学|L2|BUG-0218 已修复另存字幕覆盖教学偏好|验证原生跨窗关闭、重连和新局，补 U3 的提醒权限与撤回|
 |P1|R4.01 桌面设计评审|L4|2026-12-24 用户完成深浅/宽窄实渲染逐页评审：锁定 DESIGN.md 双主题、移除 Ctrl+K、移除主窗选人/载入大舞台、对局中改阵亡速览、赛后复盘扩容|按 R4.01 决议推进 R4.02（删 Ctrl+K/修浅色 Logo 对比度）与 R4.03–R4.05|
-|P2|R4.03 选人伴侣|L2|BUG-0220 已用 Go 解析结果核对两窗五路|按 R4.01 评审结果核对最后十秒稳高、换英雄和隐藏身份|
+|P2|R4.03 选人伴侣|L3|已覆盖 324 DIP、5+5 分阵营禁用、敌方已选、已核验符文技能与手查兜底、末秒换位/换英雄撤回与 0px 稳高回归|待国服实机选人验收（含真实计时字段与 DPI）|
 |P2|R3.04 资源事件|L1|已有旧版排位事件，刷新规则待复核|复用已有数据核对资源事件，缺证据的计时保持关闭|
 <!-- handoff:end -->
 
@@ -187,7 +187,8 @@ R1.03 继续按独立交战核对，R1.04 的开局预期在失联后不能复�
 
 |编号|提交与范围|自动化与失败原因|玩家入口及验证方式|实机环境或评审记录|剩余问题及回退方式|
 |---|---|---|---|---|---|
-|R4.05 · 赛后过程复盘扩容|本批提交（reviewProgression.ts、MatchStage.vue、uiText.ts、reviewProgression.test.ts、workspace-browser.cjs）|`check-copy`、`check-styles`、Vitest 111/111、双构建、CSP、`test:electron`（含双方 6 项对比、个人要点、时间线节点定位曲线与非因果声明）、Electron 宿主 88 通过 2 跳过|赛后复盘新增双方团队实绩对比、个人正向/关注要点、赛前预期 vs 实际兑现核心/黑马标签、时间线关键野怪/一血塔/水晶/经济反超节点点击定位曲线、10 人装备与伤害占比列|Windows 离线自动化与实渲染截图核验通过；未做国服实机验收|缺时间线时仍保留完整赛后统计与预期对照，不伪造转折因果；跨局/切号自动清空|
+|R4.03 · 选人伴侣深度打磨（L3）|本批提交（workspace.ts、DraftCompanion.vue、uiText.ts、draftPrep.test.ts、workspace-browser.cjs）|`check-copy`、`check-styles`、Vitest 114/114、双构建、CSP、`test:electron`（324×640 验证已核验符文技能、末秒换位撤回、0px 底部稳高、5+5 禁用、敌方已选与预选标签）、Electron 宿主 88 通过 2 跳过|`DraftCompanion.vue` 新增 `prepSummary` 区分已核验基石/技能加点与缺字段手查兜底，末秒换位/换英雄即时撤回旧备战，无写入越界|Windows 离线自动化与模拟桥接通过；未做国服实机验收|待国服实机核对真实选人计时、多 DPI 与客户端贴靠|
+|R4.05 · 赛后过程复盘扩容|f2348b3（reviewProgression.ts、MatchStage.vue、uiText.ts、reviewProgression.test.ts、workspace-browser.cjs）|`check-copy`、`check-styles`、Vitest 111/111、双构建、CSP、`test:electron`（含双方 6 项对比、个人要点、时间线节点定位曲线与非因果声明）、Electron 宿主 88 通过 2 跳过|赛后复盘新增双方团队实绩对比、个人正向/关注要点、赛前预期 vs 实际兑现核心/黑马标签、时间线关键野怪/一血塔/水晶/经济反超节点点击定位曲线、10 人装备与伤害占比列|Windows 离线自动化与实渲染截图核验通过；未做国服实机验收|缺时间线时仍保留完整赛后统计与预期对照，不伪造转折因果；跨局/切号自动清空|
 |R4.02 + R4.04 首批 · 玩家焦点裁剪与移除 Ctrl+K|5215a3b、c6aa039（App.vue、SessionRail.vue、MatchStage.vue、RankedEvidence.vue、uiText.ts、workspace-browser.cjs）|`check-copy`（70 组件）、`check-styles`（70 组件）、Vitest 107/107、双构建、CSP、`test:electron`、Electron 宿主 88 通过 2 跳过|桌面移除 Ctrl+K 与选人/载入大舞台（改为选人伴侣与快览轻量委托引导）、修复浅色品牌字对比度、对局中默认展开 3 秒阵亡速览（`RankedEvidence`）|Windows 离线自动化与实渲染截图核验通过；未做国服实机验收|下一步推进 R4.05 赛后过程复盘信息量扩容|
 |R4.01 · 桌面设计差异评审签收|e930765（DESIGN.md、34 母版、35 清单）|`node scripts/check-handoff.mjs` 通过|基于 `9d381f5` 编译产物 `frontend/dist-electron` 产出 5 阶段深/浅色 `1280×800` 及 `880×620` 实渲染截图|2026-12-24 用户逐页签收：锁定 DESIGN.md 双主题、彻底移除 Ctrl+K、主窗仅保留大厅/阵亡速览/完整赛后复盘（选人与载入交由伴侣与快览）、个人主页与战绩后续结合同类插件与实机反馈演进、海克斯过渡版待 R5.01 升级|下一步按决议推进 R4.02（移除 Ctrl+K、修浅色品牌字对比度）、R4.03（选人伴侣）、R4.04（主窗裁剪与阵亡速览）与 R4.05（赛后过程复盘扩容）|
 |P0 审查修复 · 五马独立定档与快览 400×320 首帧|eedefd9（BUG-0231、BUG-0232）|`cmd/functioncheck`、`go test -race ./internal/core ./internal/engine ./internal/lcu`、`check-copy`/`check-styles`、Vitest 107/107、双构建、CSP、`test:electron`（含 400×320 完整 10 行包首帧确认）与 Electron 87 通过 2 跳过|[horse_team.go](../../internal/core/horse_team.go)、[PLAYER_RATINGS.md](../../docs/PLAYER_RATINGS.md)与[QuickFrame.vue](../../frontend/src/components/QuickFrame.vue)|Windows 离线自动化与模拟桥接通过；未做国服实机焦点测试|另已定位 CI 51547542634 官网失败为 `astro >=5.16.0` 下游 `svgo`/`domutils` 审计告警（5 项），暂未强降级 `astro`|

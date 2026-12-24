@@ -277,7 +277,19 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     assert.doesNotMatch(await panel.innerText(),/预选被禁/);
     if(shotPrefix && draftPhase==='lock')await page.screenshot({path:shotPrefix+'-draft.png'});
   }
-  assert.match(await panel.innerText(),/确认符文/);
+  assert.match(await panel.innerText(),/手查符文、技能与召唤师技能/);
+  assert.equal(await panel.locator('.prep-badge.manual').count(),1);
+  const last10Query={mode:'ranked',champion:99,position:'mid',opponent:0,patch:'16.24.1'};
+  await emit('guide',{revision:101,scope:'3:slot2:42',query:last10Query,status:'ready',
+    base:{query:last10Query,builds:[{label:'核心装备',options:[{ids:[3089,3157],games:80}]}],runes:[8229],runeNames:['奥术彗星'],skills:['E','Q','W'],tips:[]}});
+  assert.equal(await panel.locator('.prep-badge.verified').count(),1);
+  assert.match(await panel.locator('footer').innerText(),/奥术彗星 · 主 E 副 Q/);
+  assert.deepEqual(await panel.locator('footer').boundingBox(),initial);
+  // Late-second role swap withdraws stale mid-lane rune/skill prep back to manual check
+  await push({draftPhase:'last10',draftBans:[],participants:players.map(p=>p.key==='slot2'?{...p,championId:99,position:'top'}:p)});
+  assert.equal(await panel.locator('.prep-badge.manual').count(),1);
+  assert.doesNotMatch(await panel.locator('footer').innerText(),/奥术彗星/);
+  assert.deepEqual(await panel.locator('footer').boundingBox(),initial);
   await swap();
   await panel.locator('footer button').first().click();
   await page.waitForSelector('.sidebar-player',{timeout:2000});

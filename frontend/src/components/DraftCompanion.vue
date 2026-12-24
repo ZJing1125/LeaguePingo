@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Snapshot } from '../../bindings/leaguepingo/internal/core/models';
-import { allyRows, draftBansBySide, draftPhase, enemySelectedRows, heroInfo, prepItems } from '../design/workspace';
+import { allyRows, draftBansBySide, draftPhase, enemySelectedRows, heroInfo, prepSummary } from '../design/workspace';
 import { championSplash } from '../gameAssets';
 import { playerName } from '../presentation';
 import { scoutStats } from '../scoutStats';
@@ -17,6 +17,7 @@ const phase = computed(() => draftPhase(props.snapshot));
 const rows = computed(() => allyRows(props.snapshot).map(p => ({
   p, hero:heroInfo(p,props.snapshot), stats:scoutStats(p,props.snapshot.scoutQueue),
   hidden:p.identityState !== 'known', self:p.key === props.snapshot.selfKey,
+  intent:p.championState === 'intent' && !heroInfo(p,props.snapshot).banned && (p.championId || 0) > 0,
 })));
 const me = computed(() => rows.value.find(row => row.self));
 const bans = computed(() => draftBansBySide(props.snapshot));
@@ -24,7 +25,12 @@ const enemyPicks = computed(() => enemySelectedRows(props.snapshot).map(p => ({
   key: p.key, id: p.championId || 0, label: heroInfo(p, props.snapshot).label,
 })));
 const guide = useGuide();
-const items = computed(() => prepItems(props.snapshot,guide.value));
+const prep = computed(() => prepSummary(props.snapshot, guide.value));
+const items = computed(() => prep.value.items);
+const last10Line = computed(() => {
+  const parts = [prep.value.keystoneName, prep.value.skillOrder].filter(Boolean);
+  return parts.length ? parts.join(' · ') : copy.check;
+});
 </script>
 
 <template>
@@ -40,12 +46,13 @@ const items = computed(() => prepItems(props.snapshot,guide.value));
       </div>
     </header>
     <div class="slices">
-      <article v-for="{p,hero,stats,hidden,self} in rows" :key="p.key" :class="{self}">
+      <article v-for="{p,hero,stats,hidden,self,intent} in rows" :key="p.key" :class="{self}">
         <img v-if="championSplash(hero.id)" :src="championSplash(hero.id)" alt=""/>
         <GameIcon v-if="hero.id" :id="hero.id" :size="35"/><i v-else aria-hidden="true"></i>
         <div class="who">
           <strong :class="{blocked:hero.banned}">{{ hero.label }}</strong>
           <small v-if="self">{{ copy.self }}</small>
+          <em v-if="intent" class="intent-tag">{{ copy.prepIntent }}</em>
           <span>{{ [hero.role, hidden ? copy.hidden : playerName(p)].filter(Boolean).join(' · ') }}</span>
         </div>
         <template v-if="!hidden">
@@ -63,11 +70,14 @@ const items = computed(() => prepItems(props.snapshot,guide.value));
       <p v-if="!rows.length">{{ copy.empty }}</p>
     </div>
     <footer>
-      <strong>{{ me?.hero.id ? me.hero.label : copy.prepare }}<template v-if="items.length && guide?.reference"> · {{ uiText.liveHUD.reference }}</template></strong>
+      <div class="foot-title">
+        <strong>{{ me?.hero.id ? me.hero.label : copy.prepare }}<template v-if="items.length && prep.reference"> · {{ uiText.liveHUD.reference }}</template></strong>
+        <span v-if="phase === 'last10'" class="prep-badge" :class="prep.verified ? 'verified' : 'manual'">{{ prep.verified ? copy.prepVerified : copy.prepManual }}</span>
+      </div>
       <button @click="$emit('details')">{{ copy.details }}</button>
       <div class="items">
         <template v-if="items.length && phase !== 'last10'"><GameIcon v-for="(id,i) in items" :key="i" kind="items" :id="id" :size="23"/></template>
-        <span v-else>{{ phase === 'last10' ? copy.check : me?.hero.id ? me.hero.role || copy.check : copy.guidePending }}</span>
+        <span v-else class="prep-note">{{ phase === 'last10' ? last10Line : me?.hero.id ? me.hero.role || copy.check : copy.guidePending }}</span>
       </div>
       <button :disabled="!me?.hero.id" @click="$emit('guide')">{{ copy.guide }}</button>
     </footer>
@@ -78,7 +88,7 @@ const items = computed(() => prepItems(props.snapshot,guide.value));
 .draft {display:grid;grid-template-rows:44px minmax(0,1fr) 76px;flex:1;min-height:0;overflow:auto;background:var(--lp-bg);color:var(--lp-ink);font:12px/1.45 var(--lp-font-sans)}
 header,article,.bans,.items {display:flex;align-items:center}
 header {padding:0 13px;justify-content:space-between;background:var(--lp-ally-soft);color:var(--lp-ally)}
-.bans,.items {gap:3px}
+.bans,.items {gap:3px;min-width:0}
 .ban-group {display:inline-flex;align-items:center;gap:2px}
 .ban-group.ally :deep(.game-icon) {box-shadow:0 0 0 1px rgb(116 235 198 / 55%);border-radius:3px}
 .ban-group.enemy :deep(.game-icon) {box-shadow:0 0 0 1px rgb(255 142 122 / 60%);border-radius:3px}
@@ -94,13 +104,19 @@ article i {width:35px;height:35px;border:1px dashed var(--lp-line-hi);border-rad
 .who strong {font-size:14px}
 .who span {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--lp-ink-2);margin-top:3px}
 .who small {color:var(--lp-ally);margin-left:6px}
+.intent-tag {font-style:normal;font-size:10px;padding:0 5px;border-radius:4px;margin-left:5px;background:var(--lp-elev);color:var(--lp-ink-2);border:1px solid var(--lp-line)}
 .blocked {color:var(--lp-enemy)}
-footer {display:grid;grid-template-columns:1fr auto;align-items:center;padding:6px 14px;border-top:1px solid var(--lp-line-hi);background:var(--lp-solid)}
-footer strong {color:var(--lp-ally)}
+footer {display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px;padding:6px 14px;border-top:1px solid var(--lp-line-hi);background:var(--lp-solid)}
+.foot-title {display:flex;align-items:center;gap:6px;min-width:0}
+footer strong {color:var(--lp-ally);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prep-badge {flex:none;font-size:10px;font-weight:600;padding:0 5px;border-radius:4px}
+.prep-badge.verified {background:var(--lp-brand-soft);color:var(--lp-brand)}
+.prep-badge.manual {background:var(--lp-gold-soft);color:var(--lp-gold)}
+.prep-note {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lp-ink-2)}
 footer button {border:0;background:transparent;color:var(--lp-ink-2);font:inherit;cursor:pointer}
 footer button:hover {color:var(--lp-ally)}
 footer button:disabled {opacity:.45}
-[data-phase="last10"] article:not(.self) {opacity:.6}
+[data-phase="last10"] article:not(.self) {opacity:.55}
 [data-phase="last10"] footer {background:var(--lp-ally-soft)}
 @media(max-height:380px){.draft{grid-template-rows:44px 130px 76px}}
 </style>
