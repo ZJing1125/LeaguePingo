@@ -196,3 +196,95 @@ func replayRetimedAssistCannotKeepQuickCandidate(t *testing.T) {
 		}
 	}
 }
+
+func TestCrossBoundaryFightPairsWithNextWindow(t *testing.T) {
+	run := func(priorVerified, tamperFirstKill bool) uint16 {
+		var c contributionWindows
+		raw := Raw{
+			kills: []killRecord{
+				{id: 1, at: 105, killer: 1, participants: 7, victim: 32},
+				{id: 2, at: 110, killer: 2, participants: 7, victim: 64},
+			},
+		}
+		// Window 1 (0, 120]: fight at 105..110 stays open (110+30 > 120).
+		c.latest.recentKills = killGroups{known: priorVerified, killsKnown: priorVerified}
+		c.updatePressure(raw, 0, 120)
+		c.previousStart = 0
+		c.priorKills = killGroups{}
+
+		// Window 2 (120, 240]: turret falls at 125; cross-boundary fight closes and credits seat 0.
+		raw.pushes = append(raw.pushes, conversionEvent{id: 3, at: 125, participants: 1})
+		c.latest.previousKills = killGroups{known: priorVerified, killsKnown: priorVerified}
+		c.latest.recentKills = killGroups{known: true, killsKnown: true}
+		c.updatePressure(raw, 120, 240)
+		if priorVerified && len(c.pressure.proofs[0].kills) == 0 {
+			t.Fatal("expected cross-boundary fight to credit seat 0 in window 2")
+		}
+		c.previousStart = 120
+		c.priorKills = c.latest.previousKills
+
+		// Window 3 (240, 360]: fresh fight at 280..282 + turret at 290 must pair with window 2's cross-boundary fight.
+		if tamperFirstKill {
+			raw.kills[0].at = 106
+		}
+		raw.kills = append(raw.kills,
+			killRecord{id: 10, at: 280, killer: 1, participants: 7, victim: 32},
+			killRecord{id: 11, at: 282, killer: 2, participants: 7, victim: 64},
+		)
+		raw.pushes = append(raw.pushes, conversionEvent{id: 12, at: 290, participants: 1})
+		c.latest.previousKills = killGroups{known: true, killsKnown: true}
+		c.latest.recentKills = killGroups{known: true, killsKnown: true}
+		c.updatePressure(raw, 240, 360)
+		return c.pressure.paired
+	}
+	if paired := run(true, false); paired&1 == 0 {
+		t.Fatalf("expected cross-boundary fight in window 2 to pair with fresh fight in window 3, got paired=%b", paired)
+	}
+	if paired := run(false, false); paired&1 != 0 {
+		t.Fatalf("unverified prior window must not pair cross-boundary fight, got paired=%b", paired)
+	}
+	if paired := run(true, true); paired&1 != 0 {
+		t.Fatalf("tampered cross-boundary fight must fail recheck, got paired=%b", paired)
+	}
+}
+
+func TestPerSeatExclusionUnderSingleSeatAssistMismatch(t *testing.T) {
+	run := func(uncertainMask uint16) (lost uint16, stillCurrent bool) {
+		var c contributionWindows
+		for i := range 4 {
+			p := Period{Start: i * 120, End: (i + 1) * 120, Samples: 121}
+			for j := range p.Seats {
+				td := 2
+				if i >= 2 && j == 0 {
+					td = 0
+				}
+				p.Seats[j] = SeatChanges{ChampionID: j + 1, Self: j == 0, Allied: j < 5, KDAKnown: true, Takedowns: td}
+			}
+			m := Measurements{Recent: p, Previous: c.previous, HasPrevious: i > 0}
+			kg := killGroups{known: true, killsKnown: true}
+			if i >= 2 {
+				kg = killGroups{known: false, killsKnown: true, uncertainAssists: uncertainMask}
+			}
+			c.latest = ClosedContribution{Generation: 9, Segment: 1, Revision: uint64(i + 1), Summary: m.summary("rift"), recentKills: kg}
+			if i < 2 {
+				c.pressure.proofs[0] = conversionProof{kills: []killRecord{{id: i*10 + 1, at: float64(p.Start + 20)}, {id: i*10 + 2, at: float64(p.Start + 21)}}}
+				if i == 1 {
+					c.pressure.paired = 1
+				}
+			} else {
+				c.pressure = pressureState{}
+			}
+			c.advanceRotation(&p)
+			c.previous = p
+		}
+		return c.rotation.changes.lost, c.rotation.sides[0].team.seats[1].current
+	}
+	// Seat 4 has uncertain assists; seat 0 is strictly verified with 0 takedowns in windows 2 & 3 -> confirmed loss.
+	if lost, cur := run(1 << 4); lost&1 == 0 || cur {
+		t.Fatalf("unrelated seat mismatch must not block verified loss for seat 0: lost=%b cur=%v", lost, cur)
+	}
+	// Seat 0 itself has uncertain assists -> missing evidence, must NOT be declared lost.
+	if lost, cur := run(1 << 0); lost&1 != 0 || !cur {
+		t.Fatalf("uncertain seat must stay unconfirmed rather than lost: lost=%b cur=%v", lost, cur)
+	}
+}

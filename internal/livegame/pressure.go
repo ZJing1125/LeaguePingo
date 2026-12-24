@@ -113,7 +113,10 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 		limit := end
 		uncertain := c.latest.recentKills.uncertainAssists
 		if first.at <= start {
-			if !c.latest.previousKills.killsVerified() || first.at <= c.previousStart {
+			if !c.latest.previousKills.killsVerified() || last.at+quietSeconds <= c.previousStart {
+				continue
+			}
+			if first.at <= c.previousStart && !c.priorKills.killsVerified() {
 				continue
 			}
 			if last.at+quietSeconds <= start {
@@ -121,10 +124,16 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 				links = &previousLinks
 				limit = start
 				uncertain = c.latest.previousKills.uncertainAssists
+				if first.at <= c.previousStart {
+					uncertain |= c.priorKills.uncertainAssists
+				}
 			} else {
 				// Cross-boundary fight: started in previous window, finished in current.
 				// Require verified kills in both windows and mask uncertain assists from both.
 				uncertain |= c.latest.previousKills.uncertainAssists
+				if first.at <= c.previousStart {
+					uncertain |= c.priorKills.uncertainAssists
+				}
 			}
 		}
 		fight := conversionFight{group: group, eligible: eligibleSeats(group, uncertain)}

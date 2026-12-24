@@ -4,6 +4,14 @@
 
 历史条目描述当时行为；如后续需求调整，以较新条目为准。当前局内请求边界见 BUG-0043；BUG-0045 仅为临时按住快览恢复鼠标穿透，手动模式保持可交互。
 
+## BUG-0238 / 跨边界交战在后续窗口复核 prior 时被起点条件错误丢弃
+
+`pressure.go` 中 `updatePressure` 虽已在关闭窗为跨边界交战（`first.at <= start && last.at+30 > start`）计入推进或野怪证明，但在下一个窗口复核前一段 `prior` 时因 `first.at <= c.previousStart` 将其跳过，导致跨边界交战永远无法与后续新交战完成 `recheck` 配对。现已在 `contributionWindows` 保留前前窗核验摘要 `priorKills`，以静默闭合时刻 `last.at + quietSeconds <= c.previousStart` 判定过旧交战，并在跨窗复核时同时校验 `priorKills.killsVerified()` 并合并 `uncertainAssists` 掩码，兼顾配对完整与防篡改撤回。
+
+## BUG-0237 / 单席助攻不确定阻断其余 9 席的推进排除与真实失势判断
+
+`live_rotation.go` 原先以 `c.latest.recentKills.known`（十席全一致）作为 `ruledOut` 门槛，导致同窗内仅有一名无关席位助攻计数漂移时，其余 9 名击杀/助攻完全核验且 `Takedowns < 2` 的席位无法标记排除（`weak`），进而无法区分证据缺失（`unconfirmed`）与连续两段真实失势（`lost`）。现改为按席位独立判断 `recentKills.killsVerified() && recentKills.uncertainAssists&(1<<i) == 0 && v.KDAKnown && v.Takedowns < 2`：无关席位漂移不再阻断已核验席位的失势判定，而助攻存疑席位本身仍严格保持 `unconfirmed` 不误判失势。
+
 ## BUG-0236 / 动态出装补齐分路职责、闲置散件代价与滞后出门装门禁
 
 `R3.03` 原先在推荐防御备选时未解释本人分路职责与推迟原核心装的代价（如双大棒转中娅会闲置 1200 金散件），且敌方仅持有 350 金出门长剑等滞后装备时也可能推算为单系物理威胁。现已在 `recipes.go` 要求敌方可见进攻装备总价至少 800 金才判定伤害倾向（避免滞后出门装误触发），并在 `quickbuild.go`/`quickwire.go` 接入 `AltRole`（已核验分路）与 `AltLostCredit`（不可复用散件成本），在快览 `备选` 行清晰输出「保输出延后原装 / 补抗性延后原装 / 闲置散件 N」；同步通过 Go 竞态与 `400×320` 完整 10 行包零裁切回归。

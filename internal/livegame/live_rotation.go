@@ -76,7 +76,7 @@ func (c *contributionWindows) advanceRotation(p *Period) {
 			}
 			proof := c.pressure.proofs[i]
 			w := carryWindow{mode: "rift", generation: c.latest.Generation, allied: v.Allied, champion: v.ChampionID, start: p.Start, end: p.End}
-			if c.latest.recentKills.known && v.KDAKnown && v.Takedowns < 2 {
+			if c.latest.recentKills.killsVerified() && c.latest.recentKills.uncertainAssists&(1<<i) == 0 && v.KDAKnown && v.Takedowns < 2 {
 				w.proofs[teamfight].ruledOut = true
 			} else if len(proof.kills) > 0 {
 				if paired&(1<<i) == 0 {

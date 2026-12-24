@@ -35,6 +35,7 @@ type contributionWindows struct {
 	segment       uint64
 	previous      Period
 	previousStart float64
+	priorKills    killGroups
 	latest        ClosedContribution
 }
 
@@ -77,6 +78,7 @@ func (c *contributionWindows) observe(h *timeline, generation, revision uint64, 
 	c.guardProofs(raw, w.end.sampled)
 	c.previousStart = w.start.sampled
 	c.previous = m.Recent
+	c.priorKills = c.latest.previousKills
 	c.anchor = end
 }
 
