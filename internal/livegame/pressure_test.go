@@ -319,7 +319,7 @@ func TestLateAssistJoinsTwoGroups(t *testing.T) {
 		{id: 3, at: 24, killer: 2, participants: 6, victim: 128},
 	}
 	fight := conversionFight{group: group, eligible: eligibleSeats(group, 0)}
-	fight.credit([]conversionEvent{{id: 4, at: 25, participants: 15}}, 60, &dst)
+	fight.credit([]conversionEvent{{id: 4, at: 25, participants: 15}}, 60, quietSeconds, &dst)
 	for i, p := range dst {
 		if (p.target.id == 4) != (i == 1 || i == 2) {
 			t.Fatalf("seat %d received wrong credit", i)

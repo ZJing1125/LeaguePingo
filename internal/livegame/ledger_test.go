@@ -130,3 +130,109 @@ func TestCoreLedgerRevalidateWithdrawsTamperedEvidence(t *testing.T) {
 		t.Fatalf("tampered target must withdraw core: core=%b wins=%d", l.core, len(l.wins[0]))
 	}
 }
+
+func TestCoreLedgerMixedPushAndEpicObjectiveDedup(t *testing.T) {
+	var l coreLedger
+	// Same fight (id=10) takes both a turret and a dragon -> deduplicates to 1 entry.
+	l.add(0, coreEvidence{
+		fight:  10,
+		target: conversionEvent{kind: "TurretKilled", id: 12, at: 200, participants: 1},
+		kills:  []killRecord{{id: 10, at: 180}, {id: 11, at: 185}},
+	})
+	l.add(0, coreEvidence{
+		fight:  10,
+		target: conversionEvent{kind: "DragonKill", id: 13, at: 215, participants: 1},
+		kills:  []killRecord{{id: 10, at: 180}, {id: 11, at: 185}},
+	})
+	if l.core != 0 || len(l.wins[0]) != 1 {
+		t.Fatalf("same fight with turret+dragon must count as 1 entry: core=%b wins=%d", l.core, len(l.wins[0]))
+	}
+	// Second independent fight (id=20) converts to Baron -> promotes!
+	l.add(0, coreEvidence{
+		fight:  20,
+		target: conversionEvent{kind: "BaronKill", id: 22, at: 640, participants: 1},
+		kills:  []killRecord{{id: 20, at: 590}, {id: 21, at: 595}},
+	})
+	if l.core != 1 || len(l.wins[0]) != 2 {
+		t.Fatalf("fight->tower + fight->baron must promote: core=%b wins=%d", l.core, len(l.wins[0]))
+	}
+}
+
+func TestProjectObjectivesParsesAssistersAndKeepsKillerOnMalformed(t *testing.T) {
+	id := 42
+	aliases := map[string]uint16{
+		"ally0":  1 << 0,
+		"ally1":  1 << 1,
+		"enemy0": 1 << 5,
+	}
+	events := []wireEvent{
+		{
+			Name:    "DragonKill",
+			ID:      &id,
+			Time:    1191.2,
+			Killer:  []byte(`"ally0"`),
+			Assists: []byte(`["-2","ally1","enemy0"]`),
+		},
+	}
+	got := projectObjectives(events, aliases)
+	if len(got) != 1 || got[0].participants != (1<<0)|(1<<1) {
+		t.Fatalf("expected killer + valid same-team assister, ignoring -2 and enemy: got=%+v", got)
+	}
+}
+
+func TestObjective60sWindowAndHordeExclusion(t *testing.T) {
+	var c contributionWindows
+	c.latest.recentKills = killGroups{known: true, killsKnown: true}
+	raw := Raw{
+		kills: []killRecord{
+			{id: 10, at: 100, killer: 1, participants: 7, victim: 32},
+			{id: 11, at: 105, killer: 2, participants: 7, victim: 64},
+			{id: 20, at: 280, killer: 1, participants: 7, victim: 32},
+			{id: 21, at: 285, killer: 2, participants: 7, victim: 64},
+		},
+		objectives: []conversionEvent{
+			// +45s after fight 1 (crosses 120s window boundary: 105+45 = 150 <= 165).
+			{kind: "DragonKill", id: 12, at: 150, participants: 7},
+			// +45s after fight 2 -> promotes seats 0, 1, 2.
+			{kind: "BaronKill", id: 22, at: 330, participants: 7},
+			// HordeKill must NOT enter coreLedger.
+			{kind: "HordeKill", id: 13, at: 115, participants: 7},
+		},
+	}
+	// Window 1 (0, 120]: fight 1 ends at 105 (105+30 > 120, stays open).
+	c.updatePressure(raw, 0, 120)
+	c.previousStart = 0
+	c.latest.previousKills = c.latest.recentKills
+	// Window 2 (120, 240]: fight 1 closes, DragonKill@150 (+45s) credits ledger; HordeKill@115 ignored.
+	c.updatePressure(raw, 120, 240)
+	if len(c.ledger.wins[0]) != 1 || c.ledger.wins[0][0].target.kind != "DragonKill" {
+		t.Fatalf("expected +45s DragonKill to credit ledger and ignore HordeKill: %+v", c.ledger.wins[0])
+	}
+	c.previousStart = 120
+	c.priorKills = c.latest.previousKills
+	// Window 3 (240, 360]: fight 2 closes, BaronKill@330 (+45s) promotes seats 0, 1, 2.
+	c.updatePressure(raw, 240, 360)
+	if c.ledger.core != 7 {
+		t.Fatalf("expected seats 0,1,2 promoted via two +45s epic objectives, got core=%b", c.ledger.core)
+	}
+}
+
+func TestNetWinFilterRejectsLosingAndEvenTrades(t *testing.T) {
+	// Losing 2-for-4 trade: allies get 2 kills, enemies get 4 kills -> allies must NOT be eligible.
+	losing := []killRecord{
+		{id: 1, at: 100, killer: 1 << 0, participants: 7, victim: 1 << 5},
+		{id: 2, at: 101, killer: 1 << 1, participants: 7, victim: 1 << 6},
+		{id: 3, at: 102, killer: 1 << 5, participants: 7 << 5, victim: 1 << 0},
+		{id: 4, at: 103, killer: 1 << 6, participants: 7 << 5, victim: 1 << 1},
+		{id: 5, at: 104, killer: 1 << 7, participants: 7 << 5, victim: 1 << 2},
+		{id: 6, at: 105, killer: 1 << 5, participants: 7 << 5, victim: 1 << 3},
+	}
+	if got := eligibleSeats(losing, 0); got&31 != 0 || got&(7<<5) == 0 {
+		t.Fatalf("losing side must be excluded and winning side eligible, got=%b", got)
+	}
+	// Even 2-for-2 trade: neither side has net win -> neither eligible.
+	even := losing[:4]
+	if got := eligibleSeats(even, 0); got != 0 {
+		t.Fatalf("even 2-for-2 trade must not be eligible, got=%b", got)
+	}
+}

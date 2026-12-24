@@ -25,7 +25,7 @@ func TestObjectiveFollowupUsesOnlyExplicitLastHitter(t *testing.T) {
 		{"unresolved", `"private0#X"}`, `"unknown"}`, false},
 		{"missing", `,"KillerName":"private0#X"}`, "}", false},
 		{"wrong route", "DragonKill", "TurretKilled", false},
-		{"late", `"EventTime":47`, `"EventTime":69`, false},
+		{"late", `"EventTime":47`, `"EventTime":99`, false},
 		{"before fight ends", `"EventTime":47`, `"EventTime":38`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -49,7 +49,7 @@ func TestObjectiveFollowupUsesOnlyExplicitLastHitter(t *testing.T) {
 	}
 }
 
-func TestObjectiveSealsStayOffHUD(t *testing.T) {
+func TestCoreObjectivesPromoteAndHordeStaysOffHUD(t *testing.T) {
 	r, _, game := bindingFixture(t)
 	r.history = timeline{}
 	r.emit = func(string, any) {}
@@ -69,7 +69,7 @@ func TestObjectiveSealsStayOffHUD(t *testing.T) {
 		if sec%120 == 54 {
 			addConversion(&raw, sec, sec*10+3, 32, 2)
 			enemy := raw.pushes[0]
-			enemy.kind = "HeraldKill"
+			enemy.kind = "HordeKill"
 			raw.objectives = append(raw.objectives, enemy)
 			raw.pushes = nil
 		}
@@ -81,11 +81,16 @@ func TestObjectiveSealsStayOffHUD(t *testing.T) {
 			continue
 		}
 		c := r.contributions.latest
+		wantVisible := uint16(0)
+		if sec >= 241 {
+			wantVisible = 1 // seat 0 promoted via DragonKill (still has 2 intact at 361); seat 6 HordeKill stays off HUD
+		}
 		if c.HasObjectiveFollowup(true, raw.roster[0].champion) != (sec == 241) ||
 			c.HasObjectiveFollowup(false, raw.roster[6].champion) != (sec >= 241) ||
 			c.HasObjectiveFollowup(true, raw.roster[6].champion) ||
-			c.HasObjectiveFollowup(false, raw.roster[0].champion) || c.HasObjectiveFollowup(true, raw.roster[1].champion) || r.contributions.rotation.visible != 0 {
-			t.Fatalf("second %d finishers=%v visible=%d", sec, c.objectiveFinishers, r.contributions.rotation.visible)
+			c.HasObjectiveFollowup(false, raw.roster[0].champion) || c.HasObjectiveFollowup(true, raw.roster[1].champion) ||
+			r.contributions.rotation.visible != wantVisible {
+			t.Fatalf("second %d finishers=%v visible=%d wantVisible=%d", sec, c.objectiveFinishers, r.contributions.rotation.visible, wantVisible)
 		}
 	}
 }

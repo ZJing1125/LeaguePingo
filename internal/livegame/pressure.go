@@ -48,8 +48,9 @@ func projectPushes(events []wireEvent, aliases map[string]uint16) []conversionEv
 	return out
 }
 
-// A neutral objective may omit assists. Only a unique, explicit final
-// hitter can be correlated with the preceding fight. Never credit the team.
+// Epic objectives include KillerName and optional Assisters. Keep the
+// uniquely matched killer even if an assister is unmapped (e.g. -2 in CN
+// 16.24 feeds), and OR-in only unique same-team assisters.
 func projectObjectives(events []wireEvent, aliases map[string]uint16) []conversionEvent {
 	var out []conversionEvent
 	for _, e := range events {
@@ -60,18 +61,45 @@ func projectObjectives(events []wireEvent, aliases map[string]uint16) []conversi
 		if json.Unmarshal(e.Killer, &actor) != nil || actor == "" {
 			continue
 		}
-		mask := aliases[actor]
-		if bits.OnesCount16(mask) == 1 {
-			out = append(out, conversionEvent{kind: e.Name, id: *e.ID, at: e.Time, participants: mask})
+		killer := aliases[actor]
+		if bits.OnesCount16(killer) != 1 {
+			continue
 		}
+		mask := killer
+		if len(e.Assists) > 0 && len(e.Assists) <= 4096 {
+			var assists []string
+			if json.Unmarshal(e.Assists, &assists) == nil {
+				for _, name := range assists {
+					a := aliases[name]
+					if bits.OnesCount16(a) == 1 && (killer < 32) == (a < 32) {
+						mask |= a
+					}
+				}
+			}
+		}
+		out = append(out, conversionEvent{kind: e.Name, id: *e.ID, at: e.Time, participants: mask})
 	}
 	slices.SortFunc(out, func(a, b conversionEvent) int { return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.id, b.id)) })
 	return out
 }
 
+// Major epic objectives that count as match-closing conversions in coreLedger.
+// Void Grubs (HordeKill / VoidGrubKill) fire three times in 20s and are excluded.
+func isCoreObjective(kind string) bool {
+	switch kind {
+	case "DragonKill", "BaronKill", "HeraldKill", "AtakhanKill":
+		return true
+	default:
+		return false
+	}
+}
+
 // A quiet gap is a conservative separation heuristic, never a verified
 // combat flag. Merge chains across both windows before assigning any credit.
-const quietSeconds = 30
+const (
+	quietSeconds               = 30
+	objectiveConversionSeconds = 60
+)
 
 type conversionProof struct {
 	target conversionEvent
@@ -108,52 +136,30 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 		if n < 2 || last.at+quietSeconds > end {
 			continue
 		}
-		dst, obj := &c.pressure.proofs, &c.objectives.proofs
-		links := &c.linked
-		limit := end
-		uncertain := resolvedUncertainAssists(c.latest.previousKills, c.latest.recentKills)
-		if first.at <= start {
-			if !c.latest.previousKills.killsVerified() || last.at+quietSeconds <= c.previousStart {
-				continue
-			}
-			if first.at <= c.previousStart && !c.priorKills.killsVerified() {
-				continue
-			}
-			if last.at+quietSeconds <= start {
-				dst, obj = &prior, &priorObjectives
-				links = &previousLinks
-				limit = start
-				uncertain = c.latest.previousKills.uncertainAssists
-				if first.at <= c.previousStart {
-					uncertain = mergedUncertainAssists(c.priorKills, c.latest.previousKills)
-				}
-			} else {
-				// Cross-boundary fight: started in previous window, finished in current.
-				// Require verified kills in both windows; cancel exact delayed-assist lags.
-				uncertain = mergedUncertainAssists(c.latest.previousKills, c.latest.recentKills)
-				if first.at <= c.previousStart {
-					uncertain |= c.priorKills.uncertainAssists
-				}
-			}
+		uncertain, ok := c.fightUncertain(first.at, last.at, start, quietSeconds)
+		if !ok {
+			continue
 		}
 		fight := conversionFight{group: group, eligible: eligibleSeats(group, uncertain)}
-		if dst == &c.pressure.proofs {
-			c.ledger.observeFight(group, uncertain)
-			var onePush [10]conversionProof
-			fight.credit(raw.pushes, limit, &onePush)
-			oneState := pressureState{proofs: onePush}
-			c.rejectReused(&oneState)
-			for i, p := range oneState.proofs {
-				if len(p.kills) > 0 {
-					c.ledger.add(i, coreEvidence{fight: group[0].id, target: p.target, kills: p.kills, sealedAt: int(end)})
-					dst[i] = p
+		if last.at+quietSeconds <= start {
+			if last.at+quietSeconds > c.previousStart {
+				fight.credit(raw.pushes, start, quietSeconds, &prior)
+				fight.credit(raw.objectives, start, objectiveConversionSeconds, &priorObjectives)
+				previousLinks.capture(&fight, raw.objectives, &prior)
+			}
+			if last.at+objectiveConversionSeconds > start {
+				objUncertain, objOK := c.fightUncertain(first.at, last.at, start, objectiveConversionSeconds)
+				if objOK {
+					objFight := conversionFight{group: group, eligible: eligibleSeats(group, objUncertain)}
+					c.creditToLedger(&objFight, raw.objectives, end, objectiveConversionSeconds, &c.objectives.proofs, true)
 				}
 			}
 		} else {
-			fight.credit(raw.pushes, limit, dst)
+			c.ledger.observeFight(group, uncertain)
+			c.creditToLedger(&fight, raw.pushes, end, quietSeconds, &c.pressure.proofs, false)
+			c.creditToLedger(&fight, raw.objectives, end, objectiveConversionSeconds, &c.objectives.proofs, true)
+			c.linked.capture(&fight, raw.objectives, &c.pressure.proofs)
 		}
-		fight.credit(raw.objectives, limit, obj)
-		links.capture(&fight, raw.objectives, dst)
 	}
 	c.rejectReused(&c.pressure)
 	c.rejectReused(&c.objectives)
@@ -166,6 +172,69 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 	c.linked.resources.recheck(&previousLinks.resources.proofs, &oldLinked.resources)
 	c.linked.structures.recheck(&previousLinks.structures.proofs, &oldLinked.structures)
 	c.latest.objectivePushes = c.pressure.paired & c.objectives.paired & c.linked.resources.paired & c.linked.structures.paired
+}
+
+func (c *contributionWindows) fightUncertain(firstAt, lastAt, start, horizon float64) (uint16, bool) {
+	uncertain := resolvedUncertainAssists(c.latest.previousKills, c.latest.recentKills)
+	if firstAt > start {
+		return uncertain, true
+	}
+	if !c.latest.previousKills.killsVerified() || lastAt+horizon <= c.previousStart {
+		return 0, false
+	}
+	if firstAt <= c.previousStart && !c.priorKills.killsVerified() {
+		return 0, false
+	}
+	if lastAt+horizon <= start {
+		uncertain = c.latest.previousKills.uncertainAssists
+		if firstAt <= c.previousStart {
+			uncertain = mergedUncertainAssists(c.priorKills, c.latest.previousKills)
+		}
+		return uncertain, true
+	}
+	uncertain = mergedUncertainAssists(c.latest.previousKills, c.latest.recentKills)
+	if firstAt <= c.previousStart {
+		uncertain |= c.priorKills.uncertainAssists
+	}
+	return uncertain, true
+}
+
+func (c *contributionWindows) creditToLedger(fight *conversionFight, targets []conversionEvent, end, maxGap float64, dst *[10]conversionProof, objective bool) {
+	var one [10]conversionProof
+	fight.credit(targets, end, maxGap, &one)
+	oneState := pressureState{proofs: one}
+	c.rejectReused(&oneState)
+	for i, p := range oneState.proofs {
+		if len(p.kills) > 0 {
+			dst[i] = p
+		}
+	}
+	if !objective {
+		for i, p := range oneState.proofs {
+			if len(p.kills) > 0 {
+				c.ledger.add(i, coreEvidence{fight: fight.group[0].id, target: p.target, kills: p.kills, sealedAt: int(end)})
+			}
+		}
+		return
+	}
+	var coreTargets []conversionEvent
+	for _, t := range targets {
+		if isCoreObjective(t.kind) {
+			coreTargets = append(coreTargets, t)
+		}
+	}
+	if len(coreTargets) == 0 {
+		return
+	}
+	var coreOne [10]conversionProof
+	fight.credit(coreTargets, end, maxGap, &coreOne)
+	coreState := pressureState{proofs: coreOne}
+	c.rejectReused(&coreState)
+	for i, p := range coreState.proofs {
+		if len(p.kills) > 0 {
+			c.ledger.add(i, coreEvidence{fight: fight.group[0].id, target: p.target, kills: p.kills, sealedAt: int(end)})
+		}
+	}
 }
 
 type linkedProofs struct{ resources, structures pressureState }
@@ -206,7 +275,8 @@ type conversionFight struct {
 	eligible        uint16
 }
 
-// Two distinct victims, three contributing teammates and personal involvement
+// Two distinct victims, three contributing teammates, net-winning fight
+// (strictly more kills than deaths for that side), and personal involvement
 // in at least two takedowns. Seats with uncertain assist counters are excluded
 // from assist credit and eligibility without invalidating unaffected seats.
 func eligibleSeats(group []killRecord, uncertainAssists uint16) uint16 {
@@ -214,12 +284,18 @@ func eligibleSeats(group []killRecord, uncertainAssists uint16) uint16 {
 	// Merge overlapping teammate sets, including a later connecting assist.
 	var components [10]struct{ players, victims uint16 }
 	var once, twice uint16
+	var sideKills [2]int
 	for _, e := range group {
 		if e.executed {
 			continue
 		}
 		if e.killer == 0 || e.killer&e.participants == 0 || e.participants >= 1<<10 {
 			return 0
+		}
+		if e.killer < 32 {
+			sideKills[0]++
+		} else {
+			sideKills[1]++
 		}
 		players := e.participants &^ (uncertainAssists &^ e.killer)
 		victims := e.victim
@@ -238,21 +314,29 @@ func eligibleSeats(group []killRecord, uncertainAssists uint16) uint16 {
 	}
 	var eligible uint16
 	for _, part := range components {
-		if bits.OnesCount16(part.players) >= 3 && bits.OnesCount16(part.victims) >= 2 {
-			eligible |= part.players & twice
+		if bits.OnesCount16(part.players) < 3 || bits.OnesCount16(part.victims) < 2 {
+			continue
 		}
+		side := 0
+		if part.players >= 32 {
+			side = 1
+		}
+		if sideKills[side] <= sideKills[1-side] {
+			continue
+		}
+		eligible |= part.players & twice
 	}
 	return eligible &^ uncertainAssists
 }
 
 // Both outcomes share a single anonymous fight record, never the whole feed.
-func (f *conversionFight) credit(targets []conversionEvent, end float64, dst *[10]conversionProof) {
+func (f *conversionFight) credit(targets []conversionEvent, end, maxGap float64, dst *[10]conversionProof) {
 	if f.eligible == 0 || len(targets) == 0 {
 		return
 	}
 	last := f.group[len(f.group)-1]
 	for _, p := range targets {
-		if p.at <= last.at || p.at > min(end, last.at+quietSeconds) {
+		if p.at <= last.at || p.at > min(end, last.at+maxGap) {
 			continue
 		}
 		for i := range dst {
@@ -281,8 +365,8 @@ func (c *contributionWindows) rememberEvents(raw Raw, end float64) {
 		}
 		c.sealedEvents[id] = struct{}{}
 	}
-	// Seal only finished kill groups (last.at + quietSeconds <= end) so an
-	// unfinished fight spanning the boundary can close once in the next window.
+	// Seal only kill groups past the 60s objective conversion horizon so a
+	// cross-boundary dragon/baron up to 60s after a fight can still close once.
 	kills := slices.Clone(raw.kills)
 	slices.SortFunc(kills, func(a, b killRecord) int { return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.id, b.id)) })
 	for len(kills) > 0 {
@@ -292,17 +376,20 @@ func (c *contributionWindows) rememberEvents(raw Raw, end float64) {
 		}
 		group := kills[:n]
 		kills = kills[n:]
-		if group[n-1].at+quietSeconds <= end {
+		if group[n-1].at+objectiveConversionSeconds <= end {
 			for _, k := range group {
 				remember(k.id)
 			}
 		}
 	}
-	for _, events := range [][]conversionEvent{raw.pushes, raw.objectives} {
-		for _, e := range events {
-			if e.at+quietSeconds <= end {
-				remember(e.id)
-			}
+	for _, e := range raw.pushes {
+		if e.at+quietSeconds <= end {
+			remember(e.id)
+		}
+	}
+	for _, e := range raw.objectives {
+		if e.at+objectiveConversionSeconds <= end {
+			remember(e.id)
 		}
 	}
 	for _, state := range []*pressureState{&c.pressure, &c.objectives, &c.linked.resources, &c.linked.structures} {
