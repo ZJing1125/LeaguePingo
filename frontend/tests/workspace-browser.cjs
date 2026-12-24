@@ -132,6 +132,8 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         assert.match(revText,/8 \/ 4 \/ 11/);
         assert.match(revText,/伤害占比 31%/);
         assert.match(revText,/小龙 2 · 大龙 1 · 防御塔 7/);
+        assert.equal(await stage.locator('.team-compare-grid .cmp-cell').count(), 6);
+        assert.ok((await stage.locator('.review-highlights li').count()) >= 1);
         await page.evaluate(() => {
           const orig = window.leaguepingo.call;
           window.leaguepingo.call = (method, ...args) => method === 'MatchTimeline'
@@ -142,13 +144,18 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
                   { timestamp: 600000, players: [1,2,3,4,5,6,7,8,9,10].map(id => ({ participantId: id, gold: id <= 5 ? 2500 : 2240 })) },
                   { timestamp: 1200000, players: [1,2,3,4,5,6,7,8,9,10].map(id => ({ participantId: id, gold: id <= 5 ? 4420 : 4000 })) },
                 ],
-                events: [],
+                events: [
+                  { timestamp: 600000, type: 'ELITE_MONSTER_KILL', participantId: 0, killerId: 3, victimId: 0, teamId: 100, itemId: 0, beforeId: 0, afterId: 0, skillSlot: 0, monster: 'DRAGON', building: '' },
+                ],
               } })
             : orig(method, ...args);
         });
         await stage.locator('.load-curve').click();
         await stage.locator('.gold-curve svg polyline').waitFor({ timeout: 2000 });
         assert.match(await stage.locator('.gold-curve').innerText(), /\+2,100/);
+        assert.match(await stage.locator('.gold-curve').innerText(), /不直接等同于胜负原因/);
+        await stage.locator('.milestone-chip').first().click();
+        assert.match(await stage.locator('.curve-head b').innerText(), /10:00 · \+1,300/);
       }
     }
     const reviewButton=page.locator('.open-review');

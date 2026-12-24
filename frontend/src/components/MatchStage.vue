@@ -7,6 +7,7 @@ import { clock } from '../analysisData';
 import * as Service from '../apiClient';
 import { useGuide } from '../useGuide';
 import { formatKda, goldDiffSeries, heroInfo, prepItems, reviewSummary } from '../design/workspace';
+import { buildExpectationContrasts, buildPersonalHighlights, buildTeamComparison, buildTimelineMilestones } from '../design/reviewProgression';
 import { championSplash } from '../gameAssets';
 import { decimal, errorMessage, percent, playerName, queueName } from '../presentation';
 import { sampleStats } from '../matchStats';
@@ -122,6 +123,48 @@ const activePoint = computed(() => {
   return pts.length ? pts[Math.min(selectedIdx.value, pts.length - 1)] : null;
 });
 const signedGold = (v: number) => `${v > 0 ? '+' : ''}${v.toLocaleString()}`;
+const compactNum = (v: number | null) => v == null ? '—' : v >= 10000 ? `${(v / 1000).toFixed(1)}k` : v.toLocaleString();
+
+const teamComparison = computed(() =>
+  desktopStage.value === 'review'
+    ? buildTeamComparison(props.snapshot?.review?.result ?? null, review.value?.allyTeamId ?? null)
+    : null,
+);
+const personalHighlights = computed(() =>
+  desktopStage.value === 'review'
+    ? buildPersonalHighlights(props.snapshot?.review?.result ?? null, review.value?.allyTeamId ?? null, timeline.value ? goldSeries.value : null)
+    : [],
+);
+const expectationContrasts = computed(() =>
+  desktopStage.value === 'review'
+    ? buildExpectationContrasts(
+        props.snapshot?.review?.participants ?? null,
+        review.value?.byTeamAndChamp ?? new Map(),
+        review.value?.allyTeamId ?? null,
+        scoutQueue.value,
+      )
+    : new Map(),
+);
+const timelineMilestones = computed(() =>
+  desktopStage.value === 'review' && timeline.value
+    ? buildTimelineMilestones(timeline.value, props.snapshot?.review?.result ?? null, review.value?.allyTeamId ?? null, goldSeries.value)
+    : [],
+);
+
+function jumpToTime(timeMs: number) {
+  const pts = goldSeries.value.points;
+  if (!pts.length) return;
+  let best = 0;
+  let bestDist = Math.abs(pts[0]!.timeMs - timeMs);
+  for (let i = 1; i < pts.length; i++) {
+    const dist = Math.abs(pts[i]!.timeMs - timeMs);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = i;
+    }
+  }
+  selectedIdx.value = best;
+}
 
 const teams = computed(() => {
   const s = props.snapshot;
@@ -167,6 +210,8 @@ const teams = computed(() => {
           clickable: visible,
           actualKda: actualPlayer ? formatKda(actualPlayer.summary.kills, actualPlayer.summary.deaths, actualPlayer.summary.assists) : '',
           actualDamagePct: actualPlayer?.damageShare != null ? Math.round(actualPlayer.damageShare * 100) : null,
+          actualItems: desktopStage.value === 'review' ? (actualPlayer?.summary?.items ?? []).filter((id): id is number => typeof id === 'number' && id > 0).slice(0, 6) : [],
+          contrastTag: desktopStage.value === 'review' && side === 'ally' ? (expectationContrasts.value.get(p.key)?.tag ?? 'none') : 'none',
           name: visible ? playerName(p) : copy.hidden,
           self: side === 'ally' && p.key === (desktopStage.value === 'review' && rev?.selfKey ? rev.selfKey : s.selfKey),
         };
@@ -261,6 +306,20 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
           <span v-if="review.selfParticipationPct != null" class="meta">{{ copy.participation(review.selfParticipationPct) }}</span>
           <span v-if="review.allyObjectives" class="meta obj">{{ copy.objectives(review.allyObjectives.dragons, review.allyObjectives.barons, review.allyObjectives.towers) }}</span>
         </div>
+        <div v-if="teamComparison" class="team-compare-grid" :aria-label="copy.reviewTeamCompare">
+          <div class="cmp-cell"><span>{{ copy.reviewKills }}</span><b class="ally-v">{{ compactNum(teamComparison.allyKills) }}</b><i>:</i><b class="enemy-v">{{ compactNum(teamComparison.enemyKills) }}</b></div>
+          <div class="cmp-cell"><span>{{ copy.reviewGold }}</span><b class="ally-v">{{ compactNum(teamComparison.allyGold) }}</b><i>:</i><b class="enemy-v">{{ compactNum(teamComparison.enemyGold) }}</b></div>
+          <div class="cmp-cell"><span>{{ copy.reviewDamage }}</span><b class="ally-v">{{ compactNum(teamComparison.allyDamage) }}</b><i>:</i><b class="enemy-v">{{ compactNum(teamComparison.enemyDamage) }}</b></div>
+          <div class="cmp-cell"><span>{{ copy.reviewDragons }}</span><b class="ally-v">{{ compactNum(teamComparison.allyDragons) }}</b><i>:</i><b class="enemy-v">{{ compactNum(teamComparison.enemyDragons) }}</b></div>
+          <div class="cmp-cell"><span>{{ copy.reviewBarons }}</span><b class="ally-v">{{ compactNum(teamComparison.allyBarons) }}</b><i>:</i><b class="enemy-v">{{ compactNum(teamComparison.enemyBarons) }}</b></div>
+          <div class="cmp-cell"><span>{{ copy.reviewTowers }}</span><b class="ally-v">{{ compactNum(teamComparison.allyTowers) }}</b><i>:</i><b class="enemy-v">{{ compactNum(teamComparison.enemyTowers) }}</b></div>
+        </div>
+        <div v-if="personalHighlights.length" class="review-highlights">
+          <small class="section-cap">{{ copy.reviewHighlightsTitle }}</small>
+          <ul>
+            <li v-for="(h, i) in personalHighlights" :key="i" :class="h.kind">{{ h.text }}</li>
+          </ul>
+        </div>
         <div class="review-items">
           <GameIcon v-for="(id, i) in review.selfItems" :key="i" :id="id" kind="items" :size="24" />
           <span class="compare-hint">{{ copy.reviewCompare }}</span>
@@ -283,6 +342,24 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
           </svg>
           <input v-if="goldSeries.points.length > 1" v-model.number="selectedIdx" type="range" :min="0" :max="goldSeries.points.length - 1" :aria-label="copy.goldCurveTitle" />
           <p v-else class="meta">{{ copy.goldCurveEmpty }}</p>
+          <small class="curve-caveat">{{ copy.reviewGoldCaveat }}</small>
+          <div v-if="timelineMilestones.length" class="review-milestones">
+            <small class="section-cap">{{ copy.reviewMilestonesTitle }}</small>
+            <div class="milestone-list">
+              <button
+                v-for="(m, idx) in timelineMilestones"
+                :key="idx"
+                type="button"
+                class="milestone-chip"
+                :class="m.side"
+                @click="jumpToTime(m.timeMs)"
+              >
+                <span class="ms-time">{{ clock(m.timeMs) }}</span>
+                <span>{{ m.label }}</span>
+              </button>
+            </div>
+          </div>
+          <p v-else class="meta">{{ copy.reviewMilestonesEmpty }}</p>
         </div>
       </template>
     </section>
@@ -382,11 +459,13 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
             <div class="title-line">
               <strong>{{ row.hero.label }}</strong>
               <small v-if="row.self">{{ copy.self }}</small>
+              <span v-if="row.contrastTag === 'delivered'" class="contrast-pill delivered">{{ copy.reviewDelivered }}</span>
+              <span v-else-if="row.contrastTag === 'darkhorse'" class="contrast-pill darkhorse">{{ copy.reviewDarkhorse }}</span>
             </div>
             <span v-if="row.name">{{ row.name }}</span>
           </div>
           <div class="row-right">
-            <div v-if="row.solo && stage !== 'review'" class="rank-pill">
+            <div v-if="row.solo && desktopStage !== 'review'" class="rank-pill">
               <RankEmblem :tier="row.solo.tier" :size="18" />
               <span>{{ row.solo.label }}</span>
             </div>
@@ -397,7 +476,13 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
               :analysis="row.stats.analysis"
               :rating="row.stats.rating?.queueId === scoutQueue ? row.stats.rating : undefined"
             />
-            <b v-if="row.actualKda" class="kda">{{ row.actualKda }}</b>
+            <div v-if="desktopStage === 'review' && row.actualItems.length" class="row-items">
+              <GameIcon v-for="(id, idx) in row.actualItems" :key="idx" :id="id" kind="items" :size="18" />
+            </div>
+            <div v-if="row.actualKda" class="actual-col">
+              <b class="kda">{{ row.actualKda }}</b>
+              <small v-if="row.actualDamagePct != null" class="muted">{{ copy.damageShare(row.actualDamagePct) }}</small>
+            </div>
             <em v-else-if="row.hero.role">{{ row.hero.role }}</em>
             <AppIcon v-if="row.clickable" name="chevron" :size="14" class="row-arrow" />
           </div>
@@ -701,8 +786,66 @@ h2::before { content: ""; width: 3px; height: 12px; border-radius: 99px; backgro
 .gold-curve input { width: 100%; accent-color: var(--lp-brand); }
 .lead { color: var(--lp-ally); }
 .deficit { color: var(--lp-enemy); }
+.team-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+.cmp-cell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--lp-bg);
+  border: 1px solid var(--lp-line);
+  font-size: 12px;
+}
+.cmp-cell span { color: var(--lp-ink-2); margin-right: auto; }
+.cmp-cell i { font-style: normal; color: var(--lp-muted); }
+.ally-v { color: var(--lp-ally); font-weight: 700; }
+.enemy-v { color: var(--lp-enemy); font-weight: 700; }
+.review-highlights { display: flex; flex-direction: column; gap: 6px; }
+.section-cap { font-size: 11px; font-weight: 600; color: var(--lp-ink-2); }
+.review-highlights ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.review-highlights li {
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  border: 1px solid var(--lp-line);
+  background: var(--lp-bg);
+  color: var(--lp-ink);
+}
+.review-highlights li.positive { border-color: var(--lp-brand-border); background: var(--lp-brand-soft); color: var(--lp-brand); }
+.review-highlights li.watch { border-color: color-mix(in srgb, var(--lp-gold) 45%, transparent); background: var(--lp-gold-soft); color: var(--lp-gold); }
+.curve-caveat { font-size: 11px; color: var(--lp-muted); }
+.review-milestones { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--lp-line); }
+.milestone-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.milestone-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--lp-line);
+  background: var(--lp-solid);
+  color: var(--lp-ink);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.milestone-chip.ally { border-color: var(--lp-brand-border); }
+.milestone-chip.enemy { border-color: color-mix(in srgb, var(--lp-enemy) 38%, transparent); }
+.milestone-chip:hover { background: var(--lp-elev); }
+.ms-time { font-weight: 700; color: var(--lp-brand); }
+.milestone-chip.enemy .ms-time { color: var(--lp-enemy); }
+.contrast-pill { padding: 1px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 600; }
+.contrast-pill.delivered { background: var(--lp-brand-soft); color: var(--lp-brand); }
+.contrast-pill.darkhorse { background: var(--lp-gold-soft); color: var(--lp-gold); }
+.row-items { display: flex; align-items: center; gap: 3px; }
+.actual-col { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
 @media (max-width: 820px) {
   .lobby-grid { grid-template-columns: 1fr; padding: 16px 20px; }
   .stage-hero { padding: 20px; }
+  .row-items { display: none; }
 }
 </style>
