@@ -64,8 +64,8 @@ func TestCandidateFromOpeningThroughPushAndWithdrawal(t *testing.T) {
 				t.Fatal("opening", r.quick.Focus)
 			}
 		case 121:
-			if r.quick.Focus[0] != "" || r.quick.Feedback != "clean" {
-				t.Fatal("single episode promoted", r.quick)
+			if r.quick.Focus[0] != "push:222e" || r.quick.Feedback != "clean" {
+				t.Fatal("expected opening core to persist with e marker and single episode not to promote", r.quick)
 			}
 		case 241:
 			if r.quick.Focus[0] != "push:103sb,222" || r.quick.Focus[1] != "" {

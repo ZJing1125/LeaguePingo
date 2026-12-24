@@ -29,6 +29,7 @@ function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.
           <span v-for="hero in entries(focus[side]!)" :key="hero.id" class="hero-tag">
             {{ hero.hero }}
             <em v-if="hero.self" class="tag-me">{{ quick.me }}</em>
+            <em v-if="hero.expected" class="tag-expected">{{ quick.expected }}</em>
             <em v-if="hero.surprise" class="tag-surprise">{{ quick.surprise }}</em>
             <small v-if="focus.push?.continuing?.split(',').includes(String(hero.id))">{{ copy.continuing }}</small>
           </span>
@@ -63,6 +64,7 @@ summary:focus-visible{outline:2px solid var(--lp-brand);outline-offset:4px;borde
 .hero-tag{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:6px;background:var(--lp-elev);color:var(--lp-ink);font-weight:600}
 .hero-tag em{font-style:normal;font-size:11px;padding:0 5px;border-radius:4px}
 .tag-me{background:var(--lp-brand-soft);color:var(--lp-brand)}
+.tag-expected{background:var(--lp-bg);color:var(--lp-ink-2);border:1px solid var(--lp-line)}
 .tag-surprise{background:var(--lp-gold-soft);color:var(--lp-gold)}
 .risk-row{padding:6px 10px;border-radius:8px;background:var(--lp-enemy-soft);color:var(--lp-enemy)}
 .activity-row{color:var(--lp-ink-2)}

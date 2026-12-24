@@ -236,3 +236,59 @@ func TestNetWinFilterRejectsLosingAndEvenTrades(t *testing.T) {
 		t.Fatalf("even 2-for-2 trade must not be eligible, got=%b", got)
 	}
 }
+
+func TestOpeningExpectedCoreTransitionAToABToB(t *testing.T) {
+	var c contributionWindows
+	var live roster
+	for i := range live {
+		live[i].champion = 100 + i
+		live[i].team = 1
+		live[i].self = i == 1
+		if i >= 5 {
+			live[i].team = 2
+		}
+	}
+	h := &handoff{
+		hasOpening: true,
+		coverage:   5,
+		seats: map[int]coreSeat{
+			100: {history: true, seeded: true, expected: true}, // A: opening expected core
+			101: {history: true, seeded: false},                // B: non-seeded ally (self)
+		},
+	}
+	// Stage 1 (<120s): opening seed shows A.
+	c.ledger.seedExpected(&live, 1, true, h)
+	if got := c.focusSide(&live, 1, true, h, 90); got != "seed5:100" {
+		t.Fatalf("stage 1 want seed5:100, got %q", got)
+	}
+	// Stage 2 (>=120s, no live core yet): A persists with e marker.
+	c.anchor = 120
+	if got := c.focusSide(&live, 1, true, h, 121); got != "push:100e" {
+		t.Fatalf("stage 2 want push:100e, got %q", got)
+	}
+	// Verify parsePushFocus ignores unverified e tokens for post-game review.
+	var reviewPush, reviewSurprise map[int]bool
+	parsePushFocus("push:100e", &reviewPush, &reviewSurprise)
+	if len(reviewPush) != 0 || len(reviewSurprise) != 0 {
+		t.Fatalf("unverified expected core must not enter post-game review: push=%v surprise=%v", reviewPush, reviewSurprise)
+	}
+	// Stage 3: B (seat 1) promotes via 2 conversions while A still has 0 misses -> A(e) + B(sb).
+	c.ledger.add(1, coreEvidence{fight: 10, target: conversionEvent{id: 12, at: 200}, kills: []killRecord{{id: 10, at: 180}, {id: 11, at: 185}}})
+	c.ledger.add(1, coreEvidence{fight: 20, target: conversionEvent{id: 22, at: 320}, kills: []killRecord{{id: 20, at: 300}, {id: 21, at: 305}}})
+	c.rotation.visible = c.ledger.core
+	c.anchor = 360
+	if got := c.focusSide(&live, 1, true, h, 361); got != "push:100e,101sb" {
+		t.Fatalf("stage 3 want push:100e,101sb, got %q", got)
+	}
+	// Stage 4: A misses 3 consecutive >=3-ally teamfights (seats 1,2,3) -> A exits, B remains alone.
+	for k := range 3 {
+		c.ledger.observeFight([]killRecord{
+			{id: 50 + k*10, at: float64(400 + k*120), killer: 1 << 1, participants: (1 << 1) | (1 << 2) | (1 << 3), victim: 1 << 5},
+		}, 0)
+	}
+	c.rotation.visible = c.ledger.core
+	c.anchor = 720
+	if got := c.focusSide(&live, 1, true, h, 721); got != "push:101sb" {
+		t.Fatalf("stage 4 want push:101sb, got %q", got)
+	}
+}

@@ -72,6 +72,7 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 				}
 			} else {
 				h.observedEarly = true
+				r.contributions.ledger.seedExpected(live, team, i == 0, h)
 			}
 		}
 		q.Focus[i] = r.contributions.focusSide(live, team, i == 0, h, second)
@@ -84,14 +85,15 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 	}
 }
 
-// Only public champion IDs and fixed markers leave the backend. The opening
-// reference expires by game clock, including sessions joined in progress.
+// Only public champion IDs and fixed markers leave the backend. Opening
+// expected cores persist past 120s with the "e" (unverified) marker until
+// either promoted by two live conversions or retired by three missed teamfights.
 func (c *contributionWindows) focusSide(live *roster, team optionalTeam, allied bool, h *handoff, second int) string {
 	opening := second < previewSeconds
 	if opening && (h == nil || !h.hasOpening || h.settled) {
 		return ""
 	}
-	if !opening && (c.rotation.visible == 0 || second-c.anchor > previewSeconds) {
+	if !opening && second-c.anchor > previewSeconds {
 		return ""
 	}
 	var entries []string
@@ -103,15 +105,20 @@ func (c *contributionWindows) focusSide(live *roster, team optionalTeam, allied 
 		if h != nil {
 			seat = h.seats[v.champion]
 		}
-		if opening && !seat.expected || !opening && c.rotation.visible&(1<<i) == 0 {
+		bit := uint16(1 << i)
+		isLive := !opening && c.rotation.visible&bit != 0
+		isExpected := !opening && !isLive && c.ledger.expected&bit != 0 && h != nil && h.hasOpening && seat.expected
+		if opening && !seat.expected || !opening && !isLive && !isExpected {
 			continue
 		}
 		value := strconv.Itoa(v.champion)
 		if v.self {
 			value += "s"
 		}
-		if !opening && h != nil && h.hasOpening && seat.history && !seat.seeded {
+		if isLive && h != nil && h.hasOpening && seat.history && !seat.seeded {
 			value += "b"
+		} else if isExpected {
+			value += "e"
 		}
 		entries = append(entries, value)
 	}

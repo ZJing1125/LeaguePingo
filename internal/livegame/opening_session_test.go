@@ -148,8 +148,16 @@ func TestOpeningExpiresOnBothSurfacesWithoutInventingSuccessor(t *testing.T) {
 					t.Fatal("tied or hidden scores mishandled", s.Focus)
 				}
 			}
-			if second >= 120 && (s.Focus != nil || r.quick.Focus != [2]string{} || r.hold.frame.Facts.Focus != [2]string{}) {
-				t.Fatal("opening survived cutoff or late join", start, second)
+			if second >= 120 {
+				if start == 120 && (s.Focus != nil || r.quick.Focus != [2]string{} || r.hold.frame.Facts.Focus != [2]string{}) {
+					t.Fatal("late join invented opening baseline", start, second)
+				}
+				if start == 118 {
+					if s.Focus == nil || !strings.HasPrefix(s.Focus.Allies, "push:") || !strings.Contains(s.Focus.Allies, "e") ||
+						s.Focus.Opponents != fmt.Sprintf("push:%de", game.Participants[6].ChampionID) {
+						t.Fatalf("opening expected core must persist past 120s with e marker: %+v", s.Focus)
+					}
+				}
 			}
 		}
 		if start == 120 && r.opening.active.allies.hasOpening {

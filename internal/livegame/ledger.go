@@ -18,11 +18,31 @@ type coreEvidence struct {
 // across 120s windows. Quiet farming windows never revoke a core; only
 // coreMissLimit consecutive >=3-ally teamfights with zero kills/assists exit.
 type coreLedger struct {
-	wins       [10][]coreEvidence
-	misses     [10]uint8
-	core       uint16
-	expected   uint16
-	seenFights map[int]bool
+	wins           [10][]coreEvidence
+	misses         [10]uint8
+	core           uint16
+	expected       uint16
+	expectedSeeded [2]bool
+	seenFights     map[int]bool
+}
+
+func (l *coreLedger) seedExpected(live *roster, team optionalTeam, allied bool, h *handoff) {
+	side := 0
+	if !allied {
+		side = 1
+	}
+	if l.expectedSeeded[side] || h == nil || !h.hasOpening {
+		return
+	}
+	l.expectedSeeded[side] = true
+	for i, v := range live {
+		if (v.team == team) != allied {
+			continue
+		}
+		if h.seats[v.champion].expected && l.core&(1<<i) == 0 {
+			l.expected |= 1 << i
+		}
+	}
 }
 
 func (l *coreLedger) hasEvidence() bool {

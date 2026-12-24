@@ -39,6 +39,7 @@ test('focus accepts anonymous champion codes only and binds feedback to self',()
   assert.ok(!validQuick({...packet,rows:repeated}));
   assert.ok(!validQuick({...late,rows:{...repeated,feedback:'repeat:PRIVATE'}}));
   assert.ok(validQuick({...late,rows:{self:'2 / 0',feedback:'clean',allies:'push:103sb,99',opponents:'push:22'}}));
+  assert.ok(validQuick({...late,rows:{allies:'push:103sb,222e',opponents:'push:22e'}}));
   assert.ok(validQuick({...packet,start:0,end:119,rows:{allies:'seed5:103s,99',opponents:'seed4:22'}}));
   assert.equal(validQuick({...packet,start:0,end:120,rows:{opponents:'seed4:22'}}),false);
   assert.equal(validQuick({...late,rows:{allies:'push:103sb,99',opponents:'seed4:22'}}),false);
@@ -46,7 +47,7 @@ test('focus accepts anonymous champion codes only and binds feedback to self',()
   assert.equal(validQuick({...late,start:122,rows:{self:'2 / 0',feedback:'clean'}}),false);
   assert.equal(validQuick({...packet,start:0,end:119,rows:{opponents:'push:22'}}),false);
   assert.ok(validQuick({...packet,start:120,end:240,rows:{opponents:'push:22'}}));
-  for (const rows of [{allies:'seed3:1,2,3'},{allies:'push:1,1b'},{opponents:'push:12s'},{allies:'seed4:22b'},{feedback:'clean'},{allies:'push:private'}]) {
+  for (const rows of [{allies:'seed3:1,2,3'},{allies:'push:1,1b'},{opponents:'push:12s'},{allies:'seed4:22b'},{allies:'seed4:22e'},{allies:'push:103sbe'},{feedback:'clean'},{allies:'push:private'}]) {
     assert.equal(validQuick({...late,rows}),false);
   }
 });

@@ -32,6 +32,9 @@ func parsePushFocus(raw string, pushDst, surpriseDst *map[int]bool) {
 		return
 	}
 	for _, token := range strings.Split(strings.TrimPrefix(raw, "push:"), ",") {
+		if strings.Contains(token, "e") {
+			continue
+		}
 		surprise := strings.Contains(token, "b")
 		digits := strings.TrimRight(token, "sb")
 		id, err := strconv.Atoi(digits)

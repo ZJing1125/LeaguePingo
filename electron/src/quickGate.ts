@@ -10,11 +10,11 @@ export const quickKey = (key:unknown) => typeof key === 'string' && keys.has(key
 // Go seals a 120s interval only after the next game second arrives.
 const intervalSeconds=120;
 function validFocus(raw:string, allied:boolean, end:number) {
-  if (!/^(seed[345]|push):[1-9]\d{0,3}s?b?(,[1-9]\d{0,3}s?b?){0,4}$/.test(raw)) return false;
+  if (!/^(seed[345]|push):[1-9]\d{0,3}s?[be]?(,[1-9]\d{0,3}s?[be]?){0,4}$/.test(raw)) return false;
   const [kind,list]=raw.split(':') as [string,string];
   if (kind==='push' ? end<intervalSeconds : end>=intervalSeconds) return false;
   const ids=list.split(',').map(v=>parseInt(v,10));
-  if (kind!=='push' && (list.includes('b') || ids.length>=Number(kind.at(-1)))) return false;
+  if (kind!=='push' && (list.includes('b') || list.includes('e') || ids.length>=Number(kind.at(-1)))) return false;
   return new Set(ids).size===ids.length && (list.match(/s/g)?.length??0)<=(allied?1:0);
 }
 

@@ -77,9 +77,9 @@ watch(()=>props.view, (view,_,cancel)=>{
         <template v-if="key==='allies' || key==='opponents'">
           <dt>{{ copy[key] }} · {{ initial[key]!.startsWith('seed') ? copy.seed(initial[key]![4]!) : copy.push }}</dt>
           <dd class="candidates">
-            <span v-for="entry in entries(view.frame.rows[key]??'')" :key="entry.id" class="candidate" :class="{me:entry.self, threat:key==='opponents' && entry.id===threatId}">
+            <span v-for="entry in entries(view.frame.rows[key]??'')" :key="entry.id" class="candidate" :class="{me:entry.self, expected:entry.expected, threat:key==='opponents' && entry.id===threatId}">
               <GameIcon v-if="entry.id" :id="entry.id" :size="crowded ? 16 : 20"/>
-              <small v-if="entry.self">{{ copy.me }}</small>{{ entry.hero }}<b v-if="entry.surprise">{{ copy.surprise }}</b><em v-if="key==='opponents' && entry.id===threatId" class="threat-tag">{{ copy.threat }}</em>
+              <small v-if="entry.self">{{ copy.me }}</small>{{ entry.hero }}<i v-if="entry.expected" class="expected-tag">{{ copy.expected }}</i><b v-if="entry.surprise">{{ copy.surprise }}</b><em v-if="key==='opponents' && entry.id===threatId" class="threat-tag">{{ copy.threat }}</em>
             </span>
           </dd>
         </template>
@@ -92,8 +92,8 @@ watch(()=>props.view, (view,_,cancel)=>{
         </template>
       </div>
     </dl>
-    <footer v-if="hasPush" :class="{withdrawn:![view.frame.rows.allies,view.frame.rows.opponents].some(v=>v?.startsWith('push:'))}">
-      <template v-if="view.frame.pushStart != null && view.frame.pushEnd != null && view.frame.pushEnd > view.frame.pushStart">{{ clock(view.frame.pushStart) }}–{{ clock(view.frame.pushEnd) }} · </template>{{ copy.evidence }}
+    <footer v-if="hasPush && view.frame.pushStart != null && view.frame.pushEnd != null && view.frame.pushEnd > view.frame.pushStart" :class="{withdrawn:![view.frame.rows.allies,view.frame.rows.opponents].some(v=>v?.startsWith('push:'))}">
+      {{ clock(view.frame.pushStart) }}–{{ clock(view.frame.pushEnd) }} · {{ copy.evidence }}
     </footer>
   </section>
 </template>
@@ -129,8 +129,9 @@ footer {color:var(--lp-ink-2);font-size:.85em;text-align:right}
 .candidate {display:inline-flex;align-items:center;gap:4px;max-width:100%}
 .candidate.me {padding:0 4px 0 2px;border-radius:5px;background:var(--lp-ally-soft);box-shadow:inset 0 0 0 1px rgb(116 235 198 / 32%)}
 .candidate.threat {padding:0 4px 0 2px;border-radius:5px;background:var(--lp-enemy-soft);box-shadow:inset 0 0 0 1px rgb(255 142 122 / 38%)}
-.candidates small,.candidates b,.candidates .threat-tag {font-size:.82em;padding:0 4px;border-radius:4px;background:var(--lp-ally-soft);font-style:normal;font-weight:700}
+.candidates small,.candidates b,.candidates .threat-tag,.candidates .expected-tag {font-size:.82em;padding:0 4px;border-radius:4px;background:var(--lp-ally-soft);font-style:normal;font-weight:700}
 .candidates b {color:var(--lp-gold);background:var(--lp-gold-soft)}
+.candidates .expected-tag {color:var(--lp-ink-2);background:rgb(255 255 255 / 10%);font-weight:600}
 .candidates .threat-tag {color:var(--lp-enemy);background:var(--lp-enemy-soft)}
 [data-fact="allies"] dd,[data-fact="feedback"] dd {color:var(--lp-ally)}
 [data-fact="opponents"] dd,.caution dd {color:var(--lp-enemy)}
