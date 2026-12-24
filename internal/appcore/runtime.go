@@ -59,6 +59,7 @@ func Open(ctx context.Context, dir string, discover engine.Discoverer, emit func
 	if err != nil {
 		log.Print("本地战绩缓存不可用或已重建")
 	}
+	e.SetLiveReviewProvider(r.live.ReviewSummary)
 	_ = e.ConfigurePostGame(cfg.AutoReturnEnabled, cfg.AutoQueueEnabled, cfg.AutoQueueDelay, cfg.AutoSkipHonor)
 	_ = e.ConfigureAutoAccept(cfg.AutoAcceptEnabled, cfg.AutoAcceptDelay)
 	_ = e.ConfigureAnalysisBrief(cfg.AutoAnalysisBrief, cfg.AnalysisAudience, cfg.AnalysisIncludeSelf)

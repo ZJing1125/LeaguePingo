@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, watch, shallowRef } from 'vue';
-import { readCaptionRows, readCaptionSlotPrefs } from '../design/captionPreferences';
-import { useMatchupCoachingPrefs } from '../design/matchupCoachingPolicy';
+import { readCaptionRows, readCaptionSlotPrefs, usePersonalRiskPref } from '../design/captionPreferences';
 import {
   refreshFrozenU3CaptionSlots,
   scheduleU3CaptionSlots,
@@ -17,13 +16,13 @@ const props = defineProps<{ live: LiveSnapshot | null; resident?: number }>();
 const copy = uiText.liveHUD;
 const rows = props.resident === undefined ? { resource: true, item: true } : readCaptionRows();
 const pins = props.resident === undefined ? { slot1: 'auto' as const, slot2: 'auto' as const } : readCaptionSlotPrefs();
-const coachingPrefs = useMatchupCoachingPrefs();
-const inGameHintsAllowed = computed(() => coachingPrefs.value.enabled && coachingPrefs.value.inGameHints);
+const personalRiskPref = usePersonalRiskPref();
+const personalRiskAllowed = computed(() => props.resident === undefined ? true : personalRiskPref.value);
 const slots = shallowRef<CaptionSlotPair>([undefined, undefined]);
 const reserve = shallowRef(false);
 let scope: string | undefined;
 
-function applyHintGate(pair: CaptionSlotPair, allowed: boolean): CaptionSlotPair {
+function applyRiskGate(pair: CaptionSlotPair, allowed: boolean): CaptionSlotPair {
   if (allowed) return pair;
   return [
     pair[0]?.kind === 'threat' ? undefined : pair[0],
@@ -44,10 +43,10 @@ watch(
       return;
     }
     if (frozen) {
-      slots.value = applyHintGate(refreshFrozenU3CaptionSlots(slots.value, live, rows), inGameHintsAllowed.value);
+      slots.value = applyRiskGate(refreshFrozenU3CaptionSlots(slots.value, live, rows), personalRiskAllowed.value);
     } else {
       scope = key ?? '';
-      const next = applyHintGate(scheduleU3CaptionSlots(live, rows, pins), inGameHintsAllowed.value);
+      const next = applyRiskGate(scheduleU3CaptionSlots(live, rows, pins), personalRiskAllowed.value);
       slots.value = next;
       reserve.value = !!next[0];
     }
@@ -55,11 +54,11 @@ watch(
   { immediate: true },
 );
 
-// Disabling coaching or in-game hints withdraws active threat hints immediately;
-// re-enabling while frozen never pops a new slot mid-combat (R2.03 + R2.05).
-watch(inGameHintsAllowed, (allowed) => {
+// Disabling personal survival risk withdraws active threat hints immediately;
+// re-enabling while frozen never pops a new slot mid-combat (R2.03 + P1-01).
+watch(personalRiskAllowed, (allowed) => {
   if (!allowed) {
-    slots.value = applyHintGate(slots.value, false);
+    slots.value = applyRiskGate(slots.value, false);
   }
 });
 

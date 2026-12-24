@@ -3,6 +3,9 @@ const assert = require('node:assert/strict');
 const roster = JSON.parse(require('node:child_process').execFileSync('go', ['run', './frontend/tests/testdata/roster.go'], {
   cwd: require('node:path').resolve(__dirname, '../..'), encoding: 'utf8',
 }));
+const reviewDetail = JSON.parse(require('node:child_process').execFileSync('go', ['run', './frontend/tests/testdata/review.go'], {
+  cwd: require('node:path').resolve(__dirname, '../..'), encoding: 'utf8',
+}));
 const roles = ['上路', '打野', '中路', '下路', '辅助'];
 
 module.exports = async function workspace(page, desktop, snapshot, overlay) {
@@ -81,27 +84,21 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
       const reviewPayload = phase === 'EndOfGame' ? {
         connectionId:3,gameId:42,region:'HN1',selfKey:'slot2',queueId:420,scoutQueue:420,capturedAt:'2026-12-17T00:00:00Z',state:'ready',
         participants:players,
-        result:{
-          connectionId:3,gameId:42,partial:false,fetchedAt:'2026-12-17T00:32:18Z',mapId:11,
-          players:[1,2,3,4,5,6,7,8,9,10].map(id=>({
-            participantId:id,displayName:id===3?'模拟玩家 2':`模拟成员 ${id}`,teamId:id<=5?100:200,target:id===3,
-            damageShare:id===3?0.31:0.17,participation:id===3?0.78:0.55,
-            summary:{gameId:42,playedAt:null,queueId:420,championId:id===3?103:id===8?81:23,win:id<=5,
-              kills:id===3?8:3,deaths:id===3?4:5,assists:id===3?11:4,duration:1938,items:[6655,3157]},
-          })),
-          teams:[{teamId:100,dragons:2,barons:1,towers:7,inhibitors:1,heralds:1,hordes:3}],
-        },
+        result:reviewDetail,
+        liveJudgments:{allyPushChampions:[103],allySurpriseChampions:[103]},
       } : null;
       await push({phase,stage:phase==='Lobby'?'party':'in-game',review:reviewPayload});
       assert.equal(await stage.getAttribute('data-stage'),expected);
       if (phase === 'InProgress') {
-        const frame={connectionId:3,gameId:42,queueId:420,gameTimeSec:361,status:'active',modeKind:'rift',capturedAtMs:Date.now()};
+        const frame={connectionId:3,gameId:42,queueId:420,gameTimeSec:361,status:'active',modeKind:'rift',capturedAtMs:Date.now(),
+          playerGold:750,buildAdvice:{status:'ready',reference:false,suggestions:[{itemId:3089,name:'灭世者的死亡之帽',remainingGold:1100,ownedCredit:2500}]}};
         const gap={known:true,comparable:true,start:-2,end:1};
         const focus={generation:1,start:241,end:361,push:{start:120,end:360,continuing:'103'},expiresAtMs:frame.capturedAtMs+4000,role:'adc',feedback:'clean',
           allies:'push:103sb,222',evidence:{levels:{...gap,movement:'overtook'},kills:{...gap,start:-5,end:-1,movement:'closing'},
           spread:{known:true,allies:4,opponents:2},resource:'BaronKill',resourceSide:'opponents',resourceAt:335,
           structure:'TurretKilled',structureAt:347}};
         await emit('live',{...frame,seq:1,focus});
+        assert.match(await stage.locator('.build').innerText(),/灭世者的死亡之帽.*还差 350 金/s);
         const panel=stage.locator('.ranked-evidence');
         assert.ok(await panel.evaluate(e=>e.open));
         assert.match(await panel.innerText(),/黑马候选/);
@@ -131,7 +128,10 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         assert.match(revText,/胜利/);
         assert.match(revText,/8 \/ 4 \/ 11/);
         assert.match(revText,/伤害占比 31%/);
+        assert.match(revText,/参团 79%/);
+        assert.doesNotMatch(revText,/\d{3,}%/);
         assert.match(revText,/小龙 2 · 大龙 1 · 防御塔 7/);
+        assert.match(await stage.locator('.teams').innerText(),/黑马候选/);
         assert.equal(await stage.locator('.team-compare-grid .cmp-cell').count(), 6);
         assert.ok((await stage.locator('.review-highlights li').count()) >= 1);
         await page.evaluate(() => {
@@ -205,7 +205,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     await other.goto(new URL('/settings-peer',page.url()).href);
     await other.evaluate(k=>localStorage.setItem(k,'01'),key);
     await page.waitForFunction(()=>!document.querySelector('.assist-form article:last-of-type .automation-rows input').checked);
-    await page.locator('.caption-preferences input').last().uncheck();
+    await page.locator('.caption-preferences input').nth(1).uncheck();
     await save.click();
     assert.equal(await page.evaluate(()=>localStorage.getItem('leaguepingo.caption.rows.v1')),'10');
     assert.ok(await save.isDisabled());

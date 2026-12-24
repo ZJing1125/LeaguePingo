@@ -5,7 +5,7 @@ import { toDisplayString } from "vue";
 // Compatibility fragments (lookup tokens, role keys, selectors) must change together with their consumers.
 export const uiText = {
   captionPreferences: {
-    title:'松开快览后保留', resource:'地图资源', item:'下一件装备', threat:'个人威胁',
+    title:'松开快览后保留', resource:'地图资源', item:'下一件装备', threat:'个人威胁', personalRisk:'个人生存风险提醒',
     slot1:'智能槽位 1', slot2:'智能槽位 2',
     pins: { auto:'自动（按分路与阶段）', resource:'固定：地图资源', threat:'固定：个人威胁', item:'固定：下一件装备', off:'关闭该槽位' },
     help:'仅显示已确认的数据。保存后下次松开快览键生效。全部取消可关闭常驻字幕。',
@@ -41,7 +41,6 @@ export const uiText = {
     reviewHighlightLowDeath:(d:number)=>`全场仅阵亡 ${d} 次，生存控制稳健`,
     reviewWatchHighDeath:(d:number)=>`本局阵亡 ${d} 次偏高，可复查关键团战或带线视野时机`,
     reviewWatchSwing:'双方本局均出现过 2000 金以上起伏，建议结合时间线复查转折节点',
-    reviewDelivered:'兑现核心', reviewDarkhorse:'本局黑马',
     reviewMilestonesTitle:'对局关键节点（点击定位经济差曲线）',
     reviewMilestonesEmpty:'本场时间线未包含野怪或建筑明细，保留上方经济差与基础赛后统计。',
     reviewGoldCaveat:'注：经济差峰值仅反映当时经济差距，不直接等同于胜负原因。',

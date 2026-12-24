@@ -157,6 +157,17 @@ export enum IdentityState {
     IdentityUnavailable = "unavailable",
 };
 
+/**
+ * LiveReviewSummary records verified in-game carry/darkhorse champion IDs
+ * observed by Go livegame during the same (connectionId, gameId) match.
+ * Frontend displays these judgments without inventing a separate algorithm.
+ */
+export interface LiveReviewSummary {
+    "allyPushChampions"?: number[] | null;
+    "enemyPushChampions"?: number[] | null;
+    "allySurpriseChampions"?: number[] | null;
+}
+
 export interface Match {
     "performance"?: MatchPerformance | null;
     "arena"?: ArenaResult | null;
@@ -261,6 +272,7 @@ export interface MatchReview {
     "state": string;
     "participants": Participant[] | null;
     "result"?: MatchDetail | null;
+    "liveJudgments"?: LiveReviewSummary | null;
 }
 
 export interface MatchTeam {

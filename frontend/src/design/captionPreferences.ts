@@ -1,7 +1,10 @@
+import { ref } from 'vue';
+
 // Read once when a new resident caption is mounted. Storage events must not
 // add or reorder rows while the player is fighting.
 const key = 'leaguepingo.caption.rows.v1';
 const pinsKey = 'leaguepingo.caption.pins.v1';
+const riskKey = 'leaguepingo.caption.risk.v1';
 
 export type CaptionSlotPin = 'auto' | 'resource' | 'threat' | 'item' | 'off';
 export interface CaptionSlotPrefs {
@@ -21,6 +24,36 @@ export function readCaptionRows() {
 
 export function saveCaptionRows(value: ReturnType<typeof readCaptionRows>) {
   localStorage.setItem(key, String(Number(value.resource)) + Number(value.item));
+}
+
+export function readPersonalRiskPref(): boolean {
+  try {
+    const raw = localStorage.getItem(riskKey);
+    if (raw === '0' || raw === '1') return raw === '1';
+  } catch { /* Restricted storage keeps default enabled. */ }
+  return true;
+}
+
+const sharedPersonalRisk = ref<boolean>(readPersonalRiskPref());
+let riskListening = false;
+
+export function savePersonalRiskPref(enabled: boolean) {
+  sharedPersonalRisk.value = !!enabled;
+  try {
+    localStorage.setItem(riskKey, enabled ? '1' : '0');
+  } catch { /* Restricted storage keeps in-memory state active. */ }
+}
+
+// Independent of matchup coaching: disabling champion tips must never silence
+// personal survival / repeated-killer risk reminders (P1-01).
+export function usePersonalRiskPref() {
+  if (!riskListening && typeof window !== 'undefined') {
+    riskListening = true;
+    window.addEventListener('storage', (event) => {
+      if (event.key === riskKey) sharedPersonalRisk.value = readPersonalRiskPref();
+    });
+  }
+  return sharedPersonalRisk;
 }
 
 export function readCaptionSlotPrefs(): CaptionSlotPrefs {

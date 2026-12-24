@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import type { MatchDetail, MatchPlayer, MatchTimeline, Participant } from '../../bindings/leaguepingo/internal/core/models';
+import type { MatchDetail, MatchPlayer, MatchTimeline } from '../../bindings/leaguepingo/internal/core/models';
 import {
-  buildExpectationContrasts,
   buildPersonalHighlights,
   buildTeamComparison,
   buildTimelineMilestones,
 } from '../../src/design/reviewProgression';
-import { goldDiffSeries } from '../../src/design/workspace';
+import { goldDiffSeries, normalizePercent } from '../../src/design/workspace';
 
+// Matches Go internal/core/detail.go teamShare: 0..100 percentage scale.
 function makePlayer(id: number, teamId: number, overrides: Partial<MatchPlayer> = {}): MatchPlayer {
   return {
     participantId: id,
     displayName: `Player ${id}`,
     teamId,
     target: id === 3,
-    damageShare: id === 3 ? 0.34 : 0.165,
-    goldShare: 0.2,
-    participation: id === 3 ? 0.78 : 0.55,
+    damageShare: id === 3 ? 34 : 16.5,
+    goldShare: 20,
+    participation: id === 3 ? 78 : 55,
     summary: {
       gameId: 42,
       playedAt: null,
@@ -53,7 +53,17 @@ function makeDetail(players?: MatchPlayer[]): MatchDetail {
   } as unknown as MatchDetail;
 }
 
-describe('reviewProgression (R4.05)', () => {
+describe('reviewProgression (R4.05 + P0-01/P0-02)', () => {
+  it('keeps Go 0..100 percentages intact and rejects out-of-range values', () => {
+    expect(normalizePercent(31)).toBe(31);
+    expect(normalizePercent(79.17)).toBe(79);
+    expect(normalizePercent(0)).toBe(0);
+    expect(normalizePercent(100)).toBe(100);
+    expect(normalizePercent(3100)).toBeNull();
+    expect(normalizePercent(-1)).toBeNull();
+    expect(normalizePercent(null)).toBeNull();
+  });
+
   it('computes symmetric 5v5 team comparison and degrades to null on incomplete teams', () => {
     const cmp = buildTeamComparison(makeDetail(), 100);
     expect(cmp).toEqual({
@@ -70,24 +80,23 @@ describe('reviewProgression (R4.05)', () => {
       allyTowers: 8,
       enemyTowers: 3,
     });
-    // Incomplete team (only 4 allies) must return null totals instead of inflating/faking
     const partialCmp = buildTeamComparison(makeDetail([makePlayer(1, 100), makePlayer(2, 100), makePlayer(3, 100), makePlayer(4, 100)]), 100);
     expect(partialCmp?.allyKills).toBeNull();
     expect(partialCmp?.allyGold).toBeNull();
   });
 
-  it('extracts verifiable personal positive and watch highlights without fabricating causes', () => {
+  it('extracts verifiable personal positive and watch highlights on 0..100 scale without multiplying by 100', () => {
     const good = buildPersonalHighlights(makeDetail(), 100, null);
     expect(good.some(h => h.kind === 'positive' && h.text.includes('34%'))).toBe(true);
     expect(good.some(h => h.kind === 'positive' && h.text.includes('78%'))).toBe(true);
     expect(good.some(h => h.kind === 'positive' && h.text.includes('1 次'))).toBe(true);
+    expect(good.some(h => h.text.includes('3400%') || h.text.includes('7800%'))).toBe(false);
 
-    // Counterexample: high deaths + low participation triggers watch items instead of positive praise
     const roughPlayers = [
       makePlayer(1, 100), makePlayer(2, 100),
       makePlayer(3, 100, {
-        damageShare: 0.14,
-        participation: 0.28,
+        damageShare: 14,
+        participation: 28,
         summary: { ...makePlayer(3, 100).summary, kills: 1, deaths: 9, assists: 2, duration: 1500 },
       }),
       makePlayer(4, 100), makePlayer(5, 100),
@@ -96,44 +105,6 @@ describe('reviewProgression (R4.05)', () => {
     expect(rough.some(h => h.kind === 'watch' && h.text.includes('28%'))).toBe(true);
     expect(rough.some(h => h.kind === 'watch' && h.text.includes('9 次'))).toBe(true);
     expect(rough.some(h => h.kind === 'positive')).toBe(false);
-  });
-
-  it('distinguishes delivered pre-game core vs darkhorse and stays neutral when pre-game scores are missing', () => {
-    const detail = makeDetail();
-    const byKey = new Map<string, MatchPlayer>();
-    for (const p of detail.players ?? []) byKey.set(`${p.teamId}:${p.summary.championId}`, p);
-
-    const makePart = (idx: number, score: number | null): Participant => ({
-      key: `slot${idx}`,
-      team: 'ally',
-      championId: idx * 10,
-      identityState: score == null ? 'unavailable' : 'known',
-      privacyState: 'public',
-      scout: score == null ? undefined : {
-        queues: [{ queueId: 420, analysis: { score, tier: 1, label: '上等马' } }],
-      },
-    } as unknown as Participant);
-
-    // Slot 3 has lowest pre-game score (60 vs 85) but highest actual damage (34%) -> darkhorse
-    const darkhorseMap = buildExpectationContrasts(
-      [makePart(1, 85), makePart(2, 75), makePart(3, 60), makePart(4, 70), makePart(5, 68)],
-      byKey, 100, 420,
-    );
-    expect(darkhorseMap.get('slot3')?.tag).toBe('darkhorse');
-
-    // Slot 3 had top pre-game score (86) and top actual damage (34%) -> delivered
-    const deliveredMap = buildExpectationContrasts(
-      [makePart(1, 78), makePart(2, 75), makePart(3, 86), makePart(4, 70), makePart(5, 68)],
-      byKey, 100, 420,
-    );
-    expect(deliveredMap.get('slot3')?.tag).toBe('delivered');
-
-    // Missing pre-game scores (< 3 rated) -> stays 'none'
-    const missingMap = buildExpectationContrasts(
-      [makePart(1, null), makePart(2, null), makePart(3, null), makePart(4, 70), makePart(5, 68)],
-      byKey, 100, 420,
-    );
-    expect(missingMap.get('slot3')?.tag).toBe('none');
   });
 
   it('extracts objective, first-tower, inhibitor, and gold-flip milestones sorted by time', () => {

@@ -2,11 +2,9 @@ import type {
   MatchDetail,
   MatchPlayer,
   MatchTimeline,
-  Participant,
 } from '../../bindings/leaguepingo/internal/core/models';
-import { scoutStats } from '../scoutStats';
 import { uiText } from '../uiText';
-import type { GoldDiffSeries } from './workspace';
+import { normalizePercent, type GoldDiffSeries } from './workspace';
 
 export interface TeamComparison {
   allyKills: number | null;
@@ -33,15 +31,6 @@ export interface ReviewTimelineMilestone {
   side: 'ally' | 'enemy' | 'neutral';
   category: 'objective' | 'structure' | 'swing';
   label: string;
-}
-
-export interface ExpectationContrast {
-  key: string;
-  championId: number;
-  preScore: number | null;
-  actualDamagePct: number | null;
-  actualParticipationPct: number | null;
-  tag: 'delivered' | 'darkhorse' | 'none';
 }
 
 function sumField(players: MatchPlayer[], pick: (p: MatchPlayer) => number | null | undefined): number | null {
@@ -95,20 +84,20 @@ export function buildPersonalHighlights(
   if (!sum) return [];
 
   const list: ReviewHighlight[] = [];
-  if (self.damageShare != null) {
-    const pct = Math.round(self.damageShare * 100);
-    const higher = allies.filter(p => p !== self && (p.damageShare ?? -1) > self.damageShare!).length;
-    if (higher === 0 && allies.length === 5 && pct >= 22) {
-      list.push({ kind: 'positive', text: copy.reviewHighlightTopDamage(pct) });
-    } else if (pct >= 25) {
-      list.push({ kind: 'positive', text: copy.reviewHighlightStrongDamage(pct) });
+  const selfDmgPct = normalizePercent(self.damageShare);
+  if (selfDmgPct != null) {
+    const higher = allies.filter(p => p !== self && (normalizePercent(p.damageShare) ?? -1) > selfDmgPct).length;
+    if (higher === 0 && allies.length === 5 && selfDmgPct >= 22) {
+      list.push({ kind: 'positive', text: copy.reviewHighlightTopDamage(selfDmgPct) });
+    } else if (selfDmgPct >= 25) {
+      list.push({ kind: 'positive', text: copy.reviewHighlightStrongDamage(selfDmgPct) });
     }
   }
-  if (self.participation != null) {
-    const pct = Math.round(self.participation * 100);
-    if (pct >= 65) list.push({ kind: 'positive', text: copy.reviewHighlightHighKP(pct) });
-    else if (pct > 0 && pct <= 35 && (sum.duration ?? 0) >= 900) {
-      list.push({ kind: 'watch', text: copy.reviewWatchLowKP(pct) });
+  const selfKpPct = normalizePercent(self.participation);
+  if (selfKpPct != null) {
+    if (selfKpPct >= 65) list.push({ kind: 'positive', text: copy.reviewHighlightHighKP(selfKpPct) });
+    else if (selfKpPct > 0 && selfKpPct <= 35 && (sum.duration ?? 0) >= 900) {
+      list.push({ kind: 'watch', text: copy.reviewWatchLowKP(selfKpPct) });
     }
   }
   if (sum.deaths != null && sum.kills != null && sum.assists != null) {
@@ -124,49 +113,6 @@ export function buildPersonalHighlights(
     list.push({ kind: 'watch', text: copy.reviewWatchSwing });
   }
   return list.slice(0, 4);
-}
-
-export function buildExpectationContrasts(
-  participants: Participant[] | null | undefined,
-  byTeamAndChamp: Map<string, MatchPlayer>,
-  allyTeamId: number | null,
-  scoutQueue: number,
-): Map<string, ExpectationContrast> {
-  const result = new Map<string, ExpectationContrast>();
-  if (!allyTeamId || !participants?.length) return result;
-  const allies = participants.filter(p => p.team === 'ally');
-  const scored: Array<{ key: string; champId: number; preScore: number | null; dmgPct: number | null; kpPct: number | null }> = [];
-  for (const p of allies) {
-    const champId = p.championId || 0;
-    const actual = champId ? byTeamAndChamp.get(`${allyTeamId}:${champId}`) : undefined;
-    const stats = p.identityState === 'known' && p.privacyState !== 'private' ? scoutStats(p, scoutQueue) : null;
-    const preScore = stats?.analysis?.score ?? null;
-    const dmgPct = actual?.damageShare != null ? Math.round(actual.damageShare * 100) : null;
-    const kpPct = actual?.participation != null ? Math.round(actual.participation * 100) : null;
-    scored.push({ key: p.key, champId, preScore, dmgPct, kpPct });
-  }
-  const knownScores = scored.filter(s => s.preScore != null).map(s => s.preScore!);
-  const topPre = knownScores.length >= 3 ? Math.max(...knownScores) : null;
-  const knownDmg = scored.filter(s => s.dmgPct != null).map(s => s.dmgPct!);
-  const topDmg = knownDmg.length >= 4 ? Math.max(...knownDmg) : null;
-
-  for (const s of scored) {
-    let tag: ExpectationContrast['tag'] = 'none';
-    if (topPre != null && topDmg != null && s.preScore != null && s.dmgPct != null) {
-      const strongActual = s.dmgPct === topDmg && s.dmgPct >= 24;
-      if (strongActual && s.preScore >= topPre - 3) tag = 'delivered';
-      else if (strongActual && s.preScore <= topPre - 8) tag = 'darkhorse';
-    }
-    result.set(s.key, {
-      key: s.key,
-      championId: s.champId,
-      preScore: s.preScore,
-      actualDamagePct: s.dmgPct,
-      actualParticipationPct: s.kpPct,
-      tag,
-    });
-  }
-  return result;
 }
 
 export function buildTimelineMilestones(

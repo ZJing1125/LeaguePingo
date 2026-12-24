@@ -50,8 +50,15 @@ type Engine struct {
 	preparation     preparationState
 	initialMatch    initialMatchPreparation
 	scouting        scoutPreparation
-	reviews         reviewState
-	historyStore    *historyStore
+	reviews            reviewState
+	liveReviewProvider func(connectionID uint64, gameID int64) *core.LiveReviewSummary
+	historyStore       *historyStore
+}
+
+func (e *Engine) SetLiveReviewProvider(fn func(connectionID uint64, gameID int64) *core.LiveReviewSummary) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.liveReviewProvider = fn
 }
 
 func New(discover Discoverer, onChange func(core.Snapshot)) *Engine {

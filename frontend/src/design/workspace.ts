@@ -117,6 +117,13 @@ export function formatKda(k: number | null | undefined, d: number | null | undef
   return `${k} / ${d} / ${a}`;
 }
 
+// Go core.ParseMatchDetail emits damageShare/goldShare/participation on a
+// 0..100 percentage scale (teamShare = value * 100 / total). Never multiply by 100 again.
+export function normalizePercent(value: number | null | undefined): number | null {
+  if (value == null || !Number.isFinite(value) || value < 0 || value > 100) return null;
+  return Math.round(value);
+}
+
 export function reviewSummary(snapshot: Snapshot | null): ReviewActualSummary | null {
   const review = snapshot?.review;
   if (!snapshot?.connected || !review || review.connectionId !== snapshot.connectionId) return null;
@@ -150,8 +157,8 @@ export function reviewSummary(snapshot: Snapshot | null): ReviewActualSummary | 
     allyTeamId: selfPlayer.teamId || null,
     selfKda: formatKda(sum.kills, sum.deaths, sum.assists),
     selfChampionId: sum.championId || selfPart?.championId || 0,
-    selfDamagePct: selfPlayer.damageShare != null ? Math.round(selfPlayer.damageShare * 100) : null,
-    selfParticipationPct: selfPlayer.participation != null ? Math.round(selfPlayer.participation * 100) : null,
+    selfDamagePct: normalizePercent(selfPlayer.damageShare),
+    selfParticipationPct: normalizePercent(selfPlayer.participation),
     selfItems: (sum.items ?? []).filter((id): id is number => typeof id === 'number' && id > 0).slice(0, 6),
     allyObjectives,
     byTeamAndChamp,

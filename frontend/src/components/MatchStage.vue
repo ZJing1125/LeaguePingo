@@ -5,9 +5,8 @@ import type { MatchStage } from '../design/matchWorkspaceContract';
 import { acquireTimeline, analysisCache } from '../analysisCache';
 import { clock } from '../analysisData';
 import * as Service from '../apiClient';
-import { useGuide } from '../useGuide';
-import { formatKda, goldDiffSeries, heroInfo, prepItems, reviewSummary } from '../design/workspace';
-import { buildExpectationContrasts, buildPersonalHighlights, buildTeamComparison, buildTimelineMilestones } from '../design/reviewProgression';
+import { formatKda, goldDiffSeries, heroInfo, normalizePercent, reviewSummary } from '../design/workspace';
+import { buildPersonalHighlights, buildTeamComparison, buildTimelineMilestones } from '../design/reviewProgression';
 import { championSplash } from '../gameAssets';
 import { decimal, errorMessage, percent, playerName, queueName } from '../presentation';
 import { sampleStats } from '../matchStats';
@@ -37,9 +36,12 @@ const emit = defineEmits<{
 }>();
 
 const copy = uiText.workspace;
-const guide = useGuide();
 const live = useLiveGame(computed(() => props.snapshot));
-const items = computed(() => prepItems(props.snapshot, guide.value));
+const liveSuggestions = computed(() =>
+  desktopStage.value === 'live' && live.value?.buildAdvice?.status === 'ready'
+    ? (live.value.buildAdvice.suggestions ?? []).slice(0, 3)
+    : [],
+);
 const review = computed(() => props.stage === 'review' ? reviewSummary(props.snapshot) : null);
 const scoutQueue = computed(() => props.stage === 'review'
   ? (props.snapshot?.review?.scoutQueue ?? props.snapshot?.scoutQueue ?? 0)
@@ -135,16 +137,7 @@ const personalHighlights = computed(() =>
     ? buildPersonalHighlights(props.snapshot?.review?.result ?? null, review.value?.allyTeamId ?? null, timeline.value ? goldSeries.value : null)
     : [],
 );
-const expectationContrasts = computed(() =>
-  desktopStage.value === 'review'
-    ? buildExpectationContrasts(
-        props.snapshot?.review?.participants ?? null,
-        review.value?.byTeamAndChamp ?? new Map(),
-        review.value?.allyTeamId ?? null,
-        scoutQueue.value,
-      )
-    : new Map(),
-);
+const liveJudgments = computed(() => desktopStage.value === 'review' ? props.snapshot?.review?.liveJudgments ?? null : null);
 const timelineMilestones = computed(() =>
   desktopStage.value === 'review' && timeline.value
     ? buildTimelineMilestones(timeline.value, props.snapshot?.review?.result ?? null, review.value?.allyTeamId ?? null, goldSeries.value)
@@ -209,9 +202,15 @@ const teams = computed(() => {
           privateProfile: visible && p.privacyState === 'private',
           clickable: visible,
           actualKda: actualPlayer ? formatKda(actualPlayer.summary.kills, actualPlayer.summary.deaths, actualPlayer.summary.assists) : '',
-          actualDamagePct: actualPlayer?.damageShare != null ? Math.round(actualPlayer.damageShare * 100) : null,
+          actualDamagePct: normalizePercent(actualPlayer?.damageShare),
           actualItems: desktopStage.value === 'review' ? (actualPlayer?.summary?.items ?? []).filter((id): id is number => typeof id === 'number' && id > 0).slice(0, 6) : [],
-          contrastTag: desktopStage.value === 'review' && side === 'ally' ? (expectationContrasts.value.get(p.key)?.tag ?? 'none') : 'none',
+          goBadge: desktopStage.value === 'review' && hero.id && liveJudgments.value
+            ? (side === 'ally' && liveJudgments.value.allySurpriseChampions?.includes(hero.id)
+                ? 'surprise'
+                : (side === 'ally' ? liveJudgments.value.allyPushChampions : liveJudgments.value.enemyPushChampions)?.includes(hero.id)
+                  ? 'push'
+                  : 'none')
+            : 'none',
           name: visible ? playerName(p) : copy.hidden,
           self: side === 'ally' && p.key === (desktopStage.value === 'review' && rev?.selfKey ? rev.selfKey : s.selfKey),
         };
@@ -290,9 +289,13 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
     </nav>
 
     <RankedEvidence v-if="desktopStage === 'live' && live?.focus" :key="live.focus.generation" :focus="live.focus" />
-    <div v-if="items.length && desktopStage === 'live'" class="build">
-      <strong>{{ guide?.reference ? uiText.liveHUD.reference : copy.prepare }}</strong>
-      <GameIcon v-for="(id, i) in items" :key="i" :id="id" kind="items" :size="26" />
+    <div v-if="liveSuggestions.length" class="build">
+      <strong>{{ live?.buildAdvice?.reference ? uiText.liveHUD.reference : uiText.liveHUD.core }}</strong>
+      <div v-for="sug in liveSuggestions" :key="sug.itemId" class="live-build-item">
+        <GameIcon :id="sug.itemId" kind="items" :size="24" :title="sug.name" />
+        <span>{{ sug.name }}</span>
+        <b v-if="live?.playerGold != null">{{ live.playerGold >= sug.remainingGold ? uiText.liveHUD.enough : uiText.liveHUD.gap(sug.remainingGold - live.playerGold) }}</b>
+      </div>
     </div>
 
     <section v-if="stage === 'review' && snapshot?.connected && review" class="review-summary">
@@ -459,8 +462,8 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
             <div class="title-line">
               <strong>{{ row.hero.label }}</strong>
               <small v-if="row.self">{{ copy.self }}</small>
-              <span v-if="row.contrastTag === 'delivered'" class="contrast-pill delivered">{{ copy.reviewDelivered }}</span>
-              <span v-else-if="row.contrastTag === 'darkhorse'" class="contrast-pill darkhorse">{{ copy.reviewDarkhorse }}</span>
+              <span v-if="row.goBadge === 'surprise'" class="contrast-pill darkhorse">{{ uiText.quick.surprise }}</span>
+              <span v-else-if="row.goBadge === 'push'" class="contrast-pill delivered">{{ uiText.quick.push }}</span>
             </div>
             <span v-if="row.name">{{ row.name }}</span>
           </div>
@@ -645,7 +648,8 @@ h2::before { content: ""; width: 3px; height: 12px; border-radius: 99px; backgro
 .build {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 10px 16px;
   padding: 11px 30px;
   background: var(--lp-solid);
   color: var(--lp-brand);
@@ -653,6 +657,8 @@ h2::before { content: ""; width: 3px; height: 12px; border-radius: 99px; backgro
   font-weight: 600;
   border-bottom: 1px solid var(--lp-line);
 }
+.live-build-item { display: inline-flex; align-items: center; gap: 6px; color: var(--lp-ink); }
+.live-build-item b { color: var(--lp-gold); font-weight: 700; }
 .lobby-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.95fr);

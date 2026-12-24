@@ -149,9 +149,16 @@ func (e *Engine) fetchReview(ctx context.Context, gameID int64, version, token u
 	if detail.GameID != gameID || len(detail.Players) == 0 {
 		return apperrors.New(apperrors.InvalidResponse)
 	}
+	e.mu.RLock()
+	provider := e.liveReviewProvider
+	e.mu.RUnlock()
+	var liveJudgments *core.LiveReviewSummary
+	if provider != nil {
+		liveJudgments = provider(version, gameID)
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if !e.reviewReadValidLocked(gameID, version, token) || !e.reviews.merge(gameID, token, version, detail, manual) {
+	if !e.reviewReadValidLocked(gameID, version, token) || !e.reviews.merge(gameID, token, version, detail, liveJudgments, manual) {
 		return apperrors.New(apperrors.StaleData)
 	}
 	e.snapshot.UpdatedAt = time.Now()

@@ -53,6 +53,7 @@ type Runner struct {
 	press           uint64
 	summaryRevision uint64
 	frameRevision   uint64
+	reviewMem       liveReviewMemory
 }
 
 func NewRunner(ctx context.Context, reader Reader, emit func(string, any)) *Runner {
@@ -98,6 +99,9 @@ func (r *Runner) Observe(s core.Snapshot) {
 	r.last = ""
 	r.baseline = baseline{}
 	r.guideRevision = 0
+	if r.owner != "" && owner(s) != "" && r.owner != owner(s) || !s.Connected {
+		r.reviewMem = liveReviewMemory{}
+	}
 	r.owner, r.gamePatch, r.champion = owner(s), gamePatch, champion
 	if !active {
 		r.game = 0

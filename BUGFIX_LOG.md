@@ -4,6 +4,22 @@
 
 历史条目描述当时行为；如后续需求调整，以较新条目为准。当前局内请求边界见 BUG-0043；BUG-0045 仅为临时按住快览恢复鼠标穿透，手动模式保持可交互。
 
+## BUG-0242 / 主工作台对局中出装区改接 Go 实时 buildAdvice
+
+`MatchStage.vue` 原先在 `live` 阶段绑定仅限 `ChampSelect`/`GameStart` 的 `prepItems`，导致对局中出装栏在正常阶段映射下永远不可达。现已改接与 U3 同源的 Go 实时 `live.buildAdvice`（展示下一件核心/参考装备与剩余金币缺口），并在 `workspace-browser.cjs` 补齐对局中回归断言。
+
+## BUG-0241 / 解耦对位教学开关与 U3 个人生存风险提醒
+
+`U3Caption.vue` 此前将 `threat`（重复击杀本人/近期阵亡风险）绑定到对位教学开关，导致熟手玩家关闭对位教学时一并丢失个人生存风险提醒。现已在 `captionPreferences.ts` 与 `AutomationView.vue` 新增独立的 `personalRisk`（`leaguepingo.caption.risk.v1`）跨窗开关，`U3Caption.vue` 仅受该开关控制，关闭对位教学不再静默个人风险，关闭个人风险立即撤回且冻结期重开不突现。
+
+## BUG-0240 / 移除前端自造赛后核心/黑马算法，统一由 Go livegame 留存同局判断
+
+`reviewProgression.ts` 原先仅凭赛后伤害占比与赛前评分差在前端独立判定「兑现核心 / 本局黑马」，既低估打野控资源与辅助开团保护，也可能导致同局局内与赛后结论分裂。现已彻底移除前端自造算法，在 `core.MatchReview` 新增 `LiveJudgments`，由 `livegame.Runner.ReviewSummary(connectionID, gameID)` 在同局结束时经 `engine` 注入 Go 侧核验的推进/黑马候选，前端只做同源展示。
+
+## BUG-0239 / 修复赛后复盘伤害占比与参团率被重复乘以 100（3100% / 7800%）并建立 Go 真实契约夹具
+
+Go `internal/core/detail.go` 的 `teamShare` 已按 `0..100` 百分数输出 `damageShare`/`participation`，而前端 `workspace.ts`/`reviewProgression.ts`/`MatchStage.vue` 再次乘以 100 且前端旧测试手写 `0.31` 掩盖了契约偏差。现已统一通过 `normalizePercent` 按 `0..100` 取整并拒收越界值，新增 `frontend/tests/testdata/review.go` 直接调用真实 `core.ParseMatchDetail` 生成浏览器回归夹具，杜绝前后端比例口径漂移。
+
 ## BUG-0238 / 跨边界交战在后续窗口复核 prior 时被起点条件错误丢弃
 
 `pressure.go` 中 `updatePressure` 虽已在关闭窗为跨边界交战（`first.at <= start && last.at+30 > start`）计入推进或野怪证明，但在下一个窗口复核前一段 `prior` 时因 `first.at <= c.previousStart` 将其跳过，导致跨边界交战永远无法与后续新交战完成 `recheck` 配对。现已在 `contributionWindows` 保留前前窗核验摘要 `priorKills`，以静默闭合时刻 `last.at + quietSeconds <= c.previousStart` 判定过旧交战，并在跨窗复核时同时校验 `priorKills.killsVerified()` 并合并 `uncertainAssists` 掩码，兼顾配对完整与防篡改撤回。

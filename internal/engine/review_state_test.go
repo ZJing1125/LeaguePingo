@@ -24,12 +24,13 @@ func TestReviewStateKeepsPublishedViewsImmutable(t *testing.T) {
 	ctx, cancel, token := reviews.begin()
 	defer cancel()
 	detail := core.MatchDetail{GameID: 42, Partial: true, Players: []core.MatchPlayer{{ParticipantID: 1, Target: true}}}
-	if !reviews.merge(42, token, 7, detail, false) {
+	summary := &core.LiveReviewSummary{AllyPushChampions: []int{103}}
+	if !reviews.merge(42, token, 7, detail, summary, false) {
 		t.Fatal("valid automatic partial result not accepted")
 	}
 	partial, _ := reviews.view()
-	if partial.Result == nil || partial.State != "waiting" || frozen.Result != nil {
-		t.Fatal("partial update modified a previously published review")
+	if partial.Result == nil || partial.State != "waiting" || frozen.Result != nil || partial.LiveJudgments == nil || len(partial.LiveJudgments.AllyPushChampions) != 1 {
+		t.Fatal("partial update modified a previously published review or dropped live judgments")
 	}
 	reviews.stop()
 	stopped, nextToken := reviews.view()
@@ -37,7 +38,7 @@ func TestReviewStateKeepsPublishedViewsImmutable(t *testing.T) {
 		t.Fatal("stop changed an old view or failed to cancel/invalidate the task")
 	}
 	detail.Partial = false
-	if reviews.merge(42, token, 7, detail, false) || reviews.finish(42, token) {
+	if reviews.merge(42, token, 7, detail, nil, false) || reviews.finish(42, token) {
 		t.Fatal("cancelled task changed the component")
 	}
 	// A new game retains the last completed review until it actually finishes.

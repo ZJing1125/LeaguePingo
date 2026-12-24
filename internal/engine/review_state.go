@@ -166,7 +166,7 @@ func (r *reviewState) matches(gameID int64, token uint64) bool {
 	return r.review != nil && r.review.GameID == gameID && r.token == token
 }
 
-func (r *reviewState) merge(gameID int64, token, version uint64, detail core.MatchDetail, manual bool) bool {
+func (r *reviewState) merge(gameID int64, token, version uint64, detail core.MatchDetail, liveJudgments *core.LiveReviewSummary, manual bool) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.review == nil || r.review.GameID != gameID || r.token != token {
@@ -175,6 +175,9 @@ func (r *reviewState) merge(gameID int64, token, version uint64, detail core.Mat
 	copy := *r.review
 	detail.ConnectionID = version
 	copy.Result, copy.State = &detail, "ready"
+	if liveJudgments != nil {
+		copy.LiveJudgments = liveJudgments
+	}
 	if detail.Partial {
 		copy.State = "partial"
 		if !manual {

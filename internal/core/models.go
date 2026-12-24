@@ -254,20 +254,30 @@ type Snapshot struct {
 	Review           *MatchReview        `json:"review,omitempty"`
 }
 
+// LiveReviewSummary records verified in-game carry/darkhorse champion IDs
+// observed by Go livegame during the same (connectionId, gameId) match.
+// Frontend displays these judgments without inventing a separate algorithm.
+type LiveReviewSummary struct {
+	AllyPushChampions     []int `json:"allyPushChampions,omitempty"`
+	EnemyPushChampions    []int `json:"enemyPushChampions,omitempty"`
+	AllySurpriseChampions []int `json:"allySurpriseChampions,omitempty"`
+}
+
 // MatchReview is the latest finished match in memory. Participants contain the
 // captured pre-match reports; Result contains only actual post-game statistics.
 type MatchReview struct {
-	ModelVersion int           `json:"modelVersion,omitempty"`
-	ConnectionID uint64        `json:"connectionId"`
-	GameID       int64         `json:"gameId"`
-	Region       string        `json:"region"`
-	SelfKey      string        `json:"selfKey"`
-	QueueID      int           `json:"queueId"`
-	ScoutQueue   int           `json:"scoutQueue"`
-	CapturedAt   time.Time     `json:"capturedAt"`
-	State        string        `json:"state"` // waiting, ready, partial, unavailable
-	Participants []Participant `json:"participants"`
-	Result       *MatchDetail  `json:"result,omitempty"`
+	ModelVersion  int                `json:"modelVersion,omitempty"`
+	ConnectionID  uint64             `json:"connectionId"`
+	GameID        int64              `json:"gameId"`
+	Region        string             `json:"region"`
+	SelfKey       string             `json:"selfKey"`
+	QueueID       int                `json:"queueId"`
+	ScoutQueue    int                `json:"scoutQueue"`
+	CapturedAt    time.Time          `json:"capturedAt"`
+	State         string             `json:"state"` // waiting, ready, partial, unavailable
+	Participants  []Participant      `json:"participants"`
+	Result        *MatchDetail       `json:"result,omitempty"`
+	LiveJudgments *LiveReviewSummary `json:"liveJudgments,omitempty"`
 }
 
 func CalculateStats(matches []Match) Stats {

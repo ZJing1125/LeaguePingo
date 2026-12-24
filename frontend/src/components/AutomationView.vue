@@ -5,7 +5,7 @@ import type { AppInfo, OverlayState } from "../../bindings/leaguepingo/models";
 import { errorMessage } from "../presentation";
 import { applyBriefConfiguration, useAutomation } from "../composables/useAutomation";
 import { workspaceEnabled } from "../design/workspace";
-import { readCaptionRows, readCaptionSlotPrefs, saveCaptionRows, saveCaptionSlotPrefs, type CaptionSlotPin } from "../design/captionPreferences";
+import { readCaptionRows, readCaptionSlotPrefs, readPersonalRiskPref, saveCaptionRows, saveCaptionSlotPrefs, savePersonalRiskPref, type CaptionSlotPin } from "../design/captionPreferences";
 import { defaultMatchupCoachingPrefs, useCoachingDraft } from "../design/matchupCoachingPolicy";
 import { hostBridge } from "../hostBridge";
 import ExperimentalBadge from "./ExperimentalBadge.vue";
@@ -34,6 +34,8 @@ const briefEnabled = ref(false), briefAudience = ref("team"), briefSelf = ref(tr
 const skipHonor = ref(false), returnEnabled = ref(false), queueEnabled = ref(false), queueDelay = ref(10);
 const rows = ref(resident ? readCaptionRows() : { resource: true, item: true });
 const savedRows = ref({ ...rows.value });
+const personalRisk = ref(resident ? readPersonalRiskPref() : true);
+const savedPersonalRisk = ref(personalRisk.value);
 const slotPrefs = ref(resident ? readCaptionSlotPrefs() : { slot1: 'auto' as CaptionSlotPin, slot2: 'auto' as CaptionSlotPin });
 const savedSlotPrefs = ref({ ...slotPrefs.value });
 const slotPinOptions: { value: CaptionSlotPin; label: string }[] = [
@@ -127,6 +129,7 @@ const dirty = computed(() => !!info.value && (
 const overlayDirty = computed(() => !!info.value && (
   rows.value.resource !== savedRows.value.resource ||
   rows.value.item !== savedRows.value.item ||
+  personalRisk.value !== savedPersonalRisk.value ||
   slotPrefs.value.slot1 !== savedSlotPrefs.value.slot1 ||
   slotPrefs.value.slot2 !== savedSlotPrefs.value.slot2 ||
   shortcut.value !== info.value.shortcut ||
@@ -215,6 +218,7 @@ async function saveOverlay() {
     }
     if (resident) {
       saveCaptionRows(rows.value); savedRows.value = { ...rows.value };
+      savePersonalRiskPref(personalRisk.value); savedPersonalRisk.value = personalRisk.value;
       saveCaptionSlotPrefs(slotPrefs.value); savedSlotPrefs.value = { ...slotPrefs.value };
     }
     saveCoaching();
@@ -232,6 +236,7 @@ function resetOverlayDefaults() {
   sidebarEnabled.value = true;
   if (resident) {
     rows.value = { resource: true, item: true };
+    personalRisk.value = true;
     slotPrefs.value = { slot1: 'auto', slot2: 'auto' };
   }
   else previewEnabled.value = true;
@@ -354,6 +359,7 @@ onMounted(() => { void load(); });
         <div class="automation-rows">
           <label class="automation-switch"><input v-model="rows.resource" type="checkbox" :disabled="unavailable" />{{ uiText.captionPreferences.resource }}</label>
           <label class="automation-switch"><input v-model="rows.item" type="checkbox" :disabled="unavailable" />{{ uiText.captionPreferences.item }}</label>
+          <label class="automation-switch"><input v-model="personalRisk" type="checkbox" :disabled="unavailable" />{{ uiText.captionPreferences.personalRisk }}</label>
           <label class="automation-field">{{ uiText.captionPreferences.slot1 }}
             <select v-model="slotPrefs.slot1" :aria-label="uiText.captionPreferences.slot1" :disabled="unavailable">
               <option v-for="opt in slotPinOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
