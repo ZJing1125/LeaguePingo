@@ -2,6 +2,27 @@ package livegame
 
 import "math"
 
+// eventsComplete verifies that the Live Client event log is intact before
+// trusting respawn math. A truncated feed after reconnect (missing GameStart
+// once now >= 60s) or malformed/duplicate IDs must fail closed to unverified.
+func eventsComplete(now int, events []Event) bool {
+	if now < 0 || len(events) > 2048 {
+		return false
+	}
+	seen := make(map[int]bool, len(events))
+	hasStart := false
+	for _, e := range events {
+		if e.ID < 0 || seen[e.ID] || e.Time < 0 {
+			return false
+		}
+		seen[e.ID] = true
+		if e.Name == "GameStart" {
+			hasStart = true
+		}
+	}
+	return now < 60 || hasStart
+}
+
 func timers(now int, events []Event, rules []ObjectiveRule) []ObjectiveCard {
 	if now < 0 {
 		return []ObjectiveCard{}

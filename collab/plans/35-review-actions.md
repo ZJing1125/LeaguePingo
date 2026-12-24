@@ -21,7 +21,8 @@
 |P1|R2.05 对位教学|L3|BUG-0218 跨窗草稿合并、GuidePanel 换局重置与主动展开，且 BUG-0241 已将个人生存风险 `threat` 与对位教学彻底解耦|待国服实机核对跨窗关闭与开局移动受限信号，语音按 14-voice 另推|
 |P1|R4.01 桌面设计评审|L4|2026-12-24 用户完成深浅/宽窄实渲染逐页评审：锁定 DESIGN.md 双主题、移除 Ctrl+K、移除主窗选人/载入大舞台、对局中改阵亡速览、赛后复盘扩容|按 R4.01 决议推进 R4.02（删 Ctrl+K/修浅色 Logo 对比度）与 R4.03–R4.05|
 |P2|R4.03 选人伴侣|L3|已覆盖 324 DIP、5+5 分阵营禁用、敌方已选、已核验符文技能与手查兜底、末秒换位/换英雄撤回与 0px 稳高回归|待国服实机选人验收（含真实计时字段与 DPI）|
-|P2|R3.04 资源事件|L2|已核对 16.24/440 归档 9 次史诗野怪末击（DragonKill×5、HordeKill×3、BaronKill×1，未知事件 0），并在 timers.go 补齐 StopAfterKills 防龙魂/远古龙误算门禁|待补核 420 队列、大龙/远古龙刷新与先锋转大龙样本，生产计时保持关闭（unverified）|
+|P2|R3.04 资源事件|L2|已核对 16.24/440 归档 9 次史诗野怪末击（DragonKill×5、HordeKill×3、BaronKill×1，未知事件 0），并在 timers.go 补齐 StopAfterKills 与 BUG-0246 `eventsComplete` 断线残缺事件防护|待补核 420 队列、大龙/远古龙刷新与先锋转大龙样本，生产 `DefaultRuleRegistry()` 保持空表（unverified）|
+|P2|R3.05 生产计时接入|L3|BUG-0246 已替换 `runner.go` 固定 `nil` 规则，接入 `RuleRegistry(Patch, MapNumber, QueueID)` 精确匹配、断线撤回与 U3 四态调度回归（Go 竞态 + Vitest 115/115 全绿）|生产激活待 R3.04 补齐 420 及大龙/先锋/远古龙实机证据后向 `DefaultRuleRegistry()` 登记|
 <!-- handoff:end -->
 
 R1 的个人贡献归属、真实准确率和独立校准另记。下表是历史批次依赖，当前顺序以上表为准。

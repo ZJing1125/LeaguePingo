@@ -4,6 +4,12 @@
 
 历史条目描述当时行为；如后续需求调整，以较新条目为准。当前局内请求边界见 BUG-0043；BUG-0045 仅为临时按住快览恢复鼠标穿透，手动模式保持可交互。
 
+## BUG-0246 / R3.04–R3.05 接通按版本/地图/队列精确匹配的野区规则注册表与断线残缺事件门禁
+
+- **R3.05（生产链路接入，未验证范围严格静默）**：替换 `runner.go` 固定 `normalize(raw, queue, nil)`，在 `rules.go` 新增 `RuleScope(Patch, MapNumber, QueueID)`、`RuleRegistry` 与 `DefaultRuleRegistry()`；`Runner.lookupRules` 仅在 `major.minor` 补丁、地图编号与队列 ID 三者精确命中时注入规则，任何跨补丁、跨队列、海克斯大乱斗或默认空注册表均严格保持 `RulesStatus: "unverified"` 与空 `Timers`。
+- **R3.04（断线残缺事件防护）**：`timers.go` 新增 `eventsComplete(now, events)`，对负时钟、越界事件数、重复或负 `EventID`，以及 `now >= 60s` 时缺失 `GameStart`（重连/残缺事件流）一律 fail-closed 退回 `unverified`，杜绝漏事件导致误报「资源已刷新」。
+- **端到端验证**：新增 `TestRuleRegistryExactScopeMatching`、`TestNormalizeFailClosedOnIncompleteReconnectEvents`、`TestRunnerObjectiveRulesEndToEndAndWithdrawal` 与前端 `u3SlotScheduler` 四态回归（未核验 / 已配置无资源或已退场 / 有效倒计时 / 失联撤回）。`DefaultRuleRegistry()` 在 420 队列与大龙/先锋/远古龙实机样本齐备前保持空表不擅自激活。
+
 ## BUG-0245 / R1.07 实时五维局势综合与 R1.08 五位置可核验个人正向反馈
 
 - **R1.07（实时五维局势、优势与短板）**：新增 `situation_live.go`，将已有的 `RiftScale.Explain` 接入实时 `RankedEvidence`（发育/战斗/资源/推进 4 个可观测维度 + `Scaling` 诚实保持 `Known=false` 未核验），按前/中/后期权重输出 `SituationSummary`（阶段、局势档位、相邻窗趋势、反转候选、我方优势轴与短板轴）。跨阶段权重变化在证据不变时严格保持 `flat` 不伪造趋势，断流或代次变更自动撤回趋势。已同步生成 Wails TS 绑定、补齐 Electron `contracts.ts` 契约校验，并在 `RankedEvidence.vue` 顶部直观呈现。

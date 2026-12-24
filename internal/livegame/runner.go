@@ -42,6 +42,7 @@ type Runner struct {
 	history          timeline
 	opening          openingSession
 	contributions    contributionWindows
+	rules            RuleRegistry
 	observedRevision uint64
 	observedAt       time.Time
 	workers          sync.WaitGroup
@@ -60,7 +61,22 @@ type Runner struct {
 }
 
 func NewRunner(ctx context.Context, reader Reader, emit func(string, any)) *Runner {
-	return &Runner{reader: reader, emit: emit, parent: ctx}
+	return &Runner{reader: reader, emit: emit, parent: ctx, rules: DefaultRuleRegistry()}
+}
+
+// SetObjectiveRules replaces the verified objective rule registry used by
+// subsequent live polls. An empty registry keeps all queues unverified.
+func (r *Runner) SetObjectiveRules(reg RuleRegistry) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.rules = reg
+}
+
+func (r *Runner) lookupRules(gamePatch string, mapNumber, queue int) []ObjectiveRule {
+	r.mu.Lock()
+	reg := r.rules
+	r.mu.Unlock()
+	return reg.Lookup(gamePatch, mapNumber, queue)
 }
 
 func (r *Runner) Observe(s core.Snapshot) {
@@ -117,10 +133,10 @@ func (r *Runner) Observe(s core.Snapshot) {
 	ctx, cancel := context.WithCancel(r.parent)
 	r.cancel = cancel
 	r.workers.Add(1)
-	go r.run(ctx, r.generation, s.QueueID)
+	go r.run(ctx, r.generation, s.QueueID, gamePatch)
 }
 
-func (r *Runner) run(ctx context.Context, generation uint64, queue int) {
+func (r *Runner) run(ctx context.Context, generation uint64, queue int, gamePatch string) {
 	defer r.workers.Done()
 	detail, canReadEvents := r.reader.(contributionReader)
 	ordinary := r.reader.Read
@@ -132,7 +148,7 @@ func (r *Runner) run(ctx context.Context, generation uint64, queue int) {
 		raw, err := read(ctx)
 		s := Snapshot{Status: "unavailable", Mode: "other", Timers: []ObjectiveCard{}, RulesStatus: "unverified"}
 		if err == nil {
-			s = normalize(raw, queue, nil)
+			s = normalize(raw, queue, r.lookupRules(gamePatch, raw.Game.MapNumber, queue))
 		}
 		r.mu.Lock()
 		if ctx.Err() != nil || generation != r.generation {

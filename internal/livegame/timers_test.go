@@ -1,6 +1,14 @@
 package livegame
 
-import "testing"
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+
+	"leaguepingo/internal/core"
+)
 
 // R3.04: Verify timer boundaries against observed 16.24 / 440 event timelines
 // without enabling unverified production rules.
@@ -15,6 +23,7 @@ func TestTimersStopAfterKillsPreventsPostSoulElderGuess(t *testing.T) {
 	}
 	// Observed 16.24/440 DragonKill timestamps: 443.4, 782.2, 1191.2, 1541.8, 1881.8.
 	events := []Event{
+		{ID: 0, Name: "GameStart", Time: 0.1},
 		{ID: 16, Name: "DragonKill", Time: 443.4},
 		{ID: 34, Name: "DragonKill", Time: 782.2},
 		{ID: 57, Name: "DragonKill", Time: 1191.2},
@@ -45,4 +54,136 @@ func TestTimersRejectInvalidClockNegativeIDAndUnknownEvents(t *testing.T) {
 	if len(cards) != 1 || cards[0].State != "alive" || cards[0].RemainingSec != 0 {
 		t.Fatalf("invalid/unknown events must not start a fake respawn countdown: %+v", cards)
 	}
+}
+
+func TestRuleRegistryExactScopeMatching(t *testing.T) {
+	dragon := ObjectiveRule{Key: "dragon", Label: "小龙", KillEventNames: []string{"DragonKill"}, FirstSpawnSec: 300, RespawnSec: 300, StopAfterKills: 4}
+	reg := NewRuleRegistry(RuleSet{
+		Scope: RuleScope{Patch: "16.24.1", MapNumber: 11, QueueID: 440},
+		Rules: []ObjectiveRule{dragon},
+	})
+	// Exact major.minor + map + queue match succeeds.
+	if got := reg.Lookup("16.24.725", 11, 440); len(got) != 1 || got[0].Key != "dragon" {
+		t.Fatalf("expected exact scope match, got %+v", got)
+	}
+	// Cross-patch, cross-queue, wrong map, empty patch, and default registry all fail closed.
+	for _, tc := range []struct {
+		name  string
+		patch string
+		m, q  int
+	}{
+		{"next patch", "16.25.1", 11, 440},
+		{"different queue", "16.24.1", 11, 420},
+		{"aram map", "16.24.1", 12, 2400},
+		{"missing patch", "", 11, 440},
+	} {
+		if got := reg.Lookup(tc.patch, tc.m, tc.q); len(got) != 0 {
+			t.Fatalf("%s must fail closed, got %+v", tc.name, got)
+		}
+	}
+	if got := DefaultRuleRegistry().Lookup("16.24.1", 11, 440); len(got) != 0 {
+		t.Fatalf("default production registry must remain empty until R3.04 sign-off: %+v", got)
+	}
+}
+
+func TestNormalizeFailClosedOnIncompleteReconnectEvents(t *testing.T) {
+	dragon := []ObjectiveRule{{Key: "dragon", Label: "小龙", KillEventNames: []string{"DragonKill"}, FirstSpawnSec: 300, RespawnSec: 300, StopAfterKills: 4}}
+	now := 600.0
+	makeRaw := func(events []Event) Raw {
+		var raw Raw
+		raw.Game.MapNumber = 11
+		raw.Game.Mode = "CLASSIC"
+		raw.Game.Time = &now
+		raw.Events.Events = events
+		return raw
+	}
+	// Truncated reconnect feed at 10:00 missing GameStart -> unverified, no fake "alive" timer.
+	if s := normalize(makeRaw([]Event{{ID: 5, Name: "ChampionKill", Time: 590}}), 440, dragon); s.RulesStatus != "unverified" || len(s.Timers) != 0 {
+		t.Fatalf("missing GameStart at 600s must fail closed to unverified: %+v", s)
+	}
+	// Duplicate EventID -> unverified.
+	if s := normalize(makeRaw([]Event{{ID: 0, Name: "GameStart", Time: 0}, {ID: 5, Name: "DragonKill", Time: 400}, {ID: 5, Name: "DragonKill", Time: 400}}), 440, dragon); s.RulesStatus != "unverified" || len(s.Timers) != 0 {
+		t.Fatalf("duplicate event ID must fail closed: %+v", s)
+	}
+	// Intact event log with GameStart -> configured with valid respawning countdown.
+	s := normalize(makeRaw([]Event{{ID: 0, Name: "GameStart", Time: 0.1}, {ID: 16, Name: "DragonKill", Time: 443.4}}), 440, dragon)
+	if s.RulesStatus != "configured" || len(s.Timers) != 1 || s.Timers[0].State != "respawning" || s.Timers[0].RemainingSec != 144 {
+		t.Fatalf("intact event log must produce configured countdown: %+v", s)
+	}
+}
+
+type scriptedReader struct {
+	mu  sync.Mutex
+	raw Raw
+	err error
+}
+
+func (s *scriptedReader) Read(context.Context) (Raw, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.raw, s.err
+}
+
+func TestRunnerObjectiveRulesEndToEndAndWithdrawal(t *testing.T) {
+	now := 600.0
+	reader := &scriptedReader{}
+	reader.raw.Game.MapNumber = 11
+	reader.raw.Game.Mode = "CLASSIC"
+	reader.raw.Game.Time = &now
+	reader.raw.Events.Events = []Event{
+		{ID: 0, Name: "GameStart", Time: 0.1},
+		{ID: 16, Name: "DragonKill", Time: 443.4},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan Snapshot, 16)
+	r := NewRunner(ctx, reader, func(topic string, payload any) {
+		if topic == "live.snapshot" {
+			select {
+			case done <- payload.(Snapshot):
+			default:
+			}
+		}
+	})
+	dragon := ObjectiveRule{Key: "dragon", Label: "小龙", KillEventNames: []string{"DragonKill"}, FirstSpawnSec: 300, RespawnSec: 300, StopAfterKills: 4}
+	r.SetObjectiveRules(NewRuleRegistry(RuleSet{
+		Scope: RuleScope{Patch: "16.24", MapNumber: 11, QueueID: 440},
+		Rules: []ObjectiveRule{dragon},
+	}))
+
+	waitStatus := func(wantStatus, wantRules string, wantTimers int) Snapshot {
+		t.Helper()
+		deadline := time.After(3 * time.Second)
+		for {
+			select {
+			case s := <-done:
+				if s.Status == wantStatus && s.RulesStatus == wantRules && len(s.Timers) == wantTimers {
+					return s
+				}
+			case <-deadline:
+				t.Fatalf("timed out waiting for status=%s rules=%s timers=%d; latest=%+v", wantStatus, wantRules, wantTimers, r.Snapshot())
+			}
+		}
+	}
+
+	// 1. Matching scope (16.24 / Map 11 / Queue 440) -> configured + valid countdown.
+	r.Observe(core.Snapshot{Connected: true, GameID: 101, ConnectionID: 1, QueueID: 440, Phase: "InProgress", GameVersion: "16.24.1", Generation: 1, UpdatedAt: time.Now()})
+	got := waitStatus("active", "configured", 1)
+	if got.Timers[0].State != "respawning" || got.Timers[0].RemainingSec != 144 {
+		t.Fatalf("unexpected configured timer: %+v", got.Timers[0])
+	}
+
+	// 2. Disconnect / reader failure -> immediately withdraws to unavailable + unverified + empty timers.
+	reader.mu.Lock()
+	reader.err = errors.New("connection refused")
+	reader.mu.Unlock()
+	waitStatus("unavailable", "unverified", 0)
+
+	// 3. Unmatched scope (Queue 420) -> stays unverified even when reader recovers.
+	reader.mu.Lock()
+	reader.err = nil
+	reader.mu.Unlock()
+	r.Observe(core.Snapshot{Connected: true, GameID: 102, ConnectionID: 1, QueueID: 420, Phase: "InProgress", GameVersion: "16.24.1", Generation: 2, UpdatedAt: time.Now()})
+	waitStatus("active", "unverified", 0)
+	r.Close()
 }

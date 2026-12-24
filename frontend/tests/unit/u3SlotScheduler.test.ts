@@ -137,4 +137,28 @@ describe('R2.02 U3 dual-slot scheduling', () => {
     const slots = scheduleU3CaptionSlots(unverified, ALL_ROWS, AUTO_PINS, NOW);
     expect(slots.map((s) => s?.kind)).toEqual(['threat', 'item']);
   });
+
+  it('distinguishes configured empty/retired timers from active countdowns and withdraws on retirement', () => {
+    // Configured but all timers retired (e.g. Herald retired into Baron) -> no resource slot.
+    const retired = makeLive({
+      timers: [{ key: 'herald', label: '峡谷先锋', state: 'retired', remainingSec: 0, urgent: false }],
+    });
+    expect(scheduleU3CaptionSlots(retired, ALL_ROWS, AUTO_PINS, NOW).map((s) => s?.kind)).toEqual(['threat', 'item']);
+
+    // Configured with empty timers (e.g. post-4th-dragon halted by StopAfterKills) -> no resource slot.
+    const empty = makeLive({ timers: [] });
+    expect(scheduleU3CaptionSlots(empty, ALL_ROWS, AUTO_PINS, NOW).map((s) => s?.kind)).toEqual(['threat', 'item']);
+
+    // Active resource retires during frozen display -> withdraws immediately without rotating in another slot.
+    const initial = scheduleU3CaptionSlots(makeLive(), ALL_ROWS, AUTO_PINS, NOW);
+    expect(initial[0]?.kind).toBe('resource');
+    const afterRetire = refreshFrozenU3CaptionSlots(
+      initial,
+      makeLive({ timers: [{ key: 'dragon', label: '小龙', state: 'retired', remainingSec: 0, urgent: false }] }),
+      ALL_ROWS,
+      NOW + 5_000,
+    );
+    expect(afterRetire[0]).toBeUndefined();
+    expect(afterRetire[1]?.kind).toBe('threat');
+  });
 });
