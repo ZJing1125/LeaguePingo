@@ -443,6 +443,8 @@ export interface ScoutSeason {
 export interface Snapshot {
     "draftPhase"?: string;
     "draftBans"?: number[] | null;
+    "draftAllyBans"?: number[] | null;
+    "draftEnemyBans"?: number[] | null;
     "analysisBrief"?: AnalysisBriefState | null;
     "groupCoverage": number;
     "groupStatus": string;
