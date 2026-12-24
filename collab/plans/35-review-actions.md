@@ -19,7 +19,7 @@
 |P0|R3.03 动态出装|L2|BUG-0216/0217、0221/0222 已覆盖缺口、攻略撤回、未知装备与候选措辞|补本人职责与取舍解释，核对可读但滞后的装备证据|
 |P0|R3.02 主流路线比较|L3|3c1fa5f 样本、背包、互斥与报价回归通过|独立复核原路线和备选的真实可购性，核对版本与缺口|
 |P1|R2.05 对位教学|L2|BUG-0218 已修复另存字幕覆盖教学偏好|验证原生跨窗关闭、重连和新局，补 U3 的提醒权限与撤回|
-|P1|R4.01 桌面设计评审|L1|34 母版及已确认的 U3 边界|准备桌面设计差异预览，新增页面逐页确认后再实现|
+|P1|R4.01 桌面设计评审|L4|2026-12-24 用户完成深浅/宽窄实渲染逐页评审：锁定 DESIGN.md 双主题、移除 Ctrl+K、移除主窗选人/载入大舞台、对局中改阵亡速览、赛后复盘扩容|按 R4.01 决议推进 R4.02（删 Ctrl+K/修浅色 Logo 对比度）与 R4.03–R4.05|
 |P2|R4.03 选人伴侣|L2|BUG-0220 已用 Go 解析结果核对两窗五路|按 R4.01 评审结果核对最后十秒稳高、换英雄和隐藏身份|
 |P2|R3.04 资源事件|L1|已有旧版排位事件，刷新规则待复核|复用已有数据核对资源事件，缺证据的计时保持关闭|
 <!-- handoff:end -->
@@ -157,7 +157,7 @@ R1.03 继续按独立交战核对，R1.04 的开局预期在失联后不能复�
 
 ## R4 桌面深读、选人和复盘
 
-- [ ] **R4.01** 设计差异与评审范围｜评审｜无｜[母版](34-frontend-architecture.md)、[新规范](../../DESIGN.md)、HomeView.vue、PlayerView.vue｜并排比较现稿、既有决定与建议稿。列出新配色、旧主页结构、内联搜索与命令中心取舍。保留头像快速识别与已确认 U3。｜提交深浅主题、宽窄窗、键鼠操作的可交互预览。逐页记录保留、调整或暂缓，确认后再替换新增设计。
+- [x] **R4.01** 设计差异与评审范围｜评审｜无｜[母版](34-frontend-architecture.md)、[新规范](../../DESIGN.md)、HomeView.vue、PlayerView.vue｜并排比较现稿、既有决定与建议稿。列出新配色、旧主页结构、内联搜索与命令中心取舍。保留头像快速识别与已确认 U3。｜提交深浅主题、宽窄窗、键鼠操作的可交互预览。逐页记录保留、调整或暂缓，确认后再替换新增设计。｜**2026-12-24 用户实渲染逐页评审签收**：锁定 DESIGN.md 双主题配对、彻底移除 Ctrl+K、保留大厅/移除主窗选人与载入大舞台（交由伴侣与快览）、对局中改阵亡速览、赛后复盘补强对局过程信息量、个人主页/战绩后续结合同类插件与实机反馈演进、海克斯维持过渡版待 R5.01 数据升级。
 - [ ] **R4.02** 导航、查询与动效｜工程｜R4.01、R0.02｜SessionRail.vue、App.vue、usePlayerWorkspace、MatchStage.vue｜恢复窄窗会话可达性。按确认方案处理 Ctrl+K、返回栈和固定会话提示。验证英雄换图的真实过渡，避免大面积常驻动画。｜鼠标侧键、Alt+左、Esc、Tab、重复切换均不丢上下文。搜索迟到不抢选人舞台。旧攻略先撤回，切图可打断，减弱动态下无大幅位移。
 - [ ] **R4.03** 选人伴侣和最后十秒｜工程｜R4.01｜DraftCompanion.vue、workspace.ts、MatchStage.vue｜禁用、预选、选择、锁定和最后十秒统一会话。展示可见阵容和本人当前准备。区分已核验符文技能与通用提醒，缺字段只提示手查。｜324 DIP、十个禁用、换英雄、预选被禁、隐藏身份、末秒换位全覆盖。敌方选人期只露已选英雄，锁定到最后十秒外框高度差小于 12px。无证据不启用写入。
 - [ ] **R4.04** 五阶段与双屏｜工程｜R1.02、R4.01｜MatchStage.vue、desktopController.ts、application.ts｜大厅看本人状态，选人看阵容，载入看先验，局内主动深读五维证据，赛后看变化。单屏默认休眠，双屏提供显式保留，主窗不承载局内必需信息。｜验证 GameStart、InProgress、Reconnect、结算和回大厅，双屏拔插与手动恢复。主窗和 U3 同一事件解释一致，休眠后只保留必要更新，不夺游戏焦点。
@@ -187,6 +187,7 @@ R1.03 继续按独立交战核对，R1.04 的开局预期在失联后不能复�
 
 |编号|提交与范围|自动化与失败原因|玩家入口及验证方式|实机环境或评审记录|剩余问题及回退方式|
 |---|---|---|---|---|---|
+|R4.01 · 桌面设计差异评审签收|本批提交（DESIGN.md、34 母版、35 清单）|`node scripts/check-handoff.mjs` 通过|基于 `9d381f5` 编译产物 `frontend/dist-electron` 产出 5 阶段深/浅色 `1280×800` 及 `880×620` 实渲染截图|2026-12-24 用户逐页签收：锁定 DESIGN.md 双主题、彻底移除 Ctrl+K、主窗仅保留大厅/阵亡速览/完整赛后复盘（选人与载入交由伴侣与快览）、个人主页与战绩后续结合同类插件与实机反馈演进、海克斯过渡版待 R5.01 升级|下一步按决议推进 R4.02（移除 Ctrl+K、修浅色品牌字对比度）、R4.03（选人伴侣）、R4.04（主窗裁剪与阵亡速览）与 R4.05（赛后过程复盘扩容）|
 |P0 审查修复 · 五马独立定档与快览 400×320 首帧|eedefd9（BUG-0231、BUG-0232）|`cmd/functioncheck`、`go test -race ./internal/core ./internal/engine ./internal/lcu`、`check-copy`/`check-styles`、Vitest 107/107、双构建、CSP、`test:electron`（含 400×320 完整 10 行包首帧确认）与 Electron 87 通过 2 跳过|[horse_team.go](../../internal/core/horse_team.go)、[PLAYER_RATINGS.md](../../docs/PLAYER_RATINGS.md)与[QuickFrame.vue](../../frontend/src/components/QuickFrame.vue)|Windows 离线自动化与模拟桥接通过；未做国服实机焦点测试|另已定位 CI 51547542634 官网失败为 `astro >=5.16.0` 下游 `svgo`/`domutils` 审计告警（5 项），暂未强降级 `astro`|
 |P0 审查修复 · 单席助攻降级与跨窗交战|05a799d（BUG-0233）|`cmd/functioncheck`、`go test -race ./internal/livegame ./internal/liveprobe ./cmd/liveprobe` 全绿；已用本机 16.24 / 440 两份脱敏归档离线 `-replay` 复算（重开局 0 窗；中途局击杀 78/78、十席一致 11/15 不虚增，原起点单窗推进证明 0→2，+60s 起点 2→4，零原判变更）|[kill_groups.go](../../internal/livegame/kill_groups.go)、[pressure.go](../../internal/livegame/pressure.go)与[exposure.go](../../internal/livegame/exposure.go)|Windows Go 竞态与真实 440 归档离线复算通过|保持 `known` 仍严格代表十席全一致，不放宽身份核验或挑窗；420 与独立校准仍待外部数据|
 |P1 审查修复 · 快览独立证据时段|a259f5c（BUG-0234）|`cmd/functioncheck`、`go test -race ./internal/livegame`、`check-copy`/`check-styles`、Vitest 107/107、双构建、CSP、`test:electron`（400×320 `token: 23` 同时校验 `20:00–24:00` 推进/受击独立时段与零裁切）与 Electron 88 通过 2 跳过|[quickwire.go](../../internal/livegame/quickwire.go)、[quickGate.ts](../../electron/src/quickGate.ts)与[QuickFrame.vue](../../frontend/src/components/QuickFrame.vue)|Windows 离线自动化与模拟桥接通过；未做国服实机验收|快览与桌面共享同一推进/受击证据时段，撤回时同步清除|

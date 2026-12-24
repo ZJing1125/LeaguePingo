@@ -33,8 +33,16 @@ Semantic colors (`--lp-ally`, `--lp-enemy`, `--lp-gold`) remain strictly invaria
   - Cards use `10px–12px` radius, `1px` border, and `inset 0 1px 0` top rim highlight.
 - **Workspace Shell (`Penpot`)**:
   - Collapsible `218px ↔ 62px` left session rail with `PanelLeftClose` / `PanelLeftOpen` toggle. Collapsed rail keeps explicit 2-character labels below each icon so every action remains unmistakable without hovering.
-  - Native frameless top chrome keeps all right-side controls strictly `no-drag`.
-- **Archive & History**: Preserve the proven original `HomeView` / `PlayerView` layout and dense match statistics, styled seamlessly under the unified Hextech Ice-Cyan tokens.
+  - Native frameless top chrome keeps all right-side controls strictly `no-drag`. Light theme brand wordmark must maintain high contrast against `#EDEBE4` chrome.
+  - **Search (`R4.01`)**: Use the dedicated inline player search at the bottom of the left rail (click-driven, no modal takeover). **`Ctrl+K` shortcut and command palette modal are completely removed** as redundant for desktop mouse workflow and unusable in-game.
+- **Desktop Match Stage Responsibilities (`R4.01` Player-Focus Rule)**:
+  - **Lobby**: Kept in desktop workbench (party roster, readiness, automation summary).
+  - **ChampSelect**: Removed as a full desktop stage; player focus is on the game client, so full preparation is owned by the **Draft Companion** (`324px`), with the desktop window showing only a lightweight pointer/entry.
+  - **GameStart / Loading**: Removed as a full desktop stage; player focus is on the loading screen, so opening expectations are owned by **U3 Quick Peek**, with the desktop window showing only a lightweight status pointer.
+  - **InProgress**: Primary live surface remains **U3 HUD + Quick Peek**; desktop workbench serves **fast death-timer / dual-monitor glanceability** (3-second scan of match state, cores/darkhorse/threats, key timings, and personal status without burying facts in deep folds).
+  - **EndOfGame (Post-Game Review)**: Expanded to genuinely review **in-game progression** (gold/momentum curve, key objective/push turning points, core rotation & darkhorse emergence, pre-game expectation vs. actual contribution, personal highlights/improvements, and full 10-player breakdown).
+- **Archive & History (`R4.01`)**: Preserve the proven original `HomeView` / `PlayerView` layout and dense match statistics under the unified Hextech Ice-Cyan tokens for now, while keeping room to reference peer companion plugins and evolve based on real-client user feedback.
+- **Hextech ARAM (`R4.01`)**: Current desktop page is an interim personal-frequency view; full redesign upgrades once `R5.01` version/synergy data is ready.
 
 ## 4. Motion & Performance Discipline (`Scrolltide` + In-Game Safety)
 
