@@ -42,8 +42,9 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     await push();
     await stage.waitFor({timeout:3000});
     assert.doesNotMatch(await stage.innerText(),/SECRET_/);
-    assert.equal(await stage.locator('.stage-delegated').count(),1);
-    assert.equal(await stage.locator('.teams').count(),0);
+    assert.equal(await stage.getAttribute('data-stage'),'lobby');
+    assert.equal(await stage.locator('.stage-rail li').count(),3);
+    assert.equal(await stage.locator('.stage-delegated').count(),0);
     await page.keyboard.press('Control+k');
     assert.equal(await page.locator('.inline-search').count(),0);
     await page.locator('.search-action').click();
@@ -76,7 +77,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     await page.locator('.sessions>button').nth(1).click();
     await page.setViewportSize({width:880,height:620});
     let previous;
-    for(const [phase,expected] of [['GameStart','loading'],['InProgress','live'],['EndOfGame','review'],['Lobby','lobby']]) {
+    for(const [phase,expected] of [['GameStart','lobby'],['InProgress','live'],['EndOfGame','review'],['Lobby','lobby']]) {
       const reviewPayload = phase === 'EndOfGame' ? {
         connectionId:3,gameId:42,region:'HN1',selfKey:'slot2',queueId:420,scoutQueue:420,capturedAt:'2026-12-17T00:00:00Z',state:'ready',
         participants:players,
@@ -93,10 +94,6 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
       } : null;
       await push({phase,stage:phase==='Lobby'?'party':'in-game',review:reviewPayload});
       assert.equal(await stage.getAttribute('data-stage'),expected);
-      if (phase === 'GameStart') {
-        assert.equal(await stage.locator('.stage-delegated').count(),1);
-        assert.equal(await stage.locator('.teams').count(),0);
-      }
       if (phase === 'InProgress') {
         const frame={connectionId:3,gameId:42,queueId:420,gameTimeSec:361,status:'active',modeKind:'rift',capturedAtMs:Date.now()};
         const gap={known:true,comparable:true,start:-2,end:1};

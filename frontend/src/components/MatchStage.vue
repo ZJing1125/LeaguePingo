@@ -6,7 +6,7 @@ import { acquireTimeline, analysisCache } from '../analysisCache';
 import { clock } from '../analysisData';
 import * as Service from '../apiClient';
 import { useGuide } from '../useGuide';
-import { draftBansBySide, draftPhase, formatKda, goldDiffSeries, heroInfo, prepItems, reviewSummary } from '../design/workspace';
+import { formatKda, goldDiffSeries, heroInfo, prepItems, reviewSummary } from '../design/workspace';
 import { championSplash } from '../gameAssets';
 import { decimal, errorMessage, percent, playerName, queueName } from '../presentation';
 import { sampleStats } from '../matchStats';
@@ -43,8 +43,11 @@ const review = computed(() => props.stage === 'review' ? reviewSummary(props.sna
 const scoutQueue = computed(() => props.stage === 'review'
   ? (props.snapshot?.review?.scoutQueue ?? props.snapshot?.scoutQueue ?? 0)
   : (props.snapshot?.scoutQueue ?? 0));
-const stageOrder: MatchStage[] = ['lobby', 'select', 'loading', 'live', 'review'];
-const stageIndex = computed(() => stageOrder.indexOf(props.stage));
+const desktopStage = computed<'lobby' | 'live' | 'review'>(() =>
+  props.stage === 'live' ? 'live' : props.stage === 'review' ? 'review' : 'lobby',
+);
+const stageOrder: Array<'lobby' | 'live' | 'review'> = ['lobby', 'live', 'review'];
+const stageIndex = computed(() => stageOrder.indexOf(desktopStage.value));
 const queueLabel = computed(() => {
   const q = props.stage === 'review'
     ? (props.snapshot?.review?.queueId ?? props.snapshot?.queueId ?? 0)
@@ -106,7 +109,6 @@ async function loadGoldCurve() {
   }
 }
 
-const draftBans = computed(() => draftBansBySide(props.snapshot));
 const goldSeries = computed(() => goldDiffSeries(
   timeline.value,
   props.snapshot?.review?.result ?? null,
@@ -125,31 +127,29 @@ const teams = computed(() => {
   const s = props.snapshot;
   if (!s?.connected) return [];
   const rev = s.review;
-  const people = props.stage === 'review'
+  const people = desktopStage.value === 'review'
     ? rev?.connectionId === s.connectionId && (!s.gameId || rev.gameId === s.gameId) ? rev.participants : null
     : s.participants;
-  const sides = props.stage === 'lobby' ? ['ally'] as const : ['ally', 'enemy'] as const;
+  const sides = desktopStage.value === 'lobby' ? ['ally'] as const : ['ally', 'enemy'] as const;
   const allyTeamId = review.value?.allyTeamId ?? null;
   const enemyTeamId = allyTeamId === 100 ? 200 : allyTeamId === 200 ? 100 : null;
   return sides.map(side => ({
     side,
     rows: (people ?? [])
-      .filter(p => p.team === side && !(side === 'enemy' && props.stage === 'select' && p.championState !== 'selected'))
+      .filter(p => p.team === side)
       .map(p => {
         const hero = heroInfo(p, s);
-        const opponent = side === 'enemy' && props.stage === 'select';
         const visible = p.identityState === 'known';
-        if (opponent) hero.role = '';
-        const stats = visible && !opponent ? scoutStats(p, scoutQueue.value) : null;
-        const recent = visible && !opponent && p.privacyState !== 'private' && p.history?.length ? sampleStats(p.history) : null;
-        const recentHeroId = visible && !opponent ? (p.history?.[0]?.championId || p.scout?.champions?.[0]?.championId || 0) : 0;
-        const soloData = visible && !opponent ? rankPresentation(p, 'RANKED_SOLO_5x5') : null;
+        const stats = visible ? scoutStats(p, scoutQueue.value) : null;
+        const recent = visible && p.privacyState !== 'private' && p.history?.length ? sampleStats(p.history) : null;
+        const recentHeroId = visible ? (p.history?.[0]?.championId || p.scout?.champions?.[0]?.championId || 0) : 0;
+        const soloData = visible ? rankPresentation(p, 'RANKED_SOLO_5x5') : null;
         const soloTier = soloData?.rank?.tier;
         const solo = soloData?.rank && soloTier && !['NONE', 'UNRANKED'].includes(soloTier)
           ? { tier: soloTier, label: soloData.label }
           : null;
         const tid = side === 'ally' ? allyTeamId : enemyTeamId;
-        const actualPlayer = props.stage === 'review' && tid && hero.id
+        const actualPlayer = desktopStage.value === 'review' && tid && hero.id
           ? review.value?.byTeamAndChamp.get(`${tid}:${hero.id}`) : undefined;
         return {
           raw: p,
@@ -157,21 +157,20 @@ const teams = computed(() => {
           hero,
           stats,
           solo,
-          avatar: visible && !opponent ? (p.profile?.profileIconData || '') : '',
-          level: visible && !opponent ? p.profile?.level : undefined,
-          splash: hero.id ? championSplash(hero.id) : (props.stage === 'lobby' && recentHeroId ? championSplash(recentHeroId) : ''),
+          avatar: visible ? (p.profile?.profileIconData || '') : '',
+          level: visible ? p.profile?.level : undefined,
+          splash: hero.id ? championSplash(hero.id) : (desktopStage.value === 'lobby' && recentHeroId ? championSplash(recentHeroId) : ''),
           recentHeroId,
           recentWinRate: recent?.outcomeGames ? percent(recent.winRate) : '',
           recentKda: recent?.outcomeGames ? decimal(recent.kda) : '',
-          privateProfile: visible && !opponent && p.privacyState === 'private',
-          clickable: visible && !opponent,
+          privateProfile: visible && p.privacyState === 'private',
+          clickable: visible,
           actualKda: actualPlayer ? formatKda(actualPlayer.summary.kills, actualPlayer.summary.deaths, actualPlayer.summary.assists) : '',
           actualDamagePct: actualPlayer?.damageShare != null ? Math.round(actualPlayer.damageShare * 100) : null,
-          name: opponent ? '' : visible ? playerName(p) : copy.hidden,
-          self: side === 'ally' && p.key === (props.stage === 'review' && rev?.selfKey ? rev.selfKey : s.selfKey),
+          name: visible ? playerName(p) : copy.hidden,
+          self: side === 'ally' && p.key === (desktopStage.value === 'review' && rev?.selfKey ? rev.selfKey : s.selfKey),
         };
-      })
-      .filter(row => side !== 'enemy' || props.stage !== 'select' || row.hero.id),
+      }),
   }));
 });
 
@@ -207,7 +206,7 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
 </script>
 
 <template>
-  <section class="match-stage" :data-stage="stage">
+  <section class="match-stage" :data-stage="desktopStage">
     <header class="stage-hero">
       <img v-if="artwork" :src="artwork" alt="" />
       <div class="hero-copy">
@@ -215,20 +214,12 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
           <small>{{ copy.stage }}</small>
           <span v-if="snapshot?.connected" class="queue-pill">{{ queueLabel }}</span>
         </div>
-        <h1>{{ snapshot?.connected ? copy.stages[stage] : copy.idle }}</h1>
-        <div v-if="stage === 'select' && snapshot?.connected" class="phase">
-          <span>{{ copy.phases[draftPhase(snapshot)] }}</span>
-          <template v-if="draftBans.separated">
-            <span v-if="draftBans.ally.length" class="ban-side ally" :aria-label="copy.allyBans"><GameIcon v-for="id in draftBans.ally" :key="`a-${id}`" :id="id" :size="22" /></span>
-            <span v-if="draftBans.enemy.length" class="ban-side enemy" :aria-label="copy.enemyBans"><GameIcon v-for="id in draftBans.enemy" :key="`e-${id}`" :id="id" :size="22" /></span>
-          </template>
-          <GameIcon v-else v-for="id in draftBans.combined" :key="id" :id="id" :size="22" />
-        </div>
-        <p v-else-if="stage === 'live' && snapshot?.connected" class="hero-sub">{{ copy.live }}</p>
-        <p v-else-if="stage === 'lobby' && snapshot?.connected" class="hero-sub">{{ copy.lobbySubtitle }}</p>
+        <h1>{{ snapshot?.connected ? copy.stages[desktopStage] : copy.idle }}</h1>
+        <p v-if="desktopStage === 'live' && snapshot?.connected" class="hero-sub">{{ copy.live }}</p>
+        <p v-else-if="desktopStage === 'lobby' && snapshot?.connected" class="hero-sub">{{ copy.lobbySubtitle }}</p>
         <div v-if="snapshot?.connected" class="actions">
-          <button v-if="hasReview" class="ghost-btn open-review" @click="$emit('review')">{{ stage === 'review' ? copy.review : uiText.matchRoom.review }}</button>
-          <button v-if="['select', 'lobby'].includes(stage)" class="primary-btn" @click="$emit('companion')">
+          <button v-if="hasReview" class="ghost-btn open-review" @click="$emit('review')">{{ desktopStage === 'review' ? copy.review : uiText.matchRoom.review }}</button>
+          <button v-if="desktopStage === 'lobby'" class="primary-btn" @click="$emit('companion')">
             <AppIcon name="panel" :size="14" />
             {{ uiText.clientSidebar.label }}
           </button>
@@ -245,7 +236,7 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
         <li
           v-for="(step, idx) in stageOrder"
           :key="step"
-          :class="{ active: step === stage, passed: idx < stageIndex }"
+          :class="{ active: step === desktopStage, passed: idx < stageIndex }"
         >
           <span class="step-dot" aria-hidden="true">{{ idx + 1 }}</span>
           <span class="step-name">{{ copy.stages[step] }}</span>
@@ -253,31 +244,11 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
       </ol>
     </nav>
 
-    <RankedEvidence v-if="stage === 'live' && live?.focus" :key="live.focus.generation" :focus="live.focus" />
-    <div v-if="items.length && stage === 'live'" class="build">
+    <RankedEvidence v-if="desktopStage === 'live' && live?.focus" :key="live.focus.generation" :focus="live.focus" />
+    <div v-if="items.length && desktopStage === 'live'" class="build">
       <strong>{{ guide?.reference ? uiText.liveHUD.reference : copy.prepare }}</strong>
       <GameIcon v-for="(id, i) in items" :key="i" :id="id" kind="items" :size="26" />
     </div>
-
-    <section v-if="snapshot?.connected && (stage === 'select' || stage === 'loading')" class="stage-delegated">
-      <div class="delegated-card">
-        <div class="delegated-icon">
-          <AppIcon :name="stage === 'select' ? 'panel' : 'shield'" :size="20" />
-        </div>
-        <div class="delegated-body">
-          <h2>{{ stage === 'select' ? copy.selectDelegatedTitle : copy.loadingDelegatedTitle }}</h2>
-          <p>{{ stage === 'select' ? copy.selectDelegatedDesc : copy.loadingDelegatedDesc }}</p>
-        </div>
-        <button v-if="stage === 'select'" class="primary-btn" @click="$emit('companion')">
-          <AppIcon name="panel" :size="14" />
-          {{ copy.openCompanionNow }}
-        </button>
-        <button v-else class="ghost-btn" @click="$emit('automation')">
-          <AppIcon name="shield" :size="14" />
-          {{ copy.openAssistSettings }}
-        </button>
-      </div>
-    </section>
 
     <section v-if="stage === 'review' && snapshot?.connected && review" class="review-summary">
       <div v-if="review.outcome === 'pending'" class="review-pending">{{ copy.reviewWaiting }}</div>
@@ -316,7 +287,7 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
       </template>
     </section>
 
-    <div v-if="snapshot?.connected && stage === 'lobby'" class="lobby-grid">
+    <div v-if="snapshot?.connected && desktopStage === 'lobby'" class="lobby-grid">
       <section class="lobby-squad">
         <div class="panel-head">
           <h2>{{ copy.lobbySquad }}</h2>
@@ -393,7 +364,7 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
       </aside>
     </div>
 
-    <div v-else-if="snapshot?.connected && stage !== 'select' && stage !== 'loading'" class="teams">
+    <div v-else-if="snapshot?.connected" class="teams">
       <section v-for="{ side, rows } in teams" :key="side" :class="side">
         <h2>{{ uiText.common[side] }}</h2>
         <article
@@ -462,50 +433,6 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
 .match-stage[data-stage="live"] .stage-hero {
   min-height: 112px;
   padding: 14px 30px;
-}
-.stage-delegated { padding: 24px 30px; }
-.delegated-card {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 20px 22px;
-  border-radius: 12px;
-  border: 1px solid var(--lp-line);
-  background: var(--lp-solid);
-  box-shadow: var(--lp-rim);
-}
-.delegated-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  flex: none;
-  background: var(--lp-brand-soft);
-  color: var(--lp-brand);
-  border: 1px solid var(--lp-brand-border);
-}
-.delegated-body { flex: 1; min-width: 220px; }
-.delegated-body p { margin: 6px 0 0; font-size: 12.5px; color: var(--lp-ink-2); }
-.delegated-card button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid var(--lp-line);
-  color: var(--lp-ink);
-  background: var(--lp-bg);
-  border-radius: 8px;
-  padding: 7px 14px;
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.delegated-card .primary-btn {
-  background: var(--lp-brand-soft);
-  color: var(--lp-brand);
-  border-color: var(--lp-brand-border);
-  font-weight: 600;
 }
 .stage-hero > img {
   position: absolute;
