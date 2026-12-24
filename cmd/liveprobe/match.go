@@ -108,8 +108,17 @@ func replayFile(path string, out, errout io.Writer) int {
 	}
 	fmt.Fprintf(out, "Offline replay: %.1f to %.1f game seconds. Stop: %s. Changed interval checks: %d.\n", m.First, m.Last, m.Reason, m.ChangedWindows)
 	printStats(m.Summary, out)
+	fmt.Fprintf(out, "Read failures before last success: %d. Trailing failures: %d.\n", m.Attempts-m.Successes-m.TrailingFailures, m.TrailingFailures)
 	fmt.Fprintf(out, "First observations (anonymous references): game-only %d, legacy %d, ambiguous %d, absent/invalid %d, unlisted %d.\n", m.GameOnly, m.Exact, m.Ambiguous, m.Missing, m.Unlisted)
 	fmt.Fprintf(out, "Roster unavailable: %d frames. Resets: %d. Event revisions: %d. Removals: %d.\n", m.Participation.MissingRoster, m.Participation.Resets, m.Corrections, m.Removed)
+	v := m.Arrival
+	fmt.Fprintf(out, "Kill/structure first observations (game clock): <=1s %d, (1,3]s %d, >3s %d, pre-existing %d, future %d.\n", v.Within1, v.Within3, v.Later, v.Baseline, v.Future)
+	c := m.Counters
+	fmt.Fprintf(out, "Counter mismatches: %d windows, assist-only %d, offsetting adjacent pairs %d (no reclassification).\n", m.Participation.Outcomes["mismatch"], c.AssistOnly, c.OffsetPairs)
+	fmt.Fprintf(out, "Single-window seat proofs: push %d, resource %d. Paired push seat-windows: %d.\n", c.PushProofs, c.ResourceProofs, c.PushPairs)
+	if m.ShiftedWindows > 0 {
+		fmt.Fprintf(out, "Offline +60s start (different coverage, not pooled): %d/%d consistent, single-window push %d, resource %d, paired push %d.\n", m.ShiftedConsistent, m.ShiftedWindows, m.Shifted.PushProofs, m.Shifted.ResourceProofs, m.Shifted.PushPairs)
+	}
 	a := m.Rotation
 	fmt.Fprintf(out, "Candidate replay only (%d windows, not accuracy). Push seat transitions: entered %d, continued %d, unconfirmed %d, lost %d.\n", a.Windows, a.Entered, a.Continued, a.Unconfirmed, a.Lost)
 	fmt.Fprintf(out, "Objective seat-windows %d (also pushed %d). Personal risk windows %d. Withdrawals: push %d, objective %d, linked %d, risk %d.\n", a.Objective, a.ObjectivePush, a.PersonalRisk, a.PushWithdrawals, a.ObjectiveWithdrawals, a.LinkedWithdrawals, a.RiskWithdrawals)

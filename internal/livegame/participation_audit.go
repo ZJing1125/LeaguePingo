@@ -103,6 +103,8 @@ type auditMapEvent struct {
 // instance belongs to one recording. Its private fields are never serialized.
 type ParticipationAudit struct {
 	review     RotationAudit
+	counters   CounterAudit
+	pending    pendingAssist
 	history    timeline
 	windows    contributionWindows
 	revision   uint64
@@ -121,6 +123,7 @@ type AuditResult struct {
 
 // Break continuity without forgetting event numbers from already reported spans.
 func (a *ParticipationAudit) Interrupt() {
+	a.pending = pendingAssist{}
 	a.history = timeline{}
 	a.windows = contributionWindows{}
 }
@@ -151,7 +154,9 @@ func (a *ParticipationAudit) Observe(sample AuditSample, clock float64, patch st
 	}
 	end := a.history.frames[(a.history.next+len(a.history.frames)-2)%len(a.history.frames)].sampled
 	a.review.seal(&a.windows)
-	return a.auditResult(sample, end)
+	result := a.auditResult(sample, end)
+	a.inspectCounters(result, sample.kills, end)
+	return result
 }
 
 func (a *ParticipationAudit) auditResult(sample AuditSample, end float64) AuditResult {

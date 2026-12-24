@@ -28,6 +28,9 @@ func TestRotationReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	m, err := ReplayMatch(bytes.NewReader(archive.Bytes()))
+	if m.Counters.PushProofs != 3 || m.Counters.ResourceProofs != 3 || m.Counters.PushPairs != 2 || m.ShiftedWindows != 4 || m.ShiftedConsistent != 2 || m.Arrival.Later != 6 || m.Arrival.Within3 != 3 || m.Arrival.Duplicate != 0 {
+		t.Fatalf("unexpected rotation counts: %+v, shifted %d/%d, arrival %+v", m.Counters, m.ShiftedConsistent, m.ShiftedWindows, m.Arrival)
+	}
 	a := m.Rotation
 	if err != nil || m.ChangedWindows != 0 || a.Windows != 5 || a.Entered != 1 || a.Continued != 1 || a.Unconfirmed != 1 || a.Lost != 1 || a.Objective != 2 || a.ObjectivePush != 2 || a.PersonalRisk != 0 || a != r.audit.Rotation() {
 		t.Fatalf("incorrect replay: %+v changed=%d error=%v", a, m.ChangedWindows, err)
@@ -37,5 +40,37 @@ func TestRotationReplay(t *testing.T) {
 func TestSingleMatchPreflight(t *testing.T) {
 	if err := CheckArchive(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDelayedAssistReplayPreservesRecordedMismatches(t *testing.T) {
+	var archive bytes.Buffer
+	r, err := startMatch(&archive, "16.24", 440)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for second := 0; second <= 241; second++ {
+		data := preflightFrame(second)
+		if second >= 40 && second < 130 {
+			data = bytes.Replace(data, []byte(`"kills":0,"deaths":0,"assists":1`), []byte(`"kills":0,"deaths":0,"assists":0`), 1)
+		}
+		var l links
+		o, err := decode(data, &l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if reason, err := r.accept(time.Duration(second)*time.Second, 0, o, l, nil); err != nil || reason != "" {
+			t.Fatal(err, reason)
+		}
+	}
+	if reason, err := r.accept(300*time.Second, 0, Observation{}, links{}, errInvalid); err != nil || reason != "connection-lost" {
+		t.Fatal(err, reason)
+	}
+	if err := r.finish(301*time.Second, "connection-lost"); err != nil {
+		t.Fatal(err)
+	}
+	m, err := ReplayMatch(bytes.NewReader(archive.Bytes()))
+	if err != nil || m.ChangedWindows != 0 || m.TrailingFailures != 1 || m.Participation.Outcomes["mismatch"] != 2 || m.Counters.AssistOnly != 2 || m.Counters.OffsetPairs != 1 || m.Rotation.Entered != 0 || m.ShiftedWindows != 1 || m.ShiftedConsistent != 0 {
+		t.Fatalf("counter replay: %+v, outcomes %v, shifted %d, err %v", m.Counters, m.Participation.Outcomes, m.ShiftedConsistent, err)
 	}
 }

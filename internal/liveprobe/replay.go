@@ -17,7 +17,11 @@ var errArchive = errors.New("incomplete or inconsistent match archive")
 // MatchReport distinguishes all observed references (including pre-start
 // and tail events) from the narrower, sealed participation intervals.
 type MatchReport struct {
-	Rotation livegame.RotationAudit
+	Rotation                          livegame.RotationAudit
+	Shifted                           livegame.CounterAudit
+	ShiftedWindows, ShiftedConsistent int
+	TrailingFailures                  int
+	Counters                          livegame.CounterAudit
 	Summary
 	Queue                                         int
 	Patch                                         string
@@ -27,10 +31,12 @@ type MatchReport struct {
 }
 type replayState struct {
 	recorder
-	report  MatchReport
-	feed    *[]linkEvent
-	seen    map[int]linkEvent
-	elapsed int64
+	report   MatchReport
+	shifted  livegame.ParticipationAudit
+	arrivals arrivalAudit
+	feed     *[]linkEvent
+	seen     map[int]linkEvent
+	elapsed  int64
 }
 
 func (r *replayState) reference(code int, seats []linkSeat) {
@@ -125,7 +131,10 @@ func (r *replayState) accept(line *matchLine) error {
 		if (line.Failure != "unavailable" && line.Failure != "invalid-response") || line.Observation != nil || line.Links != nil || line.Check != nil {
 			return errArchive
 		}
+		m.TrailingFailures++
 		r.audit.Interrupt()
+		r.shifted.Interrupt()
+		r.arrivals.observe(0, "", nil)
 		r.feed = nil
 		return nil
 	}
@@ -142,7 +151,20 @@ func (r *replayState) accept(line *matchLine) error {
 		m.First = *o.GameTime.Value
 	}
 	m.Last = *o.GameTime.Value
+	if !r.observeArrivals(l, m.Last) {
+		return errArchive
+	}
 	o.audit = l.rebuild(o.Players)
+	// Sensitivity check only. This shadow run never changes recorded outcomes.
+	if m.Last-m.First >= 60 {
+		result := r.shifted.Observe(o.audit, m.Last, r.patch, time.UnixMilli(line.Elapsed))
+		if result.Closed {
+			m.ShiftedWindows++
+		}
+		if result.Outcome == "consistent" {
+			m.ShiftedConsistent++
+		}
+	}
 	check := r.inspect(*o, line.Elapsed)
 	if !reflect.DeepEqual(check, line.Check) {
 		m.ChangedWindows++
@@ -150,6 +172,7 @@ func (r *replayState) accept(line *matchLine) error {
 	if check != nil {
 		m.Participation.add(check)
 	}
+	m.TrailingFailures = 0
 	m.Successes++
 	return nil
 }
@@ -191,6 +214,9 @@ func ReplayMatch(in io.Reader) (MatchReport, error) {
 			}
 			r.report.Reason = line.End
 			r.report.Rotation = r.audit.Rotation()
+			r.report.Counters = r.audit.Counters()
+			r.report.Shifted = r.shifted.Counters()
+			r.report.Arrival = r.arrivals.EventArrival
 			return r.report, nil
 		}
 		if err := r.accept(&line); err != nil {
@@ -198,4 +224,22 @@ func ReplayMatch(in io.Reader) (MatchReport, error) {
 		}
 	}
 	return r.report, errArchive
+}
+
+// Schema 4 repeats the full feed on changes. Passing the unchanged
+// prefix to the incremental arrival counter would invent duplicates.
+func (r *replayState) observeArrivals(l *links, clock float64) bool {
+	if l.Invalid {
+		return r.arrivals.observe(clock, "", nil)
+	}
+	var changed []Event
+	for _, e := range *l.Feed {
+		if e.Name != "ChampionKill" && e.Name != "TurretKilled" && e.Name != "InhibKilled" {
+			continue
+		}
+		if prev, ok := r.arrivals.seen[e.ID]; !ok || prev != e.Event {
+			changed = append(changed, e.Event)
+		}
+	}
+	return r.arrivals.observe(clock, Present, changed)
 }
