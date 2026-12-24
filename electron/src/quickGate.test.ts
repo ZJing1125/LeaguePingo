@@ -110,3 +110,15 @@ test('late native packets cannot replace a newer live version or refill an exist
   gate.start({...packet,liveSeq:11});
   assert.equal(gate.active,false);
 });
+
+test('native smoke presses satisfy the current hold contract after live updates',()=>{
+  const {quickPackets}=require('../scripts/quick-smoke.cjs');
+  const packets=quickPackets();
+  assert.equal(packets.length,4);
+  for(const packet of packets){
+    const quick={...packet,expires:Date.now()+3900};
+    const payload={connectionId:777,gameId:99,gameRevision:222,visible:true,available:true,warning:'',quick};
+    readEvent({seq:packet.press,topic:'hold.state',payload});
+    if(packet.press>2) assert.ok(packet.liveSeq>=900002);
+  }
+});

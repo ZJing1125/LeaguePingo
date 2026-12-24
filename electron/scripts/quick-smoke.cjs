@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 // Inject validated events at the existing sidecar boundary in Playwright's
 // main-process realm. No test channel or synthetic input in the shipped app.
 module.exports=async function quickSmoke(desktop,main,hud){
-  const probe=await desktop.evaluateHandle(({app,BrowserWindow,ipcMain,screen})=>{
+  const probe=await desktop.evaluateHandle(({app,BrowserWindow,ipcMain,screen},packets)=>{
     if(process.env.LEAGUEPINGO_OFFLINE_SMOKE!=='1') throw Error('Offline smoke only');
     const path=process.getBuiltinModule('path');
     const load=process.getBuiltinModule('module').createRequire(
@@ -62,8 +62,7 @@ module.exports=async function quickSmoke(desktop,main,hud){
       },
       press(press,ttl=3900){
         publish('hold.state',{...scope,visible:true,available:true,warning:'',
-          quick:{press,expires:Date.now()+ttl,buildUntil:0,start:121,end:241,
-            rows:press===4?{allies:'push:103sb,99',opponents:'push:22',feedback:'clean',self:'4 / 0',share:'75%',levels:'+4 : +1',kills:'6 : 2'}:{self:press+' / 1',share:'50%'}}});
+          quick:{...packets[press-1],expires:Date.now()+ttl}});
       },
       live(active){
         publish('live.snapshot',{...scope,queueId:420,seq:active?900001:900002,capturedAtMs:Date.now(),
@@ -82,7 +81,7 @@ module.exports=async function quickSmoke(desktop,main,hud){
         overlay.off('hide',hidden).off('show',show).off('focus',focus);
       }
     };
-  });
+  },quickPackets());
   const status=()=>probe.evaluate(p=>p.status());
   async function until(check){
     const deadline=Date.now()+3000;
@@ -159,3 +158,13 @@ module.exports=async function quickSmoke(desktop,main,hud){
     await probe.dispose();
   }
 };
+
+// Pass the same fixture through the host validator on non-Windows CI.
+// Later presses follow live snapshots 900001 and 900002 above.
+function quickPackets(){
+  return [1,2,3,4].map(press=>({
+    generation:1,liveSeq:press<=2?900000:900002+press,press,buildUntil:0,start:121,end:241,
+    rows:press===4?{allies:'push:103sb,99',opponents:'push:22',feedback:'clean',self:'4 / 0',share:'75%',levels:'+4 : +1',kills:'6 : 2'}:{self:press+' / 1',share:'50%'}
+  }));
+}
+module.exports.quickPackets=quickPackets;
