@@ -174,6 +174,20 @@ async function run() {
           assert.equal(await caption.locator('[data-kind="resource"]').count(),1);
           assert.equal(await caption.locator('[data-kind="threat"]').count(),1);
           assert.equal(await caption.locator('[data-kind="item"]').count(),0);
+          // R2.05: disabling inGameHints from another window withdraws threat slot immediately;
+          // re-enabling while frozen must NOT pop it back mid-combat (R2.03 + R2.05).
+          const peer = await context.newPage();
+          await peer.route('**/*', r => r.fulfill({ contentType: 'text/html', body: '<body></body>' }));
+          await peer.goto('http://127.0.0.1:43211/coaching-peer');
+          await peer.evaluate(() => localStorage.setItem('leaguepingo.coaching.prefs.v1', '10'));
+          await page.waitForFunction(() => document.querySelectorAll('.u3-caption [data-kind="threat"]').length === 0);
+          assert.equal(await caption.locator('[data-kind="resource"]').count(),1);
+          await peer.evaluate(() => localStorage.setItem('leaguepingo.coaching.prefs.v1', '11'));
+          await push({...live,seq:12,rulesStatus:'configured',focus:{
+            generation:1,start:840,end:960,expiresAtMs:Date.now()+4000,role:'mid',repeatedKiller:238
+          }});
+          assert.equal(await caption.locator('[data-kind="threat"]').count(),0);
+          await peer.close();
           assert.deepEqual(errors,[]);
           await context.close();
           continue;

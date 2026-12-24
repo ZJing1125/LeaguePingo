@@ -18,7 +18,7 @@
 |P0|R1.09 真实校准|L2|已限制不同策略使用同一批案例|由独立观察者提供分局标注和留出集，禁止自证|
 |P0|R3.03 动态出装|L2|BUG-0216/0217、0221/0222 已覆盖缺口、攻略撤回、未知装备与候选措辞|补本人职责与取舍解释，核对可读但滞后的装备证据|
 |P0|R3.02 主流路线比较|L3|3c1fa5f 样本、背包、互斥与报价回归通过|独立复核原路线和备选的真实可购性，核对版本与缺口|
-|P1|R2.05 对位教学|L2|BUG-0218 已修复另存字幕覆盖教学偏好|验证原生跨窗关闭、重连和新局，补 U3 的提醒权限与撤回|
+|P1|R2.05 对位教学|L3|BUG-0218 跨窗草稿合并、GuidePanel 换局重置与主动展开、U3Caption 跨窗关闭立即撤回且冻结期不突现均已通过自动化回归|待国服实机核对跨窗关闭与开局移动受限信号，语音按 14-voice 另推|
 |P1|R4.01 桌面设计评审|L4|2026-12-24 用户完成深浅/宽窄实渲染逐页评审：锁定 DESIGN.md 双主题、移除 Ctrl+K、移除主窗选人/载入大舞台、对局中改阵亡速览、赛后复盘扩容|按 R4.01 决议推进 R4.02（删 Ctrl+K/修浅色 Logo 对比度）与 R4.03–R4.05|
 |P2|R4.03 选人伴侣|L3|已覆盖 324 DIP、5+5 分阵营禁用、敌方已选、已核验符文技能与手查兜底、末秒换位/换英雄撤回与 0px 稳高回归|待国服实机选人验收（含真实计时字段与 DPI）|
 |P2|R3.04 资源事件|L1|已有旧版排位事件，刷新规则待复核|复用已有数据核对资源事件，缺证据的计时保持关闭|
@@ -187,7 +187,8 @@ R1.03 继续按独立交战核对，R1.04 的开局预期在失联后不能复�
 
 |编号|提交与范围|自动化与失败原因|玩家入口及验证方式|实机环境或评审记录|剩余问题及回退方式|
 |---|---|---|---|---|---|
-|R1.05、R1.06 · 跨窗配对复核与单席失势区分|本批提交（BUG-0237、BUG-0238；contribution_intervals.go、pressure.go、live_rotation.go、live_rotation_test.go）|`cmd/functioncheck`、`go test -race ./internal/livegame ./internal/liveprobe ./cmd/liveprobe` 全绿；16.24 / 440 归档离线 `-replay` 复算零回归|跨边界交战在下一窗口复核 `prior` 时保留 `priorKills` 校验并允许与后续新交战正常配对（篡改/未核验仍拒配）；`live_rotation` 改为按席位检查 `uncertainAssists` 掩码，区分无关席位漂移下的真实失势与本人证据缺失|Windows Go 竞态与真实 440 归档离线复算通过；未做国服实机或独立留出集校准|420 样本与独立观察者留出集校准仍待外部材料|
+|R2.05 · 局内教学权限与 U3 字幕撤回闭环（L3）|本批提交（GuidePanel.vue、U3Caption.vue、uiText.ts、electron-browser.cjs）|`check-copy`、`check-styles`、Vitest 114/114、双构建、CSP、`test:electron`（新增跨窗关闭 `inGameHints` 立即撤回 U3 威胁行且冻结期重开不突现回归）、Electron 宿主 88 通过 2 跳过|`GuidePanel` 换局/重连/换英雄自动重置主动展开态，并在仅关局内提示时提供主动展开与关闭按钮；`U3Caption` 订阅跨窗教学偏好，关闭即撤回威胁槽位且冻结期不补播|Windows 离线自动化与跨窗模拟桥接通过；未做国服实机验收|保持快览纯穿透与无安全开局信号不自动展开；语音按 `14-voice` 另行推进|
+|R1.05、R1.06 · 跨窗配对复核与单席失势区分|7506e52（BUG-0237、BUG-0238；contribution_intervals.go、pressure.go、live_rotation.go、live_rotation_test.go）|`cmd/functioncheck`、`go test -race ./internal/livegame ./internal/liveprobe ./cmd/liveprobe` 全绿；16.24 / 440 归档离线 `-replay` 复算零回归|跨边界交战在下一窗口复核 `prior` 时保留 `priorKills` 校验并允许与后续新交战正常配对（篡改/未核验仍拒配）；`live_rotation` 改为按席位检查 `uncertainAssists` 掩码，区分无关席位漂移下的真实失势与本人证据缺失|Windows Go 竞态与真实 440 归档离线复算通过；未做国服实机或独立留出集校准|420 样本与独立观察者留出集校准仍待外部材料|
 |R4.03 · 选人伴侣深度打磨（L3）|f87e44b（workspace.ts、DraftCompanion.vue、uiText.ts、draftPrep.test.ts、workspace-browser.cjs）|`check-copy`、`check-styles`、Vitest 114/114、双构建、CSP、`test:electron`（324×640 验证已核验符文技能、末秒换位撤回、0px 底部稳高、5+5 禁用、敌方已选与预选标签）、Electron 宿主 88 通过 2 跳过|`DraftCompanion.vue` 新增 `prepSummary` 区分已核验基石/技能加点与缺字段手查兜底，末秒换位/换英雄即时撤回旧备战，无写入越界|Windows 离线自动化与模拟桥接通过；未做国服实机验收|待国服实机核对真实选人计时、多 DPI 与客户端贴靠|
 |R4.05 · 赛后过程复盘扩容|f2348b3（reviewProgression.ts、MatchStage.vue、uiText.ts、reviewProgression.test.ts、workspace-browser.cjs）|`check-copy`、`check-styles`、Vitest 111/111、双构建、CSP、`test:electron`（含双方 6 项对比、个人要点、时间线节点定位曲线与非因果声明）、Electron 宿主 88 通过 2 跳过|赛后复盘新增双方团队实绩对比、个人正向/关注要点、赛前预期 vs 实际兑现核心/黑马标签、时间线关键野怪/一血塔/水晶/经济反超节点点击定位曲线、10 人装备与伤害占比列|Windows 离线自动化与实渲染截图核验通过；未做国服实机验收|缺时间线时仍保留完整赛后统计与预期对照，不伪造转折因果；跨局/切号自动清空|
 |R4.02 + R4.04 首批 · 玩家焦点裁剪与移除 Ctrl+K|5215a3b、c6aa039（App.vue、SessionRail.vue、MatchStage.vue、RankedEvidence.vue、uiText.ts、workspace-browser.cjs）|`check-copy`（70 组件）、`check-styles`（70 组件）、Vitest 107/107、双构建、CSP、`test:electron`、Electron 宿主 88 通过 2 跳过|桌面移除 Ctrl+K 与选人/载入大舞台（改为选人伴侣与快览轻量委托引导）、修复浅色品牌字对比度、对局中默认展开 3 秒阵亡速览（`RankedEvidence`）|Windows 离线自动化与实渲染截图核验通过；未做国服实机验收|下一步推进 R4.05 赛后过程复盘信息量扩容|

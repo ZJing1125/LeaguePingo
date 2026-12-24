@@ -350,6 +350,8 @@ export const uiText = {
     coachingInGameHints: "局内保留关键对位提示",
     coachingHelp: "局内外均可关闭；无安全开局信号时不自动展开详细教学，上线后仅保留关键提示。",
     coachingMuted: "对位教学已关闭，可在攻略或游戏辅助中随时开启。",
+    coachingInGameHidden: "局内关键提示已关闭，需要时可主动展开查看。",
+    coachingViewNow: "主动查看对位教学",
     arenaSource: "竞技场来源",
     riftReference: "峡谷分路参考",
     collapseAlternatives: "收起备选方案",

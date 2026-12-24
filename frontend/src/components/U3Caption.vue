@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { watch, shallowRef } from 'vue';
+import { computed, watch, shallowRef } from 'vue';
 import { readCaptionRows, readCaptionSlotPrefs } from '../design/captionPreferences';
+import { useMatchupCoachingPrefs } from '../design/matchupCoachingPolicy';
 import {
   refreshFrozenU3CaptionSlots,
   scheduleU3CaptionSlots,
@@ -16,9 +17,19 @@ const props = defineProps<{ live: LiveSnapshot | null; resident?: number }>();
 const copy = uiText.liveHUD;
 const rows = props.resident === undefined ? { resource: true, item: true } : readCaptionRows();
 const pins = props.resident === undefined ? { slot1: 'auto' as const, slot2: 'auto' as const } : readCaptionSlotPrefs();
+const coachingPrefs = useMatchupCoachingPrefs();
+const inGameHintsAllowed = computed(() => coachingPrefs.value.enabled && coachingPrefs.value.inGameHints);
 const slots = shallowRef<CaptionSlotPair>([undefined, undefined]);
 const reserve = shallowRef(false);
 let scope: string | undefined;
+
+function applyHintGate(pair: CaptionSlotPair, allowed: boolean): CaptionSlotPair {
+  if (allowed) return pair;
+  return [
+    pair[0]?.kind === 'threat' ? undefined : pair[0],
+    pair[1]?.kind === 'threat' ? undefined : pair[1],
+  ];
+}
 
 // Without a reliable combat signal only an explicit quick release may add
 // content. Independent slots may update numbers or retire, never rotate.
@@ -33,16 +44,24 @@ watch(
       return;
     }
     if (frozen) {
-      slots.value = refreshFrozenU3CaptionSlots(slots.value, live, rows);
+      slots.value = applyHintGate(refreshFrozenU3CaptionSlots(slots.value, live, rows), inGameHintsAllowed.value);
     } else {
       scope = key ?? '';
-      const next = scheduleU3CaptionSlots(live, rows, pins);
+      const next = applyHintGate(scheduleU3CaptionSlots(live, rows, pins), inGameHintsAllowed.value);
       slots.value = next;
       reserve.value = !!next[0];
     }
   },
   { immediate: true },
 );
+
+// Disabling coaching or in-game hints withdraws active threat hints immediately;
+// re-enabling while frozen never pops a new slot mid-combat (R2.03 + R2.05).
+watch(inGameHintsAllowed, (allowed) => {
+  if (!allowed) {
+    slots.value = applyHintGate(slots.value, false);
+  }
+});
 
 let emptySentFor: number | undefined;
 watch(
