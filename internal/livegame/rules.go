@@ -9,6 +9,9 @@ type ObjectiveRule struct {
 	FirstSpawnSec  int
 	RespawnSec     int
 	RetireAtSec    int
+	// StopAfterKills halts timer generation once matched kills reach this cap
+	// (e.g., post-Soul Dragon -> Elder transition where respawn rules change).
+	StopAfterKills int
 }
 
 type ObjectiveCard struct {

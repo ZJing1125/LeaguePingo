@@ -21,7 +21,7 @@
 |P1|R2.05 对位教学|L3|BUG-0218 跨窗草稿合并、GuidePanel 换局重置与主动展开、U3Caption 跨窗关闭立即撤回且冻结期不突现均已通过自动化回归|待国服实机核对跨窗关闭与开局移动受限信号，语音按 14-voice 另推|
 |P1|R4.01 桌面设计评审|L4|2026-12-24 用户完成深浅/宽窄实渲染逐页评审：锁定 DESIGN.md 双主题、移除 Ctrl+K、移除主窗选人/载入大舞台、对局中改阵亡速览、赛后复盘扩容|按 R4.01 决议推进 R4.02（删 Ctrl+K/修浅色 Logo 对比度）与 R4.03–R4.05|
 |P2|R4.03 选人伴侣|L3|已覆盖 324 DIP、5+5 分阵营禁用、敌方已选、已核验符文技能与手查兜底、末秒换位/换英雄撤回与 0px 稳高回归|待国服实机选人验收（含真实计时字段与 DPI）|
-|P2|R3.04 资源事件|L1|已有旧版排位事件，刷新规则待复核|复用已有数据核对资源事件，缺证据的计时保持关闭|
+|P2|R3.04 资源事件|L2|已核对 16.24/440 归档 9 次史诗野怪末击（DragonKill×5、HordeKill×3、BaronKill×1，未知事件 0），并在 timers.go 补齐 StopAfterKills 防龙魂/远古龙误算门禁|待补核 420 队列、大龙/远古龙刷新与先锋转大龙样本，生产计时保持关闭（unverified）|
 <!-- handoff:end -->
 
 R1 的个人贡献归属、真实准确率和独立校准另记。下表是历史批次依赖，当前顺序以上表为准。
@@ -187,7 +187,8 @@ R1.03 继续按独立交战核对，R1.04 的开局预期在失联后不能复�
 
 |编号|提交与范围|自动化与失败原因|玩家入口及验证方式|实机环境或评审记录|剩余问题及回退方式|
 |---|---|---|---|---|---|
-|R2.05 · 局内教学权限与 U3 字幕撤回闭环（L3）|本批提交（GuidePanel.vue、U3Caption.vue、uiText.ts、electron-browser.cjs）|`check-copy`、`check-styles`、Vitest 114/114、双构建、CSP、`test:electron`（新增跨窗关闭 `inGameHints` 立即撤回 U3 威胁行且冻结期重开不突现回归）、Electron 宿主 88 通过 2 跳过|`GuidePanel` 换局/重连/换英雄自动重置主动展开态，并在仅关局内提示时提供主动展开与关闭按钮；`U3Caption` 订阅跨窗教学偏好，关闭即撤回威胁槽位且冻结期不补播|Windows 离线自动化与跨窗模拟桥接通过；未做国服实机验收|保持快览纯穿透与无安全开局信号不自动展开；语音按 `14-voice` 另行推进|
+|R3.04 · 16.24/440 资源事件核对与防误算门禁（L2）|本批提交（rules.go、timers.go、timers_test.go）|`cmd/functioncheck`、`go test -race ./internal/livegame` 与 `check-handoff.mjs` 通过|复用本机 16.24/440 归档核实 9 次史诗野怪事件：`DragonKill`×5（443.4/782.2/1191.2/1541.8/1881.8s，间隔均 ≥300s）、`HordeKill`×3（506.7/517.3/526.5s，单窝三击不能套单事件刷新计时）、`BaronKill`×1（1835.6s）、未知事件 0；`rules.go`/`timers.go` 新增 `StopAfterKills` 与负时钟/非法 ID 防护|16.24/440 单局实机归档核对 + 离线合成回归通过；未见 `HeraldKill`/远古龙/大龙二刷与 420 样本|生产计时继续保持 `unverified` 关闭状态，待补齐剩余规则证据后再推进 R3.05|
+|R2.05 · 局内教学权限与 U3 字幕撤回闭环（L3）|1934180（GuidePanel.vue、U3Caption.vue、uiText.ts、electron-browser.cjs）|`check-copy`、`check-styles`、Vitest 114/114、双构建、CSP、`test:electron`（新增跨窗关闭 `inGameHints` 立即撤回 U3 威胁行且冻结期重开不突现回归）、Electron 宿主 88 通过 2 跳过|`GuidePanel` 换局/重连/换英雄自动重置主动展开态，并在仅关局内提示时提供主动展开与关闭按钮；`U3Caption` 订阅跨窗教学偏好，关闭即撤回威胁槽位且冻结期不补播|Windows 离线自动化与跨窗模拟桥接通过；未做国服实机验收|保持快览纯穿透与无安全开局信号不自动展开；语音按 `14-voice` 另行推进|
 |R1.05、R1.06 · 跨窗配对复核与单席失势区分|7506e52（BUG-0237、BUG-0238；contribution_intervals.go、pressure.go、live_rotation.go、live_rotation_test.go）|`cmd/functioncheck`、`go test -race ./internal/livegame ./internal/liveprobe ./cmd/liveprobe` 全绿；16.24 / 440 归档离线 `-replay` 复算零回归|跨边界交战在下一窗口复核 `prior` 时保留 `priorKills` 校验并允许与后续新交战正常配对（篡改/未核验仍拒配）；`live_rotation` 改为按席位检查 `uncertainAssists` 掩码，区分无关席位漂移下的真实失势与本人证据缺失|Windows Go 竞态与真实 440 归档离线复算通过；未做国服实机或独立留出集校准|420 样本与独立观察者留出集校准仍待外部材料|
 |R4.03 · 选人伴侣深度打磨（L3）|f87e44b（workspace.ts、DraftCompanion.vue、uiText.ts、draftPrep.test.ts、workspace-browser.cjs）|`check-copy`、`check-styles`、Vitest 114/114、双构建、CSP、`test:electron`（324×640 验证已核验符文技能、末秒换位撤回、0px 底部稳高、5+5 禁用、敌方已选与预选标签）、Electron 宿主 88 通过 2 跳过|`DraftCompanion.vue` 新增 `prepSummary` 区分已核验基石/技能加点与缺字段手查兜底，末秒换位/换英雄即时撤回旧备战，无写入越界|Windows 离线自动化与模拟桥接通过；未做国服实机验收|待国服实机核对真实选人计时、多 DPI 与客户端贴靠|
 |R4.05 · 赛后过程复盘扩容|f2348b3（reviewProgression.ts、MatchStage.vue、uiText.ts、reviewProgression.test.ts、workspace-browser.cjs）|`check-copy`、`check-styles`、Vitest 111/111、双构建、CSP、`test:electron`（含双方 6 项对比、个人要点、时间线节点定位曲线与非因果声明）、Electron 宿主 88 通过 2 跳过|赛后复盘新增双方团队实绩对比、个人正向/关注要点、赛前预期 vs 实际兑现核心/黑马标签、时间线关键野怪/一血塔/水晶/经济反超节点点击定位曲线、10 人装备与伤害占比列|Windows 离线自动化与实渲染截图核验通过；未做国服实机验收|缺时间线时仍保留完整赛后统计与预期对照，不伪造转折因果；跨局/切号自动清空|
