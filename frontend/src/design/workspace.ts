@@ -21,6 +21,20 @@ export function allyRows(snapshot: Snapshot) {
     .sort((a,b) => (a.cellId ?? 999) - (b.cellId ?? 999));
 }
 
+export function enemySelectedRows(snapshot: Snapshot) {
+  return (snapshot.participants ?? [])
+    .filter(p => p.team === 'enemy' && p.championState === 'selected' && (p.championId || 0) > 0)
+    .sort((a,b) => (a.cellId ?? 999) - (b.cellId ?? 999));
+}
+
+export function draftBansBySide(snapshot: Snapshot | null | undefined) {
+  const s = snapshot as (Snapshot & { draftAllyBans?: number[]; draftEnemyBans?: number[] }) | null | undefined;
+  const ally = (s?.draftAllyBans ?? []).filter((id): id is number => id > 0);
+  const enemy = (s?.draftEnemyBans ?? []).filter((id): id is number => id > 0);
+  const combined = (s?.draftBans ?? []).filter((id): id is number => id > 0);
+  return { ally, enemy, combined, separated: ally.length > 0 || enemy.length > 0 };
+}
+
 export function heroInfo(p: Participant, snapshot: Snapshot) {
   const banned = snapshot.phase === 'ChampSelect' && p.championState === 'intent'
     && !!p.championId && snapshot.draftBans?.includes(p.championId);

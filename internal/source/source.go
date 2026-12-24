@@ -151,8 +151,10 @@ type SessionRosterSource interface {
 }
 
 type SessionMetadata struct {
-	DraftPhase   string
-	DraftBans    [10]int
+	DraftPhase     string
+	DraftBans      [10]int
+	DraftAllyBans  [5]int
+	DraftEnemyBans [5]int
 	RoomKey      string // transient lobby identity, never serialized
 	SelectionKey string // transient selection identity, never serialized
 	QueueID      int

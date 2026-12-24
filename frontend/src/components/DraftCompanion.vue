@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Snapshot } from '../../bindings/leaguepingo/internal/core/models';
-import { allyRows, draftPhase, heroInfo, prepItems } from '../design/workspace';
+import { allyRows, draftBansBySide, draftPhase, enemySelectedRows, heroInfo, prepItems } from '../design/workspace';
 import { championSplash } from '../gameAssets';
 import { playerName } from '../presentation';
 import { scoutStats } from '../scoutStats';
@@ -19,6 +19,10 @@ const rows = computed(() => allyRows(props.snapshot).map(p => ({
   hidden:p.identityState !== 'known', self:p.key === props.snapshot.selfKey,
 })));
 const me = computed(() => rows.value.find(row => row.self));
+const bans = computed(() => draftBansBySide(props.snapshot));
+const enemyPicks = computed(() => enemySelectedRows(props.snapshot).map(p => ({
+  key: p.key, id: p.championId || 0, label: heroInfo(p, props.snapshot).label,
+})));
 const guide = useGuide();
 const items = computed(() => prepItems(props.snapshot,guide.value));
 </script>
@@ -26,8 +30,13 @@ const items = computed(() => prepItems(props.snapshot,guide.value));
 <template>
   <section class="draft lp-surface" :data-phase="phase">
     <header><strong>{{ copy.phases[phase] }}</strong>
-      <div v-if="snapshot.draftBans?.length" class="bans" :aria-label="copy.bans">
-        <GameIcon v-for="id in snapshot.draftBans" :key="id" :id="id" :size="17"/>
+      <div v-if="bans.separated" class="bans" :aria-label="copy.bans">
+        <span v-if="bans.ally.length" class="ban-group ally" :aria-label="copy.allyBans"><GameIcon v-for="id in bans.ally" :key="`a-${id}`" :id="id" :size="16"/></span>
+        <i v-if="bans.ally.length && bans.enemy.length" class="ban-sep" aria-hidden="true"></i>
+        <span v-if="bans.enemy.length" class="ban-group enemy" :aria-label="copy.enemyBans"><GameIcon v-for="id in bans.enemy" :key="`e-${id}`" :id="id" :size="16"/></span>
+      </div>
+      <div v-else-if="bans.combined.length" class="bans" :aria-label="copy.bans">
+        <GameIcon v-for="id in bans.combined" :key="id" :id="id" :size="17"/>
       </div>
     </header>
     <div class="slices">
@@ -45,6 +54,12 @@ const items = computed(() => prepItems(props.snapshot,guide.value));
             :rating="stats.rating?.queueId === snapshot.scoutQueue ? stats.rating : undefined"/>
         </template>
       </article>
+      <div v-if="enemyPicks.length" class="enemy-picks" :aria-label="copy.enemyPicks">
+        <span>{{ copy.enemyPicks }}</span>
+        <div class="enemy-icons">
+          <GameIcon v-for="e in enemyPicks" :key="e.key" :id="e.id" :size="22" :title="e.label"/>
+        </div>
+      </div>
       <p v-if="!rows.length">{{ copy.empty }}</p>
     </div>
     <footer>
@@ -64,6 +79,12 @@ const items = computed(() => prepItems(props.snapshot,guide.value));
 header,article,.bans,.items {display:flex;align-items:center}
 header {padding:0 13px;justify-content:space-between;background:var(--lp-ally-soft);color:var(--lp-ally)}
 .bans,.items {gap:3px}
+.ban-group {display:inline-flex;align-items:center;gap:2px}
+.ban-group.ally :deep(.game-icon) {box-shadow:0 0 0 1px rgb(116 235 198 / 55%);border-radius:3px}
+.ban-group.enemy :deep(.game-icon) {box-shadow:0 0 0 1px rgb(255 142 122 / 60%);border-radius:3px}
+.ban-sep {width:1px;height:14px;background:var(--lp-line-hi);margin:0 2px;flex:none}
+.enemy-picks {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 14px;border-bottom:1px solid var(--lp-line);background:rgb(255 142 122 / 6%);color:var(--lp-enemy);font-size:11px;font-weight:600}
+.enemy-icons {display:flex;align-items:center;gap:4px}
 .slices {min-height:0;overflow:auto;overscroll-behavior:contain}
 article {isolation:isolate;position:relative;overflow:hidden;gap:10px;height:clamp(62px,20%,96px);padding:0 14px;border-bottom:1px solid var(--lp-line)}
 article.self {box-shadow:inset 3px 0 var(--lp-ally)}

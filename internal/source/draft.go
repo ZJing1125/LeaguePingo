@@ -2,12 +2,34 @@ package source
 
 import "encoding/json"
 
+type draftInfo struct {
+	phase     string
+	bans      [10]int
+	allyBans  [5]int
+	enemyBans [5]int
+}
+
+func appendUniqueBan(dst []int, count *int, id int) {
+	if id <= 0 || *count == len(dst) {
+		return
+	}
+	for _, v := range dst[:*count] {
+		if v == id {
+			return
+		}
+	}
+	dst[*count] = id
+	*count++
+}
+
 // Only the observed stage and confirmed bans leave the selection reader.
 // The timer is sampled with the roster, never extrapolated from wall time.
-func readDraft(raw []byte) (string, [10]int) {
+func readDraft(raw []byte) draftInfo {
 	var s struct {
-		Local *int `json:"localPlayerCellId"`
-		Timer struct {
+		Local     *int `json:"localPlayerCellId"`
+		MyTeam    []struct{ CellID *int }
+		TheirTeam []struct{ CellID *int }
+		Timer     struct {
 			Phase string
 			Left  int64 `json:"adjustedTimeLeftInPhase"`
 		}
@@ -19,28 +41,29 @@ func readDraft(raw []byte) (string, [10]int) {
 		}
 		Bans struct{ MyTeamBans, TheirTeamBans []int }
 	}
-	var bans [10]int
+	var out draftInfo
 	if json.Unmarshal(raw, &s) != nil {
-		return "", bans
+		return out
 	}
-	n := 0
-	add := func(id int) {
-		if id <= 0 || n == len(bans) {
-			return
+	allyCells, enemyCells := map[int]bool{}, map[int]bool{}
+	for _, m := range s.MyTeam {
+		if m.CellID != nil {
+			allyCells[*m.CellID] = true
 		}
-		for _, v := range bans[:n] {
-			if v == id {
-				return
-			}
-		}
-		bans[n] = id
-		n++
 	}
+	for _, m := range s.TheirTeam {
+		if m.CellID != nil {
+			enemyCells[*m.CellID] = true
+		}
+	}
+	nAll, nAlly, nEnemy := 0, 0, 0
 	for _, id := range s.Bans.MyTeamBans {
-		add(id)
+		appendUniqueBan(out.allyBans[:], &nAlly, id)
+		appendUniqueBan(out.bans[:], &nAll, id)
 	}
 	for _, id := range s.Bans.TheirTeamBans {
-		add(id)
+		appendUniqueBan(out.enemyBans[:], &nEnemy, id)
+		appendUniqueBan(out.bans[:], &nAll, id)
 	}
 	var banning, picking, locked bool
 	for _, group := range s.Actions {
@@ -48,7 +71,14 @@ func readDraft(raw []byte) (string, [10]int) {
 			switch a.Type {
 			case "ban":
 				if a.Completed {
-					add(a.ChampionID)
+					appendUniqueBan(out.bans[:], &nAll, a.ChampionID)
+					if a.ActorCellID != nil {
+						if allyCells[*a.ActorCellID] {
+							appendUniqueBan(out.allyBans[:], &nAlly, a.ChampionID)
+						} else if enemyCells[*a.ActorCellID] {
+							appendUniqueBan(out.enemyBans[:], &nEnemy, a.ChampionID)
+						}
+					}
 				} else if a.IsInProgress {
 					banning = true
 				}
@@ -62,16 +92,15 @@ func readDraft(raw []byte) (string, [10]int) {
 	}
 	switch {
 	case s.Timer.Phase == "FINALIZATION" && s.Timer.Left > 0 && s.Timer.Left <= 10000:
-		return "last10", bans
+		out.phase = "last10"
 	case locked || s.Timer.Phase == "FINALIZATION":
-		return "lock", bans
+		out.phase = "lock"
 	case banning:
-		return "ban", bans
+		out.phase = "ban"
 	case picking:
-		return "pick", bans
+		out.phase = "pick"
 	case s.Timer.Phase == "PLANNING":
-		return "hover", bans
-	default:
-		return "", bans
+		out.phase = "hover"
 	}
+	return out
 }

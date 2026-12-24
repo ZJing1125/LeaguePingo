@@ -6,7 +6,7 @@ import { acquireTimeline, analysisCache } from '../analysisCache';
 import { clock } from '../analysisData';
 import * as Service from '../apiClient';
 import { useGuide } from '../useGuide';
-import { draftPhase, formatKda, goldDiffSeries, heroInfo, prepItems, reviewSummary } from '../design/workspace';
+import { draftBansBySide, draftPhase, formatKda, goldDiffSeries, heroInfo, prepItems, reviewSummary } from '../design/workspace';
 import { championSplash } from '../gameAssets';
 import { decimal, errorMessage, percent, playerName, queueName } from '../presentation';
 import { sampleStats } from '../matchStats';
@@ -106,6 +106,7 @@ async function loadGoldCurve() {
   }
 }
 
+const draftBans = computed(() => draftBansBySide(props.snapshot));
 const goldSeries = computed(() => goldDiffSeries(
   timeline.value,
   props.snapshot?.review?.result ?? null,
@@ -217,7 +218,11 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
         <h1>{{ snapshot?.connected ? copy.stages[stage] : copy.idle }}</h1>
         <div v-if="stage === 'select' && snapshot?.connected" class="phase">
           <span>{{ copy.phases[draftPhase(snapshot)] }}</span>
-          <GameIcon v-for="id in snapshot.draftBans" :key="id" :id="id" :size="22" />
+          <template v-if="draftBans.separated">
+            <span v-if="draftBans.ally.length" class="ban-side ally" :aria-label="copy.allyBans"><GameIcon v-for="id in draftBans.ally" :key="`a-${id}`" :id="id" :size="22" /></span>
+            <span v-if="draftBans.enemy.length" class="ban-side enemy" :aria-label="copy.enemyBans"><GameIcon v-for="id in draftBans.enemy" :key="`e-${id}`" :id="id" :size="22" /></span>
+          </template>
+          <GameIcon v-else v-for="id in draftBans.combined" :key="id" :id="id" :size="22" />
         </div>
         <p v-else-if="stage === 'live' && snapshot?.connected" class="hero-sub">{{ copy.live }}</p>
         <p v-else-if="stage === 'lobby' && snapshot?.connected" class="hero-sub">{{ copy.lobbySubtitle }}</p>

@@ -96,12 +96,22 @@ func (e *Engine) modeDiscoveredLocked() bool {
 
 func (e *Engine) applySessionLocked() {
 	mode := e.session
-	e.snapshot.DraftPhase, e.snapshot.DraftBans = "", nil
+	e.snapshot.DraftPhase, e.snapshot.DraftBans, e.snapshot.DraftAllyBans, e.snapshot.DraftEnemyBans = "", nil, nil, nil
 	if snapshotStage(e.snapshot.Stage) == StagePreparing {
 		e.snapshot.DraftPhase = mode.DraftPhase
 		for _, id := range mode.DraftBans {
 			if id > 0 {
 				e.snapshot.DraftBans = append(e.snapshot.DraftBans, id)
+			}
+		}
+		for _, id := range mode.DraftAllyBans {
+			if id > 0 {
+				e.snapshot.DraftAllyBans = append(e.snapshot.DraftAllyBans, id)
+			}
+		}
+		for _, id := range mode.DraftEnemyBans {
+			if id > 0 {
+				e.snapshot.DraftEnemyBans = append(e.snapshot.DraftEnemyBans, id)
 			}
 		}
 	}

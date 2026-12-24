@@ -4,6 +4,10 @@
 
 历史条目描述当时行为；如后续需求调整，以较新条目为准。当前局内请求边界见 BUG-0043；BUG-0045 仅为临时按住快览恢复鼠标穿透，手动模式保持可交互。
 
+## BUG-0235 / 选人伴侣补全敌方已公开英雄与可区分的双方禁用来源
+
+`readDraft` 原先将双方禁用合并为单一列表，且 `DraftCompanion.vue` 仅渲染我方五人、未展示选人期已公开的敌方英雄。现已在 `source.readDraft`、`core.Snapshot` 与 `engine` 中新增 `DraftAllyBans` / `DraftEnemyBans`（仅依据 `myTeamBans`/`theirTeamBans` 与已知阵营 `actorCellId` 归类，未知来源不猜测并保留兼容 `DraftBans`）；`DraftCompanion.vue` 与 `MatchStage.vue` 区分展示我方/敌方禁用（324 DIP 宽度下十禁零溢出），并在伴侣内新增「敌方已选」紧凑区，仅展示 `championState === 'selected'` 的已公开敌方英雄、绝不猜测隐藏身份或未锁预选，保持底部 `footer` 跨阶段零位移。
+
 ## BUG-0234 / 快览按键包补齐推进与重复受击独立证据时段
 
 原生按住快览此前只携带最近一段的 `start–end`，容易让玩家将跨两段形成的推进候选和重复受击证据误读为最近一段。现已在 Go `QuickFacts` / `NativeQuick` 增加可选的 `pushStart/pushEnd` 与 `exposureStart/exposureEnd`，在 Electron `QuickGate` 边界严格校验时段合法性与对应行依赖（撤回对应行时同步清除时段），并在 `QuickFrame.vue` 页脚和重复受击行原位展示各自证据时段，不增加纵向行数且通过 `400×320` 完整 10 行包首帧确认回归。

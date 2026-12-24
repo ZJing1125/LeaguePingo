@@ -18,6 +18,7 @@ export const uiText = {
     stages: { lobby:'组队大厅', select:'英雄选择', loading:'游戏载入', live:'对局中', review:'赛后复盘' },
     close:'关闭搜索', stage:'当前对局', rooms:'会话', find:'搜索玩家', back:'回到本局', backPlayer:'返回', previousPlayer:(name:string)=>`返回：${name}`, self:'我', open:'查看详情',
     hidden:'身份暂不可用', private:'生涯未公开', banned:'预选被禁', waiting:'待预选', bans:'已禁用',
+    allyBans:'我方禁用', enemyBans:'敌方禁用', enemyPicks:'敌方已选',
     prepare:'本局备战', check:'确认符文与召唤师技能', guide:'查看攻略', details:'队员详情',
     opponents:'敌方已选英雄', unknown:'等待公开选择', idle:'等待客户端连接', empty:'等待队伍成员',
     guidePending:'等待英雄选择', live:'局内快览可在游戏中按住快捷键查看', searchHint:'搜索已打开的会话，或输入游戏名#标签查询',

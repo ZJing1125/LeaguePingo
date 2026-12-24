@@ -246,8 +246,20 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
   assert.match(await panel.innerText(),/预选被禁/);
   assert.equal(await panel.locator('article').count(),5);
   assert.deepEqual((await panel.locator('.who span').allTextContents()).map(text=>text.split(' · ')[0]),roles);
-  await push({draftBans:[103,55,22,21,7,16,17,18,19,20]});
+  await push({
+    draftBans:[103,55,22,21,7,16,17,18,19,20],
+    draftAllyBans:[103,55,22,21,7],
+    draftEnemyBans:[16,17,18,19,20],
+    participants:[
+      ...players,
+      {key:'enemy-cell-5',team:'enemy',cellId:5,identityState:'unavailable',displayName:'身份暂不可用',championId:238,championState:'selected',position:''},
+      {key:'enemy-cell-6',team:'enemy',cellId:6,identityState:'unavailable',displayName:'身份暂不可用',championId:99,championState:'intent',position:''},
+    ],
+  });
   assert.equal(await panel.locator('.bans .game-icon').count(),10);
+  assert.equal(await panel.locator('.ban-group.ally .game-icon').count(),5);
+  assert.equal(await panel.locator('.ban-group.enemy .game-icon').count(),5);
+  assert.equal(await panel.locator('.enemy-picks .game-icon').count(),players.filter(p=>p.team==='enemy'&&p.championState==='selected'&&(p.championId||0)>0).length+1);
   assert.ok(await panel.locator('header').evaluate(e=>e.scrollWidth<=e.clientWidth));
   const initial=await panel.locator('footer').boundingBox();
   for(const draftPhase of ['hover','pick','lock','last10']) {

@@ -38,7 +38,9 @@ func (s *TencentLCU) ReadSelection(ctx context.Context, previous SessionMetadata
 	}
 	fields := readSelectionMetadata(raw)
 	meta := SessionMetadata{SelectionKey: fields.Key}
-	meta.DraftPhase, meta.DraftBans = readDraft(raw)
+	draft := readDraft(raw)
+	meta.DraftPhase, meta.DraftBans = draft.phase, draft.bans
+	meta.DraftAllyBans, meta.DraftEnemyBans = draft.allyBans, draft.enemyBans
 	switch {
 	case fields.QueueID > 0:
 		meta.QueueID = fields.QueueID

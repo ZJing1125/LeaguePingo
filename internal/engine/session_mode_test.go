@@ -84,15 +84,15 @@ func TestSameLobbySwitchUpdatesModeFromPollAndIgnoresLateResult(t *testing.T) {
 
 func TestDraftMetadataStopsAtLoading(t *testing.T) {
 	e := &Engine{}
-	e.session = source.SessionMetadata{DraftPhase: "last10", DraftBans: [10]int{55, 23}}
+	e.session = source.SessionMetadata{DraftPhase: "last10", DraftBans: [10]int{55, 23}, DraftAllyBans: [5]int{55}, DraftEnemyBans: [5]int{23}}
 	e.snapshot.Stage = string(StagePreparing)
 	e.applySessionLocked()
-	if e.snapshot.DraftPhase != "last10" || len(e.snapshot.DraftBans) != 2 {
+	if e.snapshot.DraftPhase != "last10" || len(e.snapshot.DraftBans) != 2 || len(e.snapshot.DraftAllyBans) != 1 || len(e.snapshot.DraftEnemyBans) != 1 {
 		t.Fatal("draft evidence missing")
 	}
 	e.snapshot.Stage = string(StageInGame)
 	e.applySessionLocked()
-	if e.snapshot.DraftPhase != "" || len(e.snapshot.DraftBans) != 0 {
+	if e.snapshot.DraftPhase != "" || len(e.snapshot.DraftBans) != 0 || len(e.snapshot.DraftAllyBans) != 0 || len(e.snapshot.DraftEnemyBans) != 0 {
 		t.Fatal("draft survived loading")
 	}
 }
