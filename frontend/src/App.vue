@@ -277,11 +277,6 @@ function onKey(event: KeyboardEvent) {
     goBackPlayer();
     return;
   }
-  if (workbench && event.ctrlKey && event.key.toLowerCase() === 'k' && !settingsOpen.value && !matchModalOpen.value) {
-    event.preventDefault();
-    if (!event.repeat) rail.value?.open();
-    return;
-  }
   if (event.key === "Escape") {
     if (settingsOpen.value) {
       settingsOpen.value = false;
@@ -945,6 +940,8 @@ onUnmounted(() => {
 .desktop-app.workbench {--titlebar-height:48px;display:grid;grid-template-columns:var(--lp-rail-w) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);background:var(--lp-bg)}
 .desktop-app.workbench.rail-collapsed {grid-template-columns:var(--lp-rail-compact-w) minmax(0,1fr)}
 .desktop-app.workbench :deep(.desktop-titlebar) {height:48px;background:var(--lp-rail);border-bottom:1px solid var(--lp-line)}
+.desktop-app.workbench :deep(.nav-wordmark) {color:var(--lp-ink)}
+.desktop-app.workbench :deep(.nav-wordmark > span:last-child) {color:var(--lp-brand)}
 .workbench :deep(.theme-switch) {margin-left:auto;position:relative;display:inline-flex;align-items:center;justify-content:space-between;width:52px;height:26px;padding:0 6px;border-radius:999px;border:1px solid var(--lp-line);background:var(--lp-bg);color:var(--lp-ink-3);cursor:pointer;flex:none;transition:border-color 140ms ease}
 .workbench :deep(.theme-switch:hover) {border-color:var(--lp-brand-border)}
 .workbench :deep(.theme-switch-icon) {position:relative;z-index:1;display:grid;place-items:center;width:14px;height:14px;transition:color 180ms ease}

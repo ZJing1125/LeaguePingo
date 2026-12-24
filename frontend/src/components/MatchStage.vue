@@ -254,10 +254,30 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
     </nav>
 
     <RankedEvidence v-if="stage === 'live' && live?.focus" :key="live.focus.generation" :focus="live.focus" />
-    <div v-if="items.length" class="build">
+    <div v-if="items.length && stage === 'live'" class="build">
       <strong>{{ guide?.reference ? uiText.liveHUD.reference : copy.prepare }}</strong>
       <GameIcon v-for="(id, i) in items" :key="i" :id="id" kind="items" :size="26" />
     </div>
+
+    <section v-if="snapshot?.connected && (stage === 'select' || stage === 'loading')" class="stage-delegated">
+      <div class="delegated-card">
+        <div class="delegated-icon">
+          <AppIcon :name="stage === 'select' ? 'panel' : 'shield'" :size="20" />
+        </div>
+        <div class="delegated-body">
+          <h2>{{ stage === 'select' ? copy.selectDelegatedTitle : copy.loadingDelegatedTitle }}</h2>
+          <p>{{ stage === 'select' ? copy.selectDelegatedDesc : copy.loadingDelegatedDesc }}</p>
+        </div>
+        <button v-if="stage === 'select'" class="primary-btn" @click="$emit('companion')">
+          <AppIcon name="panel" :size="14" />
+          {{ copy.openCompanionNow }}
+        </button>
+        <button v-else class="ghost-btn" @click="$emit('automation')">
+          <AppIcon name="shield" :size="14" />
+          {{ copy.openAssistSettings }}
+        </button>
+      </div>
+    </section>
 
     <section v-if="stage === 'review' && snapshot?.connected && review" class="review-summary">
       <div v-if="review.outcome === 'pending'" class="review-pending">{{ copy.reviewWaiting }}</div>
@@ -373,9 +393,9 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
       </aside>
     </div>
 
-    <div v-else-if="snapshot?.connected" class="teams">
+    <div v-else-if="snapshot?.connected && stage !== 'select' && stage !== 'loading'" class="teams">
       <section v-for="{ side, rows } in teams" :key="side" :class="side">
-        <h2>{{ stage === 'select' && side === 'enemy' ? copy.opponents : uiText.common[side] }}</h2>
+        <h2>{{ uiText.common[side] }}</h2>
         <article
           v-for="row in rows"
           :key="row.key"
@@ -438,6 +458,54 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
   justify-content: flex-end;
   background: radial-gradient(480px 220px at 78% 18%, var(--lp-brand-soft), transparent 72%), var(--lp-bg);
   border-bottom: 1px solid var(--lp-line);
+}
+.match-stage[data-stage="live"] .stage-hero {
+  min-height: 112px;
+  padding: 14px 30px;
+}
+.stage-delegated { padding: 24px 30px; }
+.delegated-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 20px 22px;
+  border-radius: 12px;
+  border: 1px solid var(--lp-line);
+  background: var(--lp-solid);
+  box-shadow: var(--lp-rim);
+}
+.delegated-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--lp-brand-soft);
+  color: var(--lp-brand);
+  border: 1px solid var(--lp-brand-border);
+}
+.delegated-body { flex: 1; min-width: 220px; }
+.delegated-body p { margin: 6px 0 0; font-size: 12.5px; color: var(--lp-ink-2); }
+.delegated-card button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--lp-line);
+  color: var(--lp-ink);
+  background: var(--lp-bg);
+  border-radius: 8px;
+  padding: 7px 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.delegated-card .primary-btn {
+  background: var(--lp-brand-soft);
+  color: var(--lp-brand);
+  border-color: var(--lp-brand-border);
+  font-weight: 600;
 }
 .stage-hero > img {
   position: absolute;

@@ -42,9 +42,11 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     await push();
     await stage.waitFor({timeout:3000});
     assert.doesNotMatch(await stage.innerText(),/SECRET_/);
-    assert.match(await stage.innerText(),/预选被禁/);
-    assert.deepEqual(await stage.locator('article em').allTextContents(),roles);
+    assert.equal(await stage.locator('.stage-delegated').count(),1);
+    assert.equal(await stage.locator('.teams').count(),0);
     await page.keyboard.press('Control+k');
+    assert.equal(await page.locator('.inline-search').count(),0);
+    await page.locator('.search-action').click();
     await page.locator('.inline-search input').waitFor({timeout:2000});
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.inline-search').count(),0);
@@ -73,7 +75,6 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     await page.locator('.rail-toggle').click();
     await page.locator('.sessions>button').nth(1).click();
     await page.setViewportSize({width:880,height:620});
-    await swap();
     let previous;
     for(const [phase,expected] of [['GameStart','loading'],['InProgress','live'],['EndOfGame','review'],['Lobby','lobby']]) {
       const reviewPayload = phase === 'EndOfGame' ? {
@@ -92,6 +93,10 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
       } : null;
       await push({phase,stage:phase==='Lobby'?'party':'in-game',review:reviewPayload});
       assert.equal(await stage.getAttribute('data-stage'),expected);
+      if (phase === 'GameStart') {
+        assert.equal(await stage.locator('.stage-delegated').count(),1);
+        assert.equal(await stage.locator('.teams').count(),0);
+      }
       if (phase === 'InProgress') {
         const frame={connectionId:3,gameId:42,queueId:420,gameTimeSec:361,status:'active',modeKind:'rift',capturedAtMs:Date.now()};
         const gap={known:true,comparable:true,start:-2,end:1};
@@ -101,8 +106,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
           structure:'TurretKilled',structureAt:347}};
         await emit('live',{...frame,seq:1,focus});
         const panel=stage.locator('.ranked-evidence');
-        await panel.locator('summary').focus({timeout:2000});
-        await page.keyboard.press('Enter');
+        assert.ok(await panel.evaluate(e=>e.open));
         assert.match(await panel.innerText(),/黑马候选/);
         assert.match(await panel.innerText(),/团战后推进.*0?2:00.*0?6:00/);
         assert.equal(await panel.getByText('连续入选',{exact:true}).count(),1);
@@ -212,7 +216,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         ?new Promise(resolve=>{window.finishLookup=value=>resolve({ok:true,value});})
         :original(method,...args);
     });
-    await page.keyboard.press('Control+k');
+    await page.locator('.search-action').click();
     const input=page.locator('.inline-search input');
     await input.fill('模拟玩家#1234');
     await input.press('Enter');

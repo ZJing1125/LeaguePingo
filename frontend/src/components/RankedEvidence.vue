@@ -16,21 +16,27 @@ function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.
 }
 </script>
 <template>
-  <details class="ranked-evidence">
-    <summary>{{ copy.title }} · {{ copy.range(time(focus.start),time(focus.end)) }}
-      <span>{{ focus.role ? copy.roles[focus.role] : '' }} {{ focus.feedback ? quick[focus.feedback] : '' }}</span>
+  <details class="ranked-evidence" open>
+    <summary>
+      <b>{{ copy.title }} · {{ copy.range(time(focus.start),time(focus.end)) }}</b>
+      <span v-if="focus.role || focus.feedback" class="self-pill">{{ focus.role ? copy.roles[focus.role] : '' }} {{ focus.feedback ? quick[focus.feedback] : '' }}</span>
     </summary>
-    <p v-if="focus.push"><small>{{ copy.pushRange(time(focus.push.start),time(focus.push.end)) }}</small></p>
-    <template v-for="side in sides" :key="side">
-      <p v-if="focus[side]">
-        <strong>{{ quick[side] }} · {{ focus[side]!.startsWith('seed') ? quick.seed(focus[side]![4]!) : quick.push }}</strong>
-        <span v-for="hero in entries(focus[side]!)" :key="hero.id">{{ hero.hero }} {{ hero.self ? quick.me : '' }} {{ hero.surprise ? quick.surprise : '' }}
-          <small v-if="focus.push?.continuing?.split(',').includes(String(hero.id))">{{ copy.continuing }}</small>
-        </span>
-      </p>
-    </template>
-    <p v-if="focus.activityTrend && focus.deathTrend">{{ copy.activity(copy.trend[focus.activityTrend],copy.trend[focus.deathTrend]) }}</p>
-    <p v-if="focus.repeatedKiller"><strong>{{ copy.personalRisk }}</strong> · {{ copy.range(time(focus.exposureStart!),time(focus.exposureEnd!)) }} · {{ copy.repeated(championName(focus.repeatedKiller)) }}</p>
+    <div class="focus-rows">
+      <p v-if="focus.push" class="push-meta"><small>{{ copy.pushRange(time(focus.push.start),time(focus.push.end)) }}</small></p>
+      <template v-for="side in sides" :key="side">
+        <p v-if="focus[side]" class="camp-row" :class="side">
+          <strong>{{ quick[side] }} · {{ focus[side]!.startsWith('seed') ? quick.seed(focus[side]![4]!) : quick.push }}</strong>
+          <span v-for="hero in entries(focus[side]!)" :key="hero.id" class="hero-tag">
+            {{ hero.hero }}
+            <em v-if="hero.self" class="tag-me">{{ quick.me }}</em>
+            <em v-if="hero.surprise" class="tag-surprise">{{ quick.surprise }}</em>
+            <small v-if="focus.push?.continuing?.split(',').includes(String(hero.id))">{{ copy.continuing }}</small>
+          </span>
+        </p>
+      </template>
+      <p v-if="focus.activityTrend && focus.deathTrend" class="activity-row">{{ copy.activity(copy.trend[focus.activityTrend],copy.trend[focus.deathTrend]) }}</p>
+      <p v-if="focus.repeatedKiller" class="risk-row"><strong>{{ copy.personalRisk }}</strong> · {{ copy.range(time(focus.exposureStart!),time(focus.exposureEnd!)) }} · {{ copy.repeated(championName(focus.repeatedKiller)) }}</p>
+    </div>
     <template v-if="focus.evidence">
       <dl>
         <div><dt>{{ copy.levels }}</dt><dd>{{ desktopGap(focus.evidence.levels) }}</dd></div>
@@ -40,16 +46,30 @@ function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.
         <div><dt>{{ copy.spread }}</dt><dd>{{ focus.evidence.spread ? copy.sides(focus.evidence.spread.allies,focus.evidence.spread.opponents) : copy.unknown }}</dd></div>
         <div><dt>{{ copy.scaling }}</dt><dd>{{ copy.unverified }}</dd></div>
       </dl>
-      <small>{{ copy.perspective }}</small>
+      <small class="footnote">{{ copy.perspective }}</small>
     </template>
   </details>
 </template>
 <style scoped>
-.ranked-evidence{margin:12px 20px;padding:12px 16px;border:1px solid var(--lp-line);border-radius:12px;background:var(--lp-elev)}
-summary{cursor:pointer;font-weight:600}
-summary:focus-visible{outline:2px solid var(--lp-brand);outline-offset:4px}
-span{display:inline-block;margin-inline-start:12px;color:var(--lp-brand)}
-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px}
-small,dt{color:var(--lp-ink-2)}
-dd{margin:4px 0 0;font-weight:600}
+.ranked-evidence{margin:14px 30px 10px;padding:14px 18px;border:1px solid var(--lp-line);border-radius:12px;background:var(--lp-solid);box-shadow:var(--lp-rim)}
+summary{display:flex;align-items:center;flex-wrap:wrap;gap:10px;cursor:pointer;font-weight:600;color:var(--lp-ink);list-style:none}
+summary::-webkit-details-marker{display:none}
+summary:focus-visible{outline:2px solid var(--lp-brand);outline-offset:4px;border-radius:6px}
+.self-pill{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;background:var(--lp-brand-soft);color:var(--lp-brand);font-size:12px;font-weight:600}
+.focus-rows{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.focus-rows p{margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12.5px}
+.camp-row.allies strong{color:var(--lp-ally)}
+.camp-row.opponents strong{color:var(--lp-enemy)}
+.hero-tag{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:6px;background:var(--lp-elev);color:var(--lp-ink);font-weight:600}
+.hero-tag em{font-style:normal;font-size:11px;padding:0 5px;border-radius:4px}
+.tag-me{background:var(--lp-brand-soft);color:var(--lp-brand)}
+.tag-surprise{background:var(--lp-gold-soft);color:var(--lp-gold)}
+.risk-row{padding:6px 10px;border-radius:8px;background:var(--lp-enemy-soft);color:var(--lp-enemy)}
+.activity-row{color:var(--lp-ink-2)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0 8px}
+dl>div{padding:8px 10px;border-radius:8px;background:var(--lp-bg);border:1px solid var(--lp-line)}
+small,dt{color:var(--lp-ink-2);font-size:11.5px}
+dd{margin:3px 0 0;font-weight:650;font-size:12.5px;color:var(--lp-ink)}
+.footnote{display:block;font-size:11px;color:var(--lp-muted)}
+@media (max-width: 820px){.ranked-evidence{margin:12px 16px 8px;padding:12px 14px}}
 </style>

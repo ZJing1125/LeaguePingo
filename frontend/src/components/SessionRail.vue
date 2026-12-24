@@ -127,7 +127,7 @@ defineExpose({open,close});
           <input ref="searchInput" v-model="filter" :placeholder="uiText.app.searchPlaceholder" :aria-label="copy.find" autocomplete="off"/>
           <button type="submit" class="inline-go" :title="uiText.common.search"><AppIcon name="chevron" :size="14"/></button>
         </form>
-        <button class="search-action" :aria-expanded="searchOpen && !collapsed" :title="copy.find" aria-keyshortcuts="Control+k" @click="toggleSearch">
+        <button class="search-action" :aria-expanded="searchOpen && !collapsed" :title="copy.find" @click="toggleSearch">
           <AppIcon name="search" :size="15"/>
           <span class="label-full">{{ copy.find }}</span>
           <span class="label-short">{{ copy.shortLabels.search }}</span>
