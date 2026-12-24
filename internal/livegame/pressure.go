@@ -201,6 +201,9 @@ func eligibleSeats(group []killRecord, uncertainAssists uint16) uint16 {
 	var components [10]struct{ players, victims uint16 }
 	var once, twice uint16
 	for _, e := range group {
+		if e.executed {
+			continue
+		}
 		if e.killer == 0 || e.killer&e.participants == 0 || e.participants >= 1<<10 {
 			return 0
 		}

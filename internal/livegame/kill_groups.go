@@ -62,6 +62,17 @@ func checkedGroups(events []killRecord, p *Period, start, end float64) killGroup
 		if e.at <= start || e.at > end {
 			continue
 		}
+		if e.executed {
+			if e.victim == 0 {
+				return killGroups{}
+			}
+			for i := range p.Seats {
+				if e.victim == uint16(1<<i) {
+					d[i]++
+				}
+			}
+			continue
+		}
 		if e.killer == 0 {
 			return killGroups{}
 		}

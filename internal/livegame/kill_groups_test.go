@@ -198,3 +198,42 @@ func TestDelayedAssistCancellationAcrossBoundary(t *testing.T) {
 		t.Fatalf("unverified previous window must not unmask cur, got %b", got)
 	}
 }
+
+func TestExecutionDoesNotInvalidateWindowOrFight(t *testing.T) {
+	body := tenRows(false)
+	execEv := `{"EventID":99,"EventName":"ChampionKill","EventTime":55.0,"KillerName":"Turret_T1_C_05_A","VictimName":"private9#X","Assisters":[]}`
+	raw := killSample(t, body, conversionEvents(0)+","+execEv)
+	if len(raw.kills) != 3 || !raw.kills[2].executed || raw.kills[2].killer != 0 || raw.kills[2].victim == 0 {
+		t.Fatalf("expected execution kill record, got %+v", raw.kills)
+	}
+	var p Period
+	for i := range p.Seats {
+		p.Seats[i] = SeatChanges{ChampionID: i + 1, Allied: i < 5, KDAKnown: true}
+	}
+	for _, e := range raw.kills {
+		for i := range p.Seats {
+			bit := uint16(1 << i)
+			switch {
+			case e.victim == bit:
+				p.Seats[i].Deaths++
+			case !e.executed && e.killer == bit:
+				p.Seats[i].Kills++
+			case !e.executed && e.participants&bit != 0:
+				p.Seats[i].Assists++
+			}
+		}
+	}
+	kg := checkedGroups(raw.kills, &p, 0, 120)
+	if !kg.known {
+		t.Fatalf("turret execution must not invalidate ten-seat verification: %+v", kg)
+	}
+	if elig := eligibleSeats(raw.kills, 0); elig != raw.kills[0].participants&raw.kills[1].participants {
+		t.Fatalf("turret execution inside fight group must not reject eligible seats, got %b", elig)
+	}
+	// Counterexample: unrecognized player name (not a map unit) must still fail closed.
+	badEv := `{"EventID":100,"EventName":"ChampionKill","EventTime":60.0,"KillerName":"unknownPlayer","VictimName":"private9#X","Assisters":[]}`
+	badRaw := killSample(t, body, badEv)
+	if badRaw.kills[0].executed || badRaw.kills[0].killer != 0 {
+		t.Fatalf("unknown player name must not be treated as execution: %+v", badRaw.kills[0])
+	}
+}

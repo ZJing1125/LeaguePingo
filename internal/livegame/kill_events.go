@@ -28,6 +28,14 @@ type killRecord struct {
 	id                           int
 	at                           float64
 	killer, victim, participants uint16 // bits refer to the sorted ten-seat roster
+	executed                     bool   // non-player execution (turret/minion/monster) with zero assisters
+}
+
+func isNonPlayerKiller(name string) bool {
+	return strings.HasPrefix(name, "Turret_") ||
+		strings.HasPrefix(name, "Minion_") ||
+		strings.HasPrefix(name, "SRU_") ||
+		strings.HasPrefix(name, "HA_")
 }
 
 func seatAliases(players []wirePlayer, seats *roster) map[string]uint16 {
@@ -84,6 +92,9 @@ func matchKill(e wireEvent, aliases map[string]uint16) killRecord {
 	}
 	unique := func(v uint16) bool { return v != 0 && v&(v-1) == 0 }
 	k, v := aliases[killer], aliases[victim]
+	if k == 0 && unique(v) && len(assists) == 0 && isNonPlayerKiller(killer) {
+		return killRecord{at: e.Time, victim: v, executed: true}
+	}
 	const firstTeam = 31
 	if !unique(k) || !unique(v) || (k <= firstTeam) == (v <= firstTeam) {
 		return invalid
