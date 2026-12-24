@@ -17,11 +17,12 @@ type ObjectiveRule struct {
 }
 
 // RuleScope binds a verified objective rule set to an exact major.minor patch,
-// map number and queue ID. Cross-patch or cross-queue fallback is forbidden.
+// map number and game mode (e.g. "CLASSIC" on Map 11 covers both 420 and 440,
+// while excluding ARAM/Mayhem/Swiftplay). Cross-patch fallback is forbidden.
 type RuleScope struct {
 	Patch     string
 	MapNumber int
-	QueueID   int
+	Mode      string
 }
 
 type RuleSet struct {
@@ -36,8 +37,8 @@ type RuleRegistry struct {
 func NewRuleRegistry(sets ...RuleSet) RuleRegistry {
 	m := make(map[RuleScope][]ObjectiveRule, len(sets))
 	for _, set := range sets {
-		scope := RuleScope{Patch: patch(set.Scope.Patch), MapNumber: set.Scope.MapNumber, QueueID: set.Scope.QueueID}
-		if scope.Patch == "" || scope.MapNumber <= 0 || scope.QueueID <= 0 || len(set.Rules) == 0 {
+		scope := RuleScope{Patch: patch(set.Scope.Patch), MapNumber: set.Scope.MapNumber, Mode: set.Scope.Mode}
+		if scope.Patch == "" || scope.MapNumber <= 0 || scope.Mode == "" || len(set.Rules) == 0 {
 			continue
 		}
 		m[scope] = slices.Clone(set.Rules)
@@ -46,20 +47,20 @@ func NewRuleRegistry(sets ...RuleSet) RuleRegistry {
 }
 
 // DefaultRuleRegistry stays empty until R3.04 completes real-client verification
-// across ranked queues (420/440) and late-game transitions (Baron/Herald/Elder).
+// across all major epic timers (Dragon/Soul/Elder, Herald-to-Baron, Baron respawn).
 func DefaultRuleRegistry() RuleRegistry {
 	return RuleRegistry{}
 }
 
-func (r RuleRegistry) Lookup(gamePatch string, mapNumber, queueID int) []ObjectiveRule {
-	if len(r.sets) == 0 || mapNumber <= 0 || queueID <= 0 {
+func (r RuleRegistry) Lookup(gamePatch string, mapNumber int, gameMode string) []ObjectiveRule {
+	if len(r.sets) == 0 || mapNumber <= 0 || gameMode == "" {
 		return nil
 	}
 	p := patch(gamePatch)
 	if p == "" {
 		return nil
 	}
-	rules := r.sets[RuleScope{Patch: p, MapNumber: mapNumber, QueueID: queueID}]
+	rules := r.sets[RuleScope{Patch: p, MapNumber: mapNumber, Mode: gameMode}]
 	if len(rules) == 0 {
 		return nil
 	}

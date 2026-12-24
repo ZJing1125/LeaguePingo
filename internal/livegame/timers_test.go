@@ -59,29 +59,30 @@ func TestTimersRejectInvalidClockNegativeIDAndUnknownEvents(t *testing.T) {
 func TestRuleRegistryExactScopeMatching(t *testing.T) {
 	dragon := ObjectiveRule{Key: "dragon", Label: "小龙", KillEventNames: []string{"DragonKill"}, FirstSpawnSec: 300, RespawnSec: 300, StopAfterKills: 4}
 	reg := NewRuleRegistry(RuleSet{
-		Scope: RuleScope{Patch: "16.24.1", MapNumber: 11, QueueID: 440},
+		Scope: RuleScope{Patch: "16.24.1", MapNumber: 11, Mode: "CLASSIC"},
 		Rules: []ObjectiveRule{dragon},
 	})
-	// Exact major.minor + map + queue match succeeds.
-	if got := reg.Lookup("16.24.725", 11, 440); len(got) != 1 || got[0].Key != "dragon" {
+	// Exact major.minor + map + mode match succeeds (covers both 420 and 440).
+	if got := reg.Lookup("16.24.725", 11, "CLASSIC"); len(got) != 1 || got[0].Key != "dragon" {
 		t.Fatalf("expected exact scope match, got %+v", got)
 	}
-	// Cross-patch, cross-queue, wrong map, empty patch, and default registry all fail closed.
+	// Cross-patch, non-CLASSIC mode, wrong map, empty patch, and default registry all fail closed.
 	for _, tc := range []struct {
 		name  string
 		patch string
-		m, q  int
+		m     int
+		mode  string
 	}{
-		{"next patch", "16.25.1", 11, 440},
-		{"different queue", "16.24.1", 11, 420},
-		{"aram map", "16.24.1", 12, 2400},
-		{"missing patch", "", 11, 440},
+		{"next patch", "16.25.1", 11, "CLASSIC"},
+		{"swiftplay mode", "16.24.1", 11, "SWIFTPLAY"},
+		{"aram map", "16.24.1", 12, "ARAM"},
+		{"missing patch", "", 11, "CLASSIC"},
 	} {
-		if got := reg.Lookup(tc.patch, tc.m, tc.q); len(got) != 0 {
+		if got := reg.Lookup(tc.patch, tc.m, tc.mode); len(got) != 0 {
 			t.Fatalf("%s must fail closed, got %+v", tc.name, got)
 		}
 	}
-	if got := DefaultRuleRegistry().Lookup("16.24.1", 11, 440); len(got) != 0 {
+	if got := DefaultRuleRegistry().Lookup("16.24.1", 11, "CLASSIC"); len(got) != 0 {
 		t.Fatalf("default production registry must remain empty until R3.04 sign-off: %+v", got)
 	}
 }
@@ -147,7 +148,7 @@ func TestRunnerObjectiveRulesEndToEndAndWithdrawal(t *testing.T) {
 	})
 	dragon := ObjectiveRule{Key: "dragon", Label: "小龙", KillEventNames: []string{"DragonKill"}, FirstSpawnSec: 300, RespawnSec: 300, StopAfterKills: 4}
 	r.SetObjectiveRules(NewRuleRegistry(RuleSet{
-		Scope: RuleScope{Patch: "16.24", MapNumber: 11, QueueID: 440},
+		Scope: RuleScope{Patch: "16.24", MapNumber: 11, Mode: "CLASSIC"},
 		Rules: []ObjectiveRule{dragon},
 	}))
 
@@ -166,8 +167,8 @@ func TestRunnerObjectiveRulesEndToEndAndWithdrawal(t *testing.T) {
 		}
 	}
 
-	// 1. Matching scope (16.24 / Map 11 / Queue 440) -> configured + valid countdown.
-	r.Observe(core.Snapshot{Connected: true, GameID: 101, ConnectionID: 1, QueueID: 440, Phase: "InProgress", GameVersion: "16.24.1", Generation: 1, UpdatedAt: time.Now()})
+	// 1. Matching scope (16.24 / Map 11 / CLASSIC) -> configured + valid countdown (covers both 420 and 440).
+	r.Observe(core.Snapshot{Connected: true, GameID: 101, ConnectionID: 1, QueueID: 420, Phase: "InProgress", GameVersion: "16.24.1", Generation: 1, UpdatedAt: time.Now()})
 	got := waitStatus("active", "configured", 1)
 	if got.Timers[0].State != "respawning" || got.Timers[0].RemainingSec != 144 {
 		t.Fatalf("unexpected configured timer: %+v", got.Timers[0])
@@ -179,11 +180,11 @@ func TestRunnerObjectiveRulesEndToEndAndWithdrawal(t *testing.T) {
 	reader.mu.Unlock()
 	waitStatus("unavailable", "unverified", 0)
 
-	// 3. Unmatched scope (Queue 420) -> stays unverified even when reader recovers.
+	// 3. Unmatched patch (16.25) -> stays unverified even when reader recovers.
 	reader.mu.Lock()
 	reader.err = nil
 	reader.mu.Unlock()
-	r.Observe(core.Snapshot{Connected: true, GameID: 102, ConnectionID: 1, QueueID: 420, Phase: "InProgress", GameVersion: "16.24.1", Generation: 2, UpdatedAt: time.Now()})
+	r.Observe(core.Snapshot{Connected: true, GameID: 102, ConnectionID: 1, QueueID: 420, Phase: "InProgress", GameVersion: "16.25.1", Generation: 2, UpdatedAt: time.Now()})
 	waitStatus("active", "unverified", 0)
 	r.Close()
 }

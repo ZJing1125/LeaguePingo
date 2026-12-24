@@ -72,11 +72,11 @@ func (r *Runner) SetObjectiveRules(reg RuleRegistry) {
 	r.rules = reg
 }
 
-func (r *Runner) lookupRules(gamePatch string, mapNumber, queue int) []ObjectiveRule {
+func (r *Runner) lookupRules(gamePatch string, mapNumber int, gameMode string) []ObjectiveRule {
 	r.mu.Lock()
 	reg := r.rules
 	r.mu.Unlock()
-	return reg.Lookup(gamePatch, mapNumber, queue)
+	return reg.Lookup(gamePatch, mapNumber, gameMode)
 }
 
 func (r *Runner) Observe(s core.Snapshot) {
@@ -148,7 +148,7 @@ func (r *Runner) run(ctx context.Context, generation uint64, queue int, gamePatc
 		raw, err := read(ctx)
 		s := Snapshot{Status: "unavailable", Mode: "other", Timers: []ObjectiveCard{}, RulesStatus: "unverified"}
 		if err == nil {
-			s = normalize(raw, queue, r.lookupRules(gamePatch, raw.Game.MapNumber, queue))
+			s = normalize(raw, queue, r.lookupRules(gamePatch, raw.Game.MapNumber, raw.Game.Mode))
 		}
 		r.mu.Lock()
 		if ctx.Err() != nil || generation != r.generation {
