@@ -111,7 +111,7 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 		dst, obj := &c.pressure.proofs, &c.objectives.proofs
 		links := &c.linked
 		limit := end
-		uncertain := c.latest.recentKills.uncertainAssists
+		uncertain := resolvedUncertainAssists(c.latest.previousKills, c.latest.recentKills)
 		if first.at <= start {
 			if !c.latest.previousKills.killsVerified() || last.at+quietSeconds <= c.previousStart {
 				continue
@@ -125,12 +125,12 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 				limit = start
 				uncertain = c.latest.previousKills.uncertainAssists
 				if first.at <= c.previousStart {
-					uncertain |= c.priorKills.uncertainAssists
+					uncertain = mergedUncertainAssists(c.priorKills, c.latest.previousKills)
 				}
 			} else {
 				// Cross-boundary fight: started in previous window, finished in current.
-				// Require verified kills in both windows and mask uncertain assists from both.
-				uncertain |= c.latest.previousKills.uncertainAssists
+				// Require verified kills in both windows; cancel exact delayed-assist lags.
+				uncertain = mergedUncertainAssists(c.latest.previousKills, c.latest.recentKills)
 				if first.at <= c.previousStart {
 					uncertain |= c.priorKills.uncertainAssists
 				}

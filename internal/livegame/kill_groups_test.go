@@ -164,3 +164,37 @@ func TestRecheckClosedKills(t *testing.T) {
 		}
 	}
 }
+
+func TestDelayedAssistCancellationAcrossBoundary(t *testing.T) {
+	// Causal delayed assist: prev saw event before scoreboard (-1), cur saw scoreboard (+1).
+	prev := killGroups{killsKnown: true, uncertainAssists: 1 << 2, assistDelta: [10]int{2: -1}}
+	cur := killGroups{killsKnown: true, uncertainAssists: 1 << 2, assistDelta: [10]int{2: +1}}
+	if got := resolvedUncertainAssists(prev, cur); got != 0 {
+		t.Fatalf("expected exact delayed-assist cancellation to unmask seat 2, got %b", got)
+	}
+	if got := mergedUncertainAssists(prev, cur); got != 0 {
+		t.Fatalf("expected merged cancellation to unmask seat 2, got %b", got)
+	}
+
+	// Counterexample 1: reverse direction (+1 then -1) is NOT a delayed scoreboard assist.
+	revPrev := killGroups{killsKnown: true, uncertainAssists: 1 << 2, assistDelta: [10]int{2: +1}}
+	revCur := killGroups{killsKnown: true, uncertainAssists: 1 << 2, assistDelta: [10]int{2: -1}}
+	if got := resolvedUncertainAssists(revPrev, revCur); got != 1<<2 {
+		t.Fatalf("reverse direction must stay masked, got %b", got)
+	}
+	if got := mergedUncertainAssists(revPrev, revCur); got != 1<<2 {
+		t.Fatalf("merged reverse direction must stay masked, got %b", got)
+	}
+
+	// Counterexample 2: non-cancelling drift (-1 then +2) must stay masked.
+	badCur := killGroups{killsKnown: true, uncertainAssists: 1 << 2, assistDelta: [10]int{2: +2}}
+	if got := resolvedUncertainAssists(prev, badCur); got != 1<<2 {
+		t.Fatalf("non-cancelling assist drift must stay masked, got %b", got)
+	}
+
+	// Counterexample 3: unverified prev kills must never unmask cur.
+	unverifiedPrev := killGroups{killsKnown: false, uncertainAssists: 1 << 2, assistDelta: [10]int{2: -1}}
+	if got := resolvedUncertainAssists(unverifiedPrev, cur); got != 1<<2 {
+		t.Fatalf("unverified previous window must not unmask cur, got %b", got)
+	}
+}

@@ -7,10 +7,50 @@ type killGroups struct {
 	known            bool
 	killsKnown       bool
 	uncertainAssists uint16
+	assistDelta      [10]int // scoreboard assists minus event assists per seat
 	sides            [2][32]uint16
 }
 
 func (g killGroups) killsVerified() bool { return g.known || g.killsKnown }
+
+// resolvedUncertainAssists unmasks a seat only when both adjacent windows have
+// verified kills/deaths and a negative assist lag in prev (event seen before
+// scoreboard update) cancels exactly with a positive delta in cur.
+func resolvedUncertainAssists(prev, cur killGroups) uint16 {
+	if !prev.killsVerified() || !cur.killsVerified() {
+		return cur.uncertainAssists
+	}
+	var out uint16
+	for i := range 10 {
+		bit := uint16(1 << i)
+		if cur.uncertainAssists&bit == 0 {
+			continue
+		}
+		if prev.assistDelta[i] < 0 && prev.assistDelta[i]+cur.assistDelta[i] == 0 {
+			continue
+		}
+		out |= bit
+	}
+	return out
+}
+
+func mergedUncertainAssists(prev, cur killGroups) uint16 {
+	if !prev.killsVerified() || !cur.killsVerified() {
+		return prev.uncertainAssists | cur.uncertainAssists
+	}
+	var out uint16
+	for i := range 10 {
+		bit := uint16(1 << i)
+		if (prev.uncertainAssists|cur.uncertainAssists)&bit == 0 {
+			continue
+		}
+		if prev.assistDelta[i] < 0 && prev.assistDelta[i]+cur.assistDelta[i] == 0 {
+			continue
+		}
+		out |= bit
+	}
+	return out
+}
 
 func checkedGroups(events []killRecord, p *Period, start, end float64) killGroups {
 	if len(events) == 0 || start >= end {
@@ -48,6 +88,7 @@ func checkedGroups(events []killRecord, p *Period, start, end float64) killGroup
 		}
 		if s.Assists != a[i] {
 			out.uncertainAssists |= 1 << i
+			out.assistDelta[i] = s.Assists - a[i]
 		}
 	}
 	if p.Seats[5].Allied {
