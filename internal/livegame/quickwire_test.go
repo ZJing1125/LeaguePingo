@@ -215,3 +215,33 @@ func TestRepeatedNativePressCannotReplayExpiredOrForeignFrame(t *testing.T) {
 		})
 	}
 }
+
+func TestNativeQuickProjectsIndependentPushAndExposureSpans(t *testing.T) {
+	now := time.Now()
+	until := now.Add(time.Second)
+	f := QuickFacts{
+		Recent:        QuickWindow{Start: 1320, End: 1440, Self: QuickActivity{Known: true, Takedowns: 3, Deaths: 2}},
+		Focus:         [2]string{"push:103sb,51b", "push:238b"},
+		PushStart:     1200,
+		PushEnd:       1440,
+		Feedback:      "repeat:238",
+		ExposureStart: 1200,
+		ExposureEnd:   1440,
+	}
+	pkt := HeldQuick{Generation: 1, LiveSeq: 2, Facts: f, ExpiresAt: until}.packet(1)
+	if pkt == nil || pkt.Start != 1320 || pkt.End != 1440 ||
+		pkt.PushStart != 1200 || pkt.PushEnd != 1440 ||
+		pkt.ExposureStart != 1200 || pkt.ExposureEnd != 1440 {
+		t.Fatalf("missing independent evidence spans: %+v", pkt)
+	}
+	// Held withdrawal of push and feedback must clear their spans too.
+	held := quickHold{down: true, frame: HeldQuick{Generation: 1, LiveSeq: 2, Facts: f, ExpiresAt: until}}
+	next := f
+	next.Focus = [2]string{}
+	next.Feedback = "clean"
+	held.withdraw(now, next)
+	if held.frame.Facts.PushStart != 0 || held.frame.Facts.PushEnd != 0 ||
+		held.frame.Facts.ExposureStart != 0 || held.frame.Facts.ExposureEnd != 0 {
+		t.Fatalf("withdrawn push/feedback retained evidence spans: %+v", held.frame.Facts)
+	}
+}

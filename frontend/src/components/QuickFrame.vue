@@ -10,7 +10,11 @@ import GameIcon from './GameIcon.vue';
 export interface QuickView {
   anchored?: boolean;
   token: number;
-  frame: { press:number; start:number; end:number; expires:number; rows:Record<string,string> };
+  frame: {
+    press:number; start:number; end:number; expires:number;
+    pushStart?:number; pushEnd?:number; exposureStart?:number; exposureEnd?:number;
+    rows:Record<string,string>;
+  };
 }
 const props=defineProps<{view:QuickView}>();
 const panel=ref<HTMLElement>();
@@ -27,7 +31,13 @@ const threatId=computed(()=>{
   return value && /^repeat:[1-9]\d{0,3}$/.test(value) ? Number(value.slice(7)) : 0;
 });
 function feedback(value:string) {
-  if (/^repeat:[1-9]\d{0,3}$/.test(value)) return copy.repeated(championName(Number(value.slice(7))));
+  if (/^repeat:[1-9]\d{0,3}$/.test(value)) {
+    const base = copy.repeated(championName(Number(value.slice(7))));
+    const { exposureStart, exposureEnd } = props.view.frame;
+    return exposureStart != null && exposureEnd != null && exposureEnd > exposureStart
+      ? `${base} (${clock(exposureStart)}–${clock(exposureEnd)})`
+      : base;
+  }
   switch (value) {
     case 'clean': case 'steady': case 'deaths': case 'objectiveClean':
     case 'pushClean': case 'tempoClean': case 'assistClean': return copy[value];
@@ -82,7 +92,9 @@ watch(()=>props.view, (view,_,cancel)=>{
         </template>
       </div>
     </dl>
-    <footer v-if="hasPush" :class="{withdrawn:![view.frame.rows.allies,view.frame.rows.opponents].some(v=>v?.startsWith('push:'))}">{{ copy.evidence }}</footer>
+    <footer v-if="hasPush" :class="{withdrawn:![view.frame.rows.allies,view.frame.rows.opponents].some(v=>v?.startsWith('push:'))}">
+      <template v-if="view.frame.pushStart != null && view.frame.pushEnd != null && view.frame.pushEnd > view.frame.pushStart">{{ clock(view.frame.pushStart) }}–{{ clock(view.frame.pushEnd) }} · </template>{{ copy.evidence }}
+    </footer>
   </section>
 </template>
 

@@ -2,20 +2,25 @@ package livegame
 
 import (
 	"fmt"
+	"strings"
 	"time"
 )
 
 // NativeQuick is a bounded, anonymous projection. Later messages contain
 // only a subset of the original keys, never replacement values.
 type NativeQuick struct {
-	Generation uint64            `json:"generation"`
-	LiveSeq    uint64            `json:"liveSeq"`
-	Press      uint64            `json:"press"`
-	Expires    int64             `json:"expires"`
-	BuildUntil int64             `json:"buildUntil"`
-	Start      int               `json:"start"`
-	End        int               `json:"end"`
-	Rows       map[string]string `json:"rows"`
+	Generation    uint64            `json:"generation"`
+	LiveSeq       uint64            `json:"liveSeq"`
+	Press         uint64            `json:"press"`
+	Expires       int64             `json:"expires"`
+	BuildUntil    int64             `json:"buildUntil"`
+	Start         int               `json:"start"`
+	End           int               `json:"end"`
+	PushStart     int               `json:"pushStart,omitempty"`
+	PushEnd       int               `json:"pushEnd,omitempty"`
+	ExposureStart int               `json:"exposureStart,omitempty"`
+	ExposureEnd   int               `json:"exposureEnd,omitempty"`
+	Rows          map[string]string `json:"rows"`
 }
 
 func (h HeldQuick) packet(id uint64) *NativeQuick {
@@ -30,8 +35,14 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 			rows[key] = v
 		}
 	}
+	if (strings.HasPrefix(rows["allies"], "push:") || strings.HasPrefix(rows["opponents"], "push:")) && h.Facts.PushEnd > h.Facts.PushStart {
+		p.PushStart, p.PushEnd = h.Facts.PushStart, h.Facts.PushEnd
+	}
 	if h.Facts.Feedback != "" {
 		rows["feedback"] = h.Facts.Feedback
+		if strings.HasPrefix(h.Facts.Feedback, "repeat:") && h.Facts.ExposureEnd > h.Facts.ExposureStart {
+			p.ExposureStart, p.ExposureEnd = h.Facts.ExposureStart, h.Facts.ExposureEnd
+		}
 	}
 	if w.Self.Known {
 		rows["self"] = fmt.Sprintf("%d / %d", w.Self.Takedowns, w.Self.Deaths)

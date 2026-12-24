@@ -60,8 +60,17 @@ func (h *quickHold) withdraw(now time.Time, next QuickFacts) {
 			q.Focus[i] = ""
 		}
 	}
+	if !strings.HasPrefix(q.Focus[0], "push:") && !strings.HasPrefix(q.Focus[1], "push:") {
+		q.PushStart, q.PushEnd = 0, 0
+	} else if q.PushStart != next.PushStart || q.PushEnd != next.PushEnd {
+		q.PushStart, q.PushEnd = 0, 0
+	}
 	if (strings.HasPrefix(q.Feedback, "repeat:") || roleFeedback(q.Feedback)) && next.Feedback != q.Feedback {
 		q.Feedback = ""
+		q.ExposureStart, q.ExposureEnd = 0, 0
+	}
+	if strings.HasPrefix(q.Feedback, "repeat:") && (q.ExposureStart != next.ExposureStart || q.ExposureEnd != next.ExposureEnd) {
+		q.ExposureStart, q.ExposureEnd = 0, 0
 	}
 	if next.Recent.End == q.Recent.End {
 		if next.Feedback != q.Feedback {

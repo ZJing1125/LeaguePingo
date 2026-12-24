@@ -33,7 +33,9 @@ func (r *Runner) prepareFocus(second int) {
 func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 	q := &r.quick
 	q.Focus = [2]string{}
+	q.PushStart, q.PushEnd = 0, 0
 	q.Feedback = ""
+	q.ExposureStart, q.ExposureEnd = 0, 0
 	n := len(r.history.frames)
 	if n == 0 || r.history.mode != "rift" || r.queue != 420 && r.queue != 440 || q.Recent.End <= q.Recent.Start {
 		return
@@ -50,8 +52,11 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 		pair = nil
 	}
 	if q.Recent.End-q.Recent.Start >= previewSeconds && second == q.Recent.End {
-		killer, _, _ := r.contributions.exposureAt(second)
+		killer, expStart, expEnd := r.contributions.exposureAt(second)
 		q.Feedback = personalFeedback(q, &r.prepared, r.opening.verifiedRole(), killer, evidence)
+		if strings.HasPrefix(q.Feedback, "repeat:") && expEnd > expStart {
+			q.ExposureStart, q.ExposureEnd = expStart, expEnd
+		}
 	}
 	for i := range q.Focus {
 		var h *handoff
@@ -70,6 +75,11 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 			}
 		}
 		q.Focus[i] = r.contributions.focusSide(live, team, i == 0, h, second)
+	}
+	if strings.HasPrefix(q.Focus[0], "push:") || strings.HasPrefix(q.Focus[1], "push:") {
+		if w := r.contributions.rotation.window; w.End > w.Start {
+			q.PushStart, q.PushEnd = w.Start, w.End
+		}
 	}
 }
 

@@ -3,14 +3,16 @@ package livegame
 // QuickFacts contains eligible observations, not a ranking or an IPC contract.
 // Scope, mode, revision and expiry belong to the enclosing PreparedFrame.
 type QuickFacts struct {
-	KillGap, LevelGap string
-	Focus             [2]string
-	Feedback          string
-	Build             QuickBuild
-	Recent, Previous  QuickWindow
-	HasPrevious       bool
-	SelfChange        RateChange
-	SelfChangeKnown   bool
+	KillGap, LevelGap          string
+	Focus                      [2]string
+	PushStart, PushEnd         int
+	Feedback                   string
+	ExposureStart, ExposureEnd int
+	Build                      QuickBuild
+	Recent, Previous           QuickWindow
+	HasPrevious                bool
+	SelfChange                 RateChange
+	SelfChangeKnown            bool
 }
 
 type QuickWindow struct {

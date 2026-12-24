@@ -93,6 +93,24 @@ test('situational build alternative requires build and repeat threat, and withdr
   assert.deepEqual(seen.at(-1),['self','build','gold']);
 });
 
+test('independent push and exposure spans require matching rows and withdraw on trim',t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1000});
+  const base={...packet,start:1320,end:1440,pushStart:1200,pushEnd:1440,exposureStart:1200,exposureEnd:1440,rows:{self:'3 / 2',feedback:'repeat:238',allies:'push:103sb,51b'}};
+  assert.ok(validQuick(base));
+  assert.equal(validQuick({...base,pushStart:1440,pushEnd:1440}),false);
+  assert.equal(validQuick({...base,pushEnd:1441}),false);
+  assert.equal(validQuick({...base,rows:{self:'3 / 2',feedback:'repeat:238'}}),false); // pushStart without push row
+  assert.equal(validQuick({...base,exposureStart:1200,exposureEnd:undefined}),false);
+  let last:any=null;
+  const gate=new QuickGate(value=>{last=value;},()=>{});
+  gate.start(base);
+  assert.equal(last.frame.pushStart,1200);
+  assert.equal(last.frame.exposureStart,1200);
+  gate.trim(1,['self']); // feedback and allies withdrawn -> both spans must clear
+  assert.equal(last.frame.pushStart,undefined);
+  assert.equal(last.frame.exposureStart,undefined);
+});
+
 test('late native packets cannot replace a newer live version or refill an existing press',t=>{
   t.mock.timers.enable({apis:['Date','setTimeout'],now:1000});
   const gate=new QuickGate(()=>{},()=>{});

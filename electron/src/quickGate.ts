@@ -1,5 +1,6 @@
 export interface QuickPacket {
   generation:number; liveSeq:number; press:number; expires:number; buildUntil:number; start:number; end:number;
+  pushStart?:number; pushEnd?:number; exposureStart?:number; exposureEnd?:number;
   rows:Record<string,string>;
 }
 
@@ -54,18 +55,28 @@ function validGapRow(row:string|undefined,duration:number) {
   return duration>=intervalSeconds && !!match && validMovement(match[1],Number(match[2]),Number(match[3]));
 }
 
+function validSpan(start:unknown, end:unknown, limit:number, allowed:boolean) {
+  if (start===undefined && end===undefined) return true;
+  return allowed && typeof start==='number' && typeof end==='number' &&
+    Number.isSafeInteger(start) && Number.isSafeInteger(end) && start>=0 && start<end && end<=limit;
+}
+
 export function validQuick(input:unknown): input is QuickPacket {
   if (!input || typeof input !== 'object') return false;
   const p = input as QuickPacket;
   if (![p.generation,p.liveSeq,p.press,p.expires,p.buildUntil,p.start,p.end].every(n=>Number.isSafeInteger(n) && n>=0) ||
       !p.generation || !p.liveSeq || !p.press || p.start>=p.end || !p.rows || typeof p.rows!=='object' || Array.isArray(p.rows)) return false;
   const names=Object.keys(p.rows);
+  const hasPush = [p.rows.allies,p.rows.opponents].some(v=>typeof v==='string' && v.startsWith('push:'));
+  const hasRepeat = typeof p.rows.feedback==='string' && /^repeat:[1-9]\d{0,3}$/.test(p.rows.feedback);
   return names.length>0 && names.every(k=>quickKey(k) && typeof p.rows[k]==='string' && p.rows[k].length<=160)
     && validGapRow(p.rows.kills,p.end-p.start) && validGapRow(p.rows.levels,p.end-p.start)
     && validFocusRows(p.rows,p.start,p.end,true)
+    && validSpan(p.pushStart,p.pushEnd,p.end,hasPush)
+    && validSpan(p.exposureStart,p.exposureEnd,p.end,hasRepeat)
     && (p.rows.feedback===undefined || !!p.rows.self)
     && !(p.rows.build && p.rows.reference) && (!p.rows.gold || !!(p.rows.build || p.rows.reference))
-    && (!p.rows.alt || (!!(p.rows.build || p.rows.reference) && typeof p.rows.feedback==='string' && /^repeat:[1-9]\d{0,3}$/.test(p.rows.feedback)))
+    && (!p.rows.alt || (!!(p.rows.build || p.rows.reference) && hasRepeat))
     && (!(p.rows.build || p.rows.reference) || p.buildUntil>0 && p.buildUntil<=p.expires);
 }
 
@@ -127,7 +138,8 @@ export class QuickGate {
     }
     if (!p.rows.build && !p.rows.reference) { delete p.rows.gold; delete p.rows.alt; }
     if (!p.rows.self) delete p.rows.feedback;
-    if (!p.rows.feedback) delete p.rows.alt;
+    if (!p.rows.feedback) { delete p.rows.alt; delete p.exposureStart; delete p.exposureEnd; }
+    if (![p.rows.allies,p.rows.opponents].some(v=>v?.startsWith('push:'))) { delete p.pushStart; delete p.pushEnd; }
     if (now>=p.expires || p.expires-now>4000 || !Object.keys(p.rows).length) {
       this.clear();
       this.expire();

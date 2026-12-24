@@ -285,6 +285,9 @@ async function run() {
           },
           {
             token: 23, width: 400, height: 320,
+            start: 1320, end: 1440,
+            pushStart: 1200, pushEnd: 1440,
+            exposureStart: 1200, exposureEnd: 1440,
             rows: {
               allies: 'push:103sb,51b', opponents: 'push:136b,238b',
               kills: 'gap:closing:-5:-1', levels: 'gap:overtook:-2:1',
@@ -295,12 +298,13 @@ async function run() {
             },
             expectThreat: true,
             expectAlt: true,
+            expectSpans: true,
           },
         ];
         for (const tc of r204Cases) {
           await page.setViewportSize({ width: tc.width, height: tc.height });
-          await page.evaluate(({ token, rows }) => window.testEmit('leaguepingo:quick', {
-            token, anchored: true, frame: { press: token, start: 120, end: 240, expires: Date.now() + 4000, rows },
+          await page.evaluate(({ token, rows, start, end, pushStart, pushEnd, exposureStart, exposureEnd }) => window.testEmit('leaguepingo:quick', {
+            token, anchored: true, frame: { press: token, start: start ?? 120, end: end ?? 240, pushStart, pushEnd, exposureStart, exposureEnd, expires: Date.now() + 4000, rows },
           }), tc);
           await page.waitForFunction((t) => window.quickAcks.includes(t), tc.token, { timeout: 2000 });
           const box = await quick.boundingBox();
@@ -315,6 +319,10 @@ async function run() {
             const altRow = quick.locator('[data-fact="alt"]');
             assert.equal(await altRow.count(), 1, 'R3.03 situational alt row must render');
             assert.match(await altRow.innerText(), /备选.*防物理.*可转 中娅沙漏.*合成少花 250/s);
+          }
+          if (tc.expectSpans) {
+            assert.match(await quick.locator('footer').innerText(), /20:00–24:00/);
+            assert.match(await quick.locator('[data-fact="feedback"]').innerText(), /20:00–24:00/);
           }
           await page.evaluate(() => window.testEmit('leaguepingo:quick', null));
         }
