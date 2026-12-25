@@ -46,6 +46,12 @@ function toggleCoaching(){
 }
 const shown=computed(()=>current.value?.status!=='disabled'&&(!props.summary||!!guide.value)&&!!self.value?.championId&&['ChampSelect','GameStart','InProgress','Reconnect'].includes(props.snapshot?.phase||''));
 async function select(position:string,opponent:number,retry=false){if(busy.value)return;error.value='';busy.value=true;try{acceptGuide(await Service.SelectGuide(position,opponent,retry));}catch(e){error.value=errorMessage(e);}finally{busy.value=false;}}
+const guideRegion = computed(() => {
+  const l = guide.value?.ledger;
+  if (!l) return "";
+  const label = uiText.guidePanel.regions[(l.actualRegion || "unknown").toLowerCase()] ?? uiText.guidePanel.regions.unknown;
+  return l.degraded ? `${label}·${uiText.guidePanel.degradedRegion}` : label;
+});
 function missingBuildIcon(ids:number[]|null,section:string){return (ids||[]).some(id=>!gameAsset(section===uiText.common.spells?'spells':'items',id));}
 function changePosition(event:Event){void select((event.target as HTMLSelectElement).value,0);}
 function changeOpponent(event:Event){void select(current.value?.query.position||'',Number((event.target as HTMLSelectElement).value));}
@@ -74,7 +80,7 @@ function changeOpponent(event:Event){void select(current.value?.query.position||
    <p v-else-if="current?.query.mode!=='arena' && guide.tips?.length && coachingMode==='hidden'" class="guide-status">{{ uiText.guidePanel.coachingInGameHidden }} <button class="text-button" type="button" @click="showDetail=true">{{ uiText.guidePanel.coachingViewNow }}</button> <button class="text-button" type="button" @click="toggleCoaching">{{ uiText.guidePanel.coachingDisable }}</button></p>
    <p v-else-if="current?.query.mode!=='arena' && guide.tips?.length && !coachingPrefs.enabled" class="guide-status">{{ uiText.guidePanel.coachingMuted }} <button class="text-button" type="button" @click="toggleCoaching">{{ uiText.guidePanel.coachingEnable }}</button></p>
    <button v-if="!condensed" class="text-button guide-more" @click="expanded=!expanded">{{expanded?uiText.guidePanel.collapseAlternatives:uiText.guidePanel.expandAlternatives}}</button>
-   <footer><span>{{ uiText.guidePanel.attribution(guide.version?`${['aram-mayhem','arena','urf','nexus-blitz'].includes(current?.query.mode||'')?uiText.guidePanel.sourceVersion:uiText.common.version} ${guide.version}`:uiText.guidePanel.noVersion, new Date(guide.fetchedAt).toLocaleString()) }}</span><a v-if="!summary" :href="guide.sourceUrl" target="_blank" rel="noopener noreferrer">{{ uiText.guidePanel.sourceLink }}</a></footer>
+   <footer><span>{{ uiText.guidePanel.attribution(`${guideRegion ? `${guideRegion} · ` : ''}${guide.version?`${['aram-mayhem','arena','urf','nexus-blitz'].includes(current?.query.mode||'')?uiText.guidePanel.sourceVersion:uiText.common.version} ${guide.version}`:uiText.guidePanel.noVersion}`, new Date(guide.fetchedAt).toLocaleString()) }}</span><a v-if="!summary" :href="guide.sourceUrl" target="_blank" rel="noopener noreferrer">{{ uiText.guidePanel.sourceLink }}</a></footer>
   </div>
   <p v-if="current?.sourceUrl && !guide" class="guide-status"><a :href="current.sourceUrl" target="_blank" rel="noopener noreferrer">{{ uiText.guidePanel.championLink }}</a></p>
   <p v-else-if="!current" class="guide-status">{{ uiText.guidePanel.syncing }}</p>

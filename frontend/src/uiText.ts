@@ -369,6 +369,8 @@ export const uiText = {
     collapseAlternatives: "收起备选方案",
     expandAlternatives: "查看备选方案",
     sourceVersion: "来源页版本",
+    regions: { kr: "韩服", cn: "国服", global: "全球", unknown: "区域未知" } as Record<string, string>,
+    degradedRegion: "降级参考",
     noVersion: "版本未提供",
     attribution: (version: unknown, fetchedAt: unknown) => `来源 OP.GG · ${toDisplayString(version)} · ${toDisplayString(fetchedAt)}`,
     sourceLink: "查看原文 ↗",

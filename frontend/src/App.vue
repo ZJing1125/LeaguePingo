@@ -271,8 +271,12 @@ function onMouseBack(event: MouseEvent) {
     goBackPlayer();
   }
 }
+function isEditableTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+}
 function onKey(event: KeyboardEvent) {
-  if (event.altKey && event.key === 'ArrowLeft' && view.value === 'players' && canGoBackPlayer.value && !settingsOpen.value && !matchModalOpen.value) {
+  if (event.altKey && event.key === 'ArrowLeft' && !isEditableTarget(event.target) && view.value === 'players' && canGoBackPlayer.value && !settingsOpen.value && !matchModalOpen.value) {
     event.preventDefault();
     goBackPlayer();
     return;

@@ -243,6 +243,22 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     await push({phase:'Lobby',stage:'party'});
     await push();
     assert.ok(await stage.isVisible());
+
+    // R4.02: back-stack via Alt+Left (ignored while typing in input) and mouse side button (button 3).
+    await page.locator('.sessions>button').first().click(); // home
+    await tab.click(); // home -> lookup player
+    assert.ok(await page.locator('.query-context').isVisible());
+    await page.locator('.search-action').click();
+    await page.locator('.inline-search input').focus();
+    await page.keyboard.press('Alt+ArrowLeft');
+    assert.ok(await page.locator('.query-context').isVisible(), 'Alt+Left inside search input must not navigate back');
+    await page.locator('.query-context').click();
+    await page.keyboard.press('Alt+ArrowLeft');
+    assert.ok(await page.locator('.query-context').isHidden(), 'Alt+Left must pop back stack to home');
+    await tab.click();
+    assert.ok(await page.locator('.query-context').isVisible());
+    await page.evaluate(() => window.dispatchEvent(new MouseEvent('mouseup', { button: 3, bubbles: true, cancelable: true })));
+    assert.ok(await page.locator('.query-context').isHidden(), 'mouse side button 3 must pop back stack to home');
     return;
   }
   await page.setViewportSize({width:324,height:640});
