@@ -46,9 +46,10 @@ func TestCoreLedgerThreeMissedTeamfightsExitAndClearEvidence(t *testing.T) {
 		target: conversionEvent{kind: "TurretKilled", id: 22, at: 500, participants: 1},
 		kills:  []killRecord{{id: 20, at: 480}, {id: 21, at: 485}},
 	})
-	// Fight A: 3 allies (seats 1,2,3) get kills, seat 0 is absent -> miss 1.
+	// Fight A: 3 allies (seats 1,2,3) get 2 kills, seat 0 is absent -> miss 1.
 	l.observeFight([]killRecord{
 		{id: 30, at: 600, killer: 1 << 1, participants: (1 << 1) | (1 << 2) | (1 << 3), victim: 1 << 5},
+		{id: 31, at: 602, killer: 1 << 2, participants: (1 << 1) | (1 << 2) | (1 << 3), victim: 1 << 6},
 	}, 0)
 	// Fight B: 3 allies (seats 1,2,3) get kills, seat 0 dies with 0 kills/assists -> miss 2.
 	l.observeFight([]killRecord{
@@ -61,6 +62,7 @@ func TestCoreLedgerThreeMissedTeamfightsExitAndClearEvidence(t *testing.T) {
 	// Participating in a teamfight resets misses back to 0.
 	l.observeFight([]killRecord{
 		{id: 50, at: 840, killer: 1 << 1, participants: (1 << 0) | (1 << 1) | (1 << 2), victim: 1 << 5},
+		{id: 51, at: 842, killer: 1 << 0, participants: (1 << 0) | (1 << 1) | (1 << 2), victim: 1 << 6},
 	}, 0)
 	if l.misses[0] != 0 || l.core != 1 {
 		t.Fatalf("participation must reset misses, got misses=%d core=%b", l.misses[0], l.core)
@@ -69,6 +71,7 @@ func TestCoreLedgerThreeMissedTeamfightsExitAndClearEvidence(t *testing.T) {
 	for k := range 3 {
 		l.observeFight([]killRecord{
 			{id: 60 + k*10, at: float64(960 + k*120), killer: 1 << 1, participants: (1 << 1) | (1 << 2) | (1 << 3), victim: 1 << 5},
+			{id: 61 + k*10, at: float64(962 + k*120), killer: 1 << 2, participants: (1 << 1) | (1 << 2) | (1 << 3), victim: 1 << 6},
 		}, 0)
 	}
 	if l.core != 0 || len(l.wins[0]) != 0 || l.misses[0] != 0 {
@@ -95,6 +98,7 @@ func TestCoreLedgerSingleEvidenceExpiresAfterThreeMissedFights(t *testing.T) {
 	for k := range 3 {
 		l.observeFight([]killRecord{
 			{id: 30 + k*10, at: float64(360 + k*120), killer: 1 << 1, participants: (1 << 1) | (1 << 2) | (1 << 3), victim: 1 << 5},
+			{id: 31 + k*10, at: float64(362 + k*120), killer: 1 << 2, participants: (1 << 1) | (1 << 2) | (1 << 3), victim: 1 << 6},
 		}, 0)
 	}
 	if len(l.wins[0]) != 0 {
@@ -280,15 +284,58 @@ func TestOpeningExpectedCoreTransitionAToABToB(t *testing.T) {
 	if got := c.focusSide(&live, 1, true, h, 361); got != "push:100e,101sb" {
 		t.Fatalf("stage 3 want push:100e,101sb, got %q", got)
 	}
-	// Stage 4: A misses 3 consecutive >=3-ally teamfights (seats 1,2,3) -> A exits, B remains alone.
+	// Stage 4: A misses 3 consecutive >=3-ally teamfights (>=2 victims) -> A exits, B remains alone.
 	for k := range 3 {
 		c.ledger.observeFight([]killRecord{
 			{id: 50 + k*10, at: float64(400 + k*120), killer: 1 << 1, participants: (1 << 1) | (1 << 2) | (1 << 3), victim: 1 << 5},
+			{id: 51 + k*10, at: float64(402 + k*120), killer: 1 << 2, participants: (1 << 1) | (1 << 2) | (1 << 3), victim: 1 << 6},
 		}, 0)
 	}
 	c.rotation.visible = c.ledger.core
 	c.anchor = 720
 	if got := c.focusSide(&live, 1, true, h, 721); got != "push:101sb" {
 		t.Fatalf("stage 4 want push:101sb, got %q", got)
+	}
+}
+
+func TestObserveFightRejectsSinglePickAndPenalizesTeamWipe(t *testing.T) {
+	var l coreLedger
+	l.add(0, coreEvidence{fight: 1, target: conversionEvent{id: 3, at: 100}, kills: []killRecord{{id: 1, at: 80}, {id: 2, at: 82}}})
+	l.add(0, coreEvidence{fight: 11, target: conversionEvent{id: 13, at: 220}, kills: []killRecord{{id: 11, at: 200}, {id: 12, at: 202}}})
+	// 3-man pick on a single victim (1 enemy dead) must NOT count as a teamfight.
+	for k := range 3 {
+		l.observeFight([]killRecord{
+			{id: 30 + k*10, at: float64(300 + k*60), killer: 1 << 1, participants: (1 << 1) | (1 << 2) | (1 << 3), victim: 1 << 5},
+		}, 0)
+	}
+	if l.core != 1 || l.misses[0] != 0 {
+		t.Fatalf("3-man pick with 1 victim must not penalize split-pushing core: core=%b misses=%d", l.core, l.misses[0])
+	}
+	// 0-for-3 team wipe (3 allies die with 0 kills/assists) DOES count as a teamfight and exits after 3 wipes.
+	for k := range 3 {
+		l.observeFight([]killRecord{
+			{id: 100 + k*10, at: float64(600 + k*120), killer: 1 << 5, participants: 1 << 5, victim: 1 << 0},
+			{id: 101 + k*10, at: float64(601 + k*120), killer: 1 << 5, participants: 1 << 5, victim: 1 << 1},
+			{id: 102 + k*10, at: float64(602 + k*120), killer: 1 << 6, participants: 1 << 6, victim: 1 << 2},
+		}, 0)
+	}
+	if l.core != 0 || len(l.wins[0]) != 0 {
+		t.Fatalf("3 consecutive 0-for-3 team wipes must exit core: core=%b wins=%d", l.core, len(l.wins[0]))
+	}
+}
+
+func TestTransientPollFailurePreservesLedger(t *testing.T) {
+	var c contributionWindows
+	c.ledger.add(0, coreEvidence{fight: 1, target: conversionEvent{id: 3, at: 100}, kills: []killRecord{{id: 1, at: 80}, {id: 2, at: 82}}})
+	c.ledger.add(0, coreEvidence{fight: 11, target: conversionEvent{id: 13, at: 220}, kills: []killRecord{{id: 11, at: 200}, {id: 12, at: 202}}})
+	// Empty Raw{} from a failed poll must NOT wipe the ledger.
+	if c.ledger.revalidate(Raw{}) {
+		t.Fatal("empty poll Raw{} must not withdraw ledger")
+	}
+	// Empty timeline during a brief disconnect must preserve ledger and sealedEvents.
+	c.sealedEvents = map[int]struct{}{1: {}}
+	c.observe(&timeline{}, 1, 2, Raw{})
+	if c.ledger.core != 1 || len(c.ledger.wins[0]) != 2 || len(c.sealedEvents) != 1 {
+		t.Fatalf("transient disconnect must preserve ledger and sealedEvents: core=%b wins=%d sealed=%d", c.ledger.core, len(c.ledger.wins[0]), len(c.sealedEvents))
 	}
 }

@@ -237,3 +237,38 @@ func TestExecutionDoesNotInvalidateWindowOrFight(t *testing.T) {
 		t.Fatalf("unknown player name must not be treated as execution: %+v", badRaw.kills[0])
 	}
 }
+
+func TestPlaceholderMinusTwoAssisterDoesNotInvalidateWindow(t *testing.T) {
+	body := tenRows(false)
+	// A ChampionKill carrying CN 16.24 placeholder assister "-2" plus a normal teamfight in the same window.
+	events := `{"EventID":10,"EventName":"ChampionKill","EventTime":30.0,"KillerName":"private0#X","VictimName":"private5#X","Assisters":["-2","private1#X","private2#X"]},` +
+		`{"EventID":11,"EventName":"ChampionKill","EventTime":35.0,"KillerName":"private1#X","VictimName":"private6#X","Assisters":["private0#X","private2#X"]}`
+	raw := killSample(t, body, events)
+	if len(raw.kills) != 2 || raw.kills[0].killer == 0 {
+		t.Fatalf("placeholder -2 assister must not invalidate kill record: %+v", raw.kills)
+	}
+	var p Period
+	for i := range p.Seats {
+		p.Seats[i] = SeatChanges{ChampionID: i + 1, Allied: i < 5, KDAKnown: true}
+	}
+	for _, e := range raw.kills {
+		for i := range p.Seats {
+			bit := uint16(1 << i)
+			switch {
+			case e.victim == bit:
+				p.Seats[i].Deaths++
+			case e.killer == bit:
+				p.Seats[i].Kills++
+			case e.participants&bit != 0:
+				p.Seats[i].Assists++
+			}
+		}
+	}
+	kg := checkedGroups(raw.kills, &p, 0, 120)
+	if !kg.known {
+		t.Fatalf("placeholder -2 assister must not invalidate ten-seat window verification: %+v", kg)
+	}
+	if elig := eligibleSeats(raw.kills, 0); elig == 0 {
+		t.Fatalf("normal teamfight alongside -2 placeholder must preserve eligible seats, got %b", elig)
+	}
+}

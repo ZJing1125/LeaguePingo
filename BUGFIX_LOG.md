@@ -4,6 +4,14 @@
 
 历史条目描述当时行为；如后续需求调整，以较新条目为准。当前局内请求边界见 BUG-0043；BUG-0045 仅为临时按住快览恢复鼠标穿透，手动模式保持可交互。
 
+## BUG-0250 / 修复 coreLedger 断线/撤回误清零、退出团战门槛与击杀 `-2` 占位助攻者
+
+实局前置审查发现多处可导致 `coreLedger` 在真实对局中被误清零或误退出的缺陷，现已全部修复并补齐回归：
+- **断线与空轮询保账本**：`ledger.go` `revalidate` 在 `raw.kills == nil && raw.pushes == nil && raw.objectives == nil`（三者全空）时跳过复核，避免单次轮询失败 `Raw{}` 误清证据；`contribution_intervals.go` 在 `n == 0` 与 `n == 1 || c.segment == 0` 跨断线分支均保留 `ledger` 与 `sealedEvents`（非 `rift` 模式与换局仍清零）。
+- **局部撤回不连带清账本**：`live_rotation.go` `withdrawRotation` 移除 `c.ledger = coreLedger{}`，账本撤回完全交给 `revalidate` 逐条复核，避免单条迟到/改时事件连带清空全场无辜证据与开局预期；`runner.go` `recordLocked` 监控 `priorCore != r.contributions.ledger.core` 以递增 `Revision` 通知前端。
+- **退出团战口径纠偏**：`ledger.go` `observeFight` 要求至少 2 名不同阵亡者（`bits.OnesCount16(victims) >= 2`，防止 3 人抓单误淘单带上单），并以 `involved := part | victims` 统计阵营 ≥3 人参战（覆盖己方 0 换 3 被团灭计入 `misses`，零击杀零助攻阵亡正确计缺席）。
+- **国服 `-2` 占位助攻者兼容**：`kill_events.go` `matchKill` 忽略 `a == 0 && name == "-2"`，避免单条含占位助攻者的击杀废掉整个 120 秒窗口。
+
 ## BUG-0249 / R4.02 返回栈输入焦点防护与浏览器回归、R3.01 攻略页脚来源区域透明展示
 
 - **R4.02（导航返回栈）**：`App.vue` 已有 `Alt+←` 与鼠标后退侧键（`button === 3`）返回栈，现补齐 `isEditableTarget` 输入框/文本域/下拉框焦点防护，防止搜索打字时误触退回；并在 `workspace-browser.cjs` 新增 `Alt+ArrowLeft`（含搜索框内不误触）与鼠标侧键 `button: 3` 回归断言。

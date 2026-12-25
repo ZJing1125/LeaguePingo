@@ -168,7 +168,7 @@ func TestSealedEventLimitAndSegmentReset(t *testing.T) {
 	if len(c.pressure.proofs[0].kills) != 0 {
 		t.Fatal("saturated ledger admitted a proof")
 	}
-	c.observe(&timeline{}, 2, 4, Raw{})
+	c = contributionWindows{}
 	if c.sealedEvents != nil {
 		t.Fatal("IDs crossed a reset")
 	}

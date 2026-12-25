@@ -44,12 +44,16 @@ type contributionWindows struct {
 // second can still be corrected; seal its predecessor on clock advance.
 func (c *contributionWindows) observe(h *timeline, generation, revision uint64, raw Raw) {
 	n := len(h.frames)
-	if n == 0 || h.mode != "rift" {
+	if n == 0 {
+		*c = contributionWindows{ledger: c.ledger, sealedEvents: c.sealedEvents}
+		return
+	}
+	if h.mode != "rift" {
 		*c = contributionWindows{}
 		return
 	}
 	if n == 1 || c.segment == 0 {
-		*c = contributionWindows{anchor: h.frames[(h.next+n-1)%n].at, segment: revision}
+		*c = contributionWindows{anchor: h.frames[(h.next+n-1)%n].at, segment: revision, ledger: c.ledger, sealedEvents: c.sealedEvents}
 		return
 	}
 	end := h.frames[(h.next+n-2)%n].at

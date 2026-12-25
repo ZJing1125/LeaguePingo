@@ -102,6 +102,9 @@ func matchKill(e wireEvent, aliases map[string]uint16) killRecord {
 	participants := k
 	for _, name := range assists {
 		a := aliases[name]
+		if a == 0 && name == "-2" {
+			continue
+		}
 		if !unique(a) || a&participants != 0 || (a <= firstTeam) != (k <= firstTeam) {
 			return invalid
 		}

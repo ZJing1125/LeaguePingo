@@ -183,8 +183,9 @@ func (r *Runner) run(ctx context.Context, generation uint64, queue int, gamePatc
 func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	priorFinishers := r.contributions.objectives.paired
 	priorPushes := r.contributions.latest.objectivePushes
+	priorCore := r.contributions.ledger.core
 	r.contributions.checkProofs(raw)
-	if priorFinishers != r.contributions.objectives.paired || priorPushes != r.contributions.latest.objectivePushes {
+	if priorFinishers != r.contributions.objectives.paired || priorPushes != r.contributions.latest.objectivePushes || priorCore != r.contributions.ledger.core {
 		// Publish a withdrawal even when the game clock has not moved.
 		r.contributions.latest.Revision = r.frameRevision + 1
 	}

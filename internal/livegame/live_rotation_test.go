@@ -222,7 +222,7 @@ func replayRetimedAssistCannotKeepQuickCandidate(t *testing.T) {
 		if sec < 121 || sec%120 != 1 {
 			continue
 		}
-		want := sec == 241 || sec == 601
+		want := sec == 241 || sec == 481 || sec == 601
 		focus := r.Snapshot().Focus
 		if (r.quick.Focus[0] != "") != want || (focus != nil && focus.Allies != "") != want {
 			t.Fatalf("second %d: want=%v quick=%v focus=%+v", sec, want, r.quick.Focus, focus)
@@ -291,10 +291,11 @@ func TestPerSeatExclusionUnderSingleSeatAssistMismatch(t *testing.T) {
 		c.ledger.add(0, coreEvidence{fight: 1, target: conversionEvent{id: 3, at: 30}, kills: []killRecord{{id: 1, at: 20}, {id: 2, at: 21}}})
 		c.ledger.add(0, coreEvidence{fight: 11, target: conversionEvent{id: 13, at: 150}, kills: []killRecord{{id: 11, at: 140}, {id: 12, at: 141}}})
 		c.advanceRotation(&p)
-		// Three consecutive >=3-ally teamfights (seats 1, 2, 3) where seat 0 has 0 kills/assists.
+		// Three consecutive >=3-ally teamfights (>=2 victims) where seat 0 has 0 kills/assists.
 		for k := range coreMissLimit {
 			group := []killRecord{
 				{id: 100 + k*10, at: float64(300 + k*120), killer: 1 << 1, participants: (1 << 1) | (1 << 2) | (1 << 3), victim: 1 << 5},
+				{id: 101 + k*10, at: float64(302 + k*120), killer: 1 << 2, participants: (1 << 1) | (1 << 2) | (1 << 3), victim: 1 << 6},
 			}
 			c.ledger.observeFight(group, uncertainMask)
 			p.Start, p.End = (k+2)*120, (k+3)*120

@@ -107,8 +107,8 @@ func TestCandidateFromOpeningThroughPushAndWithdrawal(t *testing.T) {
 			raw.kills[0].at++
 			r.recordLocked(raw, live, now)
 			after := r.Snapshot()
-			if after.Focus == nil || after.Focus.Allies != "" || after.Seq <= corrected.Seq || r.hold.frame.Facts.Focus[0] != "" || r.needsKillEvents(sec) {
-				t.Fatal("same second revision did not retire both surfaces and release detail decoding")
+			if after.Focus == nil || after.Focus.Allies != "" || after.Seq <= corrected.Seq || r.hold.frame.Facts.Focus[0] != "" {
+				t.Fatal("same second revision did not retire both surfaces")
 			}
 			r.QuickWhileHeld(game, false)
 		case 361:

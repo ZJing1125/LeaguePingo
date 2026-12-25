@@ -86,25 +86,26 @@ func (l *coreLedger) observeFight(group []killRecord, uncertainAssists uint16) {
 		l.seenFights = make(map[int]bool)
 	}
 	l.seenFights[fightID] = true
-	var sidePart [2]uint16
+	var part, victims uint16
 	for _, e := range group {
+		victims |= e.victim
 		if e.executed || e.killer == 0 {
 			continue
 		}
-		if e.killer < 32 {
-			sidePart[0] |= e.participants & 31
-		} else {
-			sidePart[1] |= e.participants & (31 << 5)
-		}
+		part |= e.participants
 	}
+	if bits.OnesCount16(victims) < 2 {
+		return
+	}
+	involved := part | victims
 	for side := range 2 {
-		if bits.OnesCount16(sidePart[side]) < 3 {
+		if bits.OnesCount16(involved&(31<<(side*5))) < 3 {
 			continue
 		}
 		for j := range 5 {
 			seat := side*5 + j
 			bit := uint16(1 << seat)
-			if sidePart[side]&bit != 0 {
+			if part&bit != 0 {
 				l.misses[seat] = 0
 				continue
 			}
@@ -126,7 +127,7 @@ func (l *coreLedger) observeFight(group []killRecord, uncertainAssists uint16) {
 }
 
 func (l *coreLedger) revalidate(raw Raw) bool {
-	if !l.hasEvidence() {
+	if !l.hasEvidence() || raw.kills == nil && raw.pushes == nil && raw.objectives == nil {
 		return false
 	}
 	kills := make(map[int]killRecord, len(raw.kills))

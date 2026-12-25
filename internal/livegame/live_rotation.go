@@ -25,7 +25,6 @@ type liveRotation struct {
 func (c *contributionWindows) withdrawRotation() {
 	c.pressure = pressureState{}
 	c.linked = linkedProofs{}
-	c.ledger = coreLedger{}
 	c.rotation.visible = 0
 	c.rotation.changes = pushChanges{}
 	c.rotation.window = PushWindow{}
