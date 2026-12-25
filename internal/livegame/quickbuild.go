@@ -26,6 +26,8 @@ type QuickBuild struct {
 	AltThreatChampion              int
 	AltDamageType                  string
 	AltRole                        string
+	AltPhase                       string
+	AltReason                      string
 	AltLostCredit                  int
 }
 
@@ -38,6 +40,8 @@ func (q *QuickBuild) clearAlt() {
 	q.AltThreatChampion = 0
 	q.AltDamageType = ""
 	q.AltRole = ""
+	q.AltPhase = ""
+	q.AltReason = ""
 	q.AltLostCredit = 0
 }
 
@@ -50,6 +54,49 @@ func parseRepeatThreat(feedback string) int {
 		return 0
 	}
 	return id
+}
+
+// parseLiveCoreIDs extracts only live-verified core champion IDs from a push:
+// focus row, explicitly skipping unverified opening expected ("e") tokens.
+func parseLiveCoreIDs(focus string) []int {
+	if !strings.HasPrefix(focus, "push:") {
+		return nil
+	}
+	var out []int
+	for _, token := range strings.Split(strings.TrimPrefix(focus, "push:"), ",") {
+		if strings.Contains(token, "e") {
+			continue
+		}
+		id, err := strconv.Atoi(strings.TrimRight(token, "sb"))
+		if err == nil && id > 0 {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+func combinedThreatDamageProfile(r *roster, champs []int) string {
+	var hasPhys, hasMagic bool
+	for _, c := range champs {
+		switch threatDamageProfile(r, c) {
+		case "physical":
+			hasPhys = true
+		case "magic":
+			hasMagic = true
+		case "mixed":
+			return "mixed"
+		}
+	}
+	switch {
+	case hasPhys && hasMagic:
+		return "mixed"
+	case hasPhys:
+		return "physical"
+	case hasMagic:
+		return "magic"
+	default:
+		return "unknown"
+	}
 }
 
 func threatDamageProfile(r *roster, threatChamp int) string {
@@ -146,18 +193,32 @@ func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 		q.GoldKnown, q.Gold = true, *s.Gold
 		q.Gap = max(0, q.Remaining-q.Gold)
 	}
-	if threatChamp := parseRepeatThreat(r.quick.Feedback); threatChamp > 0 && !bundledItems.isDefensiveItem(item.ID) {
-		dmgType := threatDamageProfile(raw.roster, threatChamp)
-		if alt, ok := selectSituationalAlt(a.Alternatives, dmgType); ok {
-			q.AltItemID = alt.ID
-			q.AltName = alt.Name
-			q.AltRemaining = alt.Remaining
-			q.AltOwnedCredit = alt.OwnedCredit
-			q.AltDeltaGold = alt.DeltaGold
-			q.AltThreatChampion = threatChamp
-			q.AltDamageType = dmgType
-			q.AltRole = r.opening.verifiedRole()
-			q.AltLostCredit = max(0, q.OwnedCredit-alt.OwnedCredit)
+	if !bundledItems.isDefensiveItem(item.ID) {
+		var threatChamp int
+		var dmgType, reason string
+		if repeatChamp := parseRepeatThreat(r.quick.Feedback); repeatChamp > 0 {
+			threatChamp, reason = repeatChamp, "repeat"
+			dmgType = threatDamageProfile(raw.roster, repeatChamp)
+		} else if r.quick.Feedback == "deaths" {
+			if cores := parseLiveCoreIDs(r.quick.Focus[1]); len(cores) > 0 {
+				threatChamp, reason = cores[0], "coreDeaths"
+				dmgType = combinedThreatDamageProfile(raw.roster, cores)
+			}
+		}
+		if reason != "" {
+			if alt, ok := selectSituationalAlt(a.Alternatives, dmgType); ok {
+				q.AltItemID = alt.ID
+				q.AltName = alt.Name
+				q.AltRemaining = alt.Remaining
+				q.AltOwnedCredit = alt.OwnedCredit
+				q.AltDeltaGold = alt.DeltaGold
+				q.AltThreatChampion = threatChamp
+				q.AltDamageType = dmgType
+				q.AltRole = r.opening.verifiedRole()
+				q.AltPhase = r.situation.Phase
+				q.AltReason = reason
+				q.AltLostCredit = max(0, q.OwnedCredit-alt.OwnedCredit)
+			}
 		}
 	}
 	return q

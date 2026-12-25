@@ -81,7 +81,7 @@ async function main() {
       await saveUIArtifact(page,process.env.UI_SCREENSHOT_PREFIX,name,name.startsWith('single-game'));
     }
     await page.goto("http://127.0.0.1:43202/");
-    await page.locator(".home-account h2").filter({ hasText: self.displayName }).waitFor();
+    await page.locator(".home-account h2").filter({ hasText: self.displayName }).waitFor({ timeout: 20000 });
     const connectionGuide = page.getByRole('region', { name: '连接游戏客户端', exact: true });
     assert.equal(await connectionGuide.count(), 0, 'connected home must not show connection instructions');
     assert.equal(await nav.getByRole("button", { name: "首页", exact: true }).getAttribute("aria-current"), "page");

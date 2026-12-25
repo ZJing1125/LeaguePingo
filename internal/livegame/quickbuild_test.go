@@ -362,3 +362,69 @@ func TestGuideRevokesAllPublishedQuotesBeforeNextPoll(t *testing.T) {
 		}
 	}
 }
+
+func TestSituationalBuildEnemyCoresAndPhaseTradeoff(t *testing.T) {
+	r, _, _, live := preparedFixture(t)
+	r.gamePatch = fixturePatch
+	r.champion = "Ahri"
+	_, guide := multiRouteGuideFixture([]guides.Build{
+		{IDs: []int{3089}, Games: 500}, // Deathcap
+		{IDs: []int{3157}, Games: 220}, // Zhonya's (Armor)
+		{IDs: []int{3102}, Games: 180}, // Banshee's (MR)
+	})
+	r.baseline = baselineFrom(guide, 420, fixturePatch, "Ahri")
+	gold := 800
+	live.Gold = &gold
+	now := time.Now()
+
+	// Roster with physical Zed (238) and magic LeBlanc (7).
+	var dualRoster roster
+	dualRoster[0] = seat{champion: 103, team: 1, self: true}
+	dualRoster[5] = seat{champion: 238, team: 2, gear: [7]int32{3134, 1036}, gearKnown: true}
+	dualRoster[6] = seat{champion: 7, team: 2, gear: [7]int32{3802, 1052}, gearKnown: true}
+	raw := Raw{inventory: &inventory{champion: "Ahri", items: []int{1058}}, roster: &dualRoster}
+	live.Builds = bundledItems.advise(raw, live, r.gamePatch, r.baseline)
+
+	// Typical: deaths + live enemy physical core -> Zhonya's with enemy-core reason.
+	r.quick.Feedback = "deaths"
+	r.quick.Focus[1] = "push:238"
+	r.situation = SituationSummary{Phase: "late"}
+	qCore := r.prepareBuild(raw, live, now)
+	if qCore.AltItemID != 3157 || qCore.AltReason != "coreDeaths" || qCore.AltDamageType != "physical" || qCore.AltPhase != "late" {
+		t.Fatalf("expected coreDeaths physical pivot, got %+v", qCore)
+	}
+	qCore.AltRole = "mid"
+	if got := formatQuickAlt(qCore); got != "防物理·敌核 · 可转 中娅沙漏 · 后期保活延后原装 · 复用省 1200 · 合成少花 250" {
+		t.Fatalf("unexpected late-phase coreDeaths copy: %s", got)
+	}
+
+	// Contrast: dual live enemy cores (physical Zed + magic LeBlanc) -> mixed damage profile.
+	r.quick.Focus[1] = "push:238,7"
+	qMixed := r.prepareBuild(raw, live, now)
+	if qMixed.AltDamageType != "mixed" || qMixed.AltReason != "coreDeaths" {
+		t.Fatalf("expected mixed profile across physical+magic enemy cores, got %+v", qMixed)
+	}
+
+	// Counterexample 1: bare enemy core with clean personal feedback -> must NOT pivot.
+	r.quick.Feedback = "clean"
+	if qClean := r.prepareBuild(raw, live, now); qClean.AltItemID != 0 {
+		t.Fatalf("bare enemy core without personal deaths must not pivot: %+v", qClean)
+	}
+
+	// Counterexample 2: deaths + ONLY unverified opening expected core ("e") -> must NOT pivot.
+	r.quick.Feedback = "deaths"
+	r.quick.Focus[1] = "push:238e"
+	if qExpected := r.prepareBuild(raw, live, now); qExpected.AltItemID != 0 {
+		t.Fatalf("unverified expected enemy core must not trigger pivot: %+v", qExpected)
+	}
+
+	// Withdrawal: held coreDeaths alt withdraws when opponents core row clears.
+	h := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "deaths", Focus: [2]string{"", "push:238"}, Build: qCore}, ExpiresAt: now.Add(time.Second)}
+	if p := h.packet(1); p == nil || p.Rows["alt"] == "" {
+		t.Fatalf("expected alt row when coreDeaths is backed: %+v", p)
+	}
+	h.Facts.Focus[1] = ""
+	if p := h.packet(2); p == nil || p.Rows["alt"] != "" {
+		t.Fatalf("alt row must withdraw when enemy core row clears: %+v", p)
+	}
+}

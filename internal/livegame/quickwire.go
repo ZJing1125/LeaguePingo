@@ -73,7 +73,7 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 				rows["gold"] = fmt.Sprintf("持有 %d · 金币足够", q.Gold)
 			}
 		}
-		if q.AltItemID != 0 && parseRepeatThreat(h.Facts.Feedback) == q.AltThreatChampion {
+		if altStillBacked(h) {
 			rows["alt"] = formatQuickAlt(q)
 			if q.GoldKnown {
 				rows["gold"] = fmt.Sprintf("持有 %d · 原路线%s · 备选%s", q.Gold, gapText(q.Gap), gapText(q.AltRemaining-q.Gold))
@@ -86,6 +86,17 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 	return p
 }
 
+func altStillBacked(h HeldQuick) bool {
+	q := h.Facts.Build
+	if q.AltItemID == 0 {
+		return false
+	}
+	if q.AltReason == "coreDeaths" {
+		return h.Facts.Feedback == "deaths" && len(parseLiveCoreIDs(h.Facts.Focus[1])) > 0
+	}
+	return parseRepeatThreat(h.Facts.Feedback) == q.AltThreatChampion
+}
+
 func formatQuickAlt(q QuickBuild) string {
 	prefix := "保命备选"
 	switch q.AltDamageType {
@@ -96,11 +107,18 @@ func formatQuickAlt(q QuickBuild) string {
 	case "mixed":
 		prefix = "防混合"
 	}
+	if q.AltReason == "coreDeaths" {
+		prefix += "·敌核"
+	}
 	tradeoff := "换生存延后原装"
 	if q.AltLostCredit > 0 {
 		tradeoff = fmt.Sprintf("闲置散件 %d", q.AltLostCredit)
 	} else if q.AltRole == "mid" || q.AltRole == "adc" {
-		tradeoff = "保输出延后原装"
+		if q.AltPhase == "late" {
+			tradeoff = "后期保活延后原装"
+		} else {
+			tradeoff = "保输出延后原装"
+		}
 	} else if q.AltRole == "top" || q.AltRole == "jungle" || q.AltRole == "support" {
 		tradeoff = "补抗性延后原装"
 	}

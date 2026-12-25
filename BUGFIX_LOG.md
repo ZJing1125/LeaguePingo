@@ -4,6 +4,11 @@
 
 历史条目描述当时行为；如后续需求调整，以较新条目为准。当前局内请求边界见 BUG-0043；BUG-0045 仅为临时按住快览恢复鼠标穿透，手动模式保持可交互。
 
+## BUG-0248 / R3.03 动态出装接入敌方核心多威胁综合与后期保活取舍，加固 home-theme CI 冷启动
+
+- **R3.03（敌方核心多威胁与阶段取舍）**：`quickbuild.go` 与 `quickwire.go` 在保留「同一敌方反复击杀本人（`repeat:`）」优先路径的同时，新增「近期阵亡偏多（`deaths`）+ 敌方实证核心（`push:`，排除未实证 `e`）」联合触发路径：支持跨多名敌方核心综合可见进攻装备倾向（物理+魔法合成 `mixed`，未知/出门装仍拒猜），并结合 `SituationSummary.Phase` 在后期为中单/下路输出「后期保活延后原装」取舍说明；纯敌方核心标签无个人阵亡风险时绝不触发转装。Electron `quickGate.ts` 同步放行并守卫 `deaths + live enemy core` 的撤回依赖。
+- **CI 稳健性**：`frontend/tests/home-theme.cjs` 首次 `msedge` 冷启动首屏等待由 10s 放宽至 20s（交互断言仍严格维持 10s），消除 Windows CI `51631578257` 偶发冷启动超时。
+
 ## BUG-0247 / R5.01 海克斯大乱斗四层独立数据拆分与来源透明展示
 
 `HextechView.vue` 原先仅展示个人强化频率与无效果词条列表，缺少个人同局共现、英雄池维度与真实版本强化效果/来源边界。现已在 `hextechStats.ts` 新增 `augmentCooccurrence`（按场去重、零有效场次保留 `winRate: null`）、`hextechChampions` 与 `formatHextechSource`（读取 `SourceLedger.actualRegion`/`actualPatch`，不将 OP.GG 全球页冒充国服），并在 `HextechView.vue` 显式分层展示：① 个人 2400 实选记录（排除重开与非 2400）、② 个人同局共现（标明非版本协同证明）、③ 英雄适配与公开强化效果/梯队参考（无版本依据时保持诚实未知与手查）、④ 国服版本统计与官方组合协同（诚实标注暂未接入）；全程零峡谷分路、野区、价格或推塔指标。

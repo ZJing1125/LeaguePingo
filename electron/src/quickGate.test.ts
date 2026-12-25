@@ -94,6 +94,15 @@ test('situational build alternative requires build and repeat threat, and withdr
   gate.start({...late,rows:validRows});
   gate.trim(1,['self','build','gold','alt']); // feedback withdrawn -> dependent alt must also withdraw
   assert.deepEqual(seen.at(-1),['self','build','gold']);
+
+  // R3.03: deaths + live enemy core (non-e) backs alt; unverified expected core (e) or clean does not.
+  const coreRows={self:'1 / 2',feedback:'deaths',opponents:'push:238',build:validRows.build,gold:validRows.gold,alt:'防物理·敌核 · 可转 中娅沙漏 · 后期保活延后原装 · 复用省 1200 · 合成少花 250'};
+  assert.ok(validQuick({...late,rows:coreRows}));
+  assert.ok(!validQuick({...late,rows:{...coreRows,opponents:'push:238e'}}));
+  assert.ok(!validQuick({...late,rows:{...coreRows,feedback:'clean'}}));
+  gate.start({...late,rows:coreRows});
+  gate.trim(1,['self','feedback','build','gold','alt']); // opponents withdrawn -> dependent coreDeaths alt must withdraw
+  assert.deepEqual(seen.at(-1),['self','feedback','build','gold']);
 });
 
 test('independent push and exposure spans require matching rows and withdraw on trim',t=>{
