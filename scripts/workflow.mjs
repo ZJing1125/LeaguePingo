@@ -206,7 +206,7 @@ export function checkWorkflow(read) {
   requireText('scripts/verify.sh', 'scripts/app-icons.test.mjs');
   requireText('scripts/verify.sh', 'scripts/version.test.mjs');
   requireText('scripts/verify.sh', 'npm --prefix frontend run test:unit');
-  requireText('scripts/verify.sh', 'npm --prefix electron test');
+  requireText('scripts/verify.sh', "npm --prefix electron test\ngo test -count=1 -tags electroncheck -run '^TestElectronRankedBridge$' ./internal/livegame");
   requireText('scripts/verify.sh', 'npm --prefix frontend run build:electron');
   requireText('scripts/verify.sh', 'npm --prefix frontend run test:electron');
   requireText('.github/workflows/ci.yml', 'run: node scripts/ci-electron-runtime.mjs');

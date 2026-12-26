@@ -34,6 +34,7 @@ node scripts/check-copy.mjs
 node --test scripts/artifacts.test.mjs scripts/workflow.test.mjs scripts/environment.test.mjs scripts/version.test.mjs scripts/ci-download.test.mjs scripts/publish-release.test.mjs scripts/sbom.test.mjs scripts/champion-portraits.test.mjs scripts/ui-assets.test.mjs scripts/app-icons.test.mjs scripts/check-styles.test.mjs scripts/check-copy.test.mjs scripts/check-handoff.test.mjs
 npm --prefix frontend run test:unit
 npm --prefix electron test
+go test -count=1 -tags electroncheck -run '^TestElectronRankedBridge$' ./internal/livegame
 npm --prefix frontend run build:electron
 if [[ "$task_scope" == portable ]]; then
   npm --prefix frontend run build

@@ -6,6 +6,17 @@
 
 `go test -race ./internal/liveprobe ./cmd/liveprobe ./internal/livegame` 覆盖整局等待与自动结束、短时断连、匿名重名冲突、字段白名单、事件修订、截断与重放。测试使用内存传输和虚拟时钟。现场只用[单局模式](LIVEGAME_PROBE.md)，工程复查复用同一归档。
 
+## 排位跨端回归
+
+`bash scripts/verify.sh portable` 和 Windows 验证会在编译 Electron 宿主后自动运行。单独复查可在仓库根目录依次执行：
+
+```bash
+npm --prefix electron run build:host
+go test -count=1 -tags electroncheck -run '^TestElectronRankedBridge$' ./internal/livegame
+```
+
+[合成回放](../internal/livegame/electron_bridge_test.go)逐秒驱动 420 和 440 的 Go 局内引擎，通过标准输入向[编译后宿主校验](../scripts/check-live-bridge.cjs)传递每队列 331 对桌面和快览帧。逐帧核对版本、期限、核心、反馈与局势，另断言冲突、改善、恶化和单侧撤回确实发生。无需对局文件，不写入现场数据。每帧模拟重新呼出，按住期间的撤回与原生按键另验。
+
 ## 自动验证
 
 | 入口 | 范围 |

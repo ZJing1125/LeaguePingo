@@ -59,6 +59,7 @@ test('policy regression mutations are rejected', () => {
     ['electron/scripts/package-files.cjs', 'auditBrand(', 'skippedBrand('],
     ['electron/scripts/smoke.cjs', 'if(packaged)auditNativeBrand(', 'if(false)auditNativeBrand('],
     ['electron/scripts/branding.cjs', 'assert.deepEqual(frames,iconFrames(', 'console.log(frames,iconFrames('],
+    ['scripts/verify.sh', '-tags electroncheck', '-tags unused'],
     ['scripts/verify.sh', 'go run ./cmd/functioncheck', 'echo skipped function limit'],
     ['scripts/verify.sh', 'node scripts/check-styles.mjs', 'echo skipped style ownership'],
     ['scripts/verify.sh', 'scripts/check-styles.test.mjs', ''],
