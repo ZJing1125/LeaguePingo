@@ -58,13 +58,7 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 			q.ExposureStart, q.ExposureEnd = expStart, expEnd
 		}
 		cur, phase := buildSituationWindow(r.generation, q.Recent.Start, q.Recent.End, evidence)
-		if cur.follows(r.lastSituation) {
-			r.prevSituation = r.lastSituation
-		} else if !cur.follows(r.prevSituation) {
-			r.prevSituation = SituationWindow{}
-		}
-		r.lastSituation = cur
-		r.situation = summarizeSituation(r.prevSituation, cur, phase)
+		r.situation = r.situations.observe(cur, phase)
 	} else {
 		r.situation = SituationSummary{}
 	}
@@ -91,7 +85,7 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 		if w := r.contributions.rotation.window; w.End > w.Start {
 			q.PushStart, q.PushEnd = w.Start, w.End
 		}
-		r.recordReviewFocusLocked()
+		r.recordReviewFocusLocked(live, team, pair)
 	}
 }
 
@@ -125,7 +119,7 @@ func (c *contributionWindows) focusSide(live *roster, team optionalTeam, allied 
 		if v.self {
 			value += "s"
 		}
-		if isLive && h != nil && h.hasOpening && seat.history && !seat.seeded {
+		if isLive && h.isSurprise(v.champion) {
 			value += "b"
 		} else if isExpected {
 			value += "e"
@@ -150,18 +144,18 @@ type FocusSnapshot struct {
 	Evidence       RankedEvidence   `json:"evidence,omitzero"`
 	Situation      SituationSummary `json:"situation,omitzero"`
 	ExpiresAt      int64            `json:"expiresAtMs"`
-	Role           string         `json:"role,omitempty"`
-	ActivityTrend  string         `json:"activityTrend,omitempty"`
-	DeathTrend     string         `json:"deathTrend,omitempty"`
-	RepeatedKiller int            `json:"repeatedKiller,omitempty"`
-	ExposureStart  int            `json:"exposureStart"`
-	ExposureEnd    int            `json:"exposureEnd"`
-	Generation     uint64         `json:"generation"`
-	Start          int            `json:"start"`
-	End            int            `json:"end"`
-	Allies         string         `json:"allies,omitempty"`
-	Opponents      string         `json:"opponents,omitempty"`
-	Feedback       string         `json:"feedback,omitempty"`
+	Role           string           `json:"role,omitempty"`
+	ActivityTrend  string           `json:"activityTrend,omitempty"`
+	DeathTrend     string           `json:"deathTrend,omitempty"`
+	RepeatedKiller int              `json:"repeatedKiller,omitempty"`
+	ExposureStart  int              `json:"exposureStart"`
+	ExposureEnd    int              `json:"exposureEnd"`
+	Generation     uint64           `json:"generation"`
+	Start          int              `json:"start"`
+	End            int              `json:"end"`
+	Allies         string           `json:"allies,omitempty"`
+	Opponents      string           `json:"opponents,omitempty"`
+	Feedback       string           `json:"feedback,omitempty"`
 }
 
 func (r *Runner) savedEvidence(s Snapshot) RankedEvidence {

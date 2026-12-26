@@ -78,9 +78,21 @@ func TestOnlyRankedRiftRequestsKillEvents(t *testing.T) {
 		for _, mode := range []string{"rift", "aram", "hextech_aram", "other"} {
 			r.queue, r.history.mode = q, mode
 			want := (q == 420 || q == 440) && mode == "rift"
-			if r.needsKillEvents(131) || r.needsKillEvents(132) != want {
+			if r.needsKillEvents(11) || r.needsKillEvents(131) != want || r.needsKillEvents(132) != want {
 				t.Fatal(q, mode)
 			}
 		}
+	}
+}
+
+func TestExplicitEmptyFeedIsDistinctFromMissingObservation(t *testing.T) {
+	empty := killSample(t, tenRows(true), "")
+	if empty.kills == nil || len(empty.kills) != 0 {
+		t.Fatal("empty event list was treated as missing")
+	}
+	var l coreLedger
+	l.add(0, coreEvidence{fight: 5, kills: []killRecord{{id: 5}}, target: conversionEvent{id: 9}})
+	if l.revalidate(indexEvidence(Raw{})) || !l.revalidate(indexEvidence(empty)) || l.hasEvidence() {
+		t.Fatal("wrong correction on unavailable versus explicit empty events")
 	}
 }

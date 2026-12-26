@@ -67,10 +67,16 @@ func replayRunnerLiveRotationBothSides(t *testing.T) {
 			sample.kills, sample.pushes = nil, nil
 		}
 		r.recordLocked(sample, live, now)
-		if sec == 360 {
+		if sec == 285 {
 			if _, ok := r.QuickWhileHeld(game, true); !ok {
 				t.Fatal("hold before rotation")
 			}
+		}
+		if sec == 286 {
+			if r.hold.frame.Facts.Focus != [2]string{"", "push:" + enemy} {
+				t.Fatalf("held roster changed in place: %+v", r.hold.frame.Facts.Focus)
+			}
+			r.QuickWhileHeld(game, false)
 		}
 		if sec < 121 || sec%120 != 1 {
 			continue
@@ -89,10 +95,6 @@ func replayRunnerLiveRotationBothSides(t *testing.T) {
 			t.Fatalf("second %d: %+v", sec, f)
 		}
 		if sec == 361 {
-			if r.hold.frame.Facts.Focus != [2]string{"", "push:" + enemy} {
-				t.Fatalf("held roster changed in place: %+v", r.hold.frame.Facts.Focus)
-			}
-			r.QuickWhileHeld(game, false)
 			raw.kills[0].at++
 			r.recordLocked(raw, live, now)
 			revised := r.Snapshot().Focus
@@ -104,8 +106,10 @@ func replayRunnerLiveRotationBothSides(t *testing.T) {
 			raw.pushes[len(raw.pushes)-1].participants ^= 64
 			r.recordLocked(raw, live, now)
 			f = r.Snapshot().Focus
-			if f == nil || f.Push != (PushWindow{}) || f.Allies != "" || f.Opponents != "" {
-				t.Fatal("stale comparison after correction")
+			// Only the last enemy proof changed. Four earlier fights still
+			// support this champion, and the allied roster is unaffected.
+			if f == nil || f.Push != (PushWindow{Start: 65, End: 500}) || f.Allies != ally[4] || f.Opponents != "push:"+enemy {
+				t.Fatalf("correction must shrink the span and retain verified cores: %+v", f)
 			}
 		}
 	}

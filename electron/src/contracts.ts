@@ -77,20 +77,20 @@ function rankedEvidence(v:unknown,start:number,end:number) {
     event(v.resource,v.resourceAt,v.resourceSide,['DragonKill','BaronKill','HeraldKill','HordeKill','VoidGrubKill']) &&
     event(v.structure,v.structureAt,v.structureSide,['TurretKilled','InhibKilled']);
 }
-// A push comparison spans two sealed windows. It must not be confused
-// with the rolling recent activity range on the same live frame.
+// Conversion times are historical evidence. Their age is independent of
+// the live observation TTL, and two distinct fights can share a window.
 function pushWindow(v:unknown, focus:Fields, now:number) {
   if (!fields(v) || !Object.keys(v).every(k=>['start','end','continuing'].includes(k)) ||
-      !count(v.start) || !count(v.end) || v.end-v.start<240 || v.end>=now || now-v.end>120) return false;
+      !count(v.start) || !count(v.end) || v.start>=v.end || v.end>=now) return false;
   const heroes = new Set<string>();
   for (const row of [focus.allies,focus.opponents]) {
     if (typeof row==='string' && row.startsWith('push:')) {
-      for (const token of row.slice(5).split(',')) heroes.add(token.replace(/[sbe]+$/, ''));
+      for (const token of row.slice(5).split(',')) if (!token.endsWith('e')) heroes.add(token.replace(/[sb]+$/, ''));
     }
   }
   if (!heroes.size) return false;
   if (v.continuing===undefined) return true;
-  if (v.start<120 || typeof v.continuing!=='string' || !/^[1-9]\d{0,3}(,[1-9]\d{0,3}){0,9}$/.test(v.continuing)) return false;
+  if (typeof v.continuing!=='string' || !/^[1-9]\d{0,3}(,[1-9]\d{0,3}){0,9}$/.test(v.continuing)) return false;
   const retained = v.continuing.split(',');
   return new Set(retained).size===retained.length && retained.every(id=>heroes.has(id));
 }

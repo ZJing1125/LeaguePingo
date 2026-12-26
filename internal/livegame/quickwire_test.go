@@ -230,8 +230,8 @@ func TestNativeQuickProjectsIndependentPushAndExposureSpans(t *testing.T) {
 	}
 	pkt := HeldQuick{Generation: 1, LiveSeq: 2, Facts: f, ExpiresAt: until}.packet(1)
 	if pkt == nil || pkt.Start != 1320 || pkt.End != 1440 ||
-		pkt.PushStart != 1200 || pkt.PushEnd != 1440 ||
-		pkt.ExposureStart != 1200 || pkt.ExposureEnd != 1440 {
+		pkt.PushStart == nil || *pkt.PushStart != 1200 || pkt.PushEnd != 1440 ||
+		pkt.ExposureStart == nil || *pkt.ExposureStart != 1200 || pkt.ExposureEnd != 1440 {
 		t.Fatalf("missing independent evidence spans: %+v", pkt)
 	}
 	// Held withdrawal of push and feedback must clear their spans too.
@@ -243,5 +243,17 @@ func TestNativeQuickProjectsIndependentPushAndExposureSpans(t *testing.T) {
 	if held.frame.Facts.PushStart != 0 || held.frame.Facts.PushEnd != 0 ||
 		held.frame.Facts.ExposureStart != 0 || held.frame.Facts.ExposureEnd != 0 {
 		t.Fatalf("withdrawn push/feedback retained evidence spans: %+v", held.frame.Facts)
+	}
+}
+
+func TestNativeQuickZeroBoundIsNotOmitted(t *testing.T) {
+	h := HeldQuick{ExpiresAt: time.Now().Add(time.Second), Facts: QuickFacts{Focus: [2]string{"push:103s", ""}, PushEnd: 125, ExposureEnd: 240, Feedback: "repeat:22"}}
+	b, err := json.Marshal(h.packet(1))
+	if err != nil || !strings.Contains(string(b), `"exposureStart":0`) || !strings.Contains(string(b), `"pushStart":0`) {
+		t.Fatalf("incomplete time ranges %s (%v)", b, err)
+	}
+	h.Facts.Focus[0] = "push:103se"
+	if p := h.packet(1); p.PushStart != nil || p.PushEnd != 0 {
+		t.Fatal("unverified core received a proof span")
 	}
 }

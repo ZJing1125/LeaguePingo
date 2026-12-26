@@ -66,6 +66,11 @@ func (r *Raw) decodeContribution(data []byte) error {
 	r.join(&wire.wireFrame)
 	events := wire.Events.Events
 	aliases := r.mapAliases(wire.Players, len(events))
+	if events != nil && len(events) == 0 && r.roster != nil {
+		// An explicit empty feed can withdraw prior evidence. Missing data
+		// (including a failed request) is not an empty event history.
+		r.kills = []killRecord{}
+	}
 	if aliases != nil {
 		r.kills = projectKillList(events, aliases)
 		if len(r.kills) > 0 {

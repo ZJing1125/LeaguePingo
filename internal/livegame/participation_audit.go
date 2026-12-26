@@ -66,7 +66,7 @@ func ProjectAudit(rows []AuditSeat, self int, events []AuditEvent) AuditSample {
 	}
 	aliases := seatAliases(players[:], seats)
 	var kills []killRecord
-	if len(events) > 0 && len(events) <= 2048 {
+	if events != nil && len(events) <= 2048 {
 		kills = projectKillList(events, aliases)
 	}
 	out := AuditSample{seats: seats, kills: kills, validFeed: events != nil && (len(events) == 0 || kills != nil)}
@@ -125,7 +125,7 @@ type AuditResult struct {
 func (a *ParticipationAudit) Interrupt() {
 	a.pending = pendingAssist{}
 	a.history = timeline{}
-	a.windows = contributionWindows{}
+	a.windows.interrupt()
 }
 
 func (a *ParticipationAudit) Observe(sample AuditSample, clock float64, patch string, now time.Time) AuditResult {

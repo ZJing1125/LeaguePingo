@@ -21,7 +21,7 @@ func TestExposureIsPersonalAndRetractable(t *testing.T) {
 		p.Start, p.End = 120, 240
 		c.latest.previousKills.known = scenario != "unverified"
 		if scenario == "recycled" {
-			c.sealedEvents = map[int]struct{}{b.id: {}}
+			c.exposureIDs = map[int]struct{}{b.id: {}}
 		}
 		if scenario == "correction" {
 			a.at++

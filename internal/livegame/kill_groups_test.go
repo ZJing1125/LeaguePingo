@@ -63,7 +63,7 @@ func TestClosedKillGroups(t *testing.T) {
 				}
 				r.recordLocked(raw, live, now)
 				detail = r.needsKillEvents(sec)
-				if r.needsKillEvents(sec) != (sec == 120 || sec == 240) {
+				if !detail {
 					t.Fatal("unexpected detail request", sec)
 				}
 				if sec != 121 && sec != 241 {

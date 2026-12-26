@@ -21,7 +21,7 @@ func (a *ParticipationAudit) Rotation() RotationAudit { return a.review }
 
 func (a *RotationAudit) correct(c *contributionWindows, raw Raw) {
 	before, objective, linked, risk := c.rotation.visible, c.objectives.paired, c.latest.objectivePushes, c.exposure.champion
-	c.checkProofs(raw)
+	c.checkProofs(raw, nil)
 	a.PushWithdrawals += bits.OnesCount16(before &^ c.rotation.visible)
 	a.ObjectiveWithdrawals += bits.OnesCount16(objective &^ c.objectives.paired)
 	a.LinkedWithdrawals += bits.OnesCount16(linked &^ c.latest.objectivePushes)

@@ -3,6 +3,7 @@ package livegame
 import (
 	"math"
 	"math/bits"
+	"slices"
 )
 
 const coreMissLimit = 3
@@ -24,6 +25,7 @@ type coreLedger struct {
 	expected       uint16
 	expectedSeeded [2]bool
 	seenFights     map[int]bool
+	credited       map[int]uint16 // game-local event ID -> seats already credited, even after exit
 }
 
 func (l *coreLedger) seedExpected(live *roster, team optionalTeam, allied bool, h *handoff) {
@@ -61,10 +63,33 @@ func (l *coreLedger) add(seat int, e coreEvidence) {
 	if seat < 0 || seat >= 10 || e.fight < 0 || len(e.kills) == 0 {
 		return
 	}
-	for _, old := range l.wins[seat] {
-		if old.fight == e.fight || old.target.id == e.target.id {
+	bit := uint16(1 << seat)
+	if e.target.id < 0 || l.credited[e.target.id]&bit != 0 {
+		return
+	}
+	additional := 0
+	if l.credited[e.target.id] == 0 {
+		additional++
+	}
+	for _, k := range e.kills {
+		if l.credited[k.id] == 0 {
+			additional++
+		}
+	}
+	if len(l.credited)+additional > sealedEventLimit {
+		return
+	}
+	for _, k := range e.kills {
+		if k.id < 0 || l.credited[k.id]&bit != 0 {
 			return
 		}
+	}
+	if l.credited == nil {
+		l.credited = make(map[int]uint16)
+	}
+	l.credited[e.target.id] |= bit
+	for _, k := range e.kills {
+		l.credited[k.id] |= bit
 	}
 	l.wins[seat] = append(l.wins[seat], e)
 	l.misses[seat] = 0
@@ -126,20 +151,9 @@ func (l *coreLedger) observeFight(group []killRecord, uncertainAssists uint16) {
 	}
 }
 
-func (l *coreLedger) revalidate(raw Raw) bool {
-	if !l.hasEvidence() || raw.kills == nil && raw.pushes == nil && raw.objectives == nil {
+func (l *coreLedger) revalidate(index evidenceIndex) bool {
+	if index.fights == nil {
 		return false
-	}
-	kills := make(map[int]killRecord, len(raw.kills))
-	for _, k := range raw.kills {
-		kills[k.id] = k
-	}
-	targets := make(map[int]conversionEvent, len(raw.pushes)+len(raw.objectives))
-	for _, p := range raw.pushes {
-		targets[p.id] = p
-	}
-	for _, o := range raw.objectives {
-		targets[o.id] = o
 	}
 	changed := false
 	for seat := range l.wins {
@@ -148,7 +162,7 @@ func (l *coreLedger) revalidate(raw Raw) bool {
 		}
 		kept := l.wins[seat][:0]
 		for _, e := range l.wins[seat] {
-			if evidenceMatches(e, kills, targets) {
+			if index.matches(e) {
 				kept = append(kept, e)
 			} else {
 				changed = true
@@ -170,16 +184,32 @@ func (l *coreLedger) revalidate(raw Raw) bool {
 	return changed
 }
 
-func evidenceMatches(e coreEvidence, kills map[int]killRecord, targets map[int]conversionEvent) bool {
-	if t, ok := targets[e.target.id]; !ok || t != e.target {
-		return false
+// Match the entire independent fight, including its boundaries. A late
+// kill can join two previously separate groups without editing any old ID.
+type evidenceIndex struct {
+	fights  map[int][]killRecord
+	targets map[int]conversionEvent
+}
+
+func indexEvidence(raw Raw) evidenceIndex {
+	if raw.kills == nil && raw.pushes == nil && raw.objectives == nil {
+		return evidenceIndex{}
 	}
-	for _, k := range e.kills {
-		if cur, ok := kills[k.id]; !ok || cur != k {
-			return false
+	index := evidenceIndex{fights: make(map[int][]killRecord), targets: make(map[int]conversionEvent)}
+	for group := range fights(raw.kills) {
+		index.fights[group[0].id] = group
+	}
+	for _, events := range [][]conversionEvent{raw.pushes, raw.objectives} {
+		for _, e := range events {
+			index.targets[e.id] = e
 		}
 	}
-	return true
+	return index
+}
+
+func (i evidenceIndex) matches(e coreEvidence) bool {
+	t, ok := i.targets[e.target.id]
+	return ok && t == e.target && slices.Equal(i.fights[e.fight], e.kills)
 }
 
 func (l *coreLedger) span(limit int) (int, int) {

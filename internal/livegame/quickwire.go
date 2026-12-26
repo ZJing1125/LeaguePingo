@@ -16,9 +16,9 @@ type NativeQuick struct {
 	BuildUntil    int64             `json:"buildUntil"`
 	Start         int               `json:"start"`
 	End           int               `json:"end"`
-	PushStart     int               `json:"pushStart,omitempty"`
+	PushStart     *int              `json:"pushStart,omitempty"`
 	PushEnd       int               `json:"pushEnd,omitempty"`
-	ExposureStart int               `json:"exposureStart,omitempty"`
+	ExposureStart *int              `json:"exposureStart,omitempty"`
 	ExposureEnd   int               `json:"exposureEnd,omitempty"`
 	Rows          map[string]string `json:"rows"`
 }
@@ -35,13 +35,13 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 			rows[key] = v
 		}
 	}
-	if (strings.HasPrefix(rows["allies"], "push:") || strings.HasPrefix(rows["opponents"], "push:")) && h.Facts.PushEnd > h.Facts.PushStart {
-		p.PushStart, p.PushEnd = h.Facts.PushStart, h.Facts.PushEnd
+	if (len(parseLiveCoreIDs(rows["allies"])) > 0 || len(parseLiveCoreIDs(rows["opponents"])) > 0) && h.Facts.PushEnd > h.Facts.PushStart {
+		p.PushStart, p.PushEnd = new(h.Facts.PushStart), h.Facts.PushEnd
 	}
 	if h.Facts.Feedback != "" {
 		rows["feedback"] = h.Facts.Feedback
 		if strings.HasPrefix(h.Facts.Feedback, "repeat:") && h.Facts.ExposureEnd > h.Facts.ExposureStart {
-			p.ExposureStart, p.ExposureEnd = h.Facts.ExposureStart, h.Facts.ExposureEnd
+			p.ExposureStart, p.ExposureEnd = new(h.Facts.ExposureStart), h.Facts.ExposureEnd
 		}
 	}
 	if w.Self.Known {

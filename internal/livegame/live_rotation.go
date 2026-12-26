@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// PushWindow describes the two sealed intervals behind the visible candidates.
+// PushWindow bounds the fights and conversions supporting currently visible cores.
 // Continuing contains public champion IDs also present at the preceding seal.
 type PushWindow struct {
 	Start      int    `json:"start"`
@@ -35,7 +35,8 @@ func (c *contributionWindows) withdrawRotation() {
 // two independent verified conversions promote a seat, quiet windows retain it,
 // and coreMissLimit consecutive >=3-ally teamfights with zero contribution exit.
 func (c *contributionWindows) advanceRotation(p *Period) {
-	prevVisible := c.rotation.visible
+	prevVisible := c.sealedVisible
+	c.sealedVisible = c.ledger.core
 	c.rotation.visible = c.ledger.core
 	c.rotation.changes = pushChanges{}
 	c.rotation.window = PushWindow{}
@@ -61,4 +62,14 @@ func (c *contributionWindows) advanceRotation(p *Period) {
 		}
 		c.rotation.window = PushWindow{Start: start, End: end, Continuing: strings.Join(continuing, ",")}
 	}
+}
+
+// Mid-interval updates never fabricate a continuation or advance the seal cursor.
+func (c *contributionWindows) refreshVisible() {
+	if c.rotation.visible != c.ledger.core {
+		c.rotation.window.Continuing = ""
+		c.rotation.prior = activeProofs{}
+	}
+	c.rotation.visible = c.ledger.core
+	c.rotation.window.Start, c.rotation.window.End = c.ledger.span(c.lastSample.at - 1)
 }

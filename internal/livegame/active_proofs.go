@@ -108,15 +108,18 @@ func (c *contributionWindows) withdrawFinishers(mask uint16) {
 	}
 }
 
-func (c *contributionWindows) checkProofs(raw Raw) {
-	if c.ledger.revalidate(raw) {
-		c.rotation.visible = c.ledger.core
-		if c.rotation.visible == 0 {
-			c.rotation.window = PushWindow{}
-		} else {
-			start, end := c.ledger.span(c.latest.Summary.Recent.End)
-			c.rotation.window = PushWindow{Start: start, End: end}
-		}
+func (c *contributionWindows) checkProofs(raw Raw, review *liveReviewMemory) {
+	var index evidenceIndex
+	if c.ledger.hasEvidence() || review != nil && len(review.episodes) > 0 {
+		index = indexEvidence(raw)
+	}
+	if review != nil {
+		review.revalidate(index)
+	}
+	if c.ledger.revalidate(index) {
+		c.refreshVisible()
+		c.sealedVisible &= c.ledger.core
+		c.rotation.window.Continuing = ""
 		c.rotation.prior = activeProofs{}
 	}
 	if c.guard.kills == nil {
@@ -126,6 +129,7 @@ func (c *contributionWindows) checkProofs(raw Raw) {
 	if !killsOK {
 		c.withdrawFinishers(c.objectives.paired)
 		c.withdrawRotation()
+		c.refreshVisible()
 		c.exposure.champion = 0
 		c.guard = activeProofs{}
 		return
@@ -134,6 +138,7 @@ func (c *contributionWindows) checkProofs(raw Raw) {
 	if !pushesOK {
 		c.latest.objectivePushes = 0
 		c.withdrawRotation()
+		c.refreshVisible()
 		c.guard.pushes = nil
 	}
 	if !c.activeEvidence() {

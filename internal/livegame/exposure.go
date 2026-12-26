@@ -12,6 +12,15 @@ type exposure struct {
 
 func (c *contributionWindows) observeExposure(events []killRecord, p Period, start, end float64) {
 	old := c.exposure.previous
+	// A personal-risk observation cannot consume a kill for team conversion.
+	for _, e := range old {
+		if e.killer != 0 && len(c.exposureIDs) < sealedEventLimit {
+			if c.exposureIDs == nil {
+				c.exposureIDs = make(map[int]struct{})
+			}
+			c.exposureIDs[e.id] = struct{}{}
+		}
+	}
 	c.exposure = exposure{}
 	if !c.latest.recentKills.killsVerified() {
 		return
@@ -37,7 +46,7 @@ func (c *contributionWindows) observeExposure(events []killRecord, p Period, sta
 		if e.at > c.previousStart && e.at <= start && e == old[i] {
 			confirmed[i] = true
 		}
-		if _, reused := c.sealedEvents[e.id]; reused || len(c.sealedEvents) >= sealedEventLimit {
+		if _, reused := c.exposureIDs[e.id]; reused || len(c.exposureIDs) >= sealedEventLimit {
 			continue
 		}
 		if e.at > start && e.at <= end && e.at > c.exposure.previous[i].at {

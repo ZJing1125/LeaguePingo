@@ -32,8 +32,8 @@ func TestActiveEvidenceCorrections(t *testing.T) {
 		case "assist":
 			next.kills[1].participants ^= 4
 		}
-		c.checkProofs(next)
-		c.checkProofs(raw)
+		c.checkProofs(next, nil)
+		c.checkProofs(raw, nil)
 		if (c.rotation.visible != 0) != (tc == "reorder" || tc == "future") || (c.exposure.champion != 0) != (tc == "reorder" || tc == "future" || tc == "building" || tc == "duplicateTower") {
 			t.Fatal(tc)
 		}
@@ -64,8 +64,8 @@ func TestActiveConversionsWithdrawIndependently(t *testing.T) {
 		case "missing":
 			next.objectives = nil
 		}
-		c.checkProofs(next)
-		c.checkProofs(raw)
+		c.checkProofs(next, nil)
+		c.checkProofs(raw, nil)
 		if (c.rotation.visible != 0) != (tc != "building" && tc != "fight") ||
 			(c.objectives.paired != 0) != (tc != "objective" && tc != "missing" && tc != "fight") ||
 			(c.exposure.champion != 0) != (tc != "fight") {

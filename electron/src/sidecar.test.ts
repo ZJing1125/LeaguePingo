@@ -105,6 +105,12 @@ test('real Go sidecar handshake, snapshot stream and shutdown', { skip: !process
     const push={start:120,end:360,continuing:'103'};
     const rotation={...ranked,gameTimeSec:361,focus:{...focus,start:241,end:361,push}};
     readEvent({seq:3,topic:'live.snapshot',payload:rotation});
+    for (const range of [{start:14,end:140}, {start:0,end:240},{start:1676,end:1882}]) {
+      const end = Math.max(361,range.end+199);
+      const live = {...rotation,gameTimeSec:end,focus:{...focus,start:end-120,end,push:{...range,continuing:'103'}}};
+      readEvent({seq:4,topic:'live.snapshot',payload:live});
+      readBootstrap({...data,live});
+    }
     const exposure={expiresAtMs:4000,generation:3,start:121,end:241,role:"adc",activityTrend:"flat",deathTrend:"down",repeatedKiller:22,exposureStart:0,exposureEnd:240};
     readEvent({seq:3,topic:"live.snapshot",payload:{...ranked,focus:exposure}});
     const gap={known:true,comparable:true,start:-1,end:2};
@@ -116,9 +122,11 @@ test('real Go sidecar handshake, snapshot stream and shutdown', { skip: !process
     readEvent({seq:5,topic:'live.snapshot',payload:{...ranked,focus:objective}});
     for (const invalid of [
       ...[{...push,continuing:'22'}, {...push,continuing:'103,103'}, {...push,continuing:'PRIVATE'},
-        {...push,start:121}, {...push,end:361}, {...push,start:0,end:240}, {...push,extra:true}]
+        {...push,start:360}, {...push,end:361}, {...push,start:370}, {...push,end:362}, {...push,extra:true}]
         .map(push=>({live:{...rotation,focus:{...rotation.focus,push}}})),
       {live:{...rotation,focus:{...rotation.focus,allies:undefined}}},
+      {live:{...rotation,focus:{...rotation.focus,allies:'push:103se'}}},
+      {live:{...rotation,focus:{...rotation.focus,allies:'push:103se,222'}}},
       ...[{resourceSide:'unknown'},{structureSide:'opponents'},{spread:{known:true,allies:6,opponents:1}},
         {spread:{known:true,allies:1,opponents:3,player:'PRIVATE'}},{kills:{...gap,movement:'closing'}}]
         .map(change=>({live:{...ranked,focus:{...onlyFacts,evidence:{...evidence,...change}}}})),

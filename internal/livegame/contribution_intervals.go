@@ -24,8 +24,11 @@ type ClosedContribution struct {
 }
 
 type contributionWindows struct {
+	lastSample    moment
+	sealedVisible uint16
 	guard         activeProofs
 	sealedEvents  map[int]struct{}
+	exposureIDs   map[int]struct{}
 	ledger        coreLedger
 	rotation      liveRotation
 	exposure      exposure
@@ -45,26 +48,33 @@ type contributionWindows struct {
 func (c *contributionWindows) observe(h *timeline, generation, revision uint64, raw Raw) {
 	n := len(h.frames)
 	if n == 0 {
-		*c = contributionWindows{ledger: c.ledger, sealedEvents: c.sealedEvents}
+		c.interrupt()
 		return
 	}
 	if h.mode != "rift" {
 		*c = contributionWindows{}
 		return
 	}
+	current := h.frames[(h.next+n-1)%n]
 	if n == 1 || c.segment == 0 {
-		*c = contributionWindows{anchor: h.frames[(h.next+n-1)%n].at, segment: revision, ledger: c.ledger, sealedEvents: c.sealedEvents}
+		if !c.canResume(current) {
+			*c = contributionWindows{}
+		}
+		c.interrupt()
+		c.anchor, c.segment, c.lastSample = current.at, revision, current
 		return
 	}
+	c.lastSample = current
 	end := h.frames[(h.next+n-2)%n].at
+	c.advanceLive(h, raw)
 	if end-c.anchor < previewSeconds {
 		return
 	}
 	w, ok := h.endingAt(end-c.anchor, 2)
 	if !ok || w.start.at != c.anchor {
 		// Preserve ledger and sealed event IDs across a disconnect inside the same game.
-		savedLedger, savedSealed := c.ledger, c.sealedEvents
-		*c = contributionWindows{anchor: end, segment: revision, ledger: savedLedger, sealedEvents: savedSealed}
+		c.interrupt()
+		c.anchor, c.segment = end, revision
 		return
 	}
 	m := Measurements{Recent: w.measure(), Previous: c.previous, HasPrevious: c.previous.Samples > 0}
@@ -117,4 +127,15 @@ func (c *ClosedContribution) HasObjectivePush(allied bool, champion int) bool {
 	}
 	i := slices.Index(c.objectiveFinishers[:], objectiveFinisher{champion: champion, allied: allied})
 	return i >= 0 && c.objectivePushes&(1<<i) != 0
+}
+
+// A gap ends the measured segment. Only confirmed game-local evidence survives.
+// The first resumed sample must still pass the clock, roster and score checks.
+func (c *contributionWindows) interrupt() {
+	*c = contributionWindows{lastSample: c.lastSample, ledger: c.ledger, sealedEvents: c.sealedEvents, exposureIDs: c.exposureIDs}
+	c.refreshVisible()
+}
+
+func (c *contributionWindows) canResume(current moment) bool {
+	return current.at >= c.lastSample.at && continuous(&c.lastSample.seats, &current.seats)
 }

@@ -125,12 +125,12 @@ func TestCoreLedgerRevalidateWithdrawsTamperedEvidence(t *testing.T) {
 	if l.core != 1 {
 		t.Fatal("expected promotion")
 	}
-	if l.revalidate(raw) {
+	if l.revalidate(indexEvidence(raw)) {
 		t.Fatal("intact raw must not report change")
 	}
 	// Tamper target 0 -> drops to 1 evidence -> core withdrawn.
 	raw.pushes[0].participants = 2
-	if !l.revalidate(raw) || l.core != 0 || len(l.wins[0]) != 1 {
+	if !l.revalidate(indexEvidence(raw)) || l.core != 0 || len(l.wins[0]) != 1 {
 		t.Fatalf("tampered target must withdraw core: core=%b wins=%d", l.core, len(l.wins[0]))
 	}
 }
@@ -185,8 +185,8 @@ func TestProjectObjectivesParsesAssistersAndKeepsKillerOnMalformed(t *testing.T)
 }
 
 func TestObjective60sWindowAndHordeExclusion(t *testing.T) {
-	var c contributionWindows
-	c.latest.recentKills = killGroups{known: true, killsKnown: true}
+	var l coreLedger
+
 	raw := Raw{
 		kills: []killRecord{
 			{id: 10, at: 100, killer: 1, participants: 7, victim: 32},
@@ -203,21 +203,18 @@ func TestObjective60sWindowAndHordeExclusion(t *testing.T) {
 			{kind: "HordeKill", id: 13, at: 115, participants: 7},
 		},
 	}
-	// Window 1 (0, 120]: fight 1 ends at 105 (105+30 > 120, stays open).
-	c.updatePressure(raw, 0, 120)
-	c.previousStart = 0
-	c.latest.previousKills = c.latest.recentKills
-	// Window 2 (120, 240]: fight 1 closes, DragonKill@150 (+45s) credits ledger; HordeKill@115 ignored.
-	c.updatePressure(raw, 120, 240)
-	if len(c.ledger.wins[0]) != 1 || c.ledger.wins[0][0].target.kind != "DragonKill" {
-		t.Fatalf("expected +45s DragonKill to credit ledger and ignore HordeKill: %+v", c.ledger.wins[0])
+	// At 120s the dragon is still in the future. Grubs never count.
+	l.creditFight(raw, raw.kills[:2], 0, 120)
+	if len(l.wins[0]) != 0 {
+		t.Fatal("credited early or minor objective")
 	}
-	c.previousStart = 120
-	c.priorKills = c.latest.previousKills
-	// Window 3 (240, 360]: fight 2 closes, BaronKill@330 (+45s) promotes seats 0, 1, 2.
-	c.updatePressure(raw, 240, 360)
-	if c.ledger.core != 7 {
-		t.Fatalf("expected seats 0,1,2 promoted via two +45s epic objectives, got core=%b", c.ledger.core)
+	l.creditFight(raw, raw.kills[:2], 0, 150)
+	if len(l.wins[0]) != 1 || l.wins[0][0].target.kind != "DragonKill" {
+		t.Fatalf("expected +45s DragonKill to credit ledger and ignore HordeKill: %+v", l.wins[0])
+	}
+	l.creditFight(raw, raw.kills[2:], 0, 330)
+	if l.core != 7 {
+		t.Fatalf("expected seats 0,1,2 promoted via two +45s epic objectives, got core=%b", l.core)
 	}
 }
 
@@ -270,11 +267,10 @@ func TestOpeningExpectedCoreTransitionAToABToB(t *testing.T) {
 	if got := c.focusSide(&live, 1, true, h, 121); got != "push:100e" {
 		t.Fatalf("stage 2 want push:100e, got %q", got)
 	}
-	// Verify parsePushFocus ignores unverified e tokens for post-game review.
-	var reviewPush, reviewSurprise map[int]bool
-	parsePushFocus("push:100e", &reviewPush, &reviewSurprise)
-	if len(reviewPush) != 0 || len(reviewSurprise) != 0 {
-		t.Fatalf("unverified expected core must not enter post-game review: push=%v surprise=%v", reviewPush, reviewSurprise)
+	r := Runner{connection: 1, game: 1, contributions: c}
+	r.recordReviewFocusLocked(&live, 1, nil)
+	if r.ReviewSummary(1, 1) != nil {
+		t.Fatal("expected core entered review")
 	}
 	// Stage 3: B (seat 1) promotes via 2 conversions while A still has 0 misses -> A(e) + B(sb).
 	c.ledger.add(1, coreEvidence{fight: 10, target: conversionEvent{id: 12, at: 200}, kills: []killRecord{{id: 10, at: 180}, {id: 11, at: 185}}})
@@ -329,7 +325,7 @@ func TestTransientPollFailurePreservesLedger(t *testing.T) {
 	c.ledger.add(0, coreEvidence{fight: 1, target: conversionEvent{id: 3, at: 100}, kills: []killRecord{{id: 1, at: 80}, {id: 2, at: 82}}})
 	c.ledger.add(0, coreEvidence{fight: 11, target: conversionEvent{id: 13, at: 220}, kills: []killRecord{{id: 11, at: 200}, {id: 12, at: 202}}})
 	// Empty Raw{} from a failed poll must NOT wipe the ledger.
-	if c.ledger.revalidate(Raw{}) {
+	if c.ledger.revalidate(indexEvidence(Raw{})) {
 		t.Fatal("empty poll Raw{} must not withdraw ledger")
 	}
 	// Empty timeline during a brief disconnect must preserve ledger and sealedEvents.

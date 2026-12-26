@@ -149,3 +149,19 @@ func assessmentState(a Assessment) string {
 	}
 	return "unknown"
 }
+
+// The rolling window advances roughly once per second. Keep the exact
+// predecessor ending at the sampled start, including across a skipped second.
+// Never compare two overlapping windows or bridge a break in continuity.
+type situationHistory struct {
+	byEnd [capacityFrames]SituationWindow
+}
+
+func (h *situationHistory) observe(cur SituationWindow, phase string) SituationSummary {
+	if !cur.validScope() {
+		return SituationSummary{}
+	}
+	prev := h.byEnd[cur.Start%capacityFrames]
+	h.byEnd[cur.End%capacityFrames] = cur
+	return summarizeSituation(prev, cur, phase)
+}

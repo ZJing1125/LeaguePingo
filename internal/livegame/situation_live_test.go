@@ -92,3 +92,31 @@ func TestLiveSituationHonestUnknownAndDiscontinuityWithdrawal(t *testing.T) {
 		t.Fatalf("generation discontinuity must withhold trend: %+v", s2)
 	}
 }
+
+func TestRollingSituationUsesAdjacentHistory(t *testing.T) {
+	var history situationHistory
+	for end := 840; end <= 960; end++ {
+		if end == 880 {
+			continue
+		}
+		ev := RankedEvidence{Levels: GapFact{Known: true, End: 5}, Kills: GapFact{Known: true, End: 7}, Resource: "DragonKill", ResourceSide: "allies", Structure: "TurretKilled", StructureSide: "allies"}
+		if end >= 900 {
+			ev.Levels.End = -5
+			ev.Kills.End = -7
+			ev.ResourceSide = "opponents"
+			ev.StructureSide = "opponents"
+		}
+		w, phase := buildSituationWindow(3, end-120, end, ev)
+		got := history.observe(w, phase)
+		if end == 960 && (got.Trend != "worsening" || !got.Reversal || history.observe(w, phase) != got) {
+			t.Fatalf("lost rolling reversal %+v", got)
+		}
+		if end < 960 && got.Trend != "" {
+			t.Fatal("overlapping windows compared")
+		}
+	}
+	w, phase := buildSituationWindow(4, 841, 961, RankedEvidence{})
+	if history.observe(w, phase).Trend != "" {
+		t.Fatal("trend crossed generations")
+	}
+}

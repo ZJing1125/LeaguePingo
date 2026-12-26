@@ -51,7 +51,7 @@ func TestCandidateFromOpeningThroughPushAndWithdrawal(t *testing.T) {
 		raw.kills, raw.pushes = nil, nil
 		if r.needsKillEvents(sec - 1) {
 			events := conversionEvents(0)
-			if sec > 240 {
+			if sec >= 167 {
 				events += "," + conversionEvents(120)
 			}
 			detail := killSample(t, tenRows(false), events)

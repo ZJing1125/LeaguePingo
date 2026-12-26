@@ -55,8 +55,7 @@ type Runner struct {
 	summaryRevision uint64
 	frameRevision   uint64
 	reviewMem       liveReviewMemory
-	prevSituation   SituationWindow
-	lastSituation   SituationWindow
+	situations      situationHistory
 	situation       SituationSummary
 }
 
@@ -111,6 +110,7 @@ func (r *Runner) Observe(s core.Snapshot) {
 	r.hold.frame = HeldQuick{}
 	r.trimNative(before)
 	r.history = timeline{}
+	r.situations, r.situation = situationHistory{}, SituationSummary{}
 	r.opening = openingSession{}
 	r.contributions = contributionWindows{}
 	r.prepared = Summary{}
@@ -159,8 +159,8 @@ func (r *Runner) run(ctx context.Context, generation uint64, queue int, gamePatc
 			s.Builds = bundledItems.advise(raw, s, r.gamePatch, r.baseline)
 		}
 		r.recordLocked(raw, s, time.Now())
-		// The next response seals the current interval only if its clock advances.
-		// Only seal and correction polls need the complete participation list.
+		// Decode participation from the same ranked response. Conversion
+		// confirmation and withdrawal must not wait for a statistics seal.
 		read = ordinary
 		if canReadEvents && r.needsKillEvents(s.GameTime) {
 			read = detail.readContribution
@@ -184,7 +184,10 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	priorFinishers := r.contributions.objectives.paired
 	priorPushes := r.contributions.latest.objectivePushes
 	priorCore := r.contributions.ledger.core
-	r.contributions.checkProofs(raw)
+	if r.reviewMem.game != r.game || r.reviewMem.connection != r.connection {
+		r.reviewMem = liveReviewMemory{}
+	}
+	r.contributions.checkProofs(raw, &r.reviewMem)
 	if priorFinishers != r.contributions.objectives.paired || priorPushes != r.contributions.latest.objectivePushes || priorCore != r.contributions.ledger.core {
 		// Publish a withdrawal even when the game clock has not moved.
 		r.contributions.latest.Revision = r.frameRevision + 1
@@ -193,10 +196,13 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	// wraps. A reset allocates a new ring, even at the same game second.
 	var prior *moment
 	bound := r.opening.active != nil || r.opening.recoveredRole != ""
-	if len(r.history.frames) > 0 && bound {
+	if len(r.history.frames) > 0 {
 		prior = &r.history.frames[0]
 	}
 	changed := r.history.observe(raw, s, r.champion, r.gamePatch, now)
+	if prior != nil && len(r.history.frames) != 0 && prior != &r.history.frames[0] {
+		r.situations = situationHistory{}
+	}
 	if bound || r.opening.pending != nil {
 		if len(r.history.frames) == 0 || r.history.mode != "rift" || prior != nil && prior != &r.history.frames[0] {
 			r.opening.invalidate()
@@ -206,9 +212,12 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	}
 	if changed || len(r.history.frames) == 0 {
 		if len(r.history.frames) == 0 {
-			r.prevSituation, r.lastSituation, r.situation = SituationWindow{}, SituationWindow{}, SituationSummary{}
+			r.situations, r.situation = situationHistory{}, SituationSummary{}
 		}
 		if r.queue == 420 || r.queue == 440 {
+			if len(r.history.frames) == 1 && !r.contributions.canResume(r.history.frames[0]) {
+				r.reviewMem = liveReviewMemory{}
+			}
 			r.contributions.observe(&r.history, r.generation, r.frameRevision+1, raw)
 		}
 		var next Summary
@@ -321,6 +330,7 @@ func (r *Runner) Close() {
 	r.generation++
 	r.hold.frame = HeldQuick{}
 	r.history = timeline{}
+	r.situations, r.situation = situationHistory{}, SituationSummary{}
 	r.opening = openingSession{}
 	r.contributions = contributionWindows{}
 	r.prepared = Summary{}
@@ -330,5 +340,5 @@ func (r *Runner) Close() {
 }
 
 func (r *Runner) needsKillEvents(second int) bool {
-	return (r.queue == 420 || r.queue == 440) && r.history.mode == "rift" && r.contributions.segment != 0 && (r.contributions.activeEvidence() || second-r.contributions.anchor >= previewSeconds)
+	return (r.queue == 420 || r.queue == 440) && r.history.mode == "rift" && r.contributions.segment != 0 && second >= r.contributions.anchor
 }

@@ -7,9 +7,19 @@ import (
 
 func TestRunnerReviewSummaryMatchesScopeAndClears(t *testing.T) {
 	r := &Runner{connection: 3, game: 42}
-	r.quick.Focus = [2]string{"push:103sb,222", "push:238"}
-	r.recordReviewFocusLocked()
-
+	var live roster
+	pair := &openingPair{allies: &handoff{hasOpening: true, seats: map[int]coreSeat{103: {history: true}}}}
+	for i, id := range []int{103, 222, 238} {
+		live[i].champion = id
+		if i < 2 {
+			live[i].team = 1
+		}
+		for _, fight := range []int{1, 11} {
+			r.contributions.ledger.add(i, coreEvidence{fight: fight, kills: []killRecord{{id: fight}}, target: conversionEvent{id: fight + 2}})
+		}
+	}
+	r.contributions.refreshVisible()
+	r.recordReviewFocusLocked(&live, 1, pair)
 	got := r.ReviewSummary(3, 42)
 	if got == nil || !slices.Equal(got.AllyPushChampions, []int{103, 222}) ||
 		!slices.Equal(got.AllySurpriseChampions, []int{103}) ||
@@ -22,5 +32,38 @@ func TestRunnerReviewSummaryMatchesScopeAndClears(t *testing.T) {
 	r.closed = true
 	if r.ReviewSummary(3, 42) != nil {
 		t.Fatal("closed runner must return nil review summary")
+	}
+}
+
+func TestReviewKeepsNaturalExitButRetractsMergedFight(t *testing.T) {
+	r := Runner{connection: 1, game: 2}
+	var live roster
+	live[0].champion, live[0].team = 103, 1
+	raw := Raw{roster: &live}
+	addConversion(&raw, 10, 10, 1, 1)
+	addConversion(&raw, 60, 20, 1, 1)
+	l := &r.contributions.ledger
+	for group := range fights(raw.kills) {
+		l.creditFight(raw, group, 0, 110)
+	}
+	r.contributions.refreshVisible()
+	r.recordReviewFocusLocked(&live, 1, nil)
+	for i := range 3 {
+		l.observeFight([]killRecord{{id: 30 + 2*i, killer: 2, participants: 14, victim: 32}, {id: 31 + 2*i, killer: 4, participants: 14, victim: 64}}, 0)
+	}
+	r.contributions.checkProofs(Raw{}, &r.reviewMem)
+	if l.core != 0 || r.ReviewSummary(1, 2) == nil {
+		t.Fatal("natural exit must keep historical contribution")
+	}
+	for group := range fights(raw.kills) {
+		l.creditFight(raw, group, 0, 110)
+	}
+	if len(l.wins[0]) > 0 {
+		t.Fatal("retired credit was replayed")
+	}
+	raw.kills = append(raw.kills, killRecord{at: 35, id: 100, killer: 1, participants: 7, victim: 128})
+	r.contributions.checkProofs(raw, &r.reviewMem)
+	if r.ReviewSummary(1, 2) != nil {
+		t.Fatal("late bridging event left a false two-fight badge")
 	}
 }

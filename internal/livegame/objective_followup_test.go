@@ -180,7 +180,7 @@ func TestObjectiveCorrectionSameSecond(t *testing.T) {
 	raw.kills = nil
 	r.recordLocked(raw, live, now)
 	revoked, ok := r.ContributionAfter(g, revised.Revision)
-	if !ok || revoked.HasObjectiveFollowup(false, enemy) || r.needsKillEvents(241) {
+	if !ok || revoked.HasObjectiveFollowup(false, enemy) || !r.needsKillEvents(241) {
 		t.Fatal("lost fight did not retire remaining evidence")
 	}
 }

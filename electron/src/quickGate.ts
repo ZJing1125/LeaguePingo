@@ -61,8 +61,8 @@ function validSpan(start:unknown, end:unknown, limit:number, allowed:boolean) {
     Number.isSafeInteger(start) && Number.isSafeInteger(end) && start>=0 && start<end && end<=limit;
 }
 
-function hasLiveEnemyCore(opponents:unknown) {
-  return typeof opponents==='string' && opponents.startsWith('push:') && opponents.slice(5).split(',').some(t=>!t.includes('e'));
+function hasVerifiedCore(row:unknown) {
+  return typeof row==='string' && row.startsWith('push:') && row.slice(5).split(',').some(t=>!t.endsWith('e'));
 }
 
 export function validQuick(input:unknown): input is QuickPacket {
@@ -71,9 +71,9 @@ export function validQuick(input:unknown): input is QuickPacket {
   if (![p.generation,p.liveSeq,p.press,p.expires,p.buildUntil,p.start,p.end].every(n=>Number.isSafeInteger(n) && n>=0) ||
       !p.generation || !p.liveSeq || !p.press || p.start>=p.end || !p.rows || typeof p.rows!=='object' || Array.isArray(p.rows)) return false;
   const names=Object.keys(p.rows);
-  const hasPush = [p.rows.allies,p.rows.opponents].some(v=>typeof v==='string' && v.startsWith('push:'));
+  const hasPush = [p.rows.allies,p.rows.opponents].some(hasVerifiedCore);
   const hasRepeat = typeof p.rows.feedback==='string' && /^repeat:[1-9]\d{0,3}$/.test(p.rows.feedback);
-  const hasAltThreat = hasRepeat || (p.rows.feedback==='deaths' && hasLiveEnemyCore(p.rows.opponents));
+  const hasAltThreat = hasRepeat || (p.rows.feedback==='deaths' && hasVerifiedCore(p.rows.opponents));
   return names.length>0 && names.every(k=>quickKey(k) && typeof p.rows[k]==='string' && p.rows[k].length<=160)
     && validGapRow(p.rows.kills,p.end-p.start) && validGapRow(p.rows.levels,p.end-p.start)
     && validFocusRows(p.rows,p.start,p.end,true)
@@ -144,8 +144,8 @@ export class QuickGate {
     if (!p.rows.build && !p.rows.reference) { delete p.rows.gold; delete p.rows.alt; }
     if (!p.rows.self) delete p.rows.feedback;
     if (!p.rows.feedback) { delete p.rows.alt; delete p.exposureStart; delete p.exposureEnd; }
-    else if (p.rows.feedback==='deaths' && !hasLiveEnemyCore(p.rows.opponents)) { delete p.rows.alt; }
-    if (![p.rows.allies,p.rows.opponents].some(v=>v?.startsWith('push:'))) { delete p.pushStart; delete p.pushEnd; }
+    else if (p.rows.feedback==='deaths' && !hasVerifiedCore(p.rows.opponents)) { delete p.rows.alt; }
+    if (![p.rows.allies,p.rows.opponents].some(hasVerifiedCore)) { delete p.pushStart; delete p.pushEnd; }
     if (now>=p.expires || p.expires-now>4000 || !Object.keys(p.rows).length) {
       this.clear();
       this.expire();

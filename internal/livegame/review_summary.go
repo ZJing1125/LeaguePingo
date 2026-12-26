@@ -2,54 +2,74 @@ package livegame
 
 import (
 	"slices"
-	"strconv"
-	"strings"
 
 	"leaguepingo/internal/core"
 )
 
+type reviewEpisode struct {
+	champion, firstFight int
+	allied               bool
+}
+
+type reviewProof struct {
+	wins     []coreEvidence
+	surprise bool
+}
+
 type liveReviewMemory struct {
 	connection uint64
 	game       int64
-	allyPush   map[int]bool
-	enemyPush  map[int]bool
-	surprise   map[int]bool
+	episodes   map[reviewEpisode]reviewProof
 }
 
-func (r *Runner) recordReviewFocusLocked() {
+// Remember verified episodes, not strings formatted for a particular UI.
+// A natural exit preserves the episode. A corrected event can still revoke it.
+func (r *Runner) recordReviewFocusLocked(live *roster, team optionalTeam, pair *openingPair) {
 	if r.connection == 0 || r.game <= 0 {
 		return
 	}
-	if r.reviewMem.connection != r.connection || r.reviewMem.game != r.game {
-		r.reviewMem = liveReviewMemory{connection: r.connection, game: r.game}
+	m := &r.reviewMem
+	if m.connection != r.connection || m.game != r.game {
+		*m = liveReviewMemory{connection: r.connection, game: r.game, episodes: make(map[reviewEpisode]reviewProof)}
 	}
-	parsePushFocus(r.quick.Focus[0], &r.reviewMem.allyPush, &r.reviewMem.surprise)
-	parsePushFocus(r.quick.Focus[1], &r.reviewMem.enemyPush, nil)
+	for i, v := range live {
+		wins := r.contributions.ledger.wins[i]
+		if len(wins) < 2 || r.contributions.rotation.visible&(1<<i) == 0 {
+			continue
+		}
+		key := reviewEpisode{v.champion, wins[0].fight, v.team == team}
+		entry := m.episodes[key]
+		if len(entry.wins) != len(wins) {
+			entry.wins = slices.Clone(wins)
+		}
+		entry.surprise = key.allied && pair != nil && pair.allies.isSurprise(v.champion)
+		m.episodes[key] = entry
+	}
 }
 
-func parsePushFocus(raw string, pushDst, surpriseDst *map[int]bool) {
-	if !strings.HasPrefix(raw, "push:") {
+func (h *handoff) isSurprise(id int) bool {
+	if h == nil || !h.hasOpening {
+		return false
+	}
+	s := h.seats[id]
+	return s.history && !s.seeded
+}
+
+func (m *liveReviewMemory) revalidate(index evidenceIndex) {
+	if len(m.episodes) == 0 || index.fights == nil {
 		return
 	}
-	for _, token := range strings.Split(strings.TrimPrefix(raw, "push:"), ",") {
-		if strings.Contains(token, "e") {
+
+	for k, v := range m.episodes {
+		kept := slices.DeleteFunc(v.wins, func(e coreEvidence) bool { return !index.matches(e) })
+		if len(kept) == len(v.wins) {
 			continue
 		}
-		surprise := strings.Contains(token, "b")
-		digits := strings.TrimRight(token, "sb")
-		id, err := strconv.Atoi(digits)
-		if err != nil || id <= 0 {
-			continue
-		}
-		if *pushDst == nil {
-			*pushDst = map[int]bool{}
-		}
-		(*pushDst)[id] = true
-		if surprise && surpriseDst != nil {
-			if *surpriseDst == nil {
-				*surpriseDst = map[int]bool{}
-			}
-			(*surpriseDst)[id] = true
+		delete(m.episodes, k)
+		if len(kept) >= 2 {
+			v.wins = kept
+			k.firstFight = kept[0].fight
+			m.episodes[k] = v
 		}
 	}
 }
@@ -75,11 +95,18 @@ func (r *Runner) ReviewSummary(connectionID uint64, gameID int64) *core.LiveRevi
 		r.reviewMem.connection != connectionID || r.reviewMem.game != gameID {
 		return nil
 	}
-	out := &core.LiveReviewSummary{
-		AllyPushChampions:     sortedIDs(r.reviewMem.allyPush),
-		EnemyPushChampions:    sortedIDs(r.reviewMem.enemyPush),
-		AllySurpriseChampions: sortedIDs(r.reviewMem.surprise),
+	ally, enemy, surprise := map[int]bool{}, map[int]bool{}, map[int]bool{}
+	for k, v := range r.reviewMem.episodes {
+		if k.allied {
+			ally[k.champion] = true
+			if v.surprise {
+				surprise[k.champion] = true
+			}
+		} else {
+			enemy[k.champion] = true
+		}
 	}
+	out := &core.LiveReviewSummary{AllyPushChampions: sortedIDs(ally), EnemyPushChampions: sortedIDs(enemy), AllySurpriseChampions: sortedIDs(surprise)}
 	if len(out.AllyPushChampions) == 0 && len(out.EnemyPushChampions) == 0 && len(out.AllySurpriseChampions) == 0 {
 		return nil
 	}

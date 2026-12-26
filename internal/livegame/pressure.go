@@ -3,12 +3,13 @@ package livegame
 import (
 	"cmp"
 	"encoding/json"
+	"iter"
 	"math/bits"
 	"slices"
 )
 
 // Anonymous map-event evidence. Structures require explicit participation,
-// objectives retain only the uniquely matched final hitter.
+// objectives require a unique final hitter and may also carry verified assists.
 type conversionEvent struct {
 	kind         string
 	id           int
@@ -112,8 +113,8 @@ type pressureState struct {
 }
 
 func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
-	c.latest.objectivePushes = 0
 	defer c.rememberEvents(raw, end)
+	c.latest.objectivePushes = 0
 	oldLinked := c.linked
 	c.linked = linkedProofs{}
 	var previousLinks linkedProofs
@@ -122,16 +123,9 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 	if !c.latest.recentKills.killsVerified() || len(raw.kills) == 0 {
 		return
 	}
-	kills := slices.Clone(raw.kills)
-	slices.SortFunc(kills, func(a, b killRecord) int { return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.id, b.id)) })
 	var prior, priorObjectives [10]conversionProof
-	for len(kills) > 0 {
-		n := 1
-		for n < len(kills) && kills[n].at-kills[n-1].at <= quietSeconds {
-			n++
-		}
-		group := kills[:n]
-		kills = kills[n:]
+	for group := range fights(raw.kills) {
+		n := len(group)
 		first, last := group[0], group[n-1]
 		if n < 2 || last.at+quietSeconds > end {
 			continue
@@ -151,13 +145,13 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 				objUncertain, objOK := c.fightUncertain(first.at, last.at, start, objectiveConversionSeconds)
 				if objOK {
 					objFight := conversionFight{group: group, eligible: eligibleSeats(group, objUncertain)}
-					c.creditToLedger(&objFight, raw.objectives, end, objectiveConversionSeconds, &c.objectives.proofs, true)
+					c.creditDiagnostic(&objFight, raw.objectives, end, objectiveConversionSeconds, &c.objectives.proofs)
 				}
 			}
 		} else {
-			c.ledger.observeFight(group, uncertain)
-			c.creditToLedger(&fight, raw.pushes, end, quietSeconds, &c.pressure.proofs, false)
-			c.creditToLedger(&fight, raw.objectives, end, objectiveConversionSeconds, &c.objectives.proofs, true)
+
+			c.creditDiagnostic(&fight, raw.pushes, end, quietSeconds, &c.pressure.proofs)
+			c.creditDiagnostic(&fight, raw.objectives, end, objectiveConversionSeconds, &c.objectives.proofs)
 			c.linked.capture(&fight, raw.objectives, &c.pressure.proofs)
 		}
 	}
@@ -199,7 +193,7 @@ func (c *contributionWindows) fightUncertain(firstAt, lastAt, start, horizon flo
 	return uncertain, true
 }
 
-func (c *contributionWindows) creditToLedger(fight *conversionFight, targets []conversionEvent, end, maxGap float64, dst *[10]conversionProof, objective bool) {
+func (c *contributionWindows) creditDiagnostic(fight *conversionFight, targets []conversionEvent, end, maxGap float64, dst *[10]conversionProof) {
 	var one [10]conversionProof
 	fight.credit(targets, end, maxGap, &one)
 	oneState := pressureState{proofs: one}
@@ -207,32 +201,6 @@ func (c *contributionWindows) creditToLedger(fight *conversionFight, targets []c
 	for i, p := range oneState.proofs {
 		if len(p.kills) > 0 {
 			dst[i] = p
-		}
-	}
-	if !objective {
-		for i, p := range oneState.proofs {
-			if len(p.kills) > 0 {
-				c.ledger.add(i, coreEvidence{fight: fight.group[0].id, target: p.target, kills: p.kills, sealedAt: int(end)})
-			}
-		}
-		return
-	}
-	var coreTargets []conversionEvent
-	for _, t := range targets {
-		if isCoreObjective(t.kind) {
-			coreTargets = append(coreTargets, t)
-		}
-	}
-	if len(coreTargets) == 0 {
-		return
-	}
-	var coreOne [10]conversionProof
-	fight.credit(coreTargets, end, maxGap, &coreOne)
-	coreState := pressureState{proofs: coreOne}
-	c.rejectReused(&coreState)
-	for i, p := range coreState.proofs {
-		if len(p.kills) > 0 {
-			c.ledger.add(i, coreEvidence{fight: fight.group[0].id, target: p.target, kills: p.kills, sealedAt: int(end)})
 		}
 	}
 }
@@ -367,15 +335,8 @@ func (c *contributionWindows) rememberEvents(raw Raw, end float64) {
 	}
 	// Seal only kill groups past the 60s objective conversion horizon so a
 	// cross-boundary dragon/baron up to 60s after a fight can still close once.
-	kills := slices.Clone(raw.kills)
-	slices.SortFunc(kills, func(a, b killRecord) int { return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.id, b.id)) })
-	for len(kills) > 0 {
-		n := 1
-		for n < len(kills) && kills[n].at-kills[n-1].at <= quietSeconds {
-			n++
-		}
-		group := kills[:n]
-		kills = kills[n:]
+	for group := range fights(raw.kills) {
+		n := len(group)
 		if group[n-1].at+objectiveConversionSeconds <= end {
 			for _, k := range group {
 				remember(k.id)
@@ -403,11 +364,6 @@ func (c *contributionWindows) rememberEvents(raw Raw, end float64) {
 			}
 		}
 	}
-	for _, e := range c.exposure.previous {
-		if e.killer != 0 {
-			remember(e.id)
-		}
-	}
 }
 
 // Rechecking the old interval is allowed. A current proof must be fresh
@@ -426,6 +382,23 @@ func (c *contributionWindows) rejectReused(state *pressureState) {
 				state.proofs[i] = conversionProof{}
 				break
 			}
+		}
+	}
+}
+
+func fights(events []killRecord) iter.Seq[[]killRecord] {
+	return func(yield func([]killRecord) bool) {
+		kills := slices.Clone(events)
+		slices.SortFunc(kills, func(a, b killRecord) int { return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.id, b.id)) })
+		for len(kills) > 0 {
+			n := 1
+			for n < len(kills) && kills[n].at-kills[n-1].at <= quietSeconds {
+				n++
+			}
+			if !yield(kills[:n:n]) {
+				return
+			}
+			kills = kills[n:]
 		}
 	}
 }

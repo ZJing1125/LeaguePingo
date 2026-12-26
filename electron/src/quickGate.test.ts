@@ -111,6 +111,9 @@ test('independent push and exposure spans require matching rows and withdraw on 
   assert.ok(validQuick(base));
   assert.equal(validQuick({...base,pushStart:1440,pushEnd:1440}),false);
   assert.equal(validQuick({...base,pushEnd:1441}),false);
+  assert.ok(validQuick({...base,pushStart:14,pushEnd:140}));
+  assert.equal(validQuick({...base,rows:{...base.rows,allies:'push:103se'}}),false);
+  assert.ok(validQuick({...base,rows:{...base.rows,allies:'push:103se',opponents:'push:22'}}));
   assert.equal(validQuick({...base,rows:{self:'3 / 2',feedback:'repeat:238'}}),false); // pushStart without push row
   assert.equal(validQuick({...base,exposureStart:1200,exposureEnd:undefined}),false);
   let last:any=null;
