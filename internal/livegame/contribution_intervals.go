@@ -132,6 +132,11 @@ func (c *ClosedContribution) HasObjectivePush(allied bool, champion int) bool {
 // A gap ends the measured segment. Only confirmed game-local evidence survives.
 // The first resumed sample must still pass the clock, roster and score checks.
 func (c *contributionWindows) interrupt() {
+	// A gap could hide participation. Preserve wins but never concatenate
+	// partial absence streaks across a period we could not observe.
+	for i := range c.ledger.misses {
+		c.ledger.clearMisses(i)
+	}
 	*c = contributionWindows{lastSample: c.lastSample, ledger: c.ledger, sealedEvents: c.sealedEvents, exposureIDs: c.exposureIDs}
 	c.refreshVisible()
 }

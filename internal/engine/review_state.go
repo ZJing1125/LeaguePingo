@@ -15,6 +15,7 @@ import (
 // No source I/O, engine callback or publication runs under this mutex.
 type reviewState struct {
 	mu        sync.RWMutex
+	live      *core.LiveReviewStore
 	candidate *core.MatchReview
 	review    *core.MatchReview
 	owner     string
@@ -71,6 +72,11 @@ func (r *reviewState) observe(snapshot core.Snapshot) *core.MatchReview {
 		return nil
 	}
 	r.stopLocked()
+	// Freeze the live decision before publishing the postgame phase.
+	// A missing or slow settlement must not erase the observed game.
+	if snapshot.ConnectionID == frozen.ConnectionID && (frozen.QueueID == 420 || frozen.QueueID == 440) {
+		frozen.LiveJudgments = r.live.Load(frozen.ConnectionID, frozen.GameID)
+	}
 	r.review, r.candidate = frozen, nil
 	return frozen
 }
@@ -166,7 +172,7 @@ func (r *reviewState) matches(gameID int64, token uint64) bool {
 	return r.review != nil && r.review.GameID == gameID && r.token == token
 }
 
-func (r *reviewState) merge(gameID int64, token, version uint64, detail core.MatchDetail, liveJudgments *core.LiveReviewSummary, manual bool) bool {
+func (r *reviewState) merge(gameID int64, token, version uint64, detail core.MatchDetail, manual bool) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.review == nil || r.review.GameID != gameID || r.token != token {
@@ -175,9 +181,6 @@ func (r *reviewState) merge(gameID int64, token, version uint64, detail core.Mat
 	copy := *r.review
 	detail.ConnectionID = version
 	copy.Result, copy.State = &detail, "ready"
-	if liveJudgments != nil {
-		copy.LiveJudgments = liveJudgments
-	}
 	if detail.Partial {
 		copy.State = "partial"
 		if !manual {

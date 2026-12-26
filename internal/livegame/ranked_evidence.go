@@ -4,15 +4,18 @@ import "strconv"
 
 // These facts never substitute for a versioned scaling or economy model.
 type RankedEvidence struct {
-	Levels        GapFact    `json:"levels"`
-	Kills         GapFact    `json:"kills"`
-	Spread        TeamSpread `json:"spread,omitzero"`
-	Resource      string     `json:"resource,omitempty"`
-	ResourceAt    int        `json:"resourceAt,omitempty"`
-	ResourceSide  string     `json:"resourceSide,omitempty"`
-	Structure     string     `json:"structure,omitempty"`
-	StructureAt   int        `json:"structureAt,omitempty"`
-	StructureSide string     `json:"structureSide,omitempty"`
+	// Internal safeguards shared by the desktop and held projections.
+	mixedResources, mixedStructures         bool
+	selfAssistConflict, priorAssistConflict bool
+	Levels                                  GapFact    `json:"levels"`
+	Kills                                   GapFact    `json:"kills"`
+	Spread                                  TeamSpread `json:"spread,omitzero"`
+	Resource                                string     `json:"resource,omitempty"`
+	ResourceAt                              int        `json:"resourceAt,omitempty"`
+	ResourceSide                            string     `json:"resourceSide,omitempty"`
+	Structure                               string     `json:"structure,omitempty"`
+	StructureAt                             int        `json:"structureAt,omitempty"`
+	StructureSide                           string     `json:"structureSide,omitempty"`
 }
 
 type GapFact struct {
@@ -110,7 +113,12 @@ func rankedEvidence(s Summary, raw Raw) RankedEvidence {
 	base := RankedEvidence{Kills: gapFact(s.RiftGaps.Kills), Levels: gapFact(s.RiftGaps.Levels)}
 	a, okA := participants(&w.Allies)
 	b, okB := participants(&w.Opponents)
-	if okA && okB {
+	conflict, self := assistConflicts(w, raw)
+	base.selfAssistConflict = self
+	if s.HasPrevious {
+		_, base.priorAssistConflict = assistConflicts(&s.Previous, raw)
+	}
+	if okA && okB && !conflict {
 		base.Spread = TeamSpread{Known: true, Allies: a, Opponents: b}
 	}
 	events := raw.Events.Events
@@ -119,17 +127,27 @@ func rankedEvidence(s Summary, raw Raw) RankedEvidence {
 	}
 	out := base
 	seen := make(map[int]bool, len(events))
+	start, end := w.sampleBounds()
 	var resource, structure float64
+	var resources, structures uint8
 	for _, e := range events {
 		if e.ID < 0 || seen[e.ID] {
 			return base
 		}
 		seen[e.ID] = true
-		if e.Time <= float64(w.Start) || e.Time > float64(w.End) || e.Time < 1 {
+		if e.Time <= start || e.Time > end || e.Time < 1 {
 			continue
+		}
+		var side uint8
+		switch raw.mapSides[e.ID] {
+		case "opponents":
+			side = 2
+		case "allies", "self":
+			side = 1
 		}
 		switch mapCategory(e.Name) {
 		case "resource":
+			resources |= side
 			if e.Time > resource {
 				resource = e.Time
 				out.Resource, out.ResourceAt, out.ResourceSide = e.Name, int(e.Time), raw.mapSides[e.ID]
@@ -137,6 +155,7 @@ func rankedEvidence(s Summary, raw Raw) RankedEvidence {
 				out.Resource, out.ResourceAt, out.ResourceSide = "", 0, ""
 			}
 		case "structure":
+			structures |= side
 			if e.Time > structure {
 				structure = e.Time
 				out.Structure, out.StructureAt, out.StructureSide = e.Name, int(e.Time), raw.mapSides[e.ID]
@@ -145,5 +164,6 @@ func rankedEvidence(s Summary, raw Raw) RankedEvidence {
 			}
 		}
 	}
+	out.mixedResources, out.mixedStructures = resources == 3, structures == 3
 	return out
 }

@@ -27,12 +27,12 @@ func TestLiveCorePromotionAndRevisionBeforeSeal(t *testing.T) {
 			}
 		}
 		f := r.Snapshot().Focus
-		if f == nil || f.Push != (PushWindow{Start: 14, End: 140}) || f.Allies == "" || f.Allies != r.quick.Focus[0] || r.ReviewSummary(3, 42) == nil || r.contributions.anchor != 120 {
+		if f == nil || f.Push != (PushWindow{Start: 14, End: 140}) || f.Allies == "" || f.Allies != r.quick.Focus[0] || r.ReviewStore().Load(3, 42) == nil || r.contributions.anchor != 120 {
 			t.Fatalf("missing live evidence before next seal: %+v", f)
 		}
 		raw.kills[0].at++
 		r.recordLocked(raw, live, now)
-		if r.ReviewSummary(3, 42) != nil || r.quick.Focus[0] != "" || r.contributions.ledger.core != 0 {
+		if r.ReviewStore().Load(3, 42) != nil || r.quick.Focus[0] != "" || r.contributions.ledger.core != 0 {
 			t.Fatal("same-second correction did not withdraw review and live surfaces")
 		}
 	})

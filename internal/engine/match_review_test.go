@@ -232,3 +232,30 @@ func reviewCandidateForTest(e *Engine) *core.MatchReview {
 	defer e.reviews.mu.RUnlock()
 	return e.reviews.candidate
 }
+
+func TestReviewFreezesLiveJudgmentsBeforeSettlement(t *testing.T) {
+	e := New(nil, nil)
+	var store core.LiveReviewStore
+	e.SetLiveReviewStore(&store)
+	e.snapshot = reviewSnapshot(42)
+	e.publishLocked()
+	initial := core.LiveReviewSummary{AllyPushChampions: []int{103}, AllySurpriseChampions: []int{103}}
+	store.Publish(7, 42, &initial)
+	initial.AllyPushChampions[0] = 222
+	e.snapshot.Phase = "Lobby"
+	e.snapshot.GameID = 0
+	e.publishLocked()
+	store.Publish(7, 42, nil)
+	frozen := e.Snapshot().Review
+	if frozen == nil || frozen.State != "unavailable" || frozen.LiveJudgments == nil || frozen.LiveJudgments.AllyPushChampions[0] != 103 {
+		t.Fatalf("unavailable settlement dropped or rewrote live proof: %+v", frozen)
+	}
+	e.snapshot = reviewSnapshot(43)
+	e.publishLocked()
+	store.Publish(7, 42, &initial)
+	e.snapshot.Phase = "EndOfGame"
+	e.publishLocked()
+	if r := e.Snapshot().Review; r == nil || r.GameID != 43 || r.LiveJudgments != nil {
+		t.Fatal("new match borrowed a previous judgment")
+	}
+}

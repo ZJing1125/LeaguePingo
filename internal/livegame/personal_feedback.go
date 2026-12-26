@@ -14,6 +14,8 @@ func roleFeedback(code string) bool {
 
 func personalFeedback(q *QuickFacts, s *Summary, role string, killer int, evidence RankedEvidence) string {
 	p := q.Recent.Self
+	confirmed := !evidence.selfAssistConflict
+	comparable := confirmed && !evidence.priorAssistConflict
 	if !p.Known {
 		return ""
 	}
@@ -32,23 +34,23 @@ func personalFeedback(q *QuickFacts, s *Summary, role string, killer int, eviden
 				return "objectiveClean"
 			}
 		case "support":
-			if s.Recent.Self.Assists >= 2 && p.ParticipationKnown {
+			if confirmed && s.Recent.Self.Assists >= 2 && p.ParticipationKnown {
 				return "assistClean"
 			}
 		case "mid":
-			if trend := s.Activity().TakedownRate; trend.Known && trend.Sign > 0 && p.Takedowns >= 2 && p.ParticipationKnown {
+			if trend := s.Activity().TakedownRate; comparable && trend.Known && trend.Sign > 0 && p.Takedowns >= 2 && p.ParticipationKnown {
 				return "tempoClean"
 			}
 		case "adc":
-			if p.Takedowns >= 2 && p.ParticipationKnown {
+			if confirmed && p.Takedowns >= 2 && p.ParticipationKnown {
 				return "surviveClean"
 			}
 		}
 	}
-	if p.Takedowns >= 2 && p.Deaths == 0 {
+	if confirmed && p.Takedowns >= 2 && p.Deaths == 0 {
 		return "clean"
 	}
-	if q.SelfChangeKnown && p.Takedowns > 0 && q.SelfChange.DeathsPerMinute < 0 && q.SelfChange.TakedownsPerMinute >= 0 {
+	if comparable && q.SelfChangeKnown && p.Takedowns > 0 && q.SelfChange.DeathsPerMinute < 0 && q.SelfChange.TakedownsPerMinute >= 0 {
 		return "steady"
 	}
 	if p.Deaths >= 2 {

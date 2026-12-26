@@ -45,7 +45,10 @@ func gapContrast(g GapFact, slight, strong int) Contrast {
 	}
 }
 
-func eventContrast(name, side string, major ...string) Contrast {
+func eventContrast(name, side string, mixed bool, major ...string) Contrast {
+	if mixed {
+		return Contrast{Conflict: true}
+	}
 	if name == "" {
 		return Contrast{}
 	}
@@ -77,9 +80,9 @@ func buildSituationWindow(generation uint64, start, end int, ev RankedEvidence) 
 		Evidence: Dimensions[Contrast]{
 			Development: gapContrast(ev.Levels, 2, 4),
 			Combat:      gapContrast(ev.Kills, 3, 6),
-			Objectives:  eventContrast(ev.Resource, ev.ResourceSide, "BaronKill", "AtakhanKill"),
+			Objectives:  eventContrast(ev.Resource, ev.ResourceSide, ev.mixedResources, "BaronKill"),
 			Scaling:     Contrast{}, // Unverified: never fabricated from live counts.
-			Structure:   eventContrast(ev.Structure, ev.StructureSide, "InhibKilled"),
+			Structure:   eventContrast(ev.Structure, ev.StructureSide, ev.mixedStructures, "InhibKilled"),
 		},
 	}, phase
 }

@@ -17,6 +17,7 @@ type reviewProof struct {
 }
 
 type liveReviewMemory struct {
+	store      *core.LiveReviewStore
 	connection uint64
 	game       int64
 	episodes   map[reviewEpisode]reviewProof
@@ -30,20 +31,28 @@ func (r *Runner) recordReviewFocusLocked(live *roster, team optionalTeam, pair *
 	}
 	m := &r.reviewMem
 	if m.connection != r.connection || m.game != r.game {
-		*m = liveReviewMemory{connection: r.connection, game: r.game, episodes: make(map[reviewEpisode]reviewProof)}
+		*m = liveReviewMemory{store: &r.reviewStore, connection: r.connection, game: r.game, episodes: make(map[reviewEpisode]reviewProof)}
 	}
+	changed := false
 	for i, v := range live {
 		wins := r.contributions.ledger.wins[i]
 		if len(wins) < 2 || r.contributions.rotation.visible&(1<<i) == 0 {
 			continue
 		}
 		key := reviewEpisode{v.champion, wins[0].fight, v.team == team}
-		entry := m.episodes[key]
+		entry, known := m.episodes[key]
+		oldSurprise := entry.surprise
 		if len(entry.wins) != len(wins) {
 			entry.wins = slices.Clone(wins)
 		}
 		entry.surprise = key.allied && pair != nil && pair.allies.isSurprise(v.champion)
 		m.episodes[key] = entry
+		if !known || oldSurprise != entry.surprise {
+			changed = true
+		}
+	}
+	if changed {
+		m.publish()
 	}
 }
 
@@ -60,17 +69,22 @@ func (m *liveReviewMemory) revalidate(index evidenceIndex) {
 		return
 	}
 
+	changed := false
 	for k, v := range m.episodes {
 		kept := slices.DeleteFunc(v.wins, func(e coreEvidence) bool { return !index.matches(e) })
 		if len(kept) == len(v.wins) {
 			continue
 		}
+		changed = true
 		delete(m.episodes, k)
 		if len(kept) >= 2 {
 			v.wins = kept
 			k.firstFight = kept[0].fight
 			m.episodes[k] = v
 		}
+	}
+	if changed {
+		m.publish()
 	}
 }
 
@@ -86,17 +100,32 @@ func sortedIDs(m map[int]bool) []int {
 	return out
 }
 
-// ReviewSummary returns the verified in-game push/darkhorse champion IDs
-// observed by Go livegame for the exact (connectionID, gameID) match.
-func (r *Runner) ReviewSummary(connectionID uint64, gameID int64) *core.LiveReviewSummary {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.closed || connectionID == 0 || gameID <= 0 ||
-		r.reviewMem.connection != connectionID || r.reviewMem.game != gameID {
-		return nil
+func (r *Runner) ReviewStore() *core.LiveReviewStore { return &r.reviewStore }
+
+func (r *Runner) resetReviewLocked() {
+	r.reviewMem = liveReviewMemory{}
+	r.reviewStore.Publish(0, 0, nil)
+}
+
+// A later withdrawal also applies to a previously retired core. It can
+// invalidate an opening comparison without undoing verified live wins.
+func (m *liveReviewMemory) retractSurprises(h *handoff) {
+	changed := false
+	for key, v := range m.episodes {
+		if v.surprise && !h.isSurprise(key.champion) {
+			v.surprise = false
+			m.episodes[key] = v
+			changed = true
+		}
 	}
+	if changed {
+		m.publish()
+	}
+}
+
+func (m *liveReviewMemory) publish() {
 	ally, enemy, surprise := map[int]bool{}, map[int]bool{}, map[int]bool{}
-	for k, v := range r.reviewMem.episodes {
+	for k, v := range m.episodes {
 		if k.allied {
 			ally[k.champion] = true
 			if v.surprise {
@@ -108,7 +137,7 @@ func (r *Runner) ReviewSummary(connectionID uint64, gameID int64) *core.LiveRevi
 	}
 	out := &core.LiveReviewSummary{AllyPushChampions: sortedIDs(ally), EnemyPushChampions: sortedIDs(enemy), AllySurpriseChampions: sortedIDs(surprise)}
 	if len(out.AllyPushChampions) == 0 && len(out.EnemyPushChampions) == 0 && len(out.AllySurpriseChampions) == 0 {
-		return nil
+		out = nil
 	}
-	return out
+	m.store.Publish(m.connection, m.game, out)
 }

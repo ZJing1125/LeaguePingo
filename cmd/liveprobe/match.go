@@ -113,6 +113,11 @@ func replayFile(path string, out, errout io.Writer) int {
 	fmt.Fprintf(out, "Roster unavailable: %d frames. Resets: %d. Event revisions: %d. Removals: %d.\n", m.Participation.MissingRoster, m.Participation.Resets, m.Corrections, m.Removed)
 	v := m.Arrival
 	fmt.Fprintf(out, "Kill/structure first observations (game clock): <=1s %d, (1,3]s %d, >3s %d, pre-existing %d, future %d.\n", v.Within1, v.Within3, v.Later, v.Baseline, v.Future)
+	d := m.AssistDrift
+	fmt.Fprintf(out, "Assist count behind events: %d seat episodes, %d rejoined (%d across a seal), %d interrupted, %d still open.\n", d.Started, d.Rejoined, d.Crossed, d.Interrupted, d.Started-d.Rejoined-d.Interrupted)
+	if d.Rejoined > 0 {
+		fmt.Fprintf(out, "Observed time to equal totals (game seconds): %.1f to %.1f, >30s %d, >60s %d. No attribution or timing inferred.\n", d.MinSeconds, d.MaxSeconds, d.Over30, d.Over60)
+	}
 	c := m.Counters
 	fmt.Fprintf(out, "Counter mismatches: %d windows, assist-only %d, offsetting adjacent pairs %d (no reclassification).\n", m.Participation.Outcomes["mismatch"], c.AssistOnly, c.OffsetPairs)
 	fmt.Fprintf(out, "Single-window seat proofs: push %d, resource %d. Paired push seat-windows: %d.\n", c.PushProofs, c.ResourceProofs, c.PushPairs)

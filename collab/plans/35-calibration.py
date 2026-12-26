@@ -32,6 +32,9 @@ def summarize(rows):
                 and queue in {"420", "440"} and role in {"top", "jungle", "mid", "adc", "support"}
                 and split in {"calibration", "holdout"} and route in ROUTES):
             raise ValueError
+        # Identifiers are numeric. Formatting must not create a second
+        # game in the holdout or let one policy submit a case twice.
+        game, case, policy = (v[0] + str(int(v[1:])) for v in (game, case, policy))
         scope = (patch, queue, role, split)
         if games.setdefault(game, scope) != scope or (game, case, policy) in seen:
             raise ValueError
@@ -49,15 +52,19 @@ def summarize(rows):
         cases[scope].add((game, case))
         counts = totals[key]
         counts["cases"] += 1
+        counts[kind] += 1
         if prediction == "unknown":
+            counts[kind + "_unknown"] += 1
             counts["unknown"] += 1
             continue
         if kind == "fight":
             counts[truth] += 1
             counts[truth + "_wrong"] += truth != prediction
-        elif kind == "promotion" and prediction == "yes":
-            counts["promoted"] += 1
-            counts["false"] += truth == "no"
+        elif kind == "promotion":
+            counts["promoted"] += prediction == "yes"
+            counts["false"] += prediction == "yes" and truth == "no"
+            counts["positive"] += truth == "yes"
+            counts["missed"] += prediction == "no" and truth == "yes"
         elif kind == "withdrawal":
             counts["withdrawals"] += 1
             counts["late"] += prediction == "late"
@@ -72,6 +79,10 @@ def summarize(rows):
                  merge=rate(c["separate_wrong"], c["separate"]),
                  splitError=rate(c["same_wrong"], c["same"]),
                  falsePromotion=rate(c["false"], c["promoted"]),
+                 missedPromotion=rate(c["missed"], c["positive"]),
+                 fightUnknown=rate(c["fight_unknown"], c["fight"]),
+                 promotionUnknown=rate(c["promotion_unknown"], c["promotion"]),
+                 withdrawalUnknown=rate(c["withdrawal_unknown"], c["withdrawal"]),
                  lateWithdrawal=rate(c["late"], c["withdrawals"]),
                  unknown=rate(c["unknown"], c["cases"]))
             for key, c in sorted(totals.items())]

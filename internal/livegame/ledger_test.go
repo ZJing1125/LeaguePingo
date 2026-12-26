@@ -269,7 +269,7 @@ func TestOpeningExpectedCoreTransitionAToABToB(t *testing.T) {
 	}
 	r := Runner{connection: 1, game: 1, contributions: c}
 	r.recordReviewFocusLocked(&live, 1, nil)
-	if r.ReviewSummary(1, 1) != nil {
+	if r.ReviewStore().Load(1, 1) != nil {
 		t.Fatal("expected core entered review")
 	}
 	// Stage 3: B (seat 1) promotes via 2 conversions while A still has 0 misses -> A(e) + B(sb).
@@ -353,5 +353,27 @@ func TestIsolatedKillCannotWinAnEvenFight(t *testing.T) {
 	}
 	if eligibleSeats(group, 4) != 0 {
 		t.Fatal("uncertain assist cannot link the third kill")
+	}
+}
+
+func TestWithdrawnPromotionDoesNotReopenExpectation(t *testing.T) {
+	var l coreLedger
+	var live roster
+	live[0].champion, live[0].team = 103, 1
+	h := &handoff{hasOpening: true, seats: map[int]coreSeat{103: {expected: true}}}
+	l.seedExpected(&live, 1, true, h)
+	if l.expected != 1 {
+		t.Fatal("missing opening expectation")
+	}
+	for _, id := range []int{10, 20} {
+		l.add(0, coreEvidence{fight: id, kills: []killRecord{{id: id}}, target: conversionEvent{id: id + 2}})
+	}
+	if l.core != 1 || l.expected != 0 {
+		t.Fatal("expected confirmed promotion")
+	}
+	l.revalidate(indexEvidence(Raw{kills: []killRecord{}}))
+	l.seedExpected(&live, 1, true, h)
+	if l.expected != 0 || l.core != 0 {
+		t.Fatal("withdrawn promotion revived a stale opening expectation")
 	}
 }

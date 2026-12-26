@@ -21,28 +21,29 @@ type coreEvidence struct {
 type coreLedger struct {
 	wins           [10][]coreEvidence
 	misses         [10]uint8
+	missProofs     [10][coreMissLimit - 1][]killRecord
 	core           uint16
 	expected       uint16
-	expectedSeeded [2]bool
+	retiredOpening uint16
 	seenFights     map[int]bool
 	credited       map[int]uint16 // game-local event ID -> seats already credited, even after exit
 }
 
 func (l *coreLedger) seedExpected(live *roster, team optionalTeam, allied bool, h *handoff) {
-	side := 0
-	if !allied {
-		side = 1
-	}
-	if l.expectedSeeded[side] || h == nil || !h.hasOpening {
-		return
-	}
-	l.expectedSeeded[side] = true
+	// The last verified pre-120s projection wins. A promoted or retired
+	// expectation cannot be reseeded by another LCU poll.
 	for i, v := range live {
 		if (v.team == team) != allied {
 			continue
 		}
-		if h.seats[v.champion].expected && l.core&(1<<i) == 0 {
-			l.expected |= 1 << i
+		bit := uint16(1 << i)
+		if h != nil && h.hasOpening && h.seats[v.champion].expected && (l.core|l.retiredOpening)&bit == 0 {
+			l.expected |= bit
+		} else {
+			l.expected &^= bit
+			if l.core&bit == 0 && len(l.wins[i]) == 0 {
+				l.clearMisses(i)
+			}
 		}
 	}
 }
@@ -92,25 +93,44 @@ func (l *coreLedger) add(seat int, e coreEvidence) {
 		l.credited[k.id] |= bit
 	}
 	l.wins[seat] = append(l.wins[seat], e)
-	l.misses[seat] = 0
+	l.clearMisses(seat)
 	if len(l.wins[seat]) >= 2 {
-		l.core |= 1 << seat
-		l.expected &^= 1 << seat
+		l.core |= bit
+		l.expected &^= bit
+		l.retiredOpening |= bit
 	}
 }
 
-func (l *coreLedger) observeFight(group []killRecord, uncertainAssists uint16) {
-	if len(group) == 0 {
-		return
+func (l *coreLedger) clearMisses(seat int) {
+	l.misses[seat] = 0
+	l.missProofs[seat] = [coreMissLimit - 1][]killRecord{}
+}
+
+// The first kill can change when an older event is delivered late. Reusing
+// any kill from a previously seen group cannot establish another absence.
+func (l *coreLedger) newFight(group []killRecord) bool {
+	if len(group) == 0 || len(l.seenFights)+len(group) > sealedEventLimit {
+		return false
 	}
-	fightID := group[0].id
-	if l.seenFights[fightID] || len(l.seenFights) >= sealedEventLimit {
-		return
+	for _, e := range group {
+		if e.id < 0 || l.seenFights[e.id] {
+			return false
+		}
 	}
 	if l.seenFights == nil {
 		l.seenFights = make(map[int]bool)
 	}
-	l.seenFights[fightID] = true
+	for _, e := range group {
+		l.seenFights[e.id] = true
+	}
+	return true
+}
+
+func (l *coreLedger) observeFight(group []killRecord, uncertainAssists uint16) {
+	if !l.newFight(group) {
+		return
+	}
+	var proof []killRecord
 	var part, victims uint16
 	for _, e := range group {
 		if e.executed || e.killer == 0 {
@@ -130,22 +150,28 @@ func (l *coreLedger) observeFight(group []killRecord, uncertainAssists uint16) {
 		for j := range 5 {
 			seat := side*5 + j
 			bit := uint16(1 << seat)
-			if part&bit != 0 {
-				l.misses[seat] = 0
-				continue
-			}
-			if uncertainAssists&bit != 0 {
+			// A missing assist cannot prove zero participation. Restart
+			// this seat's streak without inventing a positive contribution.
+			if (part|uncertainAssists)&bit != 0 {
+				l.clearMisses(seat)
 				continue
 			}
 			if len(l.wins[seat]) == 0 && (l.core|l.expected)&bit == 0 {
 				continue
 			}
+			if l.misses[seat] < coreMissLimit-1 {
+				if proof == nil {
+					proof = slices.Clone(group)
+				}
+				l.missProofs[seat][l.misses[seat]] = proof
+			}
 			l.misses[seat]++
 			if l.misses[seat] >= coreMissLimit {
 				l.core &^= bit
 				l.expected &^= bit
+				l.retiredOpening |= bit
 				l.wins[seat] = nil
-				l.misses[seat] = 0
+				l.clearMisses(seat)
 			}
 		}
 	}
@@ -157,6 +183,12 @@ func (l *coreLedger) revalidate(index evidenceIndex) bool {
 	}
 	changed := false
 	for seat := range l.wins {
+		for _, group := range l.missProofs[seat] {
+			if len(group) > 0 && !slices.Equal(index.fights[group[0].id].group, group) {
+				l.clearMisses(seat)
+				break
+			}
+		}
 		if len(l.wins[seat]) == 0 {
 			continue
 		}
@@ -179,6 +211,9 @@ func (l *coreLedger) revalidate(index evidenceIndex) bool {
 				changed = true
 			}
 			l.core &^= bit
+			if len(kept) == 0 {
+				l.clearMisses(seat)
+			}
 		}
 	}
 	return changed

@@ -20,17 +20,25 @@ func TestRunnerReviewSummaryMatchesScopeAndClears(t *testing.T) {
 	}
 	r.contributions.refreshVisible()
 	r.recordReviewFocusLocked(&live, 1, pair)
-	got := r.ReviewSummary(3, 42)
+	got := r.ReviewStore().Load(3, 42)
 	if got == nil || !slices.Equal(got.AllyPushChampions, []int{103, 222}) ||
 		!slices.Equal(got.AllySurpriseChampions, []int{103}) ||
 		!slices.Equal(got.EnemyPushChampions, []int{238}) {
 		t.Fatalf("unexpected review summary: %+v", got)
 	}
-	if r.ReviewSummary(3, 99) != nil || r.ReviewSummary(4, 42) != nil {
+	if r.ReviewStore().Load(3, 99) != nil || r.ReviewStore().Load(4, 42) != nil {
 		t.Fatal("review summary must not leak across connection or game")
 	}
-	r.closed = true
-	if r.ReviewSummary(3, 42) != nil {
+	r.contributions.ledger = coreLedger{}
+	r.contributions.refreshVisible()
+	pair.allies.hasOpening = false
+	r.reviewMem.retractSurprises(pair.allies)
+	after := r.ReviewStore().Load(3, 42)
+	if after == nil || len(after.AllySurpriseChampions) != 0 || len(after.AllyPushChampions) != 2 || len(got.AllySurpriseChampions) != 1 {
+		t.Fatal("withdrawal should drop retired surprise only, preserving prior snapshot")
+	}
+	r.Close()
+	if r.ReviewStore().Load(3, 42) != nil {
 		t.Fatal("closed runner must return nil review summary")
 	}
 }
@@ -52,7 +60,7 @@ func TestReviewKeepsNaturalExitButRetractsMergedFight(t *testing.T) {
 		l.observeFight([]killRecord{{id: 30 + 2*i, killer: 2, participants: 14, victim: 32}, {id: 31 + 2*i, killer: 4, participants: 14, victim: 64}}, 0)
 	}
 	r.contributions.checkProofs(Raw{}, &r.reviewMem)
-	if l.core != 0 || r.ReviewSummary(1, 2) == nil {
+	if l.core != 0 || r.ReviewStore().Load(1, 2) == nil {
 		t.Fatal("natural exit must keep historical contribution")
 	}
 	for group, nextAt := range fights(raw.kills) {
@@ -63,7 +71,7 @@ func TestReviewKeepsNaturalExitButRetractsMergedFight(t *testing.T) {
 	}
 	raw.kills = append(raw.kills, killRecord{at: 35, id: 100, killer: 1, participants: 7, victim: 128})
 	r.contributions.checkProofs(raw, &r.reviewMem)
-	if r.ReviewSummary(1, 2) != nil {
+	if r.ReviewStore().Load(1, 2) != nil {
 		t.Fatal("late bridging event left a false two-fight badge")
 	}
 }

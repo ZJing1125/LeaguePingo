@@ -53,6 +53,9 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 	if pair != nil && !pair.matches(live) {
 		pair = nil
 	}
+	if pair != nil {
+		r.reviewMem.retractSurprises(pair.allies)
+	}
 	if q.Recent.End-q.Recent.Start >= previewSeconds && second == q.Recent.End {
 		killer, expStart, expEnd := r.contributions.exposureAt(second)
 		q.Feedback = personalFeedback(q, &r.prepared, r.opening.verifiedRole(), killer, evidence)
@@ -98,7 +101,7 @@ func (c *contributionWindows) focusSide(live *roster, team optionalTeam, allied 
 	if opening && (h == nil || !h.hasOpening || h.settled) {
 		return ""
 	}
-	if !opening && second-c.anchor > previewSeconds {
+	if !opening && second-c.anchor > previewSeconds && c.lastSample.at != second {
 		return ""
 	}
 	var entries []string
@@ -190,7 +193,7 @@ func (r *Runner) focusWithEvidence(s Snapshot, evidence RankedEvidence) *FocusSn
 		out.Feedback = ""
 	}
 	out.Role = r.opening.verifiedRole()
-	if a := r.prepared.Activity(); a.TakedownRate.Known && a.DeathRate.Known && r.prepared.Recent.End == q.Recent.End {
+	if a := r.prepared.Activity(); !evidence.selfAssistConflict && !evidence.priorAssistConflict && a.TakedownRate.Known && a.DeathRate.Known && r.prepared.Recent.End == q.Recent.End {
 		out.ActivityTrend = focusDirection(a.TakedownRate.Sign)
 		out.DeathTrend = focusDirection(a.DeathRate.Sign)
 	}

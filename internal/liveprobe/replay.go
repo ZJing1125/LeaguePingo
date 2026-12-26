@@ -17,6 +17,7 @@ var errArchive = errors.New("incomplete or inconsistent match archive")
 // MatchReport distinguishes all observed references (including pre-start
 // and tail events) from the narrower, sealed participation intervals.
 type MatchReport struct {
+	AssistDrift                       livegame.AssistDrift
 	Rotation                          livegame.RotationAudit
 	Shifted                           livegame.CounterAudit
 	ShiftedWindows, ShiftedConsistent int
@@ -45,6 +46,7 @@ type SweepPoint struct {
 var sweepOffsets = [...]int{30, 90}
 
 type replayState struct {
+	drift livegame.AssistAudit
 	recorder
 	report   MatchReport
 	shifted  livegame.ParticipationAudit
@@ -150,6 +152,7 @@ func (r *replayState) accept(line *matchLine) error {
 		}
 		m.TrailingFailures++
 		r.audit.Interrupt()
+		r.drift.Interrupt()
 		r.shifted.Interrupt()
 		for i := range r.sweep {
 			r.sweep[i].Interrupt()
@@ -198,6 +201,7 @@ func (r *replayState) accept(line *matchLine) error {
 		}
 	}
 	check := r.inspect(*o, line.Elapsed)
+	r.drift.Observe(o.audit, m.Last, time.UnixMilli(line.Elapsed), check != nil)
 	if !reflect.DeepEqual(check, line.Check) {
 		m.ChangedWindows++
 	}
@@ -247,6 +251,7 @@ func ReplayMatch(in io.Reader) (MatchReport, error) {
 			r.report.Reason = line.End
 			r.report.Rotation = r.audit.Rotation()
 			r.report.Counters = r.audit.Counters()
+			r.report.AssistDrift = r.drift.Stats
 			r.report.Shifted = r.shifted.Counters()
 			for i, offset := range sweepOffsets {
 				c := r.sweep[i].Counters()

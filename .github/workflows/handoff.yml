@@ -23,3 +23,4 @@ jobs:
           node-version: "22"
       - run: node scripts/check-handoff.mjs
       - run: node --test scripts/check-handoff.test.mjs
+      - run: python3 -B collab/plans/35-calibration-test.py

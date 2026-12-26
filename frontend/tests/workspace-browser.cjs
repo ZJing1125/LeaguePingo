@@ -87,6 +87,14 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         result:reviewDetail,
         liveJudgments:{allyPushChampions:[103],allySurpriseChampions:[103]},
       } : null;
+      if (reviewPayload) {
+        // Live evidence precedes settlement and survives a missing result.
+        for (const state of ['waiting','unavailable']) {
+          await push({phase,stage:'in-game',review:{...reviewPayload,state,result:undefined}});
+          assert.equal(await stage.getAttribute('data-stage'),'review');
+          assert.match(await stage.locator('.teams').innerText(),/黑马候选/);
+        }
+      }
       await push({phase,stage:phase==='Lobby'?'party':'in-game',review:reviewPayload});
       assert.equal(await stage.getAttribute('data-stage'),expected);
       if (phase === 'InProgress') {

@@ -74,9 +74,10 @@ type Summary struct {
 }
 
 type WindowSummary struct {
-	Start, End, Samples int
-	Self                SeatChanges
-	Allies, Opponents   TeamSummary
+	sampleStart, sampleEnd float64
+	Start, End, Samples    int
+	Self                   SeatChanges
+	Allies, Opponents      TeamSummary
 }
 
 // TeamTotal exposes coverage even when a full total is unavailable.
@@ -143,7 +144,7 @@ func (m *Measurements) summary(mode string) Summary {
 // projectRoster guarantees five seats per side and a unique self. The timeline
 // discards both intervals if the roster or self association changes.
 func (p *Period) summary() (WindowSummary, int) {
-	out := WindowSummary{Start: p.Start, End: p.End, Samples: p.Samples}
+	out := WindowSummary{sampleStart: p.sampleStart, sampleEnd: p.sampleEnd, Start: p.Start, End: p.End, Samples: p.Samples}
 	self := -1
 	var allies, opponents int
 	for i := range p.Seats {

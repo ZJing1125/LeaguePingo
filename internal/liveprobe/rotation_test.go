@@ -80,6 +80,9 @@ func TestDelayedAssistReplayPreservesRecordedMismatches(t *testing.T) {
 		t.Fatal(err)
 	}
 	m, err := ReplayMatch(bytes.NewReader(archive.Bytes()))
+	if d := m.AssistDrift; d.Started != 1 || d.Rejoined != 1 || d.Crossed != 1 || d.Over30 != 1 || d.Over60 != 1 || d.MinSeconds != 90 || d.MaxSeconds != 90 {
+		t.Fatalf("expected a single continuous 90-second discrepancy: %+v", d)
+	}
 	if err != nil || m.ChangedWindows != 0 || m.TrailingFailures != 1 || m.Participation.Outcomes["mismatch"] != 2 || m.Counters.AssistOnly != 2 || m.Counters.OffsetPairs != 1 || m.Rotation.Entered != 0 || m.ShiftedWindows != 1 || m.ShiftedConsistent != 0 {
 		t.Fatalf("counter replay: %+v, outcomes %v, shifted %d, err %v", m.Counters, m.Participation.Outcomes, m.ShiftedConsistent, err)
 	}

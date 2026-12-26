@@ -55,6 +55,7 @@ type Runner struct {
 	summaryRevision uint64
 	frameRevision   uint64
 	reviewMem       liveReviewMemory
+	reviewStore     core.LiveReviewStore
 	situations      situationHistory
 	situation       SituationSummary
 }
@@ -118,9 +119,7 @@ func (r *Runner) Observe(s core.Snapshot) {
 	r.last = ""
 	r.baseline = baseline{}
 	r.guideRevision = 0
-	if r.owner != "" && owner(s) != "" && r.owner != owner(s) || !s.Connected {
-		r.reviewMem = liveReviewMemory{}
-	}
+	r.resetReviewLocked()
 	r.owner, r.gamePatch, r.champion = owner(s), gamePatch, champion
 	if !active {
 		r.game = 0
@@ -184,8 +183,8 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	priorFinishers := r.contributions.objectives.paired
 	priorPushes := r.contributions.latest.objectivePushes
 	priorCore := r.contributions.ledger.core
-	if r.reviewMem.game != r.game || r.reviewMem.connection != r.connection {
-		r.reviewMem = liveReviewMemory{}
+	if r.reviewMem.game != 0 && (r.reviewMem.game != r.game || r.reviewMem.connection != r.connection) {
+		r.resetReviewLocked()
 	}
 	r.contributions.checkProofs(raw, &r.reviewMem)
 	if priorFinishers != r.contributions.objectives.paired || priorPushes != r.contributions.latest.objectivePushes || priorCore != r.contributions.ledger.core {
@@ -216,7 +215,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 		}
 		if r.queue == 420 || r.queue == 440 {
 			if len(r.history.frames) == 1 && !r.contributions.canResume(r.history.frames[0]) {
-				r.reviewMem = liveReviewMemory{}
+				r.resetReviewLocked()
 			}
 			r.contributions.observe(&r.history, r.generation, r.frameRevision+1, raw)
 		}
@@ -237,6 +236,12 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	var evidence RankedEvidence
 	if (r.queue == 420 || r.queue == 440) && r.prepared.Recent.End == s.GameTime {
 		evidence = rankedEvidence(r.prepared, raw)
+		// Rebuild from the measured window on a same-second event correction.
+		r.quick.Recent.Self = quickWindow(&r.prepared.Recent).Self
+		if evidence.selfAssistConflict {
+			r.quick.Recent.Self.ParticipationKnown = false
+			r.quick.Recent.Self.Participation = 0
+		}
 	}
 	r.quick.KillGap = evidence.Kills.quick()
 	r.quick.LevelGap = evidence.Levels.quick()
@@ -324,6 +329,7 @@ func (r *Runner) snapshotLocked() Snapshot {
 func (r *Runner) Close() {
 	r.mu.Lock()
 	r.closed = true
+	r.resetReviewLocked()
 	if r.cancel != nil {
 		r.cancel()
 	}

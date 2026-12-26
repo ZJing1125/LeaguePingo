@@ -14,8 +14,9 @@ type Measurements struct {
 }
 
 type Period struct {
-	Start, End, Samples int
-	Seats               [10]SeatChanges
+	sampleStart, sampleEnd float64
+	Start, End, Samples    int
+	Seats                  [10]SeatChanges
 }
 
 type SeatChanges struct {
@@ -75,7 +76,7 @@ func (h *timeline) measure(seconds int, now time.Time) (Measurements, bool) {
 }
 
 func (w *interval) measure() Period {
-	out := Period{Start: w.start.at, End: w.end.at, Samples: w.samples}
+	out := Period{sampleStart: w.start.sampled, sampleEnd: w.end.sampled, Start: w.start.at, End: w.end.at, Samples: w.samples}
 	var teamKills [3]int
 	var count [3]int
 	var selfTeam optionalTeam

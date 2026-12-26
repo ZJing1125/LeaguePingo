@@ -195,3 +195,40 @@ func TestRoleRecoversWithoutRecreatingOpening(t *testing.T) {
 		t.Fatal("unverified role after second interruption")
 	}
 }
+
+func TestUpdatedOpeningLeaderSurvivesHandoffAndSkippedSecond(t *testing.T) {
+	r, _, g := bindingFixture(t)
+	r.history = timeline{}
+	r.connection, r.game = g.ConnectionID, g.GameID
+	r.emit = func(string, any) {}
+	raw := readTen(t, tenRows(true))
+	publish := func(second int) {
+		*raw.Game.Time = float64(second)
+		r.recordLocked(raw, normalize(raw, g.QueueID, nil), time.Now())
+	}
+	supply := func(lead int) {
+		scores := openingRows(92, 71, 65, 58, 50)
+		for i := 0; i < 5; i++ {
+			g.Participants[i].Scout = scores[(i-lead+5)%5].Scout
+		}
+		g.UpdatedAt = g.UpdatedAt.Add(time.Second)
+		r.observeOpeningLocked(g)
+		r.refreshFocus()
+	}
+	supply(0)
+	publish(0)
+	for sec := 1; sec < 120; sec++ {
+		publish(sec)
+	}
+	supply(1)
+	if !strings.HasPrefix(r.quick.Focus[0], "seed5:") {
+		t.Fatal("no revised seed", r.quick.Focus)
+	}
+	want := "push:" + strings.TrimPrefix(r.quick.Focus[0], "seed5:") + "e"
+	for _, sec := range []int{121, 122, 123} {
+		publish(sec)
+		if r.quick.Focus[0] != want {
+			t.Errorf("at %d revised expectation = %q, want %q", sec, r.quick.Focus[0], want)
+		}
+	}
+}
