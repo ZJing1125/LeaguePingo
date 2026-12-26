@@ -165,3 +165,17 @@ func (h *situationHistory) observe(cur SituationWindow, phase string) SituationS
 	h.byEnd[cur.End%capacityFrames] = cur
 	return summarizeSituation(prev, cur, phase)
 }
+
+// The held header presents the same current assessment as the desktop.
+// Incomplete evidence may still support a direction. Never announce a
+// candidate reversal as confirmed, or promote a single axis to a team lead.
+func (s SituationSummary) quickStatus() string {
+	switch s.State {
+	case "strongLead", "lead", "even", "deficit", "strongDeficit", "ahead", "behind":
+		if s.Trend != "" {
+			return s.State + ":" + s.Trend
+		}
+		return s.State
+	}
+	return ""
+}

@@ -124,7 +124,7 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 		return
 	}
 	var prior, priorObjectives [10]conversionProof
-	for group := range fights(raw.kills) {
+	for group, nextAt := range fights(raw.kills) {
 		n := len(group)
 		first, last := group[0], group[n-1]
 		if n < 2 || last.at+quietSeconds > end {
@@ -134,7 +134,7 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 		if !ok {
 			continue
 		}
-		fight := conversionFight{group: group, eligible: eligibleSeats(group, uncertain)}
+		fight := conversionFight{group: group, nextAt: nextAt, eligible: eligibleSeats(group, uncertain)}
 		if last.at+quietSeconds <= start {
 			if last.at+quietSeconds > c.previousStart {
 				fight.credit(raw.pushes, start, quietSeconds, &prior)
@@ -144,12 +144,11 @@ func (c *contributionWindows) updatePressure(raw Raw, start, end float64) {
 			if last.at+objectiveConversionSeconds > start {
 				objUncertain, objOK := c.fightUncertain(first.at, last.at, start, objectiveConversionSeconds)
 				if objOK {
-					objFight := conversionFight{group: group, eligible: eligibleSeats(group, objUncertain)}
+					objFight := conversionFight{group: group, nextAt: nextAt, eligible: eligibleSeats(group, objUncertain)}
 					c.creditDiagnostic(&objFight, raw.objectives, end, objectiveConversionSeconds, &c.objectives.proofs)
 				}
 			}
 		} else {
-
 			c.creditDiagnostic(&fight, raw.pushes, end, quietSeconds, &c.pressure.proofs)
 			c.creditDiagnostic(&fight, raw.objectives, end, objectiveConversionSeconds, &c.objectives.proofs)
 			c.linked.capture(&fight, raw.objectives, &c.pressure.proofs)
@@ -240,6 +239,7 @@ func (s *pressureState) recheck(prior *[10]conversionProof, old *pressureState) 
 
 type conversionFight struct {
 	group, evidence []killRecord
+	nextAt          float64 // first kill of the following encounter, or zero
 	eligible        uint16
 }
 
@@ -250,7 +250,10 @@ type conversionFight struct {
 func eligibleSeats(group []killRecord, uncertainAssists uint16) uint16 {
 	// Time proximity alone cannot tie an unrelated solo kill to a duo.
 	// Merge overlapping teammate sets, including a later connecting assist.
-	var components [10]struct{ players, victims uint16 }
+	var components [10]struct {
+		players, victims uint16
+		kills            int
+	}
 	var once, twice uint16
 	var sideKills [2]int
 	for _, e := range group {
@@ -267,6 +270,7 @@ func eligibleSeats(group []killRecord, uncertainAssists uint16) uint16 {
 		}
 		players := e.participants &^ (uncertainAssists &^ e.killer)
 		victims := e.victim
+		kills := 1
 		twice |= once & players
 		once |= players
 		for i := range components {
@@ -274,11 +278,12 @@ func eligibleSeats(group []killRecord, uncertainAssists uint16) uint16 {
 			if part.players&players != 0 {
 				players |= part.players
 				victims |= part.victims
-				part.players, part.victims = 0, 0
+				kills += part.kills
+				part.players, part.victims, part.kills = 0, 0, 0
 			}
 		}
 		part := &components[bits.TrailingZeros16(players)]
-		part.players, part.victims = players, victims
+		part.players, part.victims, part.kills = players, victims, kills
 	}
 	var eligible uint16
 	for _, part := range components {
@@ -289,7 +294,9 @@ func eligibleSeats(group []killRecord, uncertainAssists uint16) uint16 {
 		if part.players >= 32 {
 			side = 1
 		}
-		if sideKills[side] <= sideKills[1-side] {
+		// The group must win without borrowing unrelated allied kills.
+		// Without coordinates we cannot safely exclude opposing kills.
+		if part.kills <= sideKills[1-side] {
 			continue
 		}
 		eligible |= part.players & twice
@@ -304,7 +311,7 @@ func (f *conversionFight) credit(targets []conversionEvent, end, maxGap float64,
 	}
 	last := f.group[len(f.group)-1]
 	for _, p := range targets {
-		if p.at <= last.at || p.at > min(end, last.at+maxGap) {
+		if p.at <= last.at || p.at > min(end, last.at+maxGap) || f.nextAt > 0 && p.at >= f.nextAt {
 			continue
 		}
 		for i := range dst {
@@ -386,8 +393,10 @@ func (c *contributionWindows) rejectReused(state *pressureState) {
 	}
 }
 
-func fights(events []killRecord) iter.Seq[[]killRecord] {
-	return func(yield func([]killRecord) bool) {
+// A 60s objective window can overlap the next encounter. Only attribute
+// targets strictly before its first kill, including on later corrections.
+func fights(events []killRecord) iter.Seq2[[]killRecord, float64] {
+	return func(yield func([]killRecord, float64) bool) {
 		kills := slices.Clone(events)
 		slices.SortFunc(kills, func(a, b killRecord) int { return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.id, b.id)) })
 		for len(kills) > 0 {
@@ -395,7 +404,11 @@ func fights(events []killRecord) iter.Seq[[]killRecord] {
 			for n < len(kills) && kills[n].at-kills[n-1].at <= quietSeconds {
 				n++
 			}
-			if !yield(kills[:n:n]) {
+			var nextAt float64
+			if n < len(kills) {
+				nextAt = kills[n].at
+			}
+			if !yield(kills[:n:n], nextAt) {
 				return
 			}
 			kills = kills[n:]

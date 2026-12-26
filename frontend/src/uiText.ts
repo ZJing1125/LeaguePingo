@@ -61,6 +61,9 @@ export const uiText = {
     shortLabels: { search:'搜索', match:'对局', home:'主页', players:'战绩', automation:'辅助', hextech:'海克斯', auto:'自动', collapse:'收起', expand:'展开' },
   },
   rankedEvidence: {
+    conversion:(structures:number,objectives:number)=>[
+      structures ? '建筑 ×'+structures : '', objectives ? '史诗资源 ×'+objectives : '',
+    ].filter(Boolean).join(' · '),
     continuing:'连续入选', pushRange:(a:string,b:string)=>`团战转化 · ${a} – ${b}`,
     title:'本局观察', levels:'总等级差', kills:'击杀差', resource:'史诗野怪', structure:'建筑推进',
     spread:'参与过击杀的人数', sides:(a:number,b:number)=>`我方 ${a} 人 · 敌方 ${b} 人`,

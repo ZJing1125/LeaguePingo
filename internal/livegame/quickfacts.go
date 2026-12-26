@@ -4,6 +4,7 @@ package livegame
 // Scope, mode, revision and expiry belong to the enclosing PreparedFrame.
 type QuickFacts struct {
 	KillGap, LevelGap          string
+	Situation                  string
 	Focus                      [2]string
 	PushStart, PushEnd         int
 	Feedback                   string

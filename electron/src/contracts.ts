@@ -1,4 +1,4 @@
-import { validMovement, validFocusRows, quickKey, validQuick, type QuickPacket } from './quickGate';
+import { validMovement, validFocusRows, validTrimKeys, type EvidenceTrim, validQuick, type QuickPacket } from './quickGate';
 import type { Rectangle } from 'electron';
 import type { Snapshot, Frame } from './desktopController';
 
@@ -80,7 +80,7 @@ function rankedEvidence(v:unknown,start:number,end:number) {
 // Conversion times are historical evidence. Their age is independent of
 // the live observation TTL, and two distinct fights can share a window.
 function pushWindow(v:unknown, focus:Fields, now:number) {
-  if (!fields(v) || !Object.keys(v).every(k=>['start','end','continuing'].includes(k)) ||
+  if (!fields(v) || !Object.keys(v).every(k=>['start','end','continuing','routes'].includes(k)) ||
       !count(v.start) || !count(v.end) || v.start>=v.end || v.end>=now) return false;
   const heroes = new Set<string>();
   for (const row of [focus.allies,focus.opponents]) {
@@ -89,6 +89,15 @@ function pushWindow(v:unknown, focus:Fields, now:number) {
     }
   }
   if (!heroes.size) return false;
+  if (v.routes!==undefined) {
+    if (!Array.isArray(v.routes) || v.routes.length!==heroes.size) return false;
+    const remaining=new Set(heroes);
+    for (const route of v.routes) {
+      if (!fields(route) || Object.keys(route).length!==3 || !count(route.championId)
+          || !remaining.delete(String(route.championId)) || !count(route.structures) || !count(route.objectives)
+          || route.structures+route.objectives<2 || route.structures+route.objectives>2048) return false;
+    }
+  }
   if (v.continuing===undefined) return true;
   if (typeof v.continuing!=='string' || !/^[1-9]\d{0,3}(,[1-9]\d{0,3}){0,9}$/.test(v.continuing)) return false;
   const retained = v.continuing.split(',');
@@ -172,7 +181,7 @@ export function readBootstrap(v: unknown): Bootstrap {
 
 type Hold = {quick?:QuickPacket;visible:boolean; available:boolean; warning:string; connectionId:number; gameId:number; gameRevision:number};
 type Payloads = {
-  'transport.ready':null; 'engine.snapshot':Snapshot; 'window.frame':Frame; 'hold.state':Hold; 'hold.trim':{press:number;keys:string[]};
+  'transport.ready':null; 'engine.snapshot':Snapshot; 'window.frame':Frame; 'hold.state':Hold; 'hold.trim':{press:number;keys:string[]} & EvidenceTrim;
   'window.toggle':Fields; 'player.updated':Fields; 'guide.state':Fields;
   'automation.accept':Fields; 'automation.postgame':Fields; 'live.snapshot':Fields;
 };
@@ -180,7 +189,9 @@ export type HostEvent = {[K in keyof Payloads]:{seq:number;topic:K;payload:Paylo
 const validators: Record<keyof Payloads,(v:unknown)=>boolean> = {
   'transport.ready': v => v === null,
   'engine.snapshot':snapshot, 'window.frame':frame,
-  'hold.trim': v => fields(v) && count(v.press) && Array.isArray(v.keys) && v.keys.length<=9 && v.keys.every(quickKey) && new Set(v.keys).size===v.keys.length && !(v.keys.includes('build') && v.keys.includes('reference')),
+  'hold.trim': v => fields(v) && count(v.press) && v.press>0 && validTrimKeys(v.keys)
+    && (v.dropPush===undefined || v.dropPush===true) && (v.dropExposure===undefined || v.dropExposure===true)
+    && Object.keys(v).every(k=>['press','keys','dropPush','dropExposure'].includes(k)),
   'hold.state': v => fields(v) && (v.quick===undefined || validQuick(v.quick)) && scoped(v) && flag(v.visible) && flag(v.available) && text(v.warning),
   'window.toggle':v => fields(v) && Object.keys(v).length === 0,
   'player.updated':player, 'guide.state':guide, 'automation.accept':v => state(v) && flag(v.enabled),

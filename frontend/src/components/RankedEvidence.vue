@@ -6,12 +6,16 @@ import { championName } from '../gameAssets';
 import { entries } from '../design/focusEntries';
 import { uiText } from '../uiText';
 
-defineProps<{focus:NonNullable<LiveSnapshot['focus']>}>();
+const props=defineProps<{focus:NonNullable<LiveSnapshot['focus']>}>();
 const copy=uiText.rankedEvidence;
 const quick=uiText.quick;
 const sides=['allies','opponents'] as const;
 const time=(sec:number)=>clock(sec*1000);
 const axisList=(raw?:string)=>(raw??'').split(',').filter(Boolean).map(k=>copy.situation.axes[k]??k).join(' · ');
+function conversion(id:number) {
+  const route=props.focus.push?.routes?.find(r=>r.championId===id);
+  return route ? copy.conversion(route.structures,route.objectives) : '';
+}
 function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.side) {
   return time(sec)+' '+(side ? copy.side[side] : copy.unresolved)+' · '+copy.events[name];
 }
@@ -40,6 +44,7 @@ function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.
             <em v-if="hero.self" class="tag-me">{{ quick.me }}</em>
             <em v-if="hero.expected" class="tag-expected">{{ quick.expected }}</em>
             <em v-if="hero.surprise" class="tag-surprise">{{ quick.surprise }}</em>
+            <small v-if="!hero.expected && focus.push?.routes" class="conversion">{{ conversion(hero.id) }}</small>
             <small v-if="focus.push?.continuing?.split(',').includes(String(hero.id))">{{ copy.continuing }}</small>
           </span>
         </p>
@@ -82,6 +87,7 @@ summary:focus-visible{outline:2px solid var(--lp-brand);outline-offset:4px;borde
 .camp-row.allies strong{color:var(--lp-ally)}
 .camp-row.opponents strong{color:var(--lp-enemy)}
 .hero-tag{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:6px;background:var(--lp-elev);color:var(--lp-ink);font-weight:600}
+.conversion{font-variant-numeric:tabular-nums;color:var(--lp-ink-2)}
 .hero-tag em{font-style:normal;font-size:11px;padding:0 5px;border-radius:4px}
 .tag-me{background:var(--lp-brand-soft);color:var(--lp-brand)}
 .tag-expected{background:var(--lp-bg);color:var(--lp-ink-2);border:1px solid var(--lp-line)}

@@ -55,6 +55,9 @@ func (h *quickHold) withdraw(now time.Time, next QuickFacts) {
 		h.frame = HeldQuick{}
 		return
 	}
+	if next.Situation != q.Situation {
+		q.Situation = ""
+	}
 	for i, v := range q.Focus {
 		if v != next.Focus[i] {
 			q.Focus[i] = ""

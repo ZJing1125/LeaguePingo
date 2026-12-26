@@ -43,8 +43,8 @@ func TestReviewKeepsNaturalExitButRetractsMergedFight(t *testing.T) {
 	addConversion(&raw, 10, 10, 1, 1)
 	addConversion(&raw, 60, 20, 1, 1)
 	l := &r.contributions.ledger
-	for group := range fights(raw.kills) {
-		l.creditFight(raw, group, 0, 110)
+	for group, nextAt := range fights(raw.kills) {
+		l.creditFight(raw, group, 0, 110, nextAt)
 	}
 	r.contributions.refreshVisible()
 	r.recordReviewFocusLocked(&live, 1, nil)
@@ -55,8 +55,8 @@ func TestReviewKeepsNaturalExitButRetractsMergedFight(t *testing.T) {
 	if l.core != 0 || r.ReviewSummary(1, 2) == nil {
 		t.Fatal("natural exit must keep historical contribution")
 	}
-	for group := range fights(raw.kills) {
-		l.creditFight(raw, group, 0, 110)
+	for group, nextAt := range fights(raw.kills) {
+		l.creditFight(raw, group, 0, 110, nextAt)
 	}
 	if len(l.wins[0]) > 0 {
 		t.Fatal("retired credit was replayed")

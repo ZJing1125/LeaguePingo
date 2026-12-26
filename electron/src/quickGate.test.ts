@@ -155,3 +155,34 @@ test('native smoke presses satisfy the current hold contract after live updates'
     if(packet.press>2) assert.ok(packet.liveSeq>=900002);
   }
 });
+
+test('held situation needs a full observation and only comparable windows carry a trend',()=>{
+  const valid=(situation:string,end=240,duration=120)=>validQuick({...packet,start:end-duration,end,rows:{situation}});
+  assert.ok(valid('strongLead:worsening'));
+  assert.ok(valid('even:improving'));
+  assert.ok(valid('behind',120));
+  assert.equal(valid('deficit',120,119),false);
+  assert.equal(valid('ahead:flat'),false);
+  assert.equal(valid('lead:flat',239),false);
+  for (const value of ['unknown','private','lead:unknown','lead:flat:flat','']) assert.equal(valid(value),false);
+});
+
+test('full withdrawal lists remain valid and metadata can retract while rows survive',t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1000});
+  const keys=['situation','self','share','allies','opponents','feedback','levels','kills','build','gold','alt'];
+  const trim={seq:9,topic:'hold.trim',payload:{press:1,keys,dropPush:true,dropExposure:true}};
+  assert.ok(readEvent(trim));
+  assert.throws(()=>readEvent({...trim,payload:{...trim.payload,dropPush:'yes'}}));
+  const rows={self:'3 / 1',feedback:'repeat:22',allies:'push:103sb',situation:'lead:worsening'};
+  let last:any;
+  const gate=new QuickGate(v=>{last=v?.frame},()=>{});
+  gate.start({...packet,start:300,end:420,rows,pushStart:10,pushEnd:299,exposureStart:120,exposureEnd:360});
+  gate.trim(1,['self','allies','feedback'],trim.payload);
+  gate.trim(1,keys);
+  assert.equal(last.pushStart,undefined);
+  assert.equal(last.pushEnd,undefined);
+  assert.equal(last.exposureStart,undefined);
+  assert.equal(last.exposureEnd,undefined);
+  assert.deepEqual(last.rows,{self:'3 / 1',allies:'push:103sb',feedback:'repeat:22'});
+  gate.clear();
+});

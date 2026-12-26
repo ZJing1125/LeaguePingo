@@ -25,7 +25,16 @@ const initial={...props.view.frame.rows};
 const present=order.filter(key=>initial[key]!==undefined);
 const dense=present.length>6;
 const crowded=[initial.allies,initial.opponents].some(v=>v && v.split(',').length>2);
-const hasPush=[initial.allies,initial.opponents].some(v=>v?.startsWith('push:'));
+const initialSpan=props.view.frame.pushStart!=null && props.view.frame.pushEnd!=null;
+const initialExposure=props.view.frame.exposureStart!=null && props.view.frame.exposureEnd!=null;
+const situation=uiText.rankedEvidence.situation;
+const headline=computed(()=>{
+  const [state,trend]=props.view.frame.rows.situation?.split(':') ?? [];
+  if (!state || !Object.hasOwn(situation.state,state)) return copy.title;
+  const label=situation.state[state as keyof typeof situation.state];
+  return trend && Object.hasOwn(situation.trend,trend)
+    ? label+' · '+situation.trend[trend as keyof typeof situation.trend] : label;
+});
 const threatId=computed(()=>{
   const value=props.view.frame.rows.feedback;
   return value && /^repeat:[1-9]\d{0,3}$/.test(value) ? Number(value.slice(7)) : 0;
@@ -44,12 +53,17 @@ function feedback(value:string) {
     default: return '';
   }
 }
-// A long build name may span several lines. Retain only its measured
-// height on withdrawal so centering the panel cannot move other facts.
+// A long threat or build may span several lines. Preserve the original
+// height even when only the exposure time is withdrawn.
 onBeforeUpdate(() => {
+  const footer=panel.value?.querySelector<HTMLElement>('footer');
+  if (footer && props.view.frame.pushStart==null && !footer.style.height) {
+    footer.style.height=footer.getBoundingClientRect().height+'px';
+  }
   for (const row of Array.from(panel.value?.querySelectorAll<HTMLElement>('[data-fact]') ?? [])) {
     const key = row.dataset.fact;
-    if (key && !props.view.frame.rows[key] && !row.style.height) {
+    const shorter = key==='feedback' && initialExposure && props.view.frame.exposureStart==null;
+    if (key && (!props.view.frame.rows[key] || shorter) && !row.style.height) {
       row.style.height = row.getBoundingClientRect().height + 'px';
     }
   }
@@ -71,7 +85,7 @@ watch(()=>props.view, (view,_,cancel)=>{
 
 <template>
   <section ref="panel" :class="{anchored:view.anchored,dense,crowded}" class="quick-frame lp-surface lp-u3-surface" :aria-label="copy.title">
-    <header><strong>{{ copy.title }}</strong><time>{{ clock(view.frame.start) }} – {{ clock(view.frame.end) }}</time></header>
+    <header><strong>{{ headline }}</strong><time>{{ clock(view.frame.start) }} – {{ clock(view.frame.end) }}</time></header>
     <dl>
       <div v-for="key in present" :key="key" :data-fact="key" :class="{withdrawn: !view.frame.rows[key], caution:key==='feedback' && (initial.feedback==='deaths'||initial.feedback?.startsWith('repeat:'))}">
         <template v-if="key==='allies' || key==='opponents'">
@@ -92,8 +106,10 @@ watch(()=>props.view, (view,_,cancel)=>{
         </template>
       </div>
     </dl>
-    <footer v-if="hasPush && view.frame.pushStart != null && view.frame.pushEnd != null && view.frame.pushEnd > view.frame.pushStart" :class="{withdrawn:![view.frame.rows.allies,view.frame.rows.opponents].some(v=>v?.startsWith('push:'))}">
-      {{ clock(view.frame.pushStart) }}–{{ clock(view.frame.pushEnd) }} · {{ copy.evidence }}
+    <footer v-if="initialSpan" :class="{withdrawn:view.frame.pushStart==null || view.frame.pushEnd==null}">
+      <template v-if="view.frame.pushStart!=null && view.frame.pushEnd!=null">
+        {{ clock(view.frame.pushStart) }}–{{ clock(view.frame.pushEnd) }} · {{ copy.evidence }}
+      </template>
     </footer>
   </section>
 </template>

@@ -111,6 +111,14 @@ test('real Go sidecar handshake, snapshot stream and shutdown', { skip: !process
       readEvent({seq:4,topic:'live.snapshot',payload:live});
       readBootstrap({...data,live});
     }
+    const tower={championId:103,structures:2,objectives:0};
+    const mixed={championId:222,structures:1,objectives:1};
+    const routed=(routes:unknown[])=>({...data,live:{...rotation,focus:{...rotation.focus,push:{...push,routes}}}});
+    readBootstrap(routed([tower,mixed]));
+    for(const routes of [[tower],[tower,tower],[tower,{...mixed,championId:333}],
+        [tower,{...mixed,structures:0}],[tower,{...mixed,objectives:-1}],[tower,{...mixed,player:'private'}]]){
+      assert.throws(()=>readBootstrap(routed(routes)));
+    }
     const exposure={expiresAtMs:4000,generation:3,start:121,end:241,role:"adc",activityTrend:"flat",deathTrend:"down",repeatedKiller:22,exposureStart:0,exposureEnd:240};
     readEvent({seq:3,topic:"live.snapshot",payload:{...ranked,focus:exposure}});
     const gap={known:true,comparable:true,start:-1,end:2};

@@ -1,4 +1,4 @@
-import { QuickGate, type QuickPacket } from './quickGate';
+import { QuickGate, type QuickPacket, type EvidenceTrim } from './quickGate';
 import type { BrowserWindow, Rectangle } from 'electron';
 import { fields, preferences, type Initial } from './contracts';
 import { RpcFailure } from './sidecar';
@@ -69,7 +69,7 @@ export class DesktopController {
     if (this.state.mode === 'caption' && revision === this.state.revision) this.hide(false);
   }
 
-  trimQuick(press:number,keys:string[]) { this.quick.trim(press,keys); }
+  trimQuick(press:number,keys:string[],drop?:EvidenceTrim) { this.quick.trim(press,keys,drop); }
 
   initialise(data: Initial) {
     const cfg = data.settings;

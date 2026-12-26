@@ -38,6 +38,9 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 	if (len(parseLiveCoreIDs(rows["allies"])) > 0 || len(parseLiveCoreIDs(rows["opponents"])) > 0) && h.Facts.PushEnd > h.Facts.PushStart {
 		p.PushStart, p.PushEnd = new(h.Facts.PushStart), h.Facts.PushEnd
 	}
+	if h.Facts.Situation != "" {
+		rows["situation"] = h.Facts.Situation
+	}
 	if h.Facts.Feedback != "" {
 		rows["feedback"] = h.Facts.Feedback
 		if strings.HasPrefix(h.Facts.Feedback, "repeat:") && h.Facts.ExposureEnd > h.Facts.ExposureStart {
@@ -181,9 +184,11 @@ func (r *Runner) trimNative(before HeldQuick) {
 		}
 	}
 	r.emit("hold.trim", struct {
-		Press uint64   `json:"press"`
-		Keys  []string `json:"keys"`
-	}{r.press, keys})
+		Press        uint64   `json:"press"`
+		Keys         []string `json:"keys"`
+		DropPush     bool     `json:"dropPush,omitempty"`
+		DropExposure bool     `json:"dropExposure,omitempty"`
+	}{r.press, keys, before.Facts.PushEnd > 0 && r.hold.frame.Facts.PushEnd == 0, before.Facts.ExposureEnd > 0 && r.hold.frame.Facts.ExposureEnd == 0})
 }
 
 // While the full comparison is warming up, expose only the interval actually

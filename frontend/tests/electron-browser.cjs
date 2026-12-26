@@ -252,14 +252,16 @@ async function run() {
         assert.doesNotMatch(await quick.textContent(),/装备名称/);
         await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
         await page.setViewportSize({width:1280,height:800});
-        const focus={allies:'push:103sb,99',opponents:'push:22',self:'4 / 0',feedback:'objectiveClean',share:'75%',kills:'gap:closing:-5:-1',levels:'gap:overtook:-2:1',build:'灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2400',gold:'持有 750 · 还差 1650'};
+        const focus={situation:'strongLead:worsening',allies:'push:103sb,99',opponents:'push:22',self:'4 / 0',feedback:'objectiveClean',share:'75%',kills:'gap:closing:-5:-1',levels:'gap:overtook:-2:1',build:'灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2400',gold:'持有 750 · 还差 1650'};
         for (const [token,width,height] of [[6,400,320],[7,780,480],[8,400,320]]) {
           await page.setViewportSize({width,height});
-          const emit=(rows,n)=>page.evaluate(({token,rows,press})=>window.testEmit('leaguepingo:quick',{token,anchored:true,frame:{press,start:120,end:240,expires:Date.now()+4000,rows}}),{token:n,rows,press:token});
+          const emit=(rows,n)=>page.evaluate(({token,rows,press})=>window.testEmit('leaguepingo:quick',{token,anchored:true,frame:{press,start:120,end:240,expires:Date.now()+4000,rows,...(rows.allies?{pushStart:14,pushEnd:140}:{})}}),{token:n,rows,press:token});
           await emit(token===8?{...focus,allies:'push:103sb,99b,222b,22b,64',opponents:'push:1b,2b,3b,4b,5'}:focus,token);
           await page.waitForFunction(t=>window.quickAcks.includes(t),token,{timeout:2000});
           const box=await quick.boundingBox();
           assert.ok(box.y>=0 && box.y+box.height<=height);
+          assert.match(await quick.locator('header').innerText(),/我方明显优势 · 态势走弱/);
+          assert.match(await quick.locator('footer').innerText(),/0:14–2:20/);
           assert.match(await quick.innerText(),/阿狸.*黑马候选/s);
           assert.match(await quick.innerText(),/拿下史诗野怪，保持零阵亡/);
           assert.match(await quick.innerText(),/正在追回 · -1/);
@@ -267,7 +269,8 @@ async function run() {
           if(token!==8 && process.env.QUICK_FOCUS_SCREENSHOT)await page.screenshot({path:process.env.QUICK_FOCUS_SCREENSHOT+'-'+width+'.png'});
           await emit({self:'4 / 0'},token+10);
           await page.waitForFunction(t=>window.quickAcks.includes(t),token+10,{timeout:2000});
-          assert.doesNotMatch(await quick.innerText(),/阿狸|黑马候选|破高地|史诗野怪/);
+          assert.doesNotMatch(await quick.innerText(),/阿狸|黑马候选|破高地|史诗野怪|态势走弱|明显优势/);
+          assert.match(await quick.locator('header').innerText(),/对局快览/);
           assert.deepEqual(await quick.boundingBox(),box);
           await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
         }
@@ -306,9 +309,9 @@ async function run() {
             pushStart: 1200, pushEnd: 1440,
             exposureStart: 1200, exposureEnd: 1440,
             rows: {
-              allies: 'push:103sb,51b', opponents: 'push:136b,238b',
+              situation: 'strongDeficit:improving', allies: 'push:103sb,51b', opponents: 'push:136b,238b',
               kills: 'gap:closing:-5:-1', levels: 'gap:overtook:-2:1',
-              feedback: 'repeat:238', self: '3 / 2', share: '75%',
+              feedback: 'repeat:136', self: '3 / 2', share: '75%',
               build: '灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2300',
               gold: '持有 750 · 还差 1550',
               alt: '防物理 · 可转 中娅沙漏 · 保输出延后原装 · 复用省 1200 · 合成少花 250',
@@ -340,6 +343,18 @@ async function run() {
           if (tc.expectSpans) {
             assert.match(await quick.locator('footer').innerText(), /20:00–24:00/);
             assert.match(await quick.locator('[data-fact="feedback"]').innerText(), /20:00–24:00/);
+            // Withdraw only the two evidence ranges. The same hero, threat
+            // and build stay visible and no other row can shift.
+            const alt = quick.locator('[data-fact="alt"]');
+            const altBox = await alt.boundingBox();
+            await page.evaluate(({token, rows, start, end}) => window.testEmit('leaguepingo:quick', {
+              token: token + 100, anchored: true, frame: {press: token, start, end, expires: Date.now() + 4000, rows},
+            }), tc);
+            await page.waitForFunction(t => window.quickAcks.includes(t), tc.token + 100, {timeout: 2000});
+            assert.doesNotMatch(await quick.innerText(), /20:00–24:00/);
+            assert.equal(await quick.locator('[data-fact="opponents"] .candidate.threat').count(), 1);
+            assert.deepEqual(await alt.boundingBox(), altBox);
+            assert.deepEqual(await quick.boundingBox(), box);
           }
           await page.evaluate(() => window.testEmit('leaguepingo:quick', null));
         }

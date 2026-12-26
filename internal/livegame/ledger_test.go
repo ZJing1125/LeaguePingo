@@ -204,15 +204,15 @@ func TestObjective60sWindowAndHordeExclusion(t *testing.T) {
 		},
 	}
 	// At 120s the dragon is still in the future. Grubs never count.
-	l.creditFight(raw, raw.kills[:2], 0, 120)
+	l.creditFight(raw, raw.kills[:2], 0, 120, 0)
 	if len(l.wins[0]) != 0 {
 		t.Fatal("credited early or minor objective")
 	}
-	l.creditFight(raw, raw.kills[:2], 0, 150)
+	l.creditFight(raw, raw.kills[:2], 0, 150, 0)
 	if len(l.wins[0]) != 1 || l.wins[0][0].target.kind != "DragonKill" {
 		t.Fatalf("expected +45s DragonKill to credit ledger and ignore HordeKill: %+v", l.wins[0])
 	}
-	l.creditFight(raw, raw.kills[2:], 0, 330)
+	l.creditFight(raw, raw.kills[2:], 0, 330, 0)
 	if l.core != 7 {
 		t.Fatalf("expected seats 0,1,2 promoted via two +45s epic objectives, got core=%b", l.core)
 	}
@@ -333,5 +333,25 @@ func TestTransientPollFailurePreservesLedger(t *testing.T) {
 	c.observe(&timeline{}, 1, 2, Raw{})
 	if c.ledger.core != 1 || len(c.ledger.wins[0]) != 2 || len(c.sealedEvents) != 1 {
 		t.Fatalf("transient disconnect must preserve ledger and sealedEvents: core=%b wins=%d sealed=%d", c.ledger.core, len(c.ledger.wins[0]), len(c.sealedEvents))
+	}
+}
+
+func TestIsolatedKillCannotWinAnEvenFight(t *testing.T) {
+	group := []killRecord{
+		{id: 1, killer: 1, victim: 32, participants: 7},
+		{id: 2, killer: 2, victim: 64, participants: 7},
+		{id: 3, killer: 128, victim: 1, participants: 224},
+		{id: 4, killer: 128, victim: 2, participants: 224},
+		{id: 5, killer: 8, victim: 256, participants: 8},
+	}
+	if eligibleSeats(group, 0) != 0 {
+		t.Fatal("isolated teammate's solo kill upgraded a tied 2-for-2")
+	}
+	group[4].participants |= 4
+	if eligibleSeats(group, 0) != 7 {
+		t.Fatal("a verified connecting assist should establish a 3-for-2")
+	}
+	if eligibleSeats(group, 4) != 0 {
+		t.Fatal("uncertain assist cannot link the third kill")
 	}
 }

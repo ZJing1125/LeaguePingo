@@ -33,6 +33,8 @@ func (r *Runner) prepareFocus(second int) {
 func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 	q := &r.quick
 	q.Focus = [2]string{}
+	q.Situation = ""
+	r.situation = SituationSummary{}
 	q.PushStart, q.PushEnd = 0, 0
 	q.Feedback = ""
 	q.ExposureStart, q.ExposureEnd = 0, 0
@@ -59,8 +61,7 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 		}
 		cur, phase := buildSituationWindow(r.generation, q.Recent.Start, q.Recent.End, evidence)
 		r.situation = r.situations.observe(cur, phase)
-	} else {
-		r.situation = SituationSummary{}
+		q.Situation = r.situation.quickStatus()
 	}
 	for i := range q.Focus {
 		var h *handoff
@@ -180,6 +181,9 @@ func (r *Runner) focusWithEvidence(s Snapshot, evidence RankedEvidence) *FocusSn
 
 	if strings.HasPrefix(out.Allies, "push:") || strings.HasPrefix(out.Opponents, "push:") {
 		out.Push = r.contributions.rotation.window
+		if out.Push.End > out.Push.Start {
+			out.Push.Routes = r.contributions.routes()
+		}
 	}
 	// The desktop projection already includes the killer and both bounds.
 	if strings.HasPrefix(out.Feedback, "repeat:") {

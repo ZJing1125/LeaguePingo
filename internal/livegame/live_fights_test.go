@@ -74,3 +74,63 @@ func TestLiveFightIndependentOfSealAndPersonalExposure(t *testing.T) {
 		}
 	}
 }
+
+// Both fights can precede the dragon by less than a minute. The second
+// encounter already produced a tower. It cannot also close the first one.
+func TestConversionStopsAtFollowingFight(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		dragon float64
+		want   int
+	}{
+		{"before", 51.9, 2}, {"same instant", 52, 1}, {"after", 60, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := readTen(t, tenRows(true))
+			var a ParticipationAudit
+			now := time.Now()
+			for sec := 0; sec <= 125; sec++ {
+				if sec == 14 || sec == 52 {
+					addConversion(&raw, sec, sec*10, 1, 1)
+					if sec == 14 {
+						raw.pushes = nil
+					}
+				}
+				if float64(sec) >= tc.dragon && len(raw.objectives) == 0 {
+					raw.objectives = []conversionEvent{{kind: "DragonKill", at: tc.dragon, id: 700, participants: 1}}
+				}
+				a.Observe(AuditSample{seats: raw.roster, kills: raw.kills, pushes: raw.pushes, objectives: raw.objectives, validFeed: true}, float64(sec), "16.24", now)
+			}
+			l := &a.windows.ledger
+			if len(l.wins[0]) != tc.want || (l.core == 1) != (tc.want == 2) {
+				t.Fatalf("got %d conversions, core %b", len(l.wins[0]), l.core)
+			}
+			if tc.want == 2 {
+				raw.kills[2].at = 51.8
+				a.windows.checkProofs(raw, nil)
+				if l.core != 0 || len(l.wins[0]) != 0 {
+					t.Fatal("retimed next fight did not retract the previous target")
+				}
+			}
+		})
+	}
+}
+
+func TestExitNeedsVerifiedParticipationInFight(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		extra     killRecord
+		uncertain uint16
+	}{
+		{"execution", killRecord{id: 3, at: 15, executed: true, victim: 64}, 0},
+		{"uncertain third participant", killRecord{id: 3, at: 15, killer: 2, victim: 64, participants: 14}, 8},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			l := coreLedger{expected: 1}
+			l.observeFight([]killRecord{{id: 2, at: 14, killer: 2, victim: 32, participants: 14}, tc.extra}, tc.uncertain)
+			if l.misses[0] != 0 {
+				t.Fatal("unverified fight counted against opening core")
+			}
+		})
+	}
+}

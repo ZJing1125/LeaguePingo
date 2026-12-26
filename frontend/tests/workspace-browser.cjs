@@ -93,7 +93,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         const frame={connectionId:3,gameId:42,queueId:420,gameTimeSec:361,status:'active',modeKind:'rift',capturedAtMs:Date.now(),
           playerGold:750,buildAdvice:{status:'ready',reference:false,suggestions:[{itemId:3089,name:'灭世者的死亡之帽',remainingGold:1100,ownedCredit:2500}]}};
         const gap={known:true,comparable:true,start:-2,end:1};
-        const focus={generation:1,start:241,end:361,push:{start:14,end:140,continuing:'103'},expiresAtMs:frame.capturedAtMs+4000,role:'adc',feedback:'clean',
+        const focus={generation:1,start:241,end:361,push:{start:14,end:140,continuing:'103',routes:[{championId:103,structures:1,objectives:1},{championId:222,structures:0,objectives:2}]},expiresAtMs:frame.capturedAtMs+4000,role:'adc',feedback:'clean',
           allies:'push:103sb,222',evidence:{levels:{...gap,movement:'overtook'},kills:{...gap,start:-5,end:-1,movement:'closing'},
           spread:{known:true,allies:4,opponents:2},resource:'BaronKill',resourceSide:'opponents',resourceAt:335,
           structure:'TurretKilled',structureAt:347}};
@@ -102,6 +102,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         const panel=stage.locator('.ranked-evidence');
         assert.ok(await panel.evaluate(e=>e.open));
         assert.match(await panel.innerText(),/黑马候选/);
+        assert.deepEqual(await panel.locator('.conversion').allTextContents(),['建筑 ×1 · 史诗资源 ×1','史诗资源 ×2']);
         assert.match(await panel.innerText(),/团战转化.*0?0:14.*0?2:20/);
         assert.equal(await panel.getByText('连续入选',{exact:true}).count(),1);
         assert.match(await panel.innerText(),/敌方 · 大龙/);
@@ -118,7 +119,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         assert.ok(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth));
         await emit('live',{...frame,seq:3,focus:{...focus,allies:undefined,push:undefined,evidence:{levels:gap,kills:gap}}});
         assert.ok(await panel.evaluate(e=>e.open));
-        assert.doesNotMatch(await panel.innerText(),/打野|拿下史诗野怪|黑马候选|大龙|连续入选|团战转化|正在追回|我方反超|我方 4 人/);
+        assert.doesNotMatch(await panel.innerText(),/打野|拿下史诗野怪|黑马候选|大龙|连续入选|团战转化|史诗资源 ×|正在追回|我方反超|我方 4 人/);
         await emit('live',{...frame,seq:4});
         assert.equal(await panel.count(),0);
       }

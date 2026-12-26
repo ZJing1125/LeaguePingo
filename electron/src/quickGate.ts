@@ -4,8 +4,16 @@ export interface QuickPacket {
   rows:Record<string,string>;
 }
 
-const keys = new Set(['allies','opponents','feedback','self','share','kills','levels','build','reference','gold','alt']);
-export const quickKey = (key:unknown) => typeof key === 'string' && keys.has(key);
+export interface EvidenceTrim { dropPush?:boolean; dropExposure?:boolean }
+const keys = new Set(['situation','allies','opponents','feedback','self','share','kills','levels','build','reference','gold','alt']);
+const quickKey = (key:unknown) => typeof key === 'string' && keys.has(key);
+
+// All rows can coexist except for build and reference. Derive this limit
+// from the actual key set so a dense correction cannot break the stream.
+export function validTrimKeys(value:unknown) {
+  return Array.isArray(value) && value.length<keys.size && value.every(quickKey)
+    && new Set(value).size===value.length && !(value.includes('build') && value.includes('reference'));
+}
 
 // Go seals a 120s interval only after the next game second arrives.
 const intervalSeconds=120;
@@ -55,6 +63,15 @@ function validGapRow(row:string|undefined,duration:number) {
   return duration>=intervalSeconds && !!match && validMovement(match[1],Number(match[2]),Number(match[3]));
 }
 
+function validSituation(row:string|undefined,duration:number,end:number) {
+  if (row===undefined) return true;
+  if (duration<intervalSeconds || typeof row!=='string') return false;
+  // Direction-only assessments have incomplete inputs and no overall trend.
+  if (row==='ahead' || row==='behind') return true;
+  return /^(strongLead|lead|even|deficit|strongDeficit)(:(improving|flat|worsening))?$/.test(row)
+    && (!row.includes(':') || end-duration>=intervalSeconds);
+}
+
 function validSpan(start:unknown, end:unknown, limit:number, allowed:boolean) {
   if (start===undefined && end===undefined) return true;
   return allowed && typeof start==='number' && typeof end==='number' &&
@@ -77,6 +94,7 @@ export function validQuick(input:unknown): input is QuickPacket {
   return names.length>0 && names.every(k=>quickKey(k) && typeof p.rows[k]==='string' && p.rows[k].length<=160)
     && validGapRow(p.rows.kills,p.end-p.start) && validGapRow(p.rows.levels,p.end-p.start)
     && validFocusRows(p.rows,p.start,p.end,true)
+    && validSituation(p.rows.situation,p.end-p.start,p.end)
     && validSpan(p.pushStart,p.pushEnd,p.end,hasPush)
     && validSpan(p.exposureStart,p.exposureEnd,p.end,hasRepeat)
     && (p.rows.feedback===undefined || !!p.rows.self)
@@ -126,10 +144,12 @@ export class QuickGate {
     this.refresh();
   }
 
-  trim(press:number, keep:string[]) {
+  trim(press:number, keep:string[], drop:EvidenceTrim={}) {
     const p=this.packet;
     if (!p || p.press!==press) return;
     for (const key of Object.keys(p.rows)) if (!keep.includes(key)) delete p.rows[key];
+    if (drop.dropPush) { delete p.pushStart; delete p.pushEnd; }
+    if (drop.dropExposure) { delete p.exposureStart; delete p.exposureEnd; }
     this.refresh();
   }
 

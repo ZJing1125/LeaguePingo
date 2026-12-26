@@ -113,11 +113,11 @@ func (l *coreLedger) observeFight(group []killRecord, uncertainAssists uint16) {
 	l.seenFights[fightID] = true
 	var part, victims uint16
 	for _, e := range group {
-		victims |= e.victim
 		if e.executed || e.killer == 0 {
 			continue
 		}
-		part |= e.participants
+		victims |= e.victim
+		part |= e.killer | (e.participants &^ uncertainAssists)
 	}
 	if bits.OnesCount16(victims) < 2 {
 		return
@@ -187,7 +187,7 @@ func (l *coreLedger) revalidate(index evidenceIndex) bool {
 // Match the entire independent fight, including its boundaries. A late
 // kill can join two previously separate groups without editing any old ID.
 type evidenceIndex struct {
-	fights  map[int][]killRecord
+	fights  map[int]conversionFight
 	targets map[int]conversionEvent
 }
 
@@ -195,9 +195,9 @@ func indexEvidence(raw Raw) evidenceIndex {
 	if raw.kills == nil && raw.pushes == nil && raw.objectives == nil {
 		return evidenceIndex{}
 	}
-	index := evidenceIndex{fights: make(map[int][]killRecord), targets: make(map[int]conversionEvent)}
-	for group := range fights(raw.kills) {
-		index.fights[group[0].id] = group
+	index := evidenceIndex{fights: make(map[int]conversionFight), targets: make(map[int]conversionEvent)}
+	for group, nextAt := range fights(raw.kills) {
+		index.fights[group[0].id] = conversionFight{group: group, nextAt: nextAt}
 	}
 	for _, events := range [][]conversionEvent{raw.pushes, raw.objectives} {
 		for _, e := range events {
@@ -209,7 +209,8 @@ func indexEvidence(raw Raw) evidenceIndex {
 
 func (i evidenceIndex) matches(e coreEvidence) bool {
 	t, ok := i.targets[e.target.id]
-	return ok && t == e.target && slices.Equal(i.fights[e.fight], e.kills)
+	f := i.fights[e.fight]
+	return ok && t == e.target && (f.nextAt == 0 || t.at < f.nextAt) && slices.Equal(f.group, e.kills)
 }
 
 func (l *coreLedger) span(limit int) (int, int) {

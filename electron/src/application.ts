@@ -65,7 +65,7 @@ function showMain() {
 function apply(event: HostEvent) {
   if (event.topic === 'engine.snapshot') controller.observe(event.payload);
   if (event.topic === 'live.snapshot') controller.observeLive(event.payload);
-  if (event.topic === 'hold.trim') controller.trimQuick(event.payload.press,event.payload.keys);
+  if (event.topic === 'hold.trim') controller.trimQuick(event.payload.press,event.payload.keys,event.payload);
   if (event.topic === 'hold.state') controller.holdChanged(event.payload);
   if (event.topic === 'window.frame') controller.frameChanged(event.payload);
   if (event.topic === 'window.toggle') controller.triggerToggle();

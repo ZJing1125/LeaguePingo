@@ -9,7 +9,7 @@ func (c *contributionWindows) advanceLive(h *timeline, raw Raw) {
 	}
 	n := len(h.frames)
 	end := h.frames[(h.next+n-2)%n]
-	for group := range fights(raw.kills) {
+	for group, nextAt := range fights(raw.kills) {
 		j := len(group)
 		last := group[j-1].at
 		if j < 2 || last+quietSeconds > end.sampled || last+objectiveConversionSeconds+observationSlack < end.sampled {
@@ -27,7 +27,7 @@ func (c *contributionWindows) advanceLive(h *timeline, raw Raw) {
 			continue
 		}
 		c.ledger.observeFight(group, verified.uncertainAssists)
-		c.ledger.creditFight(raw, group, verified.uncertainAssists, end.sampled)
+		c.ledger.creditFight(raw, group, verified.uncertainAssists, end.sampled, nextAt)
 	}
 	c.refreshVisible()
 }
@@ -36,8 +36,8 @@ func (c *contributionWindows) advanceLive(h *timeline, raw Raw) {
 // The target timestamp itself is still bounded by conversionFight.credit.
 const observationSlack = 3
 
-func (l *coreLedger) creditFight(raw Raw, group []killRecord, uncertain uint16, end float64) {
-	fight := conversionFight{group: group, eligible: eligibleSeats(group, uncertain)}
+func (l *coreLedger) creditFight(raw Raw, group []killRecord, uncertain uint16, end, nextAt float64) {
+	fight := conversionFight{group: group, nextAt: nextAt, eligible: eligibleSeats(group, uncertain)}
 	if fight.eligible == 0 {
 		return
 	}

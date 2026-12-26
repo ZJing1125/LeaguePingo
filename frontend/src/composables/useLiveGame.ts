@@ -16,6 +16,7 @@ interface RankedEvidence {
   resource?:'DragonKill'|'BaronKill'|'HeraldKill'|'HordeKill'|'VoidGrubKill';resourceAt?:number;
   structure?:'TurretKilled'|'InhibKilled';structureAt?:number;
 }
+export interface CoreRoute { championId:number; structures:number; objectives:number }
 interface SituationSummary {
   phase?:'early'|'mid'|'late';
   state?:'strongLead'|'lead'|'even'|'deficit'|'strongDeficit'|'ahead'|'behind'|'conflicting'|'unknown';
@@ -29,7 +30,7 @@ interface Scope { connectionId:number; gameId:number; queueId:number }
 interface Session extends Scope { connected:boolean; phase:string }
 export interface LiveSnapshot extends Scope {
   seq:number; capturedAtMs:number; status:string; modeKind:string; gameTimeSec:number;
-  focus?:{push?:{start:number;end:number;continuing?:string};evidence?:RankedEvidence;situation?:SituationSummary;expiresAtMs:number;role?:'top'|'jungle'|'mid'|'adc'|'support';activityTrend?:Trend;deathTrend?:Trend;repeatedKiller?:number;exposureStart?:number;exposureEnd?:number;generation:number;start:number;end:number;allies?:string;opponents?:string;feedback?:'clean'|'steady'|'deaths'|'pushClean'|'assistClean'|'tempoClean'|'objectiveClean'|'surviveClean'};
+  focus?:{push?:{start:number;end:number;continuing?:string;routes?:CoreRoute[]};evidence?:RankedEvidence;situation?:SituationSummary;expiresAtMs:number;role?:'top'|'jungle'|'mid'|'adc'|'support';activityTrend?:Trend;deathTrend?:Trend;repeatedKiller?:number;exposureStart?:number;exposureEnd?:number;generation:number;start:number;end:number;allies?:string;opponents?:string;feedback?:'clean'|'steady'|'deaths'|'pushClean'|'assistClean'|'tempoClean'|'objectiveClean'|'surviveClean'};
   playerGold?:number; rulesStatus:string;
   timers:{key:string;label:string;state:string;remainingSec:number;urgent:boolean}[];
   buildAdvice:{status:string; reference:boolean; suggestions:{

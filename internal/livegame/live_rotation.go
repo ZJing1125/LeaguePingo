@@ -8,9 +8,10 @@ import (
 // PushWindow bounds the fights and conversions supporting currently visible cores.
 // Continuing contains public champion IDs also present at the preceding seal.
 type PushWindow struct {
-	Start      int    `json:"start"`
-	End        int    `json:"end"`
-	Continuing string `json:"continuing,omitempty"`
+	Start      int        `json:"start"`
+	End        int        `json:"end"`
+	Continuing string     `json:"continuing,omitempty"`
+	Routes     CoreRoutes `json:"routes,omitzero"`
 }
 
 // Keep live observations independent of mutable LCU history. Opening labels
