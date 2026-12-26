@@ -48,3 +48,7 @@ GitHub 仓库 Settings → Pages → Custom domain 填写 `lolpingo.top` 并保�
 3. [百度搜索资源平台](https://ziyuan.baidu.com/site/index)：添加 HTTPS 站点 `lolpingo.top`。当前账号页面提供文件和 HTML 标签验证，选择 HTML 标签验证，将该账号给出的完整 `baidu-site-verification` 标签加入首页 `<head>` 并重新部署，检查线上标签与平台给出的值一致，再点击“完成验证”。验证通过后持续保留该标签。若选择文件验证，按平台要求保留原文件名与内容，部署到网站根目录。验证后在平台实际开放的普通收录/站点地图入口提交首页或站点地图；若账号未开放相应入口，如实保留待处理状态，不把 DNSPod 推送开启当作已提交或已收录。[平台工具说明](https://ziyuan.baidu.com/college/articleinfo?id=3159)
 
 验证 TXT/CNAME 的主机记录与记录值一律照抄当前账号页面，不使用示例代填。添加后可查询公共 DNS，但平台验证通过、站点地图提交成功和搜索实际收录分别记录，不能相互替代。若选择文件或 HTML 标签验证，将平台提供的公开验证文件或标签加入网站后重新部署，再回平台验证。
+
+## SVG 选择器依赖
+
+Astro 7.4.13 引入的 SVGO 4.1.0 默认使用有安全公告的选择器依赖。仅在 SVGO 的依赖树下锁定 css-select 7.0.0 和 css-what 8.1.0，锁文件解析至 domutils 4.1.2。保留 CI 的高风险审计。升级 SVGO 后，若其默认版本范围已修复，移除覆盖并重新执行安装、审计、单测、静态构建和浏览器测试。单测会通过 Astro 解析到的 SVGO 校验选择器匹配及样式内联。
