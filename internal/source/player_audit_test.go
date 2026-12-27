@@ -331,15 +331,14 @@ func runPlayerAudit(ctx context.Context, s *TencentLCU, target, section string, 
 				return nil
 			}
 			var d core.MatchDetail
+			var raw []byte
 			var err error
 			if source == "lcu" {
-				var raw []byte
 				raw, err = s.client.Get(ctx, fmt.Sprintf("/lol-match-history/v1/games/%d", chosen.GameID))
 				if err == nil {
 					d, err = core.ParseMatchDetail(raw, chosen.GameID, target)
 				}
 			} else {
-				var raw []byte
 				var platform string
 				raw, platform, err = s.sgpGameData(ctx, chosen.GameID, "SUMMARY", "/sgp-detail")
 				if err == nil {
@@ -350,6 +349,10 @@ func runPlayerAudit(ctx context.Context, s *TencentLCU, target, section string, 
 				return err
 			}
 			step.Counts = auditDetailCoverage(d)
+			auditScope(step.Counts, d)
+			if err := auditContributionFields(raw, source, len(d.Players), step.Counts); err != nil {
+				return err
+			}
 			if source == "lcu" {
 				local = &d
 			} else {
@@ -369,11 +372,12 @@ func runPlayerAudit(ctx context.Context, s *TencentLCU, target, section string, 
 		}
 		return nil
 	})
-	detail := remote
-	if detail == nil {
-		detail = local
-	}
+	var localTimeline *core.MatchTimeline
 	for _, source := range []string{"lcu", "sgp"} {
+		detail := local
+		if source == "sgp" {
+			detail = remote
+		}
 		run("timeline_"+source, 5*time.Second, func(ctx context.Context, step *auditStep) error {
 			if detail == nil {
 				step.State = "not_available"
@@ -398,6 +402,19 @@ func runPlayerAudit(ctx context.Context, s *TencentLCU, target, section string, 
 				return err
 			}
 			step.Counts = auditTimelineCoverage(data, *detail)
+			auditScope(step.Counts, *detail)
+			if source == "lcu" {
+				// Ordinary LCU display permits an absent ID. Pairing requires it.
+				var scope struct{ GameID int64 }
+				if json.Unmarshal(raw, &scope) == nil && scope.GameID == detail.GameID {
+					localTimeline = &data
+				}
+			} else if localTimeline != nil && sameAuditLineup(local, remote) {
+				step.Counts["pair_scope"] = 1
+				auditEventPairs(localTimeline.Events, data.Events, step.Counts)
+			} else {
+				step.Counts["pair_scope"] = 0
+			}
 			return nil
 		})
 	}
@@ -564,6 +581,7 @@ func auditTimelineCoverage(t core.MatchTimeline, d core.MatchDetail) map[string]
 	}
 	for _, e := range t.Events {
 		c[e.Type]++
+		auditEventCoverage(c, e)
 	}
 	return c
 }

@@ -190,21 +190,25 @@ func TestArchivedCoverage(t *testing.T) {
 
 // Report differences rather than permanently requiring a parser blind spot.
 func TestTimelineProjection(t *testing.T) {
-	d := core.MatchDetail{GameID: 42, Players: []core.MatchPlayer{{ParticipantID: 1, Target: true}, {ParticipantID: 2}, {ParticipantID: 3}}}
+	d := core.MatchDetail{GameID: 42, MapID: new(11)}
+	for i := 1; i <= 10; i++ {
+		d.Players = append(d.Players, core.MatchPlayer{ParticipantID: i, TeamID: 100 * (1 + (i-1)/5), Target: i == 1, Summary: core.Match{GameID: 42, QueueID: 440}})
+	}
 	var baseline []core.TimelineEvent
 	for _, test := range []struct{ name, extra string }{
 		{"baseline", ""},
 		{"assist", `,"assistingParticipantIds":[3]`},
 		{"position", `,"position":{"x":4200,"y":5100}`},
+		{"both", `,"position":{"x":4200,"y":5100},"assistingParticipantIds":[3]`},
 		{"invalid_position", `,"position":{"x":99999,"y":5100}`},
 	} {
-		raw := `{"gameId":42,"participants":[{"participantId":1,"puuid":"fixture"}],"frames":[{"timestamp":60000,"events":[{"type":"CHAMPION_KILL","timestamp":32000,"killerId":1,"victimId":2` + test.extra + `}]}]}`
+		raw := `{"gameId":42,"participants":[{"participantId":1,"puuid":"fixture"}],"frames":[{"timestamp":60000,"events":[{"type":"CHAMPION_KILL","timestamp":32000,"killerId":1,"victimId":6` + test.extra + `}]}]}`
 		data, err := core.ParseMatchTimeline([]byte(raw), d)
 		sgp, otherErr := core.ParseSGPTimeline([]byte(`{"metadata":{"product":"lol","info_type":"details","match_id":"TEST_42"},"json":`+raw+`}`), d, "fixture", "TEST")
 		if err != nil || otherErr != nil || len(data.Events) != 1 || len(sgp.Events) != 1 {
 			t.Fatal("timeline fixture rejected")
 		}
-		if (data.Events[0].Position != nil) != (test.name == "position") {
+		if (data.Events[0].Position != nil) != (test.name == "position" || test.name == "both") {
 			t.Fatal("coordinate validation")
 		}
 		if !reflect.DeepEqual(data.Events, sgp.Events) {
@@ -213,7 +217,11 @@ func TestTimelineProjection(t *testing.T) {
 		if test.name == "baseline" {
 			baseline = data.Events
 		}
-		t.Logf("%s position=%t changed=%t", test.name, data.Events[0].Position != nil, !reflect.DeepEqual(baseline, data.Events))
+		a := data.Events[0].Attribution()
+		if a.Usable() != (test.name == "both") {
+			t.Fatal("spatial attribution requires position and participation")
+		}
+		t.Logf("%s position=%s assists=%s eligible=%t changed=%t", test.name, a.Position, a.Assists, a.Usable(), !reflect.DeepEqual(baseline, data.Events))
 	}
 }
 

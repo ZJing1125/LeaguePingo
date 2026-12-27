@@ -44,6 +44,24 @@ LEAGUEPINGO_AUDIT_TARGET='玩家名称#标签' bash scripts/audit-player-data.sh
 
 完整比赛优先从已读页选择最近的420/440；没有排位时选最近已读比赛。两种详情与时间线各自显式核验，不让自动回退掩盖某条来源失败；不会扫描更多比赛寻找“成功案例”。无已读比赛时详情/时间线标not_available。
 
+## 赛后事件归属与字段覆盖（BUG-0257）
+
+沿用上方显式核验、请求数与总超时。只看本次成功解析的步骤。按来源、队列（`queue_420`、`queue_440`、`queue_other`）和版本（`patch_major`、`patch_minor` 或 `patch_unknown`）分组。旧报告没有这些标记，不能把整组缺失补成零。
+
+- `detail_lcu` 读参与者的 `stats`，`detail_sgp` 读参与者平铺字段。以 `players` 为分母，固定统计 `champion_damage`、`received_damage`、`heal`、`ally_heal`、`shield`、`cc`、`total_cc`、`mitigated`、`turret_damage`、`objective_damage`、`turret_kills`、`inhibitor_kills`。每项分为 `_present`、`_missing`、`_null`、`_invalid`（负数或非整数等）。`_zero` 是已提供的子集。只统计覆盖，不导出原值或任意键。
+- `timeline_lcu` 和 `timeline_sgp` 各用同源详情，缺失记 `not_available`。`positions` 只计玩家帧。事件以 `CHAMPION_KILL`、`BUILDING_KILL` 或 `ELITE_MONSTER_KILL` 为前缀和各自分母，按下表查看计数。主参与者、受害者或末击编号越出名单仍拒绝该时间线。
+
+| 后缀 | 计数含义 |
+|---|---|
+| `_position_` | valid、missing、null、invalid、range、placeholder。最后一项为 (0,0) 占位 |
+| `_owner_` | valid、unverified、unowned、conflict。核对局号、峡谷地图、420/440、完整两队与唯一目标，排除重开。被毁建筑阵营不能证明攻击者 |
+| `_assists_` | missing、null、invalid、unknown_id、duplicate、conflict、empty、valid。显式空列表与字段缺失分开 |
+| `_spatial_attribution` | 有效事件坐标、有效归属和明确助攻列表（含空列表）的交集。只说明可以复查空间关系 |
+
+`timeline_sgp` 的 `pair_scope` 计数为 1 时才对照。要求两源时间线明确同局，详情版本、队列、地图、十席编号对应的队伍、英雄及目标一致。按毫秒、事件类型和受害者编号唯一配对。只在配对后比较末击、坐标、排序后的参与名单及建筑或野怪类别。按 `pair_<事件类型>_` 统计 `agree`、`different`、`unknown`。无法唯一配对按来源记录 `unmatched_lcu`、`unmatched_sgp`、`ambiguous_lcu`、`ambiguous_sgp`。各组零次的键可省略。两源相同仍需独立判读，不能作为实时评分真值。
+
+离线复验可运行 `go test ./internal/source -run 'Test(Audit|PlayerAudit|ContributionAudit)' -count=1`。该命令使用合成响应。
+
 ## 闭环标准
 
 1. 对原0负场玩家分别运行rank/all，与客户端或WeGame同一统计范围人工对照。记录两源差异与产品最终数值。原始来源正确而界面错误，才定位缓存/绑定；来源就不正确则继续调查授权/大区/统计服务。

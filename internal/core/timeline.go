@@ -24,6 +24,7 @@ type TimelineFrame struct {
 	Players   []TimelinePlayer `json:"players"`
 }
 type TimelineEvent struct {
+	attribution   *TimelineAttribution
 	Timestamp     int64             `json:"timestamp"`
 	Type          string            `json:"type"`
 	ParticipantID int               `json:"participantId"`
@@ -65,23 +66,21 @@ type matchTimelineResponse struct {
 			} `json:"position"`
 		} `json:"participantFrames"`
 		Events []struct {
-			Timestamp     *int64 `json:"timestamp"`
-			Type          string `json:"type"`
-			ParticipantID int    `json:"participantId"`
-			KillerID      int    `json:"killerId"`
-			VictimID      int    `json:"victimId"`
-			TeamID        int    `json:"teamId"`
-			KillerTeamID  int    `json:"killerTeamId"`
-			ItemID        int    `json:"itemId"`
-			BeforeID      int    `json:"beforeId"`
-			AfterID       int    `json:"afterId"`
-			SkillSlot     int    `json:"skillSlot"`
-			Monster       string `json:"monsterType"`
-			Building      string `json:"buildingType"`
-			Position      *struct {
-				X *int `json:"x"`
-				Y *int `json:"y"`
-			} `json:"position"`
+			Timestamp     *int64          `json:"timestamp"`
+			Type          string          `json:"type"`
+			ParticipantID int             `json:"participantId"`
+			KillerID      int             `json:"killerId"`
+			VictimID      int             `json:"victimId"`
+			TeamID        int             `json:"teamId"`
+			KillerTeamID  int             `json:"killerTeamId"`
+			ItemID        int             `json:"itemId"`
+			BeforeID      int             `json:"beforeId"`
+			AfterID       int             `json:"afterId"`
+			SkillSlot     int             `json:"skillSlot"`
+			Monster       string          `json:"monsterType"`
+			Building      string          `json:"buildingType"`
+			Position      json.RawMessage `json:"position"`
+			Assists       json.RawMessage `json:"assistingParticipantIds"`
 		} `json:"events"`
 	} `json:"frames"`
 }
@@ -93,11 +92,15 @@ func ParseMatchTimeline(raw []byte, detail MatchDetail) (MatchTimeline, error) {
 	if len(raw) > 8<<20 || detail.GameID <= 0 || len(detail.Players) == 0 || json.Unmarshal(raw, &data) != nil || data.Frames == nil || len(data.Frames) == 0 || len(data.Frames) > 720 || (data.GameID != 0 && data.GameID != detail.GameID) {
 		return MatchTimeline{}, errors.New("时间线格式或对局编号无法核验")
 	}
-	ids := map[int]bool{}
+	teams := make(map[int]int, len(detail.Players))
 	for _, player := range detail.Players {
-		ids[player.ParticipantID] = true
+		if _, exists := teams[player.ParticipantID]; exists || player.ParticipantID <= 0 {
+			return MatchTimeline{}, errors.New("时间线名单编号重复或缺失")
+		}
+		teams[player.ParticipantID] = player.TeamID
 	}
-	known := func(id int) bool { return id == 0 || ids[id] }
+	known := func(id int) bool { _, ok := teams[id]; return id == 0 || ok }
+	scoped := rankedTimelineScope(data.GameID, detail)
 	position := func(x, y *int) *TimelinePosition {
 		if x == nil || y == nil || *x < -1000 || *y < -1000 || *x > 30000 || *y > 30000 {
 			return nil
@@ -115,7 +118,7 @@ func ParseMatchTimeline(raw []byte, detail MatchDetail) (MatchTimeline, error) {
 		seen := map[int]bool{}
 		for key, p := range f.Participants {
 			id, err := strconv.Atoi(key)
-			if err != nil || id <= 0 || !ids[id] || (p.ID != 0 && p.ID != id) || seen[id] {
+			if err != nil || id <= 0 || !known(id) || (p.ID != 0 && p.ID != id) || seen[id] {
 				return MatchTimeline{}, errors.New("时间线参与者不属于本场对局")
 			}
 			seen[id] = true
@@ -161,8 +164,11 @@ func ParseMatchTimeline(raw []byte, detail MatchDetail) (MatchTimeline, error) {
 			case "TOWER_BUILDING", "INHIBITOR_BUILDING", "NEXUS_BUILDING":
 				item.Building = e.Building
 			}
-			if e.Position != nil {
-				item.Position = position(e.Position.X, e.Position.Y)
+			var state string
+			item.Position, state = eventPosition(e.Position)
+			switch e.Type {
+			case "CHAMPION_KILL", "BUILDING_KILL", "ELITE_MONSTER_KILL":
+				item.attribution = eventAttribution(item, teams, scoped, state, e.TeamID, e.KillerTeamID, e.Assists)
 			}
 			out.Events = append(out.Events, item)
 		}

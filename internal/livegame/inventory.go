@@ -19,9 +19,10 @@ type wireItem struct {
 }
 
 type wirePlayer struct {
-	Team   optionalTeam `json:"team"`
-	Level  counter      `json:"level"`
-	Scores scoreFields  `json:"scores"`
+	Position json.RawMessage `json:"position"`
+	Team     optionalTeam `json:"team"`
+	Level    counter      `json:"level"`
+	Scores   scoreFields  `json:"scores"`
 
 	RiotID   string          `json:"riotId"`
 	Name     string          `json:"summonerName"`
@@ -104,6 +105,9 @@ func (r *Raw) join(wire *wireFrame) {
 	if self != nil {
 		r.inventory = parseInventory(*self)
 		r.roster = projectRoster(wire.Players, self)
+		if r.roster != nil {
+			r.selfRole = livePosition(self.Position)
+		}
 	}
 }
 

@@ -41,6 +41,7 @@ type Runner struct {
 	latest           Snapshot
 	history          timeline
 	opening          openingSession
+	roles            roleComparison
 	contributions    contributionWindows
 	rules            RuleRegistry
 	observedRevision uint64
@@ -113,6 +114,7 @@ func (r *Runner) Observe(s core.Snapshot) {
 	r.history = timeline{}
 	r.situations, r.situation = situationHistory{}, SituationSummary{}
 	r.opening = openingSession{}
+	r.roles = roleComparison{}
 	r.contributions = contributionWindows{}
 	r.prepared = Summary{}
 	r.quick = QuickFacts{}
@@ -199,16 +201,18 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 		prior = &r.history.frames[0]
 	}
 	changed := r.history.observe(raw, s, r.champion, r.gamePatch, now)
-	if prior != nil && len(r.history.frames) != 0 && prior != &r.history.frames[0] {
+	newRing := prior != nil && len(r.history.frames) != 0 && prior != &r.history.frames[0]
+	if newRing {
 		r.situations = situationHistory{}
 	}
 	if bound || r.opening.pending != nil {
-		if len(r.history.frames) == 0 || r.history.mode != "rift" || prior != nil && prior != &r.history.frames[0] {
+		if len(r.history.frames) == 0 || r.history.mode != "rift" || newRing {
 			r.opening.invalidate()
 		} else {
 			r.opening.reconcile(raw.roster)
 		}
 	}
+	r.compareRoles(raw.selfRole, s.GameTime, newRing)
 	if changed || len(r.history.frames) == 0 {
 		if len(r.history.frames) == 0 {
 			r.situations, r.situation = situationHistory{}, SituationSummary{}
@@ -338,6 +342,7 @@ func (r *Runner) Close() {
 	r.history = timeline{}
 	r.situations, r.situation = situationHistory{}, SituationSummary{}
 	r.opening = openingSession{}
+	r.roles = roleComparison{}
 	r.contributions = contributionWindows{}
 	r.prepared = Summary{}
 	r.quick = QuickFacts{}

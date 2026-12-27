@@ -28,6 +28,8 @@ func auditFixtureSource(t *testing.T, repeat bool) (*TencentLCU, *int) {
 			team = 200
 		}
 		p := map[string]any{"participantId": i, "puuid": id, "teamId": team, "championId": 1, "riotIdGameName": "private-display-name", "riotIdTagline": "PRIVATE", "kills": 1, "deaths": 0, "assists": 1, "win": i <= 5, "goldEarned": 200, "totalDamageDealtToChampions": 100, "totalDamageTaken": 50, "totalMinionsKilled": 10, "neutralMinionsKilled": 0, "champLevel": 2, "visionScore": 0, "wardsPlaced": 0, "wardsKilled": 0, "visionWardsBoughtInGame": 0, "spell1Id": 4, "spell2Id": 14, "teamPosition": "MIDDLE"}
+		p["totalHeal"], p["timeCCingOthers"] = 0, -1
+		p["damageDealtToTurrets"], p["damageDealtToObjectives"] = nil, 3000
 		for slot := 0; slot < 7; slot++ {
 			p[fmt.Sprintf("item%d", slot)] = 0
 		}
@@ -35,7 +37,7 @@ func auditFixtureSource(t *testing.T, repeat bool) (*TencentLCU, *int) {
 		frames[strconv.Itoa(i)] = map[string]any{"participantId": i, "totalGold": 200, "minionsKilled": 10, "jungleMinionsKilled": 0, "level": 2, "position": map[string]int{"x": 1000, "y": 2000}}
 	}
 	stamp := time.Now().Add(-time.Hour).UnixMilli()
-	game := map[string]any{"gameId": 42, "platformId": "NJ100", "queueId": 420, "mapId": 11, "gameCreation": stamp, "gameDuration": 600, "participants": participants}
+	game := map[string]any{"gameId": 42, "platformId": "NJ100", "gameVersion": "16.24.1.2", "queueId": 420, "mapId": 11, "gameCreation": stamp, "gameDuration": 600, "participants": participants}
 	gameRaw, _ := json.Marshal(game)
 	detail, _ := core.ParseSGPMatchDetail([]byte(`{"metadata":{"product":"lol","info_type":"summary","match_id":"NJ100_42"},"json":`+string(gameRaw)+`}`), 42, "target", "NJ100")
 	// Convert the same flat source to its LCU representation, independently of
@@ -56,7 +58,11 @@ func auditFixtureSource(t *testing.T, repeat bool) (*TencentLCU, *int) {
 	}
 	localGame["participants"] = localPlayers
 	localRaw, _ := json.Marshal(localGame)
-	timeline := map[string]any{"gameId": 42, "participants": []any{map[string]any{"participantId": 1, "puuid": "target"}}, "frames": []any{map[string]any{"timestamp": 0, "participantFrames": frames, "events": []any{}}, map[string]any{"timestamp": 60000, "participantFrames": frames, "events": []any{map[string]any{"timestamp": 30000, "type": "SKILL_LEVEL_UP", "participantId": 1, "skillSlot": 1}}}}}
+	timeline := map[string]any{"gameId": 42, "participants": []any{map[string]any{"participantId": 1, "puuid": "target"}}, "frames": []any{map[string]any{"timestamp": 0, "participantFrames": frames, "events": []any{}}, map[string]any{"timestamp": 60000, "participantFrames": frames, "events": []any{map[string]any{"timestamp": 30000, "type": "SKILL_LEVEL_UP", "participantId": 1, "skillSlot": 1},
+		map[string]any{"type": "CHAMPION_KILL", "timestamp": 31000, "killerId": 1, "victimId": 6, "assistingParticipantIds": []int{2, 3}, "position": map[string]int{"x": 1000, "y": 1234}},
+		map[string]any{"type": "CHAMPION_KILL", "timestamp": 32000, "killerId": 1, "victimId": 7, "assistingParticipantIds": []int{2, 2}, "position": map[string]int{"x": 1000, "y": 1234}},
+		map[string]any{"type": "CHAMPION_KILL", "timestamp": 33000, "killerId": 0, "victimId": 8, "position": map[string]int{"x": 0, "y": 0}},
+	}}}}
 	timelineRaw, _ := json.Marshal(timeline)
 	original := s.client.HTTP.Transport
 	s.client.HTTP.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -204,3 +210,105 @@ func TestPlayerAuditStopsAfterAccountOrPhaseChangeAndHasNoAutoRetries(t *testing
 }
 
 func intValue(n int) *int { return &n }
+
+func TestAuditAttributionBySource(t *testing.T) {
+	s, _ := auditFixtureSource(t, false)
+	report := runPlayerAudit(context.Background(), s, "target", "match", func() error { return nil })
+	var seen int
+	for _, step := range report.Steps {
+		c := step.Counts
+		switch step.Section {
+		case "detail_lcu", "detail_sgp":
+			if c["queue_420"] != 1 || c["patch_major"] != 16 || c["patch_minor"] != 24 || c["heal_present"] != 10 || c["heal_zero"] != 10 || c["shield_missing"] != 10 || c["cc_invalid"] != 10 || c["turret_damage_null"] != 10 || c["objective_damage_present"] != 10 {
+				t.Fatal("missing detail coverage", step.Section)
+			}
+		case "timeline_lcu", "timeline_sgp":
+			if c["CHAMPION_KILL"] != 3 || c["CHAMPION_KILL_position_valid"] != 2 || c["CHAMPION_KILL_assists_duplicate"] != 1 || c["CHAMPION_KILL_owner_unowned"] != 1 || c["CHAMPION_KILL_spatial_attribution"] != 1 {
+				t.Fatal("missing event coverage", step.Section)
+			}
+			if step.Section == "timeline_sgp" && (c["pair_scope"] != 1 || c["pair_CHAMPION_KILL_agree"] != 1 || c["pair_CHAMPION_KILL_unknown"] != 2) {
+				t.Fatal("unexpected event pairs", c)
+			}
+		default:
+			continue
+		}
+		seen++
+	}
+	if seen != 4 {
+		t.Fatal("incomplete coverage")
+	}
+}
+
+func TestAuditWrongSourceOrSchemaDoesNotInventZero(t *testing.T) {
+	for _, source := range []string{"lcu", "sgp", "unknown"} {
+		c := map[string]int{}
+		if auditContributionFields([]byte(`{"participants":[]}`), source, 1, c) == nil || len(c) != 0 {
+			t.Fatal("misleading coverage")
+		}
+	}
+}
+
+func TestAuditTimelineRequiresSameSourceDetail(t *testing.T) {
+	s, _ := auditFixtureSource(t, false)
+	base := s.client.HTTP.Transport
+	s.client.HTTP.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		switch r.URL.Path {
+		case "/lol-match-history/v1/games/42":
+			return jsonResponse(`{"gameId":41}`), nil
+		case "/lol-match-history/v1/game-timelines/42":
+			t.Fatal("borrowed remote roster for rejected local match")
+		}
+		return base.RoundTrip(r)
+	})
+	report := runPlayerAudit(context.Background(), s, "target", "match", func() error { return nil })
+	states := map[string]string{}
+	for _, step := range report.Steps {
+		states[step.Section] = step.State
+	}
+	if states["detail_lcu"] != "failed" || states["timeline_lcu"] != "not_available" || states["timeline_sgp"] != "verified" {
+		t.Fatal(states)
+	}
+}
+
+func TestContributionAuditNeverExportsStatsOrUntrustedKeys(t *testing.T) {
+	c := map[string]int{}
+	raw := []byte(`{"participants":[{"stats":{"private-field":123456,"totalHeal":123456,"turretKills":1.5}}]}`)
+	if auditContributionFields(raw, "lcu", 1, c) != nil || c["heal_present"] != 1 || c["turret_kills_invalid"] != 1 {
+		t.Fatal("field audit")
+	}
+	out, _ := json.Marshal(c)
+	if strings.Contains(string(out), "private") || strings.Contains(string(out), "123456") {
+		t.Fatal("untrusted key or value in report")
+	}
+}
+
+func TestAuditTimelineMissingGameIDCannotPair(t *testing.T) {
+	s, _ := auditFixtureSource(t, false)
+	base := s.client.HTTP.Transport
+	s.client.HTTP.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path == "/lol-match-history/v1/game-timelines/42" {
+			return jsonResponse(`{"frames":[{"timestamp":60000,"events":[{"type":"CHAMPION_KILL","timestamp":32000,"killerId":1,"victimId":7}]}]}`), nil
+		}
+		return base.RoundTrip(r)
+	})
+	report := runPlayerAudit(context.Background(), s, "target", "match", func() error { return nil })
+	var seen int
+	for _, step := range report.Steps {
+		switch step.Section {
+		case "timeline_lcu":
+			if step.Counts["CHAMPION_KILL_owner_unverified"] != 1 {
+				t.Fatal("missing id silently trusted or event erased")
+			}
+		case "timeline_sgp":
+			if scope, ok := step.Counts["pair_scope"]; !ok || scope != 0 {
+				t.Fatal("paired without explicit timeline id")
+			}
+		default:
+			continue
+		}
+		seen++
+	}
+	if seen != 2 {
+		t.Fatal("missing timeline checks")
+	}
+}
