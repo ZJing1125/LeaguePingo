@@ -39,10 +39,10 @@ func NewRuleRegistry(sets ...RuleSet) RuleRegistry {
 	for _, set := range sets {
 		scope := set.Scope
 		scope.Patch = patch(scope.Patch)
-		if scope.Patch == "" || mode(scope.MapNumber, scope.Mode, scope.QueueID) != "rift" || len(set.Rules) == 0 {
+		if scope.Patch == "" || mode(scope.MapNumber, scope.Mode, scope.QueueID) != "rift" {
 			continue
 		}
-		if _, duplicate := m[scope]; duplicate {
+		if _, duplicate := m[scope]; duplicate || !validRules(set.Rules) {
 			m[scope] = nil
 			continue
 		}
@@ -55,6 +55,26 @@ func NewRuleRegistry(sets ...RuleSet) RuleRegistry {
 // across all major epic timers (Dragon/Soul/Elder, Herald-to-Baron, Baron respawn).
 func DefaultRuleRegistry() RuleRegistry {
 	return RuleRegistry{}
+}
+
+func validRules(rules []ObjectiveRule) bool {
+	keys := make(map[string]bool)
+	events := make(map[string]bool)
+	for _, rule := range rules {
+		if rule.Key == "" || keys[rule.Key] || rule.Label == "" || len(rule.KillEventNames) == 0 ||
+			rule.FirstSpawnSec <= 0 || rule.RespawnSec <= 0 || rule.StopAfterKills < 0 ||
+			rule.RetireAtSec != 0 && rule.RetireAtSec <= rule.FirstSpawnSec {
+			return false
+		}
+		keys[rule.Key] = true
+		for _, name := range rule.KillEventNames {
+			if name == "" || events[name] {
+				return false
+			}
+			events[name] = true
+		}
+	}
+	return len(rules) > 0
 }
 
 func cloneRules(rules []ObjectiveRule) []ObjectiveRule {

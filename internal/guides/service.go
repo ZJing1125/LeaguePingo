@@ -87,6 +87,9 @@ func (s *Service) SetEnabled(enabled bool) State {
 func (s *Service) Select(position string, opponent int, retry bool) (State, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if core.SwiftLobby(s.snapshot.QueueID, s.snapshot.Phase) && (opponent != 0 || position != "" && position != s.state.Query.Position) {
+		return s.state, apperrors.New(apperrors.StaleData)
+	}
 	if position != "" && !validPosition(position) {
 		return s.state, apperrors.New(apperrors.InvalidPosition)
 	}
@@ -152,7 +155,7 @@ func (s *Service) selectionLocked() guideSelection {
 		core.SwiftLobby(snapshot.QueueID, snapshot.Phase) && self.ChampionState == "intent" && validPosition(self.Position))
 	q := Query{Mode: modeName, Champion: self.ChampionID, Patch: patch(snapshot.GameVersion)}
 	pos := s.overridePosition
-	if pos == "" {
+	if pos == "" || core.SwiftLobby(snapshot.QueueID, snapshot.Phase) {
 		pos = self.Position
 	}
 	explicit := validPosition(pos)

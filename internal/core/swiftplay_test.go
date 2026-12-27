@@ -30,3 +30,15 @@ func TestSwiftLobbyFirstChoiceOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestSwiftLocalPreferenceMustAgree(t *testing.T) {
+	const raw = `{"gameConfig":{"queueId":480,"mapId":11,"gameMode":"SWIFTPLAY"},
+		"localMember":{"puuid":"self","playerSlots":[{"championId":22,"positionPreference":"BOTTOM"}]},
+		"members":[{"puuid":"self","playerSlots":[{"championId":%d,"positionPreference":"BOTTOM"}]}]}`
+	for _, id := range []int{22, 99} {
+		got, err := ParseLobbyForSelf([]byte(fmt.Sprintf(raw, id)), "self")
+		if err != nil || len(got) != 1 || (got[0].ChampionID == 22) != (id == 22) || got[0].ChampionID == 99 {
+			t.Fatal("conflicting slot must not be guessed", id)
+		}
+	}
+}

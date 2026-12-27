@@ -41,6 +41,13 @@ func (c *contributionWindows) routes() CoreRoutes {
 		if route.ChampionID <= 0 || route.Structures+route.Objectives != len(wins) {
 			return CoreRoutes{}
 		}
+		// Opposing players can pick the same champion in Swiftplay.
+		// The wire key has no team, so retain just the time window on a tie.
+		for _, prev := range routes[:n] {
+			if prev.ChampionID == route.ChampionID {
+				return CoreRoutes{}
+			}
+		}
 		routes[n] = route
 		n++
 	}

@@ -25,7 +25,12 @@ func normalize(raw Raw, queue int, rules []ObjectiveRule) Snapshot {
 		s.Gold = &gold
 	}
 	if s.Mode == "rift" && len(rules) > 0 && eventsComplete(s.GameTime, raw.Events.Events) {
-		s.Timers = timers(s.GameTime, raw.Events.Events, rules)
+		for _, event := range raw.Events.Events {
+			if event.Time > *raw.Game.Time {
+				return s
+			}
+		}
+		s.Timers = timersAt(*raw.Game.Time, raw.Events.Events, rules)
 		s.RulesStatus = "configured"
 	}
 	return s

@@ -325,4 +325,26 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
   await page.waitForSelector('.sidebar-player',{timeout:2000});
   await page.locator('.sidebar-tab').first().click();
   assert.equal(await panel.count(),1);
+
+  // Swiftplay goes straight from the party to the game. The first choice
+  // must never survive a different assignment, even with delayed guides.
+  const swift={queueId:480,scoutQueue:480,gameId:0,stage:'party',draftBans:[],
+    participants:players.filter(p=>p.team==='ally').map(p=>p.key==='slot2'
+      ?{...p,championId:99,position:'mid',championState:'intent'}:p)};
+  await push({...swift,phase:'Lobby'});
+  await emit('guide',{revision:500,scope:'3:slot2:0',query:last10Query,reference:true,status:'ready',
+    base:{query:last10Query,builds:[],skills:[],runes:[],tips:[]}});
+  await page.locator('.guide-tab').click();
+  const guidePanel=page.locator('.guide-panel');
+  for(const phase of ['Lobby','Matchmaking','ReadyCheck']) {
+    await push({...swift,phase});
+    assert.equal(await panel.count(),0);
+    assert.match(await guidePanel.innerText({timeout:2000}),/第一预选/);
+    assert.equal(await guidePanel.locator('.guide-filters select').count(),0);
+  }
+  await push({...swift,gameId:48,phase:'GameStart',stage:'in-game',
+    participants:swift.participants.map(p=>p.key==='slot2'?{...p,championId:22,position:'adc',championState:'selected'}:p)});
+  assert.equal(await panel.count(),0);
+  await page.locator('.guide-tab').click();
+  assert.doesNotMatch(await guidePanel.innerText({timeout:2000}),/第一预选/);
 };

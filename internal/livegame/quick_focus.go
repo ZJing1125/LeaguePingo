@@ -216,6 +216,7 @@ func (r *Runner) focusWithEvidence(s Snapshot, evidence RankedEvidence) *FocusSn
 	}
 	return out
 }
+
 func confirmedCoreThreat(killer, start, end int, focus string) bool {
 	return killer > 0 && end > start && slices.Contains(parseLiveCoreIDs(focus), killer)
 }

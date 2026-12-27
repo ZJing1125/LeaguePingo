@@ -161,13 +161,14 @@ func TestRunnerObjectiveRulesEndToEndAndWithdrawal(t *testing.T) {
 		Rules: []ObjectiveRule{dragon},
 	}))
 
+	wantQueue := 420
 	waitStatus := func(wantStatus, wantRules string, wantTimers int) Snapshot {
 		t.Helper()
 		deadline := time.After(3 * time.Second)
 		for {
 			select {
 			case s := <-done:
-				if s.Status == wantStatus && s.RulesStatus == wantRules && len(s.Timers) == wantTimers {
+				if (wantStatus != "active" || s.QueueID == wantQueue) && s.Status == wantStatus && s.RulesStatus == wantRules && len(s.Timers) == wantTimers {
 					return s
 				}
 			case <-deadline:
@@ -176,7 +177,7 @@ func TestRunnerObjectiveRulesEndToEndAndWithdrawal(t *testing.T) {
 		}
 	}
 
-	// 1. Matching scope (16.24 / Map 11 / CLASSIC) -> configured + valid countdown (covers both 420 and 440).
+	// 1. Matching scope (16.24 / Map 11 / CLASSIC) -> configured + valid countdown (420 only).
 	r.Observe(core.Snapshot{Connected: true, GameID: 101, ConnectionID: 1, QueueID: 420, Phase: "InProgress", GameVersion: "16.24.1", Generation: 1, UpdatedAt: time.Now()})
 	got := waitStatus("active", "configured", 1)
 	if got.Timers[0].State != "respawning" || got.Timers[0].RemainingSec != 144 {
@@ -195,5 +196,33 @@ func TestRunnerObjectiveRulesEndToEndAndWithdrawal(t *testing.T) {
 	reader.mu.Unlock()
 	r.Observe(core.Snapshot{Connected: true, GameID: 102, ConnectionID: 1, QueueID: 420, Phase: "InProgress", GameVersion: "16.25.1", Generation: 2, UpdatedAt: time.Now()})
 	waitStatus("active", "unverified", 0)
+
+	// 4. Same verified patch, mode and map but another queue.
+	wantQueue = 480
+	r.Observe(core.Snapshot{Connected: true, GameID: 103, ConnectionID: 1, QueueID: 480, Phase: "InProgress", GameVersion: "16.24.1", Generation: 3, UpdatedAt: time.Now()})
+	waitStatus("active", "unverified", 0)
 	r.Close()
+}
+
+func TestSameSecondKillAndFutureEvent(t *testing.T) {
+	now := 443.7
+	raw := Raw{Game: rawGame{Time: &now, MapNumber: 11, Mode: "CLASSIC"}}
+	raw.Events.Events = []Event{{ID: 0, Name: "GameStart"}, {ID: 16, Name: "DragonKill", Time: 443.4}}
+	rule := ObjectiveRule{Key: "dragon", Label: "小龙", KillEventNames: []string{"DragonKill"}, FirstSpawnSec: 300, RespawnSec: 300}
+	s := normalize(raw, 440, []ObjectiveRule{rule})
+	if len(s.Timers) != 1 || s.Timers[0].State != "respawning" {
+		t.Fatalf("missed same-second kill: %+v", s)
+	}
+	now = 443.2
+	if s = normalize(raw, 440, []ObjectiveRule{rule}); s.RulesStatus != "unverified" || len(s.Timers) != 0 {
+		t.Fatal("accepted future kill")
+	}
+	scope := RuleScope{Patch: "16.24", MapNumber: 11, Mode: "CLASSIC", QueueID: 440}
+	set := RuleSet{Scope: scope, Rules: []ObjectiveRule{rule}}
+	if NewRuleRegistry(set, set).Lookup("16.24", 11, "CLASSIC", 440) != nil {
+		t.Fatal("duplicate scope accepted")
+	}
+	if validRules([]ObjectiveRule{rule, rule}) {
+		t.Fatal("ambiguous timer accepted")
+	}
 }

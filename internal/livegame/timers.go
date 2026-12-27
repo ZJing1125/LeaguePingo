@@ -12,11 +12,14 @@ func eventsComplete(now int, events []Event) bool {
 	seen := make(map[int]bool, len(events))
 	hasStart := false
 	for _, e := range events {
-		if e.ID < 0 || seen[e.ID] || e.Time < 0 {
+		if e.ID < 0 || seen[e.ID] || e.Time < 0 || math.IsNaN(e.Time) || e.Time >= float64(now)+1 {
 			return false
 		}
 		seen[e.ID] = true
 		if e.Name == "GameStart" {
+			if hasStart || e.Time >= 60 {
+				return false
+			}
 			hasStart = true
 		}
 	}
@@ -24,6 +27,12 @@ func eventsComplete(now int, events []Event) bool {
 }
 
 func timers(now int, events []Event, rules []ObjectiveRule) []ObjectiveCard {
+	return timersAt(float64(now), events, rules)
+}
+
+// Retain subsecond time so a 443.7 sample includes a kill at 443.4.
+func timersAt(sample float64, events []Event, rules []ObjectiveRule) []ObjectiveCard {
+	now := int(sample)
 	if now < 0 {
 		return []ObjectiveCard{}
 	}
@@ -37,7 +46,7 @@ func timers(now int, events []Event, rules []ObjectiveRule) []ObjectiveCard {
 		last := -1.0
 		matched := 0
 		for _, event := range events {
-			if event.ID < 0 || seen[event.ID] || event.Time < 0 || event.Time > float64(now) {
+			if event.ID < 0 || seen[event.ID] || event.Time < 0 || event.Time > sample || math.IsNaN(event.Time) {
 				continue
 			}
 			seen[event.ID] = true

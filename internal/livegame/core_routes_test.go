@@ -27,6 +27,11 @@ func TestCoreRoutesFollowLiveProofs(t *testing.T) {
 	if got := c.routes(); got != want {
 		t.Fatalf("one dragon and tower in same fight must count once: %+v", got)
 	}
+	c.lastSample.seats[1].champion = 103
+	if c.routes() != (CoreRoutes{}) {
+		t.Fatal("mirror matchup merged opposing conversion totals")
+	}
+	c.lastSample.seats[1].champion = 222
 	encoded, err := json.Marshal(c.routes())
 	var rows []CoreRoute
 	if err != nil || json.Unmarshal(encoded, &rows) != nil || len(rows) != 2 {
