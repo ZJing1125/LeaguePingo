@@ -115,7 +115,7 @@ module.exports = async function checkRoster(page, playing, overlay, live, push) 
   await mode('persistent');
   const guide = async opponent => {
     const query = { mode:'ranked', champion:23, position:'top', opponent };
-    const tips = [{ label:'A', text:'first' }, { label:'B', text:'second' }];
+    const tips = [{ label:'A', text:'first' }, { label:'B', text:'second line of coaching details '.repeat(60) }];
     await emit('guide', { revision:100+opponent, scope:'3:slot0:42', query, status:'ready',
       base:{ query, builds:[], skills:[], runes:[], tips } });
   };
@@ -126,6 +126,8 @@ module.exports = async function checkRoster(page, playing, overlay, live, push) 
   assert.equal(await tips.count(),1);
   await expand();
   assert.equal(await tips.count(),2);
+  assert.ok(await tips.last().isVisible());
+  assert.ok(await page.locator('.guide-tips p').last().evaluate(el => el.scrollHeight <= el.clientHeight + 1));
   await page.getByRole('button',{ name:'关闭对位教学' }).click({ timeout:3000 });
   assert.equal(await tips.count(),0);
   await page.getByRole('button',{ name:'开启对位教学' }).click({ timeout:3000 });

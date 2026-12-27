@@ -360,6 +360,8 @@ export const uiText = {
     skillOrder: "技能加点",
     partners: "搭档组合",
     matchup: "对位要点",
+    coachingExpand: "展开对位教学",
+    coachingCollapse: "收起对位教学",
     coachingEnable: "开启对位教学",
     coachingDisable: "关闭对位教学",
     coachingInGameHints: "局内保留关键对位提示",
