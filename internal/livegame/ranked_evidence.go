@@ -2,9 +2,16 @@ package livegame
 
 import "strconv"
 
-// These facts never substitute for a versioned scaling or economy model.
+// Independent of timer rules. A window with no objectives is evidence
+// of no change only when the cumulative log covers it.
+type mapBalance struct {
+	complete, unattributed bool
+	net                    int
+}
+
 type RankedEvidence struct {
 	// Internal safeguards shared by the desktop and held projections.
+	balance                                 mapBalance
 	mixedResources, mixedStructures         bool
 	selfAssistConflict, priorAssistConflict bool
 	Levels                                  GapFact    `json:"levels"`
@@ -132,10 +139,12 @@ func rankedPair(s Summary, raw Raw, prior *RankedEvidence) RankedEvidence {
 		return base
 	}
 	recent := eventWindow{facts: base}
+	recent.facts.balance.complete = eventsComplete(w.End, events)
 	recent.start, recent.end = w.sampleBounds()
 	var previous eventWindow
 	if prior != nil && s.HasPrevious {
 		previous.start, previous.end = s.Previous.sampleBounds()
+		previous.facts.balance.complete = recent.facts.balance.complete
 	}
 	seen := make(map[int]bool, len(events))
 	for _, e := range events {
@@ -174,7 +183,23 @@ func (w *eventWindow) add(e Event, owner string) {
 		side = 1
 	}
 	out := &w.facts
-	switch mapCategory(e.Name) {
+	kind := mapCategory(e.Name)
+	if kind == "" {
+		return
+	}
+	value := 1
+	if e.Name == "BaronKill" || e.Name == "InhibKilled" {
+		value = 2
+	}
+	switch side {
+	case 1:
+		out.balance.net += value
+	case 2:
+		out.balance.net -= value
+	default:
+		out.balance.unattributed = true
+	}
+	switch kind {
 	case "resource":
 		w.resources |= side
 		out.mixedResources = w.resources == 3

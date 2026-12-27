@@ -2,10 +2,11 @@ export interface QuickPacket {
   generation:number; liveSeq:number; press:number; expires:number; buildUntil:number; start:number; end:number;
   pushStart?:number; pushEnd?:number; exposureStart?:number; exposureEnd?:number;
   rows:Record<string,string>;
+  altBasis?:'coreSpike'|'completeNow';
 }
 
 export interface EvidenceTrim { dropPush?:boolean; dropExposure?:boolean }
-const keys = new Set(['situation','allies','opponents','feedback','self','share','kills','levels','build','reference','gold','alt']);
+const keys = new Set(['situation','impact','allies','opponents','feedback','self','share','kills','levels','build','reference','gold','alt']);
 const quickKey = (key:unknown) => typeof key === 'string' && keys.has(key);
 
 // All rows can coexist except for build and reference. Derive this limit
@@ -82,6 +83,19 @@ function hasVerifiedCore(row:unknown) {
   return typeof row==='string' && row.startsWith('push:') && row.slice(5).split(',').some(t=>!t.endsWith('e'));
 }
 
+export function validImpact(value:unknown) {
+  return typeof value==='string' && /^(0|[1-9]\d{0,3}),(0|[1-9]\d{0,3})$/.test(value)
+    && value.split(',')[0]!==value.split(',')[1];
+}
+
+function backedAlternative(p:QuickPacket) {
+  if (!p.rows.alt) return p.altBasis===undefined;
+  if (p.altBasis==='completeNow') return !!p.rows.gold && p.end-p.start>=intervalSeconds;
+  if (p.altBasis==='coreSpike') return hasVerifiedCore(p.rows.opponents) && p.end-p.start>=intervalSeconds;
+  return p.altBasis===undefined && (typeof p.rows.feedback==='string' && /^repeat:[1-9]\d{0,3}$/.test(p.rows.feedback)
+    || (p.rows.feedback==='deaths' && hasVerifiedCore(p.rows.opponents)));
+}
+
 export function validQuick(input:unknown): input is QuickPacket {
   if (!input || typeof input !== 'object') return false;
   const p = input as QuickPacket;
@@ -90,7 +104,6 @@ export function validQuick(input:unknown): input is QuickPacket {
   const names=Object.keys(p.rows);
   const hasPush = [p.rows.allies,p.rows.opponents].some(hasVerifiedCore);
   const hasRepeat = typeof p.rows.feedback==='string' && /^repeat:[1-9]\d{0,3}$/.test(p.rows.feedback);
-  const hasAltThreat = hasRepeat || (p.rows.feedback==='deaths' && hasVerifiedCore(p.rows.opponents));
   return names.length>0 && names.every(k=>quickKey(k) && typeof p.rows[k]==='string' && p.rows[k].length<=160)
     && validGapRow(p.rows.kills,p.end-p.start) && validGapRow(p.rows.levels,p.end-p.start)
     && validFocusRows(p.rows,p.start,p.end,true)
@@ -99,7 +112,8 @@ export function validQuick(input:unknown): input is QuickPacket {
     && validSpan(p.exposureStart,p.exposureEnd,p.end,hasRepeat)
     && (p.rows.feedback===undefined || !!p.rows.self)
     && !(p.rows.build && p.rows.reference) && (!p.rows.gold || !!(p.rows.build || p.rows.reference))
-    && (!p.rows.alt || (!!(p.rows.build || p.rows.reference) && hasAltThreat))
+    && (p.rows.impact===undefined || (p.end-p.start>=intervalSeconds && validImpact(p.rows.impact)))
+    && backedAlternative(p) && (!p.rows.alt || !!(p.rows.build || p.rows.reference))
     && (!(p.rows.build || p.rows.reference) || p.buildUntil>0 && p.buildUntil<=p.expires);
 }
 
@@ -163,8 +177,10 @@ export class QuickGate {
     }
     if (!p.rows.build && !p.rows.reference) { delete p.rows.gold; delete p.rows.alt; }
     if (!p.rows.self) delete p.rows.feedback;
-    if (!p.rows.feedback) { delete p.rows.alt; delete p.exposureStart; delete p.exposureEnd; }
-    else if (p.rows.feedback==='deaths' && !hasVerifiedCore(p.rows.opponents)) { delete p.rows.alt; }
+    if (!p.rows.feedback) { delete p.exposureStart; delete p.exposureEnd; }
+    if (!backedAlternative(p)) {
+      delete p.rows.alt; delete p.rows.gold; delete p.altBasis;
+    }
     if (![p.rows.allies,p.rows.opponents].some(hasVerifiedCore)) { delete p.pushStart; delete p.pushEnd; }
     if (now>=p.expires || p.expires-now>4000 || !Object.keys(p.rows).length) {
       this.clear();

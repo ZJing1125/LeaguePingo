@@ -31,6 +31,10 @@ const portraits=new Set([initial.allies,initial.opponents]
 const initialSpan=props.view.frame.pushStart!=null && props.view.frame.pushEnd!=null;
 const initialExposure=props.view.frame.exposureStart!=null && props.view.frame.exposureEnd!=null;
 const situation=uiText.rankedEvidence.situation;
+const impact=computed(()=>{
+  const [a,b]=(props.view.frame.rows.impact??'').split(',').map(Number);
+  return a || b ? uiText.rankedEvidence.impact(a ? championName(a) : '',b ? championName(b) : '') : '';
+});
 const headline=computed(()=>{
   const [state,trend]=props.view.frame.rows.situation?.split(':') ?? [];
   if (!state || !Object.hasOwn(situation.state,state)) return copy.title;
@@ -125,7 +129,8 @@ watch(()=>props.view, (view,_,cancel)=>{
         </template>
       </div>
     </dl>
-    <footer v-if="initialSpan" :class="{withdrawn:view.frame.pushStart==null || view.frame.pushEnd==null}">
+    <footer v-if="initial.impact" :class="{withdrawn:!impact}">{{ impact || ' ' }}</footer>
+    <footer v-else-if="initialSpan" :class="{withdrawn:view.frame.pushStart==null || view.frame.pushEnd==null}">
       <template v-if="view.frame.pushStart!=null && view.frame.pushEnd!=null">
         {{ clock(view.frame.pushStart) }}–{{ clock(view.frame.pushEnd) }} · {{ copy.evidence }}
       </template>

@@ -15,6 +15,7 @@ type NativeQuick struct {
 	Press         uint64            `json:"press"`
 	Expires       int64             `json:"expires"`
 	BuildUntil    int64             `json:"buildUntil"`
+	AltBasis      string            `json:"altBasis,omitempty"`
 	Start         int               `json:"start"`
 	End           int               `json:"end"`
 	PushStart     *int              `json:"pushStart,omitempty"`
@@ -38,6 +39,9 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 	}
 	if (len(parseLiveCoreIDs(rows["allies"])) > 0 || len(parseLiveCoreIDs(rows["opponents"])) > 0) && h.Facts.PushEnd > h.Facts.PushStart {
 		p.PushStart, p.PushEnd = new(h.Facts.PushStart), h.Facts.PushEnd
+	}
+	if h.Facts.Impact != "" {
+		rows["impact"] = h.Facts.Impact
 	}
 	if h.Facts.Situation != "" {
 		rows["situation"] = h.Facts.Situation
@@ -79,6 +83,9 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 		}
 		if altStillBacked(h) {
 			rows["alt"] = formatQuickAlt(q)
+			if q.AltReason == "completeNow" || q.AltReason == "coreSpike" {
+				p.AltBasis = q.AltReason
+			}
 			if q.GoldKnown {
 				rows["gold"] = fmt.Sprintf("持有 %d · 原路线%s · 备选%s", q.Gold, gapText(q.Gap), gapText(q.AltRemaining-q.Gold))
 			}
@@ -95,6 +102,12 @@ func altStillBacked(h HeldQuick) bool {
 	if q.AltItemID == 0 {
 		return false
 	}
+	if q.AltReason == "completeNow" {
+		return q.GoldKnown && q.Remaining > q.Gold && q.AltRemaining <= q.Gold
+	}
+	if q.AltReason == "coreSpike" {
+		return slices.Contains(parseLiveCoreIDs(h.Facts.Focus[1]), q.AltThreatChampion)
+	}
 	if q.AltReason == "coreDeaths" {
 		return h.Facts.Feedback == "deaths" && slices.Contains(parseLiveCoreIDs(h.Facts.Focus[1]), q.AltThreatChampion)
 	}
@@ -102,6 +115,9 @@ func altStillBacked(h HeldQuick) bool {
 }
 
 func formatQuickAlt(q QuickBuild) string {
+	if q.AltReason == "completeNow" {
+		return fmt.Sprintf("可先成装 · %s · 复用散件，原路线仍差 %d", q.AltName, q.Gap)
+	}
 	prefix := "保命备选"
 	switch q.AltDamageType {
 	case "physical":
@@ -113,6 +129,8 @@ func formatQuickAlt(q QuickBuild) string {
 	}
 	if q.AltReason == "coreDeaths" {
 		prefix += "·敌核"
+	} else if q.AltReason == "coreSpike" {
+		prefix += "·敌核新成装"
 	}
 	tradeoff := "换生存延后原装"
 	if q.AltLostCredit > 0 {

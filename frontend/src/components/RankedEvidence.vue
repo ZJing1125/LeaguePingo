@@ -11,6 +11,10 @@ import { uiText } from '../uiText';
 const props=defineProps<{focus:NonNullable<LiveSnapshot['focus']>}>();
 const copy=uiText.rankedEvidence;
 const quick=uiText.quick;
+function impactNames(raw:string):[string,string] {
+  const [a,b]=raw.split(',').map(Number);
+  return [a ? championName(a) : '',b ? championName(b) : ''];
+}
 const sides=['allies','opponents'] as const;
 const teams=computed(()=>({
   allies:coreBalance(props.focus,'allies'), opponents:coreBalance(props.focus,'opponents'),
@@ -63,6 +67,7 @@ function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.
           <small>{{ copy.progress(time(focus.progress.start),time(focus.progress.end)) }}</small>
         </p>
       </template>
+      <p v-if="focus.impact">{{ copy.impact(...impactNames(focus.impact)) }}</p>
       <p v-if="focus.signals?.allyRisk" class="risk-row">{{ copy.recentRisk(copy.side.allies,championName(focus.signals.allyRisk)) }}</p>
       <p v-if="focus.signals?.enemyRisk" class="risk-row">{{ copy.recentRisk(copy.side.opponents,championName(focus.signals.enemyRisk)) }}</p>
       <p v-if="focus.activityTrend && focus.deathTrend" class="activity-row">{{ copy.activity(copy.trend[focus.activityTrend],copy.trend[focus.deathTrend]) }}</p>
@@ -75,7 +80,7 @@ function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.
         <div><dt>{{ copy.resource }}</dt><dd>{{ focus.evidence.resource ? event(focus.evidence.resource,focus.evidence.resourceAt!,focus.evidence.resourceSide) : copy.unknown }}</dd></div>
         <div><dt>{{ copy.structure }}</dt><dd>{{ focus.evidence.structure ? event(focus.evidence.structure,focus.evidence.structureAt!,focus.evidence.structureSide) : copy.unknown }}</dd></div>
         <div><dt>{{ copy.spread }}</dt><dd>{{ focus.evidence.spread ? copy.sides(focus.evidence.spread.allies,focus.evidence.spread.opponents) : copy.unknown }}</dd></div>
-        <div><dt>{{ copy.scaling }}</dt><dd>{{ focus.signals?.gearKnown ? copy.gearChange(focus.signals.allyDelta,focus.signals.enemyDelta) + ' · ' : '' }}{{ copy.unverified }}</dd></div>
+        <div><dt>{{ copy.scaling }}</dt><dd>{{ focus.signals?.gearKnown ? copy.gearChange(focus.signals.allyDelta,focus.signals.enemyDelta) + ' · ' : '' }}{{ focus.situation?.meta ? copy.meta[focus.situation.meta] : copy.unverified }}</dd></div>
       </dl>
       <small class="footnote">{{ copy.perspective }}</small>
     </template>

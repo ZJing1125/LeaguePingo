@@ -1,4 +1,4 @@
-import { validMovement, validFocusRows, validTrimKeys, type EvidenceTrim, validQuick, type QuickPacket } from './quickGate';
+import { validImpact, validMovement, validFocusRows, validTrimKeys, type EvidenceTrim, validQuick, type QuickPacket } from './quickGate';
 import type { Rectangle } from 'electron';
 import type { Snapshot, Frame } from './desktopController';
 
@@ -107,8 +107,9 @@ function pushWindow(v:unknown, focus:Fields, now:number) {
 }
 function situationSummary(v:unknown) {
   if (!fields(v)) return false;
-  const axes=/^(development|combat|objectives|structure)(,(development|combat|objectives|structure)){0,3}$/;
-  return Object.keys(v).every(k=>['phase','state','trend','reversal','strengths','shortfalls'].includes(k))
+  const axes=/^(development|combat|objectives|scaling|structure)(,(development|combat|objectives|scaling|structure)){0,4}$/;
+  return Object.keys(v).every(k=>['phase','state','trend','reversal','strengths','shortfalls','meta'].includes(k))
+    && (v.meta===undefined || (text(v.meta) && ['allies','opponents','even'].includes(v.meta)))
     && text(v.phase) && ['early','mid','late'].includes(v.phase)
     && text(v.state) && ['strongLead','lead','even','deficit','strongDeficit','ahead','behind','conflicting','unknown'].includes(v.state)
     && (v.trend===undefined || (text(v.trend) && ['improving','flat','worsening'].includes(v.trend)))
@@ -150,6 +151,7 @@ function liveFocus(s:Fields) {
       !fields(f) || !count(f.expiresAtMs) || !f.expiresAtMs || !count(s.capturedAtMs) ||
       f.expiresAtMs>s.capturedAtMs+4000 || !count(f.generation) || !f.generation || !count(f.start) || !count(f.end) ||
       f.start>=f.end || f.end!==s.gameTimeSec) return false;
+  if (f.impact!==undefined && (s.queueId===480 || f.end-f.start<120 || !validImpact(f.impact))) return false;
   if (f.progress!==undefined && (s.queueId===480 || !mapProgress(f.progress,f.end))) return false;
   if (f.signals!==undefined && (s.queueId===480 || !windowSignals(f.signals,f))) return false;
   if (f.evidence!==undefined && !rankedEvidence(f.evidence,f.start,f.end)) return false;
@@ -168,7 +170,7 @@ function liveFocus(s:Fields) {
   if (f.activityTrend!==undefined || f.deathTrend!==undefined) {
     if (f.end<240 || ![f.activityTrend,f.deathTrend].every(v=>text(v) && ['up','down','flat'].includes(v))) return false;
   }
-  return Object.keys(f).every(k=>['progress','signals','push','evidence','situation','expiresAtMs','role','activityTrend','deathTrend','repeatedKiller','exposureStart','exposureEnd','generation','start','end','allies','opponents','feedback'].includes(k))
+  return Object.keys(f).every(k=>['impact','progress','signals','push','evidence','situation','expiresAtMs','role','activityTrend','deathTrend','repeatedKiller','exposureStart','exposureEnd','generation','start','end','allies','opponents','feedback'].includes(k))
     && (f.evidence!==undefined || f.repeatedKiller!==undefined || f.allies!==undefined || f.opponents!==undefined || f.feedback!==undefined)
     && validFocusRows(f,f.start,f.end)
     && (f.push===undefined || pushWindow(f.push,f,f.end));

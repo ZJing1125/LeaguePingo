@@ -5,6 +5,7 @@ package livegame
 type QuickFacts struct {
 	KillGap, LevelGap          string
 	Situation                  string
+	Impact                     string
 	Focus                      [2]string
 	PushStart, PushEnd         int
 	Feedback                   string

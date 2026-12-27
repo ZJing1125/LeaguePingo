@@ -210,23 +210,25 @@ func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 				dmgType = combinedThreatDamageProfile(raw.roster, cores)
 			}
 		}
+		if reason == "" && (r.queue == 420 || r.queue == 440) {
+			if cores := r.recentCoreItems(); len(cores) != 0 {
+				threatChamp, reason = cores[0], "coreSpike"
+				dmgType = combinedThreatDamageProfile(raw.roster, cores)
+			}
+		}
 		if reason != "" {
 			role := r.opening.verifiedRole()
 			late := r.situation.Phase == "late" && (role == "mid" || role == "adc" || role == "support")
 			alt, ok := selectSituationalAlt(a.Alternatives, dmgType, late && q.GoldKnown, q.Gold)
 			if ok {
-				q.AltItemID = alt.ID
-				q.AltName = alt.Name
-				q.AltRemaining = alt.Remaining
-				q.AltOwnedCredit = alt.OwnedCredit
-				q.AltDeltaGold = alt.DeltaGold
+				q.setAlternative(alt, reason)
 				q.AltThreatChampion = threatChamp
 				q.AltDamageType = dmgType
 				q.AltRole = role
 				q.AltPhase = r.situation.Phase
-				q.AltReason = reason
-				q.AltLostCredit = max(0, q.OwnedCredit-alt.OwnedCredit)
 			}
+		} else if (r.queue == 420 || r.queue == 440) && (r.situation.Phase == "mid" || r.situation.Phase == "late") {
+			q.compareCompletion(a.Alternatives)
 		}
 	}
 	return q

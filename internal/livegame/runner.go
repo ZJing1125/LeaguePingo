@@ -237,9 +237,16 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	if r.prepared.Recent.Samples == 0 {
 		r.quick = r.history.warmQuick(s.GameTime, now)
 	}
+	r.quick.Impact = ""
 	var evidence RankedEvidence
 	if liveAnalysisQueue(r.queue) && r.prepared.Recent.End == s.GameTime {
 		evidence = r.situations.evidenceFor(r.generation, r.prepared, raw)
+		if len(raw.kills) >= 4 && (r.queue == 420 || r.queue == 440) {
+			if w, ok := r.history.window(previewSeconds, now); ok {
+				p := w.measure()
+				r.quick.Impact = recentImpact(raw.kills, &p, w.start.sampled, w.end.sampled)
+			}
+		}
 		// Rebuild from the measured window on a same-second event correction.
 		r.quick.Recent.Self = quickWindow(&r.prepared.Recent).Self
 		if evidence.selfAssistConflict {

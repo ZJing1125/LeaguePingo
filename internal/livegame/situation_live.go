@@ -3,10 +3,11 @@ package livegame
 import "strings"
 
 // SituationSummary is the live, anonymous projection of RiftScale.Explain.
-// Scaling remains unverified (Known=false) until a calibrated model exists.
+// The time-bucket reference is separate from the observed state.
 // Strengths and Shortfalls are comma-separated axis keys so FocusSnapshot stays comparable.
 type SituationSummary struct {
 	Phase      string `json:"phase,omitempty"`
+	Meta       string `json:"meta,omitempty"`
 	State      string `json:"state,omitempty"`
 	Trend      string `json:"trend,omitempty"`
 	Reversal   bool   `json:"reversal,omitempty"`
@@ -19,11 +20,11 @@ var liveRiftScale = RiftScale{Slight: 30, Strong: 80}
 func riftPhase(second int) (string, Dimensions[int]) {
 	switch {
 	case second < 900:
-		return "early", Dimensions[int]{Development: 40, Combat: 30, Objectives: 15, Scaling: 0, Structure: 15}
+		return "early", Dimensions[int]{Development: 40, Combat: 30, Objectives: 30}
 	case second < 1500:
-		return "mid", Dimensions[int]{Development: 25, Combat: 35, Objectives: 25, Scaling: 0, Structure: 15}
+		return "mid", Dimensions[int]{Development: 25, Combat: 35, Objectives: 40}
 	default:
-		return "late", Dimensions[int]{Development: 15, Combat: 35, Objectives: 30, Scaling: 0, Structure: 20}
+		return "late", Dimensions[int]{Development: 15, Combat: 35, Objectives: 50}
 	}
 }
 
@@ -80,9 +81,7 @@ func buildSituationWindow(generation uint64, start, end int, ev RankedEvidence) 
 		Evidence: Dimensions[Contrast]{
 			Development: gapContrast(ev.Levels, 2, 4),
 			Combat:      gapContrast(ev.Kills, 3, 6),
-			Objectives:  eventContrast(ev.Resource, ev.ResourceSide, ev.mixedResources, "BaronKill"),
-			Scaling:     Contrast{}, // Unverified: never fabricated from live counts.
-			Structure:   eventContrast(ev.Structure, ev.StructureSide, ev.mixedStructures, "InhibKilled"),
+			Objectives:  mapContrast(ev),
 		},
 	}, phase
 }
@@ -92,10 +91,21 @@ func summarizeSituation(prev, cur SituationWindow, phase string) SituationSummar
 		return SituationSummary{}
 	}
 	comp, axes := liveRiftScale.Explain(prev, cur)
+	// Limits on a missing or conflicted objective log must not erase
+	// matching, independently observed leads. Never infer a reversal here.
+	if comp.Current.Kind == Insufficient || comp.Current.Kind == Conflicting {
+		a, b := cur.Evidence.Development, cur.Evidence.Combat
+		if a.Known && b.Known && a.Value*b.Value > 0 && !cur.Evidence.Objectives.Known {
+			comp.Current = Assessment{Kind: DirectionOnly, Band: signOf(a.Value)}
+		}
+	}
 	out := SituationSummary{
 		Phase:    phase,
 		State:    assessmentState(comp.Current),
 		Reversal: comp.ReversalCandidate,
+	}
+	if c := cur.Evidence.Scaling; c.Known {
+		out.Meta = [3]string{"opponents", "even", "allies"}[1+signOf(c.Value)]
 	}
 	if comp.TrendKnown {
 		switch {
@@ -178,7 +188,6 @@ func (h *situationHistory) evidenceFor(generation uint64, s Summary, raw Raw) Ra
 	current := rankedPair(s, raw, &prior)
 	updated, _ := buildSituationWindow(generation, slot.Start, slot.End, prior)
 	slot.Evidence.Objectives = updated.Evidence.Objectives
-	slot.Evidence.Structure = updated.Evidence.Structure
 	return current
 }
 

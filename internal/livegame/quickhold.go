@@ -55,6 +55,9 @@ func (h *quickHold) withdraw(now time.Time, next QuickFacts) {
 		h.frame = HeldQuick{}
 		return
 	}
+	if next.Impact != q.Impact {
+		q.Impact = ""
+	}
 	if next.Situation != q.Situation {
 		q.Situation = ""
 	}
@@ -110,7 +113,8 @@ func (h *quickHold) withdraw(now time.Time, next QuickFacts) {
 			q.Build = QuickBuild{}
 		} else {
 			// The original gold row includes both gaps when an alternative is shown.
-			dropAlt := q.Build.AltItemID != 0 && (q.Feedback == "" || !q.Build.sameAlt(next.Build))
+			dropAlt := q.Build.AltItemID != 0 && (!altStillBacked(h.frame) || !q.Build.sameAlt(next.Build) ||
+				q.Build.AltReason == "completeNow" && (!next.Build.GoldKnown || q.Build.Gold != next.Build.Gold))
 			if dropAlt || !next.Build.GoldKnown || q.Build.Gold != next.Build.Gold {
 				q.Build.GoldKnown = false
 				q.Build.Gold, q.Build.Gap = 0, 0

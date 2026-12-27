@@ -63,13 +63,6 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 		if strings.HasPrefix(q.Feedback, "repeat:") && expEnd > expStart {
 			q.ExposureStart, q.ExposureEnd = expStart, expEnd
 		}
-		// Swiftplay has a different tempo. Display observed facts only,
-		// without the ranked 15/25-minute phase weights.
-		if r.queue != 480 {
-			cur, phase := buildSituationWindow(r.generation, q.Recent.Start, q.Recent.End, evidence)
-			r.situation = r.situations.observe(cur, phase)
-			q.Situation = r.situation.quickStatus()
-		}
 	}
 	for i := range q.Focus {
 		var h *handoff
@@ -89,6 +82,13 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 			}
 		}
 		q.Focus[i] = r.contributions.focusSide(live, team, i == 0, h, second)
+	}
+	// Swiftplay has a different pace. Compare ranked games only.
+	if (r.queue == 420 || r.queue == 440) && q.Recent.End-q.Recent.Start >= previewSeconds && second == q.Recent.End {
+		cur, phase := buildSituationWindow(r.generation, q.Recent.Start, q.Recent.End, evidence)
+		r.contextualize(&cur, evidence, live)
+		r.situation = r.situations.observe(cur, phase)
+		q.Situation = r.situation.quickStatus()
 	}
 	// Do not wait for another death when a repeated direct threat has
 	// independently become a verified finisher. A core alone is insufficient.
@@ -177,6 +177,7 @@ type FocusSnapshot struct {
 	Allies         string           `json:"allies,omitempty"`
 	Opponents      string           `json:"opponents,omitempty"`
 	Feedback       string           `json:"feedback,omitempty"`
+	Impact         string           `json:"impact,omitempty"`
 }
 
 func (r *Runner) savedEvidence(s Snapshot) RankedEvidence {
@@ -197,7 +198,7 @@ func (r *Runner) focusWithEvidence(s Snapshot, evidence RankedEvidence) *FocusSn
 		q.Recent.End != s.GameTime || (evidence == (RankedEvidence{}) && killer == 0 && q.Focus == [2]string{} && q.Feedback == "") {
 		return nil
 	}
-	out := &FocusSnapshot{Evidence: evidence, Situation: r.situation, ExpiresAt: r.history.last.Add(observationLifetime).UnixMilli(), RepeatedKiller: killer, ExposureStart: start, ExposureEnd: end, Generation: r.generation, Start: q.Recent.Start, End: q.Recent.End, Allies: q.Focus[0], Opponents: q.Focus[1], Feedback: q.Feedback}
+	out := &FocusSnapshot{Evidence: evidence, Situation: r.situation, Impact: q.Impact, ExpiresAt: r.history.last.Add(observationLifetime).UnixMilli(), RepeatedKiller: killer, ExposureStart: start, ExposureEnd: end, Generation: r.generation, Start: q.Recent.Start, End: q.Recent.End, Allies: q.Focus[0], Opponents: q.Focus[1], Feedback: q.Feedback}
 
 	if strings.HasPrefix(out.Allies, "push:") || strings.HasPrefix(out.Opponents, "push:") {
 		out.Push = r.contributions.rotation.window

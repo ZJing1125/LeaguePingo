@@ -55,6 +55,7 @@ var championIDs = func() map[string]int {
 
 type seat struct {
 	champion  int
+	lane      string
 	team      optionalTeam
 	self      bool
 	level     counter
@@ -80,7 +81,7 @@ func projectRoster(rows []wirePlayer, self *wirePlayer) *roster {
 		if p.Team == 1 {
 			order++
 		}
-		s := seat{champion: id, team: p.Team, self: p == self, level: p.Level, scores: p.Scores}
+		s := seat{champion: id, lane: livePosition(p.Position), team: p.Team, self: p == self, level: p.Level, scores: p.Scores}
 		if s.level <= 1 || s.level > 101 {
 			s.level = 0
 		}

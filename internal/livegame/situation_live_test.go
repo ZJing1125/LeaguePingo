@@ -3,7 +3,7 @@ package livegame
 import "testing"
 
 func TestLiveSituationLeadReversalAndSplitAxes(t *testing.T) {
-	// Typical: strong lead across all 4 observable axes (Scaling stays unverified).
+	// Typical: strong lead across development, combat and both types of map events (Scaling stays unverified).
 	leadEv := RankedEvidence{
 		Levels:        GapFact{Known: true, End: 5},
 		Kills:         GapFact{Known: true, End: 7},
@@ -14,7 +14,7 @@ func TestLiveSituationLeadReversalAndSplitAxes(t *testing.T) {
 	}
 	w1, p1 := buildSituationWindow(1, 720, 840, leadEv)
 	s1 := summarizeSituation(SituationWindow{}, w1, p1)
-	if s1.Phase != "early" || s1.State != "strongLead" || s1.Trend != "" || s1.Strengths != "development,combat,objectives,structure" || s1.Shortfalls != "" {
+	if s1.Phase != "early" || s1.State != "strongLead" || s1.Trend != "" || s1.Strengths != "development,combat,objectives" || s1.Shortfalls != "" {
 		t.Fatalf("unexpected strong lead summary: %+v", s1)
 	}
 
@@ -29,11 +29,11 @@ func TestLiveSituationLeadReversalAndSplitAxes(t *testing.T) {
 	}
 	w2, p2 := buildSituationWindow(1, 840, 960, flipEv)
 	s2 := summarizeSituation(w1, w2, p2)
-	if s2.Phase != "mid" || s2.State != "strongDeficit" || s2.Trend != "worsening" || !s2.Reversal || s2.Shortfalls != "development,combat,objectives,structure" {
+	if s2.Phase != "mid" || s2.State != "strongDeficit" || s2.Trend != "worsening" || !s2.Reversal || s2.Shortfalls != "development,combat,objectives" {
 		t.Fatalf("expected worsening reversal on flip: %+v", s2)
 	}
 
-	// Contrast: split axes (leading development & structure, behind combat & objectives).
+	// A turret and dragon traded on opposite sides cancel on the map axis.
 	splitEv := RankedEvidence{
 		Levels:        GapFact{Known: true, End: 4},
 		Kills:         GapFact{Known: true, End: -6},
@@ -44,7 +44,7 @@ func TestLiveSituationLeadReversalAndSplitAxes(t *testing.T) {
 	}
 	w3, p3 := buildSituationWindow(1, 960, 1080, splitEv)
 	s3 := summarizeSituation(SituationWindow{}, w3, p3)
-	if s3.Strengths != "development,structure" || s3.Shortfalls != "combat,objectives" {
+	if s3.Strengths != "development" || s3.Shortfalls != "combat" {
 		t.Fatalf("expected split strengths/shortfalls: %+v", s3)
 	}
 }
