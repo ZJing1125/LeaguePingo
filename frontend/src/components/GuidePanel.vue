@@ -17,7 +17,9 @@ const state=useGuide(),error=ref(''),busy=ref(false),expanded=ref(false),showDet
 const condensed=computed(()=>!!props.summary||(!props.compact&&!showDetail.value));
 const self=computed(()=>props.snapshot?.participants?.find(p=>p.key===props.snapshot?.selfKey));
 const teachingExpanded=ref(false);
-const relevant=computed(()=>state.value?.query.champion===self.value?.championId&&state.value?.scope===`${props.snapshot?.connectionId}:${props.snapshot?.selfKey||''}:${props.snapshot?.gameId||0}`);
+const swiftLobby=computed(()=>props.snapshot?.queueId===480 &&
+  ['Lobby','Matchmaking','ReadyCheck'].includes(props.snapshot.phase));
+const relevant=computed(()=>(!swiftLobby.value || (state.value?.reference && state.value.query.position===self.value?.position)) && state.value?.query.champion===self.value?.championId&&state.value?.scope===`${props.snapshot?.connectionId}:${props.snapshot?.selfKey||''}:${props.snapshot?.gameId||0}`);
 const current=computed(()=>relevant.value?state.value:null);
 const guide=computed(()=>current.value?.matchup??current.value?.base);
 watch(() => guide.value?.responseId, id => {
@@ -64,7 +66,10 @@ const tips=computed(()=>{
 function toggleCoaching(){
   saveMatchupCoachingPrefs({ ...coachingPrefs.value, enabled: !coachingPrefs.value.enabled });
 }
-const shown=computed(()=>current.value?.status!=='disabled'&&(!props.summary||!!guide.value)&&!!self.value?.championId&&['ChampSelect','GameStart','InProgress','Reconnect'].includes(props.snapshot?.phase||''));
+const shown=computed(()=>current.value?.status!=='disabled'&&(!props.summary||!!guide.value)&&!!self.value?.championId&&
+  (swiftLobby.value ? self.value.championState==='intent' && !!self.value.position :
+    ['ChampSelect','GameStart','InProgress','Reconnect'].includes(props.snapshot?.phase||'') &&
+    !(props.snapshot?.queueId===480 && props.snapshot.phase==='ChampSelect')));
 async function select(position:string,opponent:number,retry=false){if(busy.value)return;error.value='';busy.value=true;try{acceptGuide(await Service.SelectGuide(position,opponent,retry));}catch(e){error.value=errorMessage(e);}finally{busy.value=false;}}
 const guideRegion = computed(() => {
   const l = guide.value?.ledger;
@@ -85,7 +90,7 @@ function changeOpponent(event:Event){void select(current.value?.query.position||
    <button class="text-button" :disabled="busy||current.status==='loading'" @click="select(current.query.position,current.query.opponent,true)">{{ uiText.guidePanel.refresh }}</button>
   </div>
   <p v-if="error||current?.message" class="guide-status" role="status">{{error||current?.message}}</p>
-  <p v-if="current?.reference" class="guide-status">{{ uiText.guidePanel.rankedReference }}</p>
+  <p v-if="current?.reference" class="guide-status">{{ swiftLobby ? uiText.guidePanel.swiftReference : uiText.guidePanel.rankedReference }}</p>
   <p v-if="current?.stale||current?.versionMismatch" class="guide-status">{{current.versionMismatch?uiText.guidePanel.versionMismatch:uiText.guidePanel.cached}}</p>
   <div v-if="guide" class="guide-content">
    <p v-if="guide?.augmentsStatus && guide.augmentsStatus.state!=='ready'" role="status">{{uiText.guidePanel.partStatus(uiText.guidePanel.augments,guide.augmentsStatus.state)}}</p>

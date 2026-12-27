@@ -353,6 +353,7 @@ export const uiText = {
     opponentLabel: "攻略对位英雄",
     genericOpponent: "按明确分路 / 英雄通用",
     refresh: "刷新攻略",
+    swiftReference: "按第一预选展示排位攻略，进局后以实际英雄和位置为准。",
     rankedReference: "参考 OP.GG 排位数据，适用于峡谷玩法参考。",
     versionMismatch: "来源数据版本与当前客户端不同，请结合版本调整。",
     cached: "显示已缓存攻略，可稍后重试更新。",

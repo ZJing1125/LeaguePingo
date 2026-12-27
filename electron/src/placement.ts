@@ -47,3 +47,21 @@ export function gameHUD(screen: Screen, physical: Rectangle, mode: 'hold' | 'cap
     width: w, height: h,
   };
 }
+
+// Both rectangles must fit unambiguously on separate physical displays.
+// BrowserWindow bounds are in DIP. The native game probe reports pixels.
+export function separateDisplays(screen: Screen, main: Rectangle, physical: Rectangle): boolean {
+  try {
+    const game = screen.screenToDipRect(null, physical);
+    const displays = screen.getAllDisplays();
+    function owner(rect: Rectangle) {
+      if (!(rect.width > 0 && rect.height > 0)) return;
+      const matches = displays.filter(({bounds:b}) => rect.x >= b.x && rect.y >= b.y &&
+        rect.x + rect.width <= b.x + b.width && rect.y + rect.height <= b.y + b.height);
+      return matches.length === 1 ? matches[0] : undefined;
+    }
+    const a = owner(main), b = owner(game);
+    return !!a && !!b && a.id !== b.id && (main.x + main.width <= game.x || game.x + game.width <= main.x ||
+      main.y + main.height <= game.y || game.y + game.height <= main.y);
+  } catch { return false; }
+}

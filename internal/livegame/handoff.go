@@ -7,7 +7,7 @@ import (
 	"leaguepingo/internal/core"
 )
 
-// A handoff is bound to one side of a single continuous ranked game.
+// A handoff is bound to one side of a single continuous game in one supported queue.
 // Only anonymous champion keys survive the opening projection.
 type coreSeat struct {
 	seeded                           bool
@@ -34,7 +34,7 @@ func opening(players []core.Participant, queue int, generation uint64, allied bo
 	if allied {
 		team = "ally"
 	}
-	if generation == 0 || queue != 420 && queue != 440 || len(players) != 5 || !(gap == 0 && span == 0 || gap > 0 && gap <= 100 && span >= 0 && span <= 100) {
+	if generation == 0 || !liveAnalysisQueue(queue) || len(players) != 5 || !(gap == 0 && span == 0 || gap > 0 && gap <= 100 && span >= 0 && span <= 100) {
 		return nil
 	}
 	type row struct {

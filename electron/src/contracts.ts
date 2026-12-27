@@ -117,12 +117,12 @@ function situationSummary(v:unknown) {
 function liveFocus(s:Fields) {
   const f=s.focus;
   if (f===undefined) return true;
-  if (s.status!=='active' || s.modeKind!=='rift' || (s.queueId!==420 && s.queueId!==440) ||
+  if (s.status!=='active' || s.modeKind!=='rift' || (s.queueId!==420 && s.queueId!==440 && s.queueId!==480) ||
       !fields(f) || !count(f.expiresAtMs) || !f.expiresAtMs || !count(s.capturedAtMs) ||
       f.expiresAtMs>s.capturedAtMs+4000 || !count(f.generation) || !f.generation || !count(f.start) || !count(f.end) ||
       f.start>=f.end || f.end!==s.gameTimeSec) return false;
   if (f.evidence!==undefined && !rankedEvidence(f.evidence,f.start,f.end)) return false;
-  if (f.situation!==undefined && !situationSummary(f.situation)) return false;
+  if (f.situation!==undefined && (s.queueId===480 || !situationSummary(f.situation))) return false;
   if (f.feedback==='objectiveClean' && (f.role!=='jungle' || !fields(f.evidence) || f.evidence.resourceSide!=='self')) return false;
   if (f.feedback==='pushClean' && (f.role!=='top' || !fields(f.evidence) || f.evidence.structureSide!=='self')) return false;
   if (f.feedback==='assistClean' && f.role!=='support') return false;

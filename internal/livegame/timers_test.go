@@ -59,12 +59,21 @@ func TestTimersRejectInvalidClockNegativeIDAndUnknownEvents(t *testing.T) {
 func TestRuleRegistryExactScopeMatching(t *testing.T) {
 	dragon := ObjectiveRule{Key: "dragon", Label: "小龙", KillEventNames: []string{"DragonKill"}, FirstSpawnSec: 300, RespawnSec: 300, StopAfterKills: 4}
 	reg := NewRuleRegistry(RuleSet{
-		Scope: RuleScope{Patch: "16.24.1", MapNumber: 11, Mode: "CLASSIC"},
+		Scope: RuleScope{QueueID: 420, Patch: "16.24.1", MapNumber: 11, Mode: "CLASSIC"},
 		Rules: []ObjectiveRule{dragon},
 	})
-	// Exact major.minor + map + mode match succeeds (covers both 420 and 440).
-	if got := reg.Lookup("16.24.725", 11, "CLASSIC"); len(got) != 1 || got[0].Key != "dragon" {
+	// Exact major.minor + map + mode and queue must all match.
+	if got := reg.Lookup("16.24.725", 11, "CLASSIC", 420); len(got) != 1 || got[0].Key != "dragon" {
 		t.Fatalf("expected exact scope match, got %+v", got)
+	}
+	for _, queue := range []int{0, 440, 480, 490, 2400} {
+		if got := reg.Lookup("16.24", 11, "CLASSIC", queue); len(got) != 0 {
+			t.Fatalf("queue %d borrowed ranked timers", queue)
+		}
+	}
+	dragon.KillEventNames[0] = "mutated"
+	if got := reg.Lookup("16.24", 11, "CLASSIC", 420); got[0].KillEventNames[0] != "DragonKill" {
+		t.Fatal("registry changed through caller-owned slice")
 	}
 	// Cross-patch, non-CLASSIC mode, wrong map, empty patch, and default registry all fail closed.
 	for _, tc := range []struct {
@@ -78,11 +87,11 @@ func TestRuleRegistryExactScopeMatching(t *testing.T) {
 		{"aram map", "16.24.1", 12, "ARAM"},
 		{"missing patch", "", 11, "CLASSIC"},
 	} {
-		if got := reg.Lookup(tc.patch, tc.m, tc.mode); len(got) != 0 {
+		if got := reg.Lookup(tc.patch, tc.m, tc.mode, 420); len(got) != 0 {
 			t.Fatalf("%s must fail closed, got %+v", tc.name, got)
 		}
 	}
-	if got := DefaultRuleRegistry().Lookup("16.24.1", 11, "CLASSIC"); len(got) != 0 {
+	if got := DefaultRuleRegistry().Lookup("16.24.1", 11, "CLASSIC", 420); len(got) != 0 {
 		t.Fatalf("default production registry must remain empty until R3.04 sign-off: %+v", got)
 	}
 }
@@ -148,7 +157,7 @@ func TestRunnerObjectiveRulesEndToEndAndWithdrawal(t *testing.T) {
 	})
 	dragon := ObjectiveRule{Key: "dragon", Label: "小龙", KillEventNames: []string{"DragonKill"}, FirstSpawnSec: 300, RespawnSec: 300, StopAfterKills: 4}
 	r.SetObjectiveRules(NewRuleRegistry(RuleSet{
-		Scope: RuleScope{Patch: "16.24", MapNumber: 11, Mode: "CLASSIC"},
+		Scope: RuleScope{QueueID: 420, Patch: "16.24", MapNumber: 11, Mode: "CLASSIC"},
 		Rules: []ObjectiveRule{dragon},
 	}))
 

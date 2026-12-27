@@ -39,7 +39,7 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 	q.Feedback = ""
 	q.ExposureStart, q.ExposureEnd = 0, 0
 	n := len(r.history.frames)
-	if n == 0 || r.history.mode != "rift" || r.queue != 420 && r.queue != 440 || q.Recent.End <= q.Recent.Start {
+	if n == 0 || r.history.mode != "rift" || !liveAnalysisQueue(r.queue) || q.Recent.End <= q.Recent.Start {
 		return
 	}
 	live := &r.history.frames[(r.history.next+n-1)%n].seats
@@ -62,9 +62,13 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 		if strings.HasPrefix(q.Feedback, "repeat:") && expEnd > expStart {
 			q.ExposureStart, q.ExposureEnd = expStart, expEnd
 		}
-		cur, phase := buildSituationWindow(r.generation, q.Recent.Start, q.Recent.End, evidence)
-		r.situation = r.situations.observe(cur, phase)
-		q.Situation = r.situation.quickStatus()
+		// Swiftplay has a different tempo. Display observed facts only,
+		// without the ranked 15/25-minute phase weights.
+		if r.queue != 480 {
+			cur, phase := buildSituationWindow(r.generation, q.Recent.Start, q.Recent.End, evidence)
+			r.situation = r.situations.observe(cur, phase)
+			q.Situation = r.situation.quickStatus()
+		}
 	}
 	for i := range q.Focus {
 		var h *handoff
@@ -176,7 +180,7 @@ func (r *Runner) focusSnapshot(s Snapshot) *FocusSnapshot {
 func (r *Runner) focusWithEvidence(s Snapshot, evidence RankedEvidence) *FocusSnapshot {
 	q := r.quick
 	killer, start, end := r.contributions.exposureAt(s.GameTime)
-	if s.Status != "active" || s.Mode != "rift" || (r.queue != 420 && r.queue != 440) || q.Recent.Start >= q.Recent.End ||
+	if s.Status != "active" || s.Mode != "rift" || !liveAnalysisQueue(r.queue) || q.Recent.Start >= q.Recent.End ||
 		q.Recent.End != s.GameTime || (evidence == (RankedEvidence{}) && killer == 0 && q.Focus == [2]string{} && q.Feedback == "") {
 		return nil
 	}

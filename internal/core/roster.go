@@ -116,9 +116,18 @@ func ParseChampSelectSession(data []byte) (int64, []Participant, error) {
 }
 
 func ParseLobbyRoster(data []byte) ([]Participant, error) {
+	return ParseLobbyForSelf(data, "")
+}
+
+// Read only the local member's first choice. A malformed optional loadout
+// cannot make the party disappear or replace it with the secondary choice.
+func ParseLobbyForSelf(data []byte, self string) ([]Participant, error) {
 	var lobby struct {
-		Members []struct {
+		LocalMember json.RawMessage `json:"localMember"`
+		GameConfig  json.RawMessage `json:"gameConfig"`
+		Members     []struct {
 			NameFields
+			Slots     json.RawMessage `json:"playerSlots"`
 			PUUID     string `json:"puuid"`
 			Bot       bool   `json:"isBot"`
 			Spectator bool   `json:"isSpectator"`
@@ -133,7 +142,26 @@ func ParseLobbyRoster(data []byte) ([]Participant, error) {
 			members = append(members, rosterMember{PUUID: p.PUUID, NameFields: p.NameFields})
 		}
 	}
-	return mergeRoster(members, nil), nil
+	players := mergeRoster(members, nil)
+	if !IsKnownPUUID(self) {
+		return players, nil
+	}
+	var slots json.RawMessage
+	found := false
+	for _, m := range lobby.Members {
+		if m.PUUID == self {
+			if found || m.Bot || m.Spectator {
+				return players, nil
+			}
+			found, slots = true, m.Slots
+		}
+	}
+	for i := range players {
+		if players[i].PUUID == self {
+			applySwiftPreference(&players[i], lobby.GameConfig, lobby.LocalMember, slots)
+		}
+	}
+	return players, nil
 }
 
 func mergeRoster(allies, enemies []rosterMember) []Participant {

@@ -19,8 +19,9 @@ const props=defineProps<{snapshot:Snapshot|null;state:OverlayState|null;status:s
 defineEmits<{collapse:[value:boolean];queue:[value:number]}>();
 const tab=ref('players');
 const preview = workspaceEnabled();
-const draft = computed(() => preview && props.snapshot?.phase === 'ChampSelect' && props.snapshot.connected);
-watch([draft, () => props.snapshot?.gameId, () => props.snapshot?.connectionId], () => {
+const picking=computed(()=>props.snapshot?.phase==='ChampSelect' && props.snapshot.queueId!==480);
+const draft = computed(() => preview && picking.value && !!props.snapshot?.connected);
+watch([draft, () => props.snapshot?.queueId, () => props.snapshot?.gameId, () => props.snapshot?.connectionId], () => {
   if (preview) tab.value = 'players';
 });
 const activeTeam = ref<'ally' | 'enemy'>('ally');
@@ -30,7 +31,7 @@ const players = computed(() => (
 ));
 const hasGroups=computed(()=>players.value.some(p=>p.premadeGroup && (p.premadeSize||0)>1));
 function expandPlayer(event:Event){const item=event.target as HTMLDetailsElement;if(item.open) item.parentElement?.querySelectorAll('details[open]').forEach(other=>{if(other!==item)other.removeAttribute('open');});}
-const picking=computed(()=>props.snapshot?.phase==='ChampSelect');
+
 watch([() => props.snapshot?.connectionId, () => props.snapshot?.gameId, hasEnemies], () => { activeTeam.value = 'ally'; });
 
 </script>

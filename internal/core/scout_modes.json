@@ -80,7 +80,7 @@
   },
   {
     "queueId": 490,
-    "label": "快速模式",
+    "label": "快速匹配",
     "ranked": false,
     "roles": true,
     "mapId": 11,

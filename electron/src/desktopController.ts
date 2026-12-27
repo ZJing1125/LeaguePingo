@@ -29,6 +29,7 @@ export interface Ports {
   gameHUD?(physical: Rectangle, mode: 'hold' | 'caption'): Rectangle | undefined;
   captionPreview?: boolean;
   residentCaption?: boolean;
+  canKeepMain?(physical: Rectangle): boolean;
   fit?(bounds: Rectangle, main: boolean): Rectangle;
 }
 
@@ -47,6 +48,43 @@ export class DesktopController {
   private ready = false;
   private disposed = false;
   private focusRevision = 0;
+  private keepSecondary = false;
+  private retained: 'none' | 'pending' | 'shown' = 'none';
+
+  setKeepSecondary(enabled: boolean) {
+    this.keepSecondary = enabled;
+    if (!enabled) this.endRetention();
+  }
+
+  private endRetention() {
+    const wasShown = this.retained === 'shown';
+    this.retained = 'none';
+    if (wasShown) this.ports.main.hide();
+  }
+
+  recheckMain(fromFrame = false) {
+    if (this.retained === 'none' || (!fromFrame && this.retained === 'pending')) return;
+    const frame = this.frame;
+    const verified = frame?.supported && frame.gameAvailable && frame.gameClient &&
+      frame.connectionId === this.snapshot.connectionId && frame.gameId === this.snapshot.gameId &&
+      !!frame.gameId && !!frame.gameRevision;
+    if (!verified || !frame?.gameClient) {
+      if (this.retained === 'shown') this.endRetention();
+      return;
+    }
+    if (!this.ports.canKeepMain?.(frame.gameClient)) {
+      this.endRetention();
+      return;
+    }
+    if (this.retained === 'pending') {
+      this.retained = 'shown';
+      this.ports.main.showInactive();
+    }
+  }
+
+  releaseMain() {
+    this.retained = 'none';
+  }
   private focusAbort?: AbortController;
   private lane: Promise<unknown> = Promise.resolve();
   private userCollapsed = false;
@@ -97,6 +135,7 @@ export class DesktopController {
   getStatus() { return { ...this.state }; }
 
   suspend() {
+    this.endRetention();
     this.transportPaused = true;
     // Retain revision floors but never reuse foreground authority across a gap.
     if (this.frame) this.frame = {...this.frame, gameActive:false, gameAvailable:false, clientActive:false};
@@ -109,6 +148,7 @@ export class DesktopController {
 
   refreshDisplays() {
     if (this.disposed) return;
+    this.endRetention();
     if (this.quick.active || this.state.mode === 'caption' || this.state.mode === 'preview' && this.ports.captionPreview) this.hide(false);
     if (this.ports.fit) {
       this.ports.main.setBounds(this.ports.fit(this.ports.main.getBounds(),true));
@@ -136,7 +176,13 @@ export class DesktopController {
         this.gameEntered = Date.now();this.entrySuppressed = false;
       }
     }
+    if (!currentGame || previousGame !== snapshot.gameId || this.frame?.connectionId !== snapshot.connectionId) {
+      this.retained = 'none';
+    }
     if (currentGame && (!wasInGame || previousGame && previousGame !== snapshot.gameId)) {
+      const main = this.ports.main;
+      this.retained = this.keepSecondary && !this.transportPaused && main.isVisible() && !main.isMinimized()
+        ? 'pending' : 'none';
       this.ports.emit('leaguepingo:sleep', true);
       this.ports.main.hide();
       this.hide(false);
@@ -155,6 +201,7 @@ export class DesktopController {
     const moved = prev?.x !== next?.x || prev?.y !== next?.y ||
       prev?.width !== next?.width || prev?.height !== next?.height;
     this.frame = frame;
+    this.recheckMain(true);
     if ((moved || changed) && (this.quick.active || this.state.mode === 'caption' || this.state.mode === 'preview' && this.ports.captionPreview)) {
       this.hide(false);
       return;

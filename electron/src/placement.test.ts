@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Screen } from 'electron';
-import { dock, panel, fit, gameHUD } from './placement';
+import { dock, panel, fit, gameHUD, separateDisplays } from './placement';
 
 function display(workArea = {x:0,y:0,width:1920,height:1040}) {
   return {getDisplayMatching:()=>({workArea}),getDisplayNearestPoint:()=>({workArea}),getCursorScreenPoint:()=>({x:0,y:0}),screenToDipRect:(_:unknown,rect:unknown)=>rect} as unknown as Screen;
@@ -53,4 +53,18 @@ test('game HUD skips absent, too small and split-display clients',()=>{
     assert.equal(gameHUD(screen,rect,'caption'),undefined);
   }
   assert.equal(gameHUD(screen,bounds,'caption')?.height,200);
+});
+
+test('retention requires separate unambiguous displays after physical to DIP conversion', () => {
+  const game = {x:0,y:0,width:1920,height:1080};
+  const second = {x:-1280,y:0,width:1280,height:800};
+  const displays = [{id:1,bounds:game},{id:2,bounds:second}];
+  const screen = {getAllDisplays:()=>displays,screenToDipRect:(_:unknown,r:typeof game)=>({...r,width:r.width/2})} as unknown as Screen;
+  const physical = {...game,width:3840};
+  assert.equal(separateDisplays(screen,second,physical),true);
+  assert.equal(separateDisplays(screen,game,physical),false);
+  assert.equal(separateDisplays(screen,{...second,x:-1000},physical),false);
+  assert.equal(separateDisplays(screen,second,{...physical,width:0}),false);
+  displays.pop();
+  assert.equal(separateDisplays(screen,second,physical),false);
 });

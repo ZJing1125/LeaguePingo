@@ -15,7 +15,7 @@ type openingSession struct {
 }
 
 func (r *Runner) observeOpeningLocked(s core.Snapshot) {
-	if s.QueueID != 420 && s.QueueID != 440 || s.Phase != "InProgress" {
+	if !liveAnalysisQueue(s.QueueID) || s.Phase != "InProgress" {
 		r.opening.invalidate()
 		return
 	}

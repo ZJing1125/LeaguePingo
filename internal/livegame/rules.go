@@ -16,10 +16,10 @@ type ObjectiveRule struct {
 	StopAfterKills int
 }
 
-// RuleScope binds a verified objective rule set to an exact major.minor patch,
-// map number and game mode (e.g. "CLASSIC" on Map 11 covers both 420 and 440,
-// while excluding ARAM/Mayhem/Swiftplay). Cross-patch fallback is forbidden.
+// Rules never cross queues, even when map and gameMode match (480 may
+// report CLASSIC). Register each independently verified queue explicitly.
 type RuleScope struct {
+	QueueID   int
 	Patch     string
 	MapNumber int
 	Mode      string
@@ -38,10 +38,14 @@ func NewRuleRegistry(sets ...RuleSet) RuleRegistry {
 	m := make(map[RuleScope][]ObjectiveRule, len(sets))
 	for _, set := range sets {
 		scope := RuleScope{Patch: patch(set.Scope.Patch), MapNumber: set.Scope.MapNumber, Mode: set.Scope.Mode}
-		if scope.Patch == "" || scope.MapNumber <= 0 || scope.Mode == "" || len(set.Rules) == 0 {
+		if scope.Patch == "" || mode(scope.MapNumber, scope.Mode, scope.QueueID) != "rift" || len(set.Rules) == 0 {
 			continue
 		}
-		m[scope] = slices.Clone(set.Rules)
+		if _, duplicate := m[scope]; duplicate {
+			m[scope] = nil
+			continue
+		}
+		m[scope] = cloneRules(set.Rules)
 	}
 	return RuleRegistry{sets: m}
 }
@@ -52,7 +56,15 @@ func DefaultRuleRegistry() RuleRegistry {
 	return RuleRegistry{}
 }
 
-func (r RuleRegistry) Lookup(gamePatch string, mapNumber int, gameMode string) []ObjectiveRule {
+func cloneRules(rules []ObjectiveRule) []ObjectiveRule {
+	out := slices.Clone(rules)
+	for i := range out {
+		out[i].KillEventNames = slices.Clone(out[i].KillEventNames)
+	}
+	return out
+}
+
+func (r RuleRegistry) Lookup(gamePatch string, mapNumber int, gameMode string, queue int) []ObjectiveRule {
 	if len(r.sets) == 0 || mapNumber <= 0 || gameMode == "" {
 		return nil
 	}
@@ -60,11 +72,11 @@ func (r RuleRegistry) Lookup(gamePatch string, mapNumber int, gameMode string) [
 	if p == "" {
 		return nil
 	}
-	rules := r.sets[RuleScope{Patch: p, MapNumber: mapNumber, Mode: gameMode}]
+	rules := r.sets[RuleScope{QueueID: queue, Patch: p, MapNumber: mapNumber, Mode: gameMode}]
 	if len(rules) == 0 {
 		return nil
 	}
-	return slices.Clone(rules)
+	return cloneRules(rules)
 }
 
 type ObjectiveCard struct {

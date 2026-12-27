@@ -5,7 +5,7 @@ import { readBootstrap, type HostEvent } from './contracts';
 import { Sidecar } from './sidecar';
 import { Requests, allowedHUDCall } from './requests';
 import { DesktopController } from './desktopController';
-import { dock, panel, fit, gameHUD } from './placement';
+import { dock, panel, fit, gameHUD, separateDisplays } from './placement';
 import { RendererMessages } from './rendererMessages';
 import { externalGuideURL } from './externalURL';
 
@@ -58,6 +58,7 @@ function send(name: string, data: unknown, sender?: string) {
 
 function showMain() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
+  controller.releaseMain();
   mainWindow.show(); mainWindow.restore(); mainWindow.focus();
   send('leaguepingo:sleep',false);
 }
@@ -176,6 +177,7 @@ function createWindows() {
       hud.webContents.send('core:event',{name:'leaguepingo:sleep',data:false});
     },
     captionPreview, residentCaption,
+    canKeepMain:physical => separateDisplays(screen, mainWindow.getBounds(), physical),
     gameHUD:(rect,mode) => gameHUD(screen,rect,mode),
     emit:send,place:(rect,width,collapsed) => dock(screen,rect,workspacePreview ? 324 : width,collapsed,workspacePreview ? 44 : 28),panel:() => panelBounds ? fit(screen,panelBounds) : panel(screen),
     fit:(rect,main) => fit(screen,rect,main ? {width:880,height:640} : undefined),
@@ -203,6 +205,9 @@ function createWindows() {
     mainWindow.on(native as 'focus',() => send(`common:${event}`,null,'main'));
   }
   mainWindow.on('hide',() => send('leaguepingo:sleep',true));
+  mainWindow.on('move',() => controller.recheckMain());
+  mainWindow.on('resize',() => controller.recheckMain());
+  mainWindow.on('minimize',() => controller.releaseMain());
   mainWindow.on('show',() => {
     mainMessages.flush(value => mainWindow.webContents.send('core:event',value));
     send('leaguepingo:sleep',false);
@@ -237,6 +242,8 @@ async function start() {
   tray.setToolTip('LeaguePingo');
   tray.setContextMenu(Menu.buildFromTemplate([
     {label:'打开 LeaguePingo',click:showMain},
+    {label:'对局中保留副屏主窗（本次运行）',type:'checkbox',checked:false,
+      click:item => controller.setKeepSecondary(item.checked)},
     {label:'显示／收起游戏助手',click:() => { void controller.call('ToggleOverlay',[]).catch(() => {}); }},
     {type:'separator'},{label:'退出',click:() => app.quit()},
   ]));

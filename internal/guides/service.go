@@ -66,7 +66,7 @@ func (s *Service) Observe(snapshot core.Snapshot) {
 	defer s.mu.Unlock()
 	s.snapshot = snapshot
 	owner := scope(snapshot)
-	if owner != s.scope {
+	if owner != s.scope || core.SwiftLobby(snapshot.QueueID, snapshot.Phase) {
 		s.scope = owner
 		s.overridePosition = ""
 		s.overrideOpponent = 0
@@ -147,7 +147,9 @@ func (s *Service) selectionLocked() guideSelection {
 			break
 		}
 	}
-	enabled := snapshot.Connected && (snapshot.Phase == "ChampSelect" || snapshot.Phase == "GameStart" || snapshot.Phase == "InProgress" || snapshot.Phase == "Reconnect")
+	enabled := snapshot.Connected && (snapshot.Phase == "ChampSelect" && snapshot.QueueID != 480 ||
+		snapshot.Phase == "GameStart" || snapshot.Phase == "InProgress" || snapshot.Phase == "Reconnect" ||
+		core.SwiftLobby(snapshot.QueueID, snapshot.Phase) && self.ChampionState == "intent" && validPosition(self.Position))
 	q := Query{Mode: modeName, Champion: self.ChampionID, Patch: patch(snapshot.GameVersion)}
 	pos := s.overridePosition
 	if pos == "" {
@@ -203,7 +205,7 @@ func (s *Service) update(force bool) {
 	if !s.enabled {
 		status = "disabled"
 		message = "英雄攻略已关闭"
-	} else if !enabled || self.ChampionID == 0 || self.ChampionState == "intent" {
+	} else if !enabled || self.ChampionID == 0 || self.ChampionState == "intent" && !core.SwiftLobby(s.snapshot.QueueID, s.snapshot.Phase) {
 		status = "idle"
 		message = "确认英雄后准备攻略"
 	} else if modeName == "" {
@@ -216,7 +218,7 @@ func (s *Service) update(force bool) {
 		status = "unsupported"
 		message = "这个英雄的攻略映射尚未更新"
 	}
-	key := s.scope + ":" + cacheKey(q) + ":" + status
+	key := fmt.Sprintf("%s:%d:%t:%s:%s", s.scope, s.snapshot.QueueID, reference, cacheKey(q), status)
 	if key == s.current && !force {
 		return
 	}

@@ -15,7 +15,10 @@ func (s *TencentLCU) ReadLobby(ctx context.Context) ([]core.Participant, Session
 	if err != nil {
 		return nil, SessionMetadata{}, err
 	}
-	players, err := core.ParseLobbyRoster(raw)
+	s.selfMu.Lock()
+	self := s.selfPUUID
+	s.selfMu.Unlock()
+	players, err := core.ParseLobbyForSelf(raw, self)
 	s.selfMu.Lock()
 	for i := range players {
 		if players[i].PUUID == s.selfPUUID && s.selfName != "" {

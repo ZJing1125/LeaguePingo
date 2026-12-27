@@ -10,6 +10,12 @@ import (
 )
 
 func (e *Engine) observeAnalysisBriefLocked() {
+	if e.snapshot.QueueID == 480 {
+		e.beginAnalysisBriefLocked(PhaseUnknown)
+		value := e.brief.Snapshot()
+		e.snapshot.AnalysisBrief = &value
+		return
+	}
 	if !e.readiness.SelectionStarted().IsZero() && snapshotPhase(e.snapshot.Phase) != PhaseChampSelect && (e.phaseHint == PhaseUnknown || e.phaseHint == PhaseChampSelect) {
 		e.beginAnalysisBriefLocked(PhaseChampSelect)
 		value := e.brief.Snapshot()
@@ -93,7 +99,7 @@ func (e *Engine) beginAnalysisBriefLocked(phase Phase) {
 	src, _ := e.client.(source.AnalysisBriefSource)
 	e.brief.Observe(e.initialMatch.parentContext(), src, teambrief.Frame{
 		Scope: e.analysisBriefScopeLocked(), StartedAt: e.readiness.SelectionStarted(),
-		Active: phase == PhaseChampSelect, Total: 5,
+		Active: phase == PhaseChampSelect && e.snapshot.QueueID != 480, Total: 5,
 	})
 }
 

@@ -73,11 +73,11 @@ func (r *Runner) SetObjectiveRules(reg RuleRegistry) {
 	r.rules = reg
 }
 
-func (r *Runner) lookupRules(gamePatch string, mapNumber int, gameMode string) []ObjectiveRule {
+func (r *Runner) lookupRules(gamePatch string, mapNumber int, gameMode string, queue int) []ObjectiveRule {
 	r.mu.Lock()
 	reg := r.rules
 	r.mu.Unlock()
-	return reg.Lookup(gamePatch, mapNumber, gameMode)
+	return reg.Lookup(gamePatch, mapNumber, gameMode, queue)
 }
 
 func (r *Runner) Observe(s core.Snapshot) {
@@ -141,7 +141,7 @@ func (r *Runner) run(ctx context.Context, generation uint64, queue int, gamePatc
 	defer r.workers.Done()
 	detail, canReadEvents := r.reader.(contributionReader)
 	ordinary := r.reader.Read
-	if ranked, ok := r.reader.(rankedReader); ok && (queue == 420 || queue == 440) {
+	if ranked, ok := r.reader.(rankedReader); ok && liveAnalysisQueue(queue) {
 		ordinary = ranked.readRanked
 	}
 	read := ordinary
@@ -149,7 +149,7 @@ func (r *Runner) run(ctx context.Context, generation uint64, queue int, gamePatc
 		raw, err := read(ctx)
 		s := Snapshot{Status: "unavailable", Mode: "other", Timers: []ObjectiveCard{}, RulesStatus: "unverified"}
 		if err == nil {
-			s = normalize(raw, queue, r.lookupRules(gamePatch, raw.Game.MapNumber, raw.Game.Mode))
+			s = normalize(raw, queue, r.lookupRules(gamePatch, raw.Game.MapNumber, raw.Game.Mode, queue))
 		}
 		r.mu.Lock()
 		if ctx.Err() != nil || generation != r.generation {
@@ -217,7 +217,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 		if len(r.history.frames) == 0 {
 			r.situations, r.situation = situationHistory{}, SituationSummary{}
 		}
-		if r.queue == 420 || r.queue == 440 {
+		if liveAnalysisQueue(r.queue) {
 			if len(r.history.frames) == 1 && !r.contributions.canResume(r.history.frames[0]) {
 				r.resetReviewLocked()
 			}
@@ -238,7 +238,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 		r.quick = r.history.warmQuick(s.GameTime, now)
 	}
 	var evidence RankedEvidence
-	if (r.queue == 420 || r.queue == 440) && r.prepared.Recent.End == s.GameTime {
+	if liveAnalysisQueue(r.queue) && r.prepared.Recent.End == s.GameTime {
 		evidence = r.situations.evidenceFor(r.generation, r.prepared, raw)
 		// Rebuild from the measured window on a same-second event correction.
 		r.quick.Recent.Self = quickWindow(&r.prepared.Recent).Self
@@ -351,5 +351,5 @@ func (r *Runner) Close() {
 }
 
 func (r *Runner) needsKillEvents(second int) bool {
-	return (r.queue == 420 || r.queue == 440) && r.history.mode == "rift" && r.contributions.segment != 0 && second >= r.contributions.anchor
+	return liveAnalysisQueue(r.queue) && r.history.mode == "rift" && r.contributions.segment != 0 && second >= r.contributions.anchor
 }

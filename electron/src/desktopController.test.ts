@@ -436,3 +436,27 @@ test('resident captions require an acknowledged hold, retire on empty and reject
   assert.equal(f.controller.getStatus().visible,false);
   f.controller.close();
 });
+
+test('secondary workspace needs explicit consent and current verified geometry, never focus',()=>{
+  const f=fixture();
+  const main=f.ports.main;
+  main.isVisible=()=>true;
+  main.isMinimized=()=>false;
+  main.showInactive=()=>{f.operations.push('main.inactive');};
+  f.ports.canKeepMain=()=>true;
+  f.controller.setKeepSecondary(true);
+  f.controller.observe({...snapshot,phase:'GameStart',generation:2});
+  const area={x:0,y:0,width:1280,height:720};
+  const frame={connectionId:1,gameId:7,gameAvailable:true,gameRevision:2,supported:true,clientActive:false,gameActive:true,client:area,gameClient:area};
+  f.controller.frameChanged({...frame,gameId:6});
+  assert.ok(!f.operations.includes('main.inactive'));
+  f.controller.frameChanged(frame);
+  f.controller.frameChanged(frame);
+  assert.equal(f.operations.filter(op=>op==='main.inactive').length,1);
+  f.ports.canKeepMain=()=>false;
+  f.controller.recheckMain();
+  assert.equal(f.operations.at(-1),'main.hide');
+  f.ports.canKeepMain=()=>true;
+  f.controller.frameChanged(frame);
+  assert.equal(f.operations.filter(op=>op==='main.inactive').length,1);
+});
