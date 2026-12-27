@@ -39,6 +39,30 @@ export function iconStyle(
     backgroundSize: `${(sheet.width * size) / e.w}px ${(sheet.height * size) / e.h}px`,
   };
 }
+// Auxiliary window only. Keep the decoded local sheets alive across presses.
+// Deliberately non-reactive: a late decode is usable only by the next press.
+const decodedSheets = new Map<string, HTMLImageElement>();
+let warming = false;
+export function warmQuickIcons() {
+  if (warming) return;
+  warming = true;
+  const sprites = new Set(Object.values(catalog.champions).map(entry => entry.sprite));
+  for (const sprite of sprites) {
+    const url = sheets[`./assets/game/${sprite}`];
+    if (!url || !Object.hasOwn(catalog.sheets, sprite)) continue;
+    const image = new Image();
+    image.src = url;
+    void image.decode().then(() => {
+      if (image.naturalWidth) decodedSheets.set(sprite, image);
+    }).catch(() => { /* Keep the text fallback for missing or corrupt sheets. */ });
+  }
+}
+
+export function quickIconReady(id: number) {
+  const asset = gameAsset('champions', id);
+  return !!asset && decodedSheets.has(asset.sprite);
+}
+
 export const assetVersion = catalog.version;
 
 // All artwork is packaged. Missing/new champions keep the local fallback.

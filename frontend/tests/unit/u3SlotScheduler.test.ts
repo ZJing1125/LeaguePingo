@@ -132,6 +132,41 @@ describe('R2.02 U3 dual-slot scheduling', () => {
     expect(expired[1]).toBeUndefined();
   });
 
+  it('excludes disabled risk before automatic selection but leaves a pinned threat empty', () => {
+    const rows = { ...ALL_ROWS, threat: false };
+    const live = makeLive();
+    expect(scheduleU3CaptionSlots(live, rows, AUTO_PINS, NOW).map(s => s?.kind))
+      .toEqual(['resource', 'item']);
+    expect(scheduleU3CaptionSlots(live, rows, { slot1: 'threat', slot2: 'auto' }, NOW)
+      .map(s => s?.kind)).toEqual([undefined, 'resource']);
+    const expired = makeLive({ gameTimeSec: 600, focus: { ...live.focus!, role: 'top', expiresAtMs: NOW } });
+    expect(scheduleU3CaptionSlots(expired, ALL_ROWS, AUTO_PINS, NOW).map(s => s?.kind))
+      .toEqual(['resource', 'item']);
+  });
+
+  it('keeps the original resource across a priority change and rejects ambiguous or new cycles', () => {
+    const live = makeLive();
+    const original = scheduleU3CaptionSlots(live, ALL_ROWS, AUTO_PINS, NOW);
+    const dragon = { ...live.timers[0]!, remainingSec: 24 };
+    const other = { ...dragon, key: 'baron', label: '大龙', remainingSec: 10 };
+    const refresh = (timers: LiveSnapshot['timers']) =>
+      refreshFrozenU3CaptionSlots(original, makeLive({ timers }), ALL_ROWS, NOW + 2000)[0];
+    expect(refresh([other, dragon])).toMatchObject({ timer: dragon });
+    expect(refresh([other])).toBeUndefined();
+    expect(refresh([dragon, dragon])).toBeUndefined();
+    expect(refresh([{ ...dragon, state: 'respawning' }])).toBeUndefined();
+    expect(refresh([{ ...dragon, state: 'alive' }])).toMatchObject({ timer: { state: 'alive' } });
+  });
+
+  it('does not revive a threat after a gap even if the new evidence names the same champion', () => {
+    const live = makeLive();
+    const original = scheduleU3CaptionSlots(live, ALL_ROWS, AUTO_PINS, NOW);
+    const newEvidence = makeLive({ focus: { ...live.focus!, expiresAtMs: NOW + 30_000 } });
+    expect(refreshFrozenU3CaptionSlots(original, newEvidence, ALL_ROWS, NOW + 15_000)[1]).toBeUndefined();
+    expect(refreshFrozenU3CaptionSlots(original, makeLive({ status: 'offline' }), ALL_ROWS, NOW))
+      .toEqual([undefined, undefined]);
+  });
+
   it('does not show unverified resource timers when rulesStatus is not configured', () => {
     const unverified = makeLive({ rulesStatus: 'unverified' });
     const slots = scheduleU3CaptionSlots(unverified, ALL_ROWS, AUTO_PINS, NOW);

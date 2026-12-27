@@ -16,7 +16,7 @@ const props=defineProps<{snapshot:Snapshot|null;compact?:boolean;summary?:boolea
 const state=useGuide(),error=ref(''),busy=ref(false),expanded=ref(false),showDetail=ref(false);
 const condensed=computed(()=>!!props.summary||(!props.compact&&!showDetail.value));
 const self=computed(()=>props.snapshot?.participants?.find(p=>p.key===props.snapshot?.selfKey));
-watch(()=>`${props.snapshot?.connectionId}:${props.snapshot?.gameId}:${self.value?.championId||0}`,()=>{showDetail.value=false;});
+const teachingExpanded=ref(false);
 const relevant=computed(()=>state.value?.query.champion===self.value?.championId&&state.value?.scope===`${props.snapshot?.connectionId}:${props.snapshot?.selfKey||''}:${props.snapshot?.gameId||0}`);
 const current=computed(()=>relevant.value?state.value:null);
 const guide=computed(()=>current.value?.matchup??current.value?.base);
@@ -27,12 +27,30 @@ watch(() => guide.value?.responseId, id => {
 const enemies=computed(()=>props.snapshot?.participants?.filter(p=>p.team==='enemy'&&p.championId)||[]);
 const sections=computed(()=>guide.value?.builds?.filter(s=>!condensed.value||s.label===uiText.guidePanel.coreItems)||[]);
 const coachingPrefs=useMatchupCoachingPrefs();
+// Explicit consent belongs to this phase and matchup. Closing coaching does
+// not collapse the player's equipment guide or silently reopen detailed tips.
+watch([
+  () => props.snapshot?.phase, () => props.snapshot?.queueId, () => current.value?.scope,
+  () => self.value?.championId, () => current.value?.query.position,
+  () => current.value?.query.opponent, () => current.value?.query.mode,
+  () => !!guide.value,
+], () => {
+  showDetail.value=false;
+  teachingExpanded.value=false;
+});
+watch([() => coachingPrefs.value.enabled, () => coachingPrefs.value.inGameHints], () => {
+  teachingExpanded.value=false;
+}, { flush: 'sync' });
+function toggleGuide() {
+  showDetail.value=!showDetail.value;
+  teachingExpanded.value=showDetail.value && coachingMode.value==='brief';
+}
 const coachingMode=computed(()=>resolveMatchupCoachingMode({
   prefs: coachingPrefs.value,
   phase: props.snapshot?.phase || '',
   gameTimeSec: props.gameTimeSec ?? null,
   movementLockedConfirmed: props.openingGateConfirmed === true,
-  userExpanded: showDetail.value,
+  userExpanded: teachingExpanded.value,
 }));
 const tips=computed(()=>{
   const raw=guide.value?.tips || [];
@@ -58,7 +76,7 @@ function changeOpponent(event:Event){void select(current.value?.query.position||
 </script>
 <template>
  <section v-if="shown" class="guide-panel" :class="{compact,summary,brief:condensed}" :aria-label="uiText.guidePanel.liveTitle">
-  <header class="guide-heading"><div><h2>{{summary?uiText.clientSidebar.guide:uiText.common.guide}} <small>{{current?.modeLabel}}</small> <ExperimentalBadge :feature="uiText.guidePanel.label"/></h2><p>{{championName(self?.championId||0)}}<template v-if="current?.query.opponent"> <span>{{ uiText.guidePanel.versus }}</span> {{championName(current.query.opponent)}}</template></p></div><span v-if="current?.status==='loading'" class="guide-loading" role="status">{{ uiText.common.preparing }}</span><button v-if="!compact&&!summary&&guide" class="text-button" :aria-expanded="showDetail" @click="showDetail=!showDetail">{{showDetail?uiText.guidePanel.collapse:uiText.guidePanel.expand}}</button></header>
+  <header class="guide-heading"><div><h2>{{summary?uiText.clientSidebar.guide:uiText.common.guide}} <small>{{current?.modeLabel}}</small> <ExperimentalBadge :feature="uiText.guidePanel.label"/></h2><p>{{championName(self?.championId||0)}}<template v-if="current?.query.opponent"> <span>{{ uiText.guidePanel.versus }}</span> {{championName(current.query.opponent)}}</template></p></div><span v-if="current?.status==='loading'" class="guide-loading" role="status">{{ uiText.common.preparing }}</span><button v-if="!compact&&!summary&&guide" class="text-button" :aria-expanded="showDetail" @click="toggleGuide">{{showDetail?uiText.guidePanel.collapse:uiText.guidePanel.expand}}</button></header>
   <div v-if="!summary && current && !['idle','unsupported'].includes(current.status)" class="guide-filters">
    <label v-if="['ranked','flex'].includes(current.query.mode)">{{ uiText.guidePanel.currentRole }}<select :aria-label="uiText.guidePanel.guideRole" :disabled="busy" :value="current.positionExplicit?current.query.position:''" @change="changePosition"><option value="">{{ uiText.guidePanel.chooseRole }}</option><option value="top">{{ uiText.common.top }}</option><option value="jungle">{{ uiText.common.jungle }}</option><option value="mid">{{ uiText.common.middle }}</option><option value="adc">{{ uiText.common.bottom }}</option><option value="support">{{ uiText.app.automationShort }}</option></select></label>
    <label v-if="current.query.mode==='ranked'&&!current.reference&&current.query.position">{{ uiText.guidePanel.opponent }}<select :aria-label="uiText.guidePanel.opponentLabel" :value="current.query.opponent" :disabled="busy" @change="changeOpponent"><option :value="0">{{ uiText.guidePanel.genericOpponent }}</option><option v-for="p in enemies" :key="p.key" :value="p.championId">{{championName(p.championId||0)}}</option></select></label>
@@ -76,8 +94,8 @@ function changeOpponent(event:Event){void select(current.value?.query.position||
    <div class="guide-builds"><section v-for="section in sections" :key="section.label"><h3>{{section.label}}</h3><div v-for="(build,n) in (section.options||[]).slice(0,expanded&&!condensed?3:1)" :key="n" class="guide-build-row"><span class="guide-build-choice"><span class="guide-item-icons"><GameIcon v-for="(id,i) in build.ids" :key="i" :id="id" :kind="section.label===uiText.common.spells?'spells':'items'" :size="compact||summary?26:32" :title="build.names?.[i]||''"/></span><small v-if="missingBuildIcon(build.ids,section.label)" class="guide-build-names">{{(build.ids||[]).map((id,i)=>build.names?.[i]||`#${id}`).join(' · ')}}</small></span><span v-if="!summary" class="guide-build-rate"><b>{{build.winRate==null?'—':`${build.winRate.toFixed(1)}%`}}</b><small>{{build.games?uiText.common.gamesNative(build.games.toLocaleString()):uiText.guidePanel.noSample}}</small></span></div></section></div>
    <section v-if="guide.runes?.length" class="guide-runes"><h3>{{ uiText.common.runes }}</h3><div><RuneIcon v-for="(id,i) in guide.runes" :key="i" :id="id" :size="26" :title="guide.runeNames?.[i]||''"/></div><p v-if="!condensed">{{guide.runeNames?.join(' · ')}}</p></section>
    <section v-if="guide.skills?.length&&!condensed"><h3>{{ uiText.guidePanel.skillOrder }}</h3><ol class="guide-skills"><li v-for="(skill,i) in guide.skills" :key="i"><small>{{i+1}}</small><b>{{skill}}</b></li></ol></section>
-   <section v-if="tips.length" class="guide-tips"><h3>{{current?.query.mode==='arena'?uiText.guidePanel.partners:uiText.guidePanel.matchup}} <small>{{current?.query.mode==='arena'?uiText.guidePanel.arenaSource:uiText.guidePanel.riftReference}}</small> <button v-if="summary && current?.query.mode!=='arena' && (guide.tips?.length || 0) > 1" class="text-button" type="button" :aria-expanded="showDetail" @click="showDetail=!showDetail">{{ showDetail ? uiText.guidePanel.collapse : uiText.guidePanel.expand }}</button> <button v-if="current?.query.mode!=='arena'" class="text-button" type="button" @click="toggleCoaching">{{ uiText.guidePanel.coachingDisable }}</button></h3><div v-for="tip in tips" :key="tip.label"><h4>{{tip.label}}</h4><p>{{tip.text}}</p></div></section>
-   <p v-else-if="current?.query.mode!=='arena' && guide.tips?.length && coachingMode==='hidden'" class="guide-status">{{ uiText.guidePanel.coachingInGameHidden }} <button class="text-button" type="button" @click="showDetail=true">{{ uiText.guidePanel.coachingViewNow }}</button> <button class="text-button" type="button" @click="toggleCoaching">{{ uiText.guidePanel.coachingDisable }}</button></p>
+   <section v-if="tips.length" class="guide-tips"><h3>{{current?.query.mode==='arena'?uiText.guidePanel.partners:uiText.guidePanel.matchup}} <small>{{current?.query.mode==='arena'?uiText.guidePanel.arenaSource:uiText.guidePanel.riftReference}}</small> <button v-if="summary && current?.query.mode!=='arena' && (guide.tips?.length || 0) > 1" class="text-button" type="button" :aria-expanded="teachingExpanded" @click="teachingExpanded=!teachingExpanded">{{ teachingExpanded ? uiText.guidePanel.collapse : uiText.guidePanel.expand }}</button> <button v-if="current?.query.mode!=='arena'" class="text-button" type="button" @click="toggleCoaching">{{ uiText.guidePanel.coachingDisable }}</button></h3><div v-for="tip in tips" :key="tip.label"><h4>{{tip.label}}</h4><p>{{tip.text}}</p></div></section>
+   <p v-else-if="current?.query.mode!=='arena' && guide.tips?.length && coachingMode==='hidden'" class="guide-status">{{ uiText.guidePanel.coachingInGameHidden }} <button class="text-button" type="button" @click="teachingExpanded=true">{{ uiText.guidePanel.coachingViewNow }}</button> <button class="text-button" type="button" @click="toggleCoaching">{{ uiText.guidePanel.coachingDisable }}</button></p>
    <p v-else-if="current?.query.mode!=='arena' && guide.tips?.length && !coachingPrefs.enabled" class="guide-status">{{ uiText.guidePanel.coachingMuted }} <button class="text-button" type="button" @click="toggleCoaching">{{ uiText.guidePanel.coachingEnable }}</button></p>
    <button v-if="!condensed" class="text-button guide-more" @click="expanded=!expanded">{{expanded?uiText.guidePanel.collapseAlternatives:uiText.guidePanel.expandAlternatives}}</button>
    <footer><span>{{ uiText.guidePanel.attribution(`${guideRegion ? `${guideRegion} · ` : ''}${guide.version?`${['aram-mayhem','arena','urf','nexus-blitz'].includes(current?.query.mode||'')?uiText.guidePanel.sourceVersion:uiText.common.version} ${guide.version}`:uiText.guidePanel.noVersion}`, new Date(guide.fetchedAt).toLocaleString()) }}</span><a v-if="!summary" :href="guide.sourceUrl" target="_blank" rel="noopener noreferrer">{{ uiText.guidePanel.sourceLink }}</a></footer>

@@ -9,6 +9,7 @@ import { useOverlayControls } from './composables/useOverlayControls';
 import { useTheme } from './composables/useTheme';
 import { errorMessage } from './presentation';
 import './design/tokens.css';
+import { warmQuickIcons } from './gameAssets';
 import { hostBridge } from './hostBridge';
 import U3Caption from './components/U3Caption.vue';
 import QuickFrame, { type QuickView } from './components/QuickFrame.vue';
@@ -25,6 +26,7 @@ const sidebar=computed(()=>['sidebar','rail'].includes(overlay.value?.mode || ''
 let alive=true; const stops:(()=>void)[]=[];
 function onKey(e:KeyboardEvent){if(e.key==='Escape') void hideOverlay();}
 onMounted(async()=>{
+  if (hostBridge()) warmQuickIcons();
   window.addEventListener('keydown',onKey);
   stops.push(Events.On('leaguepingo:quick',e=>{quick.value=e.data as QuickView|null;}));
   stops.push(Events.On('leaguepingo:snapshot',e=>acceptSnapshot(e.data as Snapshot)));

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, watch, shallowRef } from 'vue';
-import { readCaptionRows, readCaptionSlotPrefs, usePersonalRiskPref } from '../design/captionPreferences';
+import { computed, onScopeDispose, watch, shallowRef } from 'vue';
+import { listenCaptionPrefs, readCaptionRows, readCaptionSlotPrefs, usePersonalRiskPref } from '../design/captionPreferences';
 import {
   refreshFrozenU3CaptionSlots,
   scheduleU3CaptionSlots,
@@ -20,47 +20,58 @@ const personalRiskPref = usePersonalRiskPref();
 const personalRiskAllowed = computed(() => props.resident === undefined ? true : personalRiskPref.value);
 const slots = shallowRef<CaptionSlotPair>([undefined, undefined]);
 const reserve = shallowRef(false);
+const showGold = shallowRef(false);
+let frozen = false;
 let scope: string | undefined;
-
-function applyRiskGate(pair: CaptionSlotPair, allowed: boolean): CaptionSlotPair {
-  if (allowed) return pair;
-  return [
-    pair[0]?.kind === 'threat' ? undefined : pair[0],
-    pair[1]?.kind === 'threat' ? undefined : pair[1],
-  ];
-}
+let lastClock = 0;
 
 // Without a reliable combat signal only an explicit quick release may add
-// content. Independent slots may update numbers or retire, never rotate.
+// content. Even a release without data consumes that opportunity.
 watch(
   () => props.live,
   (live) => {
     const key = live && [live.connectionId, live.gameId, live.queueId].join('/');
-    const frozen = props.resident !== undefined && scope !== undefined;
-    const usable = live?.modeKind === 'rift' && (!frozen || scope === key);
-    if (!usable) {
+    const flags = { ...rows, threat: personalRiskAllowed.value };
+    if (!frozen) {
+      frozen = props.resident !== undefined;
+      scope = key ?? undefined;
+      lastClock = live?.gameTimeSec ?? 0;
+      slots.value = scheduleU3CaptionSlots(live, flags, pins);
+      reserve.value = !!slots.value[0];
+      showGold.value = live?.playerGold != null;
+      return;
+    }
+    if (!live || scope !== key || !(live.gameTimeSec >= lastClock)) {
       slots.value = [undefined, undefined];
       return;
     }
-    if (frozen) {
-      slots.value = applyRiskGate(refreshFrozenU3CaptionSlots(slots.value, live, rows), personalRiskAllowed.value);
-    } else {
-      scope = key ?? '';
-      const next = applyRiskGate(scheduleU3CaptionSlots(live, rows, pins), personalRiskAllowed.value);
-      slots.value = next;
-      reserve.value = !!next[0];
-    }
+    lastClock = live.gameTimeSec;
+    if (live.playerGold == null) showGold.value = false;
+    slots.value = refreshFrozenU3CaptionSlots(slots.value, live, flags);
   },
   { immediate: true },
 );
 
-// Disabling personal survival risk withdraws active threat hints immediately;
-// re-enabling while frozen never pops a new slot mid-combat (R2.03 + P1-01).
-watch(personalRiskAllowed, (allowed) => {
-  if (!allowed) {
-    slots.value = applyRiskGate(slots.value, false);
+function withdrawDisabled() {
+  const allOff = !rows.resource && !rows.item && pins.slot1 === 'auto' && pins.slot2 === 'auto';
+  function keep(index: 0 | 1) {
+    const slot = slots.value[index];
+    const pin = index === 0 ? pins.slot1 : pins.slot2;
+    if (!slot || allOff || (pin !== 'auto' && pin !== slot.kind)) return undefined;
+    const allowed = slot.kind === 'threat' ? personalRiskAllowed.value : rows[slot.kind];
+    return allowed ? slot : undefined;
   }
-});
+  slots.value = [keep(0), keep(1)];
+}
+
+if (props.resident !== undefined) {
+  watch(personalRiskAllowed, withdrawDisabled, { flush: 'sync' });
+  onScopeDispose(listenCaptionPrefs((nextRows, nextPins) => {
+    Object.assign(rows, nextRows);
+    Object.assign(pins, nextPins);
+    withdrawDisabled();
+  }));
+}
 
 let emptySentFor: number | undefined;
 watch(
@@ -112,7 +123,7 @@ function threatText(slot: Extract<ResolvedCaptionSlot, { kind: 'threat' }>) {
       >
         <strong>{{ slot.reference ? copy.reference : copy.core }}</strong>
         <span>{{ slot.suggestion.name }}</span>
-        <b v-if="live.playerGold != null">{{ live.playerGold >= slot.suggestion.remainingGold
+        <b v-if="showGold && live.playerGold != null">{{ live.playerGold >= slot.suggestion.remainingGold
           ? copy.enough : copy.gap(slot.suggestion.remainingGold - live.playerGold) }}</b>
       </div>
     </template>

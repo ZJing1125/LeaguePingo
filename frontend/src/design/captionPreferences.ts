@@ -1,7 +1,6 @@
 import { ref } from 'vue';
 
-// Read once when a new resident caption is mounted. Storage events must not
-// add or reorder rows while the player is fighting.
+// A fresh mount may allocate. Later storage events may only retire rows.
 const key = 'leaguepingo.caption.rows.v1';
 const pinsKey = 'leaguepingo.caption.pins.v1';
 const riskKey = 'leaguepingo.caption.risk.v1';
@@ -14,9 +13,9 @@ export interface CaptionSlotPrefs {
 
 const VALID_PINS = new Set<string>(['auto', 'resource', 'threat', 'item', 'off']);
 
-export function readCaptionRows() {
+export function readCaptionRows(value?: string | null) {
   try {
-    const mask = localStorage.getItem(key);
+    const mask = value === undefined ? localStorage.getItem(key) : value;
     if (mask && /^[01]{2}$/.test(mask)) return { resource: mask[0] === '1', item: mask[1] === '1' };
   } catch { /* Restricted storage uses the candidate defaults. */ }
   return { resource: true, item: true };
@@ -50,15 +49,16 @@ export function usePersonalRiskPref() {
   if (!riskListening && typeof window !== 'undefined') {
     riskListening = true;
     window.addEventListener('storage', (event) => {
-      if (event.key === riskKey) sharedPersonalRisk.value = readPersonalRiskPref();
+      if (event.storageArea !== localStorage) return;
+      if (event.key === riskKey || event.key === null) sharedPersonalRisk.value = event.newValue !== '0';
     });
   }
   return sharedPersonalRisk;
 }
 
-export function readCaptionSlotPrefs(): CaptionSlotPrefs {
+export function readCaptionSlotPrefs(value?: string | null): CaptionSlotPrefs {
   try {
-    const raw = localStorage.getItem(pinsKey);
+    const raw = value === undefined ? localStorage.getItem(pinsKey) : value;
     if (raw) {
       const [s1, s2] = raw.split(',');
       if (s1 && s2 && VALID_PINS.has(s1) && VALID_PINS.has(s2)) {
@@ -71,4 +71,20 @@ export function readCaptionSlotPrefs(): CaptionSlotPrefs {
 
 export function saveCaptionSlotPrefs(prefs: CaptionSlotPrefs) {
   localStorage.setItem(pinsKey, `${prefs.slot1},${prefs.slot2}`);
+}
+
+// Read the change itself so a quick off/on pair cannot skip the withdrawal.
+export function listenCaptionPrefs(
+  update: (rows: ReturnType<typeof readCaptionRows>, pins: CaptionSlotPrefs) => void,
+) {
+  function onStorage(event: StorageEvent) {
+    if (event.storageArea !== localStorage) return;
+    if (event.key !== key && event.key !== pinsKey && event.key !== null) return;
+    update(
+      readCaptionRows(event.key === key ? event.newValue : undefined),
+      readCaptionSlotPrefs(event.key === pinsKey ? event.newValue : undefined),
+    );
+  }
+  window.addEventListener('storage', onStorage);
+  return () => window.removeEventListener('storage', onStorage);
 }

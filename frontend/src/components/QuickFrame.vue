@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUpdate, ref, watch } from 'vue';
 import { acknowledgeQuick } from '../desktop';
-import { championName } from '../gameAssets';
+import { championName, quickIconReady } from '../gameAssets';
 import { quickGap } from '../design/gapText';
 import { entries } from '../design/focusEntries';
 import { uiText } from '../uiText';
@@ -25,6 +25,9 @@ const initial={...props.view.frame.rows};
 const present=order.filter(key=>initial[key]!==undefined);
 const dense=present.length>6;
 const crowded=[initial.allies,initial.opponents].some(v=>v && v.split(',').length>2);
+const portraitSize=crowded ? 16 : 20;
+const portraits=new Set([initial.allies,initial.opponents]
+  .flatMap(value=>entries(value??'')).map(entry=>entry.id).filter(quickIconReady));
 const initialSpan=props.view.frame.pushStart!=null && props.view.frame.pushEnd!=null;
 const initialExposure=props.view.frame.exposureStart!=null && props.view.frame.exposureEnd!=null;
 const situation=uiText.rankedEvidence.situation;
@@ -56,12 +59,27 @@ function feedback(value:string) {
 // A long threat or build may span several lines. Preserve the original
 // height even when only the exposure time is withdrawn.
 onBeforeUpdate(() => {
+  const header=panel.value?.querySelector<HTMLElement>('header');
+  if (header && initial.situation && !props.view.frame.rows.situation && !header.style.height) {
+    header.style.boxSizing='border-box';
+    header.style.height=header.getBoundingClientRect().height+'px';
+  }
   const footer=panel.value?.querySelector<HTMLElement>('footer');
   if (footer && props.view.frame.pushStart==null && !footer.style.height) {
     footer.style.height=footer.getBoundingClientRect().height+'px';
   }
   for (const row of Array.from(panel.value?.querySelectorAll<HTMLElement>('[data-fact]') ?? [])) {
     const key = row.dataset.fact;
+    if (key==='opponents' && !props.view.frame.rows.feedback) {
+      const badge=row.querySelector<HTMLElement>('.candidate.threat');
+      if (badge) {
+        // Keep line breaks and neighbours fixed after the threat label retires.
+        badge.style.boxSizing='border-box';
+        badge.style.width=badge.getBoundingClientRect().width+'px';
+        badge.style.paddingInline='2px 4px';
+        row.style.height=row.getBoundingClientRect().height+'px';
+      }
+    }
     const shorter = key==='feedback' && initialExposure && props.view.frame.exposureStart==null;
     if (key && (!props.view.frame.rows[key] || shorter) && !row.style.height) {
       row.style.height = row.getBoundingClientRect().height + 'px';
@@ -92,7 +110,8 @@ watch(()=>props.view, (view,_,cancel)=>{
           <dt>{{ copy[key] }} · {{ initial[key]!.startsWith('seed') ? copy.seed(initial[key]![4]!) : copy.push }}</dt>
           <dd class="candidates">
             <span v-for="entry in entries(view.frame.rows[key]??'')" :key="entry.id" class="candidate" :class="{me:entry.self, expected:entry.expected, threat:key==='opponents' && entry.id===threatId}">
-              <GameIcon v-if="entry.id" :id="entry.id" :size="crowded ? 16 : 20"/>
+              <GameIcon v-if="portraits.has(entry.id)" :id="entry.id" :size="portraitSize"/>
+              <span v-else class="portrait-fallback" aria-hidden="true" :data-initial="entry.hero.slice(0,1)" :style="{width:portraitSize+'px',height:portraitSize+'px'}"></span>
               <small v-if="entry.self">{{ copy.me }}</small>{{ entry.hero }}<i v-if="entry.expected" class="expected-tag">{{ copy.expected }}</i><b v-if="entry.surprise">{{ copy.surprise }}</b><em v-if="key==='opponents' && entry.id===threatId" class="threat-tag">{{ copy.threat }}</em>
             </span>
           </dd>
@@ -143,6 +162,8 @@ footer {color:var(--lp-ink-2);font-size:.85em;text-align:right}
 .dense dl div {padding-block:.16em;min-height:1.8em}
 .candidates {display:flex;flex-wrap:wrap;gap:3px 8px;justify-content:flex-end}
 .candidate {display:inline-flex;align-items:center;gap:4px;max-width:100%}
+.portrait-fallback {display:inline-grid;place-items:center;flex:none;border-radius:2px;background:var(--lp-ally-soft);font-size:.8em;line-height:1}
+.portrait-fallback::before {content:attr(data-initial)}
 .candidate.me {padding:0 4px 0 2px;border-radius:5px;background:var(--lp-ally-soft);box-shadow:inset 0 0 0 1px rgb(116 235 198 / 32%)}
 .candidate.threat {padding:0 4px 0 2px;border-radius:5px;background:var(--lp-enemy-soft);box-shadow:inset 0 0 0 1px rgb(255 142 122 / 38%)}
 .candidates small,.candidates b,.candidates .threat-tag,.candidates .expected-tag {font-size:.82em;padding:0 4px;border-radius:4px;background:var(--lp-ally-soft);font-style:normal;font-weight:700}

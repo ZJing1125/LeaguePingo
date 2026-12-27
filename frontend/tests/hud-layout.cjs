@@ -108,5 +108,33 @@ module.exports = async function checkRoster(page, playing, overlay, live, push) 
   assert.equal(await page.locator('.live-bar').count(), 0);
   await emit('sleep', false);
   await page.locator('.live-bar').waitFor({ timeout: 1000 });
+  // Real interactive guide. Explicit detail never carries across coaching
+  // disable/enable, a phase boundary, or a new opponent.
+  const playingSelf = { ...playing, selfKey: 'slot0', participants: roster(420) };
+  await emit('snapshot', { ...playingSelf, generation: ++generation });
+  await mode('persistent');
+  const guide = async opponent => {
+    const query = { mode:'ranked', champion:23, position:'top', opponent };
+    const tips = [{ label:'A', text:'first' }, { label:'B', text:'second' }];
+    await emit('guide', { revision:100+opponent, scope:'3:slot0:42', query, status:'ready',
+      base:{ query, builds:[], skills:[], runes:[], tips } });
+  };
+  await guide(1);
+  await page.locator('.guide-switch').click({ timeout: 3000 });
+  const tips = page.locator('.guide-tips h4');
+  const expand = () => page.locator('.guide-tips button[aria-expanded]').click({ timeout:3000 });
+  assert.equal(await tips.count(),1);
+  await expand();
+  assert.equal(await tips.count(),2);
+  await page.getByRole('button',{ name:'关闭对位教学' }).click({ timeout:3000 });
+  assert.equal(await tips.count(),0);
+  await page.getByRole('button',{ name:'开启对位教学' }).click({ timeout:3000 });
+  assert.equal(await tips.count(),1);
+  await expand();
+  await guide(2);
+  assert.equal(await tips.count(),1);
+  await expand();
+  await emit('snapshot', { ...playingSelf, phase:'Reconnect', generation: ++generation });
+  assert.equal(await tips.count(),1);
   return { generation, revision };
 };

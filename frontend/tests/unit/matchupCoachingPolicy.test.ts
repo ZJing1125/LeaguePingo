@@ -123,6 +123,12 @@ describe('R2.05 matchup coaching policy', () => {
     expect(maxMatchupTipCount(preGame, 'ChampSelect')).toBe(2);
   });
 
+  it('treats GameStart as in-game even before the live clock arrives', () => {
+    const prefs = { enabled: true, inGameHints: false };
+    expect(resolveMatchupCoachingMode({ prefs, phase: 'GameStart' })).toBe('hidden');
+    expect(maxMatchupTipCount('brief', 'GameStart')).toBe(1);
+  });
+
   it('persists preferences for new games and falls back safely on invalid storage', () => {
     saveMatchupCoachingPrefs({ enabled: false, inGameHints: false });
     expect(readMatchupCoachingPrefs()).toEqual({ enabled: false, inGameHints: false });

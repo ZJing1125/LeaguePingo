@@ -39,6 +39,16 @@ async function run() {
         const contentType=file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.png')?'image/png':file.endsWith('.jpg')?'image/jpeg':'text/html';
         await route.fulfill({body:await fs.readFile(file),contentType});
       });
+      if (entry === 'hud.html?view=companion') await page.addInitScript(() => {
+        const decode = HTMLImageElement.prototype.decode;
+        const gate = new Promise(resolve => { window.finishDecode = resolve; });
+        window.pendingDecodes = [];
+        HTMLImageElement.prototype.decode = function () {
+          const pending = gate.then(() => decode.call(this));
+          window.pendingDecodes.push(pending);
+          return pending;
+        };
+      });
       await page.goto('http://127.0.0.1:43211/'+entry);
       await page.waitForSelector(entry.startsWith('index')?'.desktop-app':'.overlay-shell');
       if(entry.includes('workspace=1')) {
@@ -190,6 +200,47 @@ async function run() {
             generation:1,start:840,end:960,expiresAtMs:Date.now()+4000,role:'mid',repeatedKiller:238
           }});
           assert.equal(await caption.locator('[data-kind="threat"]').count(),0);
+          // Cross-window pin changes retire the slot, even if immediately undone.
+          await page.evaluate(() => {
+            window.riskOff = new Promise(resolve => window.addEventListener('storage', e => {
+              if (e.key==='leaguepingo.caption.risk.v1' && e.newValue==='0') resolve();
+            }));
+          });
+          await peer.evaluate(() => {
+            localStorage.setItem('leaguepingo.caption.pins.v1','off,auto');
+            localStorage.setItem('leaguepingo.caption.pins.v1','auto,auto');
+            localStorage.setItem('leaguepingo.caption.risk.v1','0');
+
+          });
+          await page.evaluate(() => window.riskOff);
+          await page.waitForFunction(() => window.empty.includes(9));
+          assert.equal(await caption.count(),0);
+          const resident = (revision,visible) => page.evaluate(({o,revision,visible}) =>
+            window.testEmit('leaguepingo:overlay',{...o,revision,visible,mode:visible?'caption':'hidden'}),
+            {o:overlay,revision,visible});
+          await resident(10,false);
+          const fresh = () => ({...live,rulesStatus:'configured',focus:{
+            generation:1,start:680,end:800,expiresAtMs:Date.now()+4000,role:'mid',repeatedKiller:238
+          }});
+          await push({...fresh(),seq:13,playerGold:undefined});
+          await resident(11,true);
+          assert.equal(await caption.locator('[data-kind="item"]').count(),1);
+          await push({...fresh(),seq:14});
+          assert.equal(await caption.locator('.item b').count(),0);
+          const itemY = (await caption.locator('.item').boundingBox()).y;
+          await peer.evaluate(() => localStorage.setItem('leaguepingo.caption.rows.v1','01'));
+          await page.waitForFunction(() => !document.querySelector('.u3-caption [data-kind="resource"]'));
+          assert.equal((await caption.locator('.item').boundingBox()).y,itemY);
+          await push({...fresh(),seq:15,gameTimeSec:790});
+          assert.equal(await caption.count(),0);
+          await push({...fresh(),seq:16});
+          assert.equal(await caption.count(),0);
+          await resident(12,false);
+          await page.evaluate(()=>window.testEmit('leaguepingo:live',null));
+          await resident(13,true);
+          await push({...fresh(),seq:17});
+          assert.equal(await caption.count(),0);
+          assert.deepEqual(await page.evaluate(()=>window.empty),[3,7,9,11,13]);
           await peer.close();
           assert.deepEqual(errors,[]);
           await context.close();
@@ -256,8 +307,19 @@ async function run() {
         for (const [token,width,height] of [[6,400,320],[7,780,480],[8,400,320]]) {
           await page.setViewportSize({width,height});
           const emit=(rows,n)=>page.evaluate(({token,rows,press})=>window.testEmit('leaguepingo:quick',{token,anchored:true,frame:{press,start:120,end:240,expires:Date.now()+4000,rows,...(rows.allies?{pushStart:14,pushEnd:140}:{})}}),{token:n,rows,press:token});
+          const callsBefore = await page.evaluate(() => window.testCalls.length);
           await emit(token===8?{...focus,allies:'push:103sb,99b,222b,22b,64',opponents:'push:1b,2b,3b,4b,5'}:focus,token);
           await page.waitForFunction(t=>window.quickAcks.includes(t),token,{timeout:2000});
+          assert.equal(await page.evaluate(() => window.testCalls.length), callsBefore);
+          if (token===6) {
+            assert.equal(await quick.locator('.portrait-fallback').count(),3);
+            await page.evaluate(async () => {
+              window.finishDecode();
+              await Promise.all(window.pendingDecodes);
+            });
+            assert.equal(await quick.locator('.portrait-fallback').count(),3);
+          }
+          if (token===7) assert.equal(await quick.locator('.game-icon').count(),3);
           const box=await quick.boundingBox();
           assert.ok(box.y>=0 && box.y+box.height<=height);
           assert.match(await quick.locator('header').innerText(),/我方明显优势 · 态势走弱/);
@@ -355,6 +417,19 @@ async function run() {
             assert.equal(await quick.locator('[data-fact="opponents"] .candidate.threat').count(), 1);
             assert.deepEqual(await alt.boundingBox(), altBox);
             assert.deepEqual(await quick.boundingBox(), box);
+            const self = quick.locator('[data-fact="self"]');
+            const selfBox = await self.boundingBox();
+            await page.evaluate(({token, rows, start, end}) => {
+              delete rows.feedback;
+              window.testEmit('leaguepingo:quick', {
+                token: token + 200, anchored: true, frame: {press: token, start, end, expires: Date.now() + 4000, rows},
+              });
+            }, tc);
+            await page.waitForFunction(t => window.quickAcks.includes(t), tc.token + 200, {timeout: 2000});
+            assert.equal(await quick.locator('.threat-tag').count(),0);
+            assert.deepEqual(await self.boundingBox(),selfBox);
+            assert.deepEqual(await alt.boundingBox(),altBox);
+            assert.deepEqual(await quick.boundingBox(),box);
           }
           await page.evaluate(() => window.testEmit('leaguepingo:quick', null));
         }

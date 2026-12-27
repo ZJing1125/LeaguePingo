@@ -85,7 +85,7 @@ export function useCoachingDraft() {
 }
 
 function isInGamePhase(phase: string): boolean {
-  return phase === 'InProgress' || phase === 'Reconnect';
+  return phase === 'GameStart' || phase === 'InProgress' || phase === 'Reconnect';
 }
 
 /**
