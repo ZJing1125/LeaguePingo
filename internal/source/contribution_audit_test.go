@@ -98,6 +98,18 @@ func auditEventCoverage(c map[string]int, e core.TimelineEvent) {
 		c[e.Type+"_position_"+a.Position]++
 		c[e.Type+"_assists_"+a.Assists]++
 		c[e.Type+"_owner_"+a.Owner]++
+		if e.Type == "BUILDING_KILL" && e.Building == "TOWER_BUILDING" {
+			c["tower_events"]++
+			if a.TowerLane != "" {
+				c["tower_lane_known"]++
+			}
+			if a.Usable() && (a.TowerLane == "TOP_LANE" || a.TowerLane == "BOT_LANE") {
+				c["side_tower_attributed"]++
+				if a.Assists == "empty" {
+					c["side_tower_empty_assists"]++
+				}
+			}
+		}
 		if a.Usable() {
 			c[e.Type+"_spatial_attribution"]++
 		}

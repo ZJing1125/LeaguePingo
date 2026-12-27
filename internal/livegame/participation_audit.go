@@ -103,6 +103,7 @@ type auditMapEvent struct {
 // instance belongs to one recording. Its private fields are never serialized.
 type ParticipationAudit struct {
 	review     RotationAudit
+	trace      coreTrace
 	counters   CounterAudit
 	pending    pendingAssist
 	history    timeline
@@ -123,6 +124,7 @@ type AuditResult struct {
 
 // Break continuity without forgetting event numbers from already reported spans.
 func (a *ParticipationAudit) Interrupt() {
+	a.trace.solo = [2]uint16{}
 	a.pending = pendingAssist{}
 	a.history = timeline{}
 	a.windows.interrupt()
@@ -142,13 +144,24 @@ func (a *ParticipationAudit) Observe(sample AuditSample, clock float64, patch st
 	raw := Raw{roster: sample.seats, Game: rawGame{Time: &clock}}
 	live := Snapshot{Status: "active", Mode: "rift", GameTime: int(clock)}
 	raw.kills, raw.pushes, raw.objectives = sample.kills, sample.pushes, sample.objectives
+	if sample.validFeed {
+		a.trace.stats.ObservedFrames++
+	}
+	before := a.windows.ledger.core
 	a.review.correct(&a.windows, raw)
+	verified := a.windows.ledger.core
+	a.trace.correct(before, verified)
 	if !a.history.observe(raw, live, champion, patch, now) {
 		return AuditResult{}
 	}
 	a.revision++
 	old := a.windows.segment
 	a.windows.observe(&a.history, 1, a.revision, raw)
+	if old != a.windows.segment || !sample.validFeed {
+		a.trace.solo = [2]uint16{}
+	} else {
+		a.trace.observe(verified, a.windows.ledger.core, clock)
+	}
 	if a.windows.latest.Revision != a.revision {
 		return AuditResult{Reset: old != 0 && old != a.windows.segment}
 	}

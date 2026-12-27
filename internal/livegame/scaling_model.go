@@ -1,6 +1,9 @@
 package livegame
 
-import "errors"
+import (
+	"errors"
+	"strings"
+)
 
 // ScalingScope identifies one independently labelled comparison set. A new
 // version is required when the labelling rubric or source population changes.
@@ -9,6 +12,10 @@ type ScalingScope struct {
 	Queue, Version      int
 	MidAt, LateAt       int
 }
+
+// Only independent game-level annotations are eligible. A provider's
+// duration-bucket win rate is conditional on when the game ended.
+const PhaseStrength = "reviewed_phase_strength"
 
 // ScalingLabel describes champion strength relative to peers in the same
 // role and phase, on a common -2..2 scale. Match is an anonymous replay key.
@@ -20,6 +27,7 @@ type ScalingLabel struct {
 	Role     string
 	Phase    int
 	Strength Contrast
+	Basis    string
 }
 
 type curveKey struct {
@@ -42,8 +50,16 @@ type ScalingModel struct {
 	games map[uint64]bool
 }
 
+func validPopulation(value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "", "unknown", "missing", "n/a", "unverified":
+		return false
+	}
+	return value == strings.TrimSpace(value)
+}
+
 func NewScalingModel(scope ScalingScope, minimum int, scale RiftScale, rows []ScalingLabel) (*ScalingModel, error) {
-	if scope.Patch == "" || patch(scope.Patch) != scope.Patch || scope.Region == "" || scope.Tier == "" ||
+	if scope.Patch == "" || patch(scope.Patch) != scope.Patch || !validPopulation(scope.Region) || !validPopulation(scope.Tier) ||
 		scope.Version <= 0 || scope.Queue != 420 && scope.Queue != 440 || scope.MidAt <= 0 || scope.LateAt <= scope.MidAt ||
 		minimum < 2 || scale.Slight <= 0 || scale.Strong <= scale.Slight || scale.Strong > 400 || len(rows) == 0 {
 		return nil, errors.New("invalid scaling policy or empty cohort")
@@ -67,7 +83,7 @@ func NewScalingModel(scope ScalingScope, minimum int, scale RiftScale, rows []Sc
 		}
 		key := labelKey{row.Match, row.Champion, row.Phase}
 		player := playerKey{row.Match, row.Champion}
-		if row.Scope != scope || row.Match == 0 || row.Champion < 1 || row.Champion > 9999 || row.Phase < 1 || row.Phase > 3 ||
+		if row.Basis != PhaseStrength || row.Scope != scope || row.Match == 0 || row.Champion < 1 || row.Champion > 9999 || row.Phase < 1 || row.Phase > 3 ||
 			!row.Strength.Known || row.Strength.Conflict || row.Strength.Value < -2 || row.Strength.Value > 2 ||
 			seen[key] || roles[player] != "" && roles[player] != row.Role {
 			return nil, errors.New("invalid, conflicting or duplicate scaling label")

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"leaguepingo/internal/livegame"
 	"leaguepingo/internal/liveprobe"
 )
 
@@ -129,6 +130,24 @@ func replayFile(path string, out, errout io.Writer) int {
 	if m.ShiftedWindows > 0 {
 		fmt.Fprintf(out, "Offline +60s start (different coverage, not pooled): %d/%d consistent, single-window push %d, resource %d, paired push %d.\n", m.ShiftedConsistent, m.ShiftedWindows, m.Shifted.PushProofs, m.Shifted.ResourceProofs, m.Shifted.PushPairs)
 	}
+	printCore := func(offset int, counts livegame.CoreAudit) {
+		if counts.ObservedFrames == 0 {
+			fmt.Fprintf(out, "Live ledger +%ds: no eligible frames.\n", offset)
+			return
+		}
+		first := "N/A"
+		if counts.Entered > 0 {
+			first = fmt.Sprintf("%.1fs", counts.FirstAt)
+		}
+		fmt.Fprintf(out, "Live ledger +%ds (%d eligible frames): first entry %s; entries %d, exits %d, corrections %d, solo transfers %d, multi-core starts %d.\n",
+			offset, counts.ObservedFrames, first, counts.Entered, counts.Exited, counts.Retracted, counts.SoloTransfers, counts.MultiCoreEntries)
+	}
+	fmt.Fprintln(out, "Same game, separate anchors. No opening history, surprise label or accuracy inferred.")
+	printCore(0, m.Live)
+	for _, p := range m.Sweep {
+		printCore(p.Offset, p.Live)
+	}
+	printCore(60, m.ShiftedLive)
 	a := m.Rotation
 	fmt.Fprintf(out, "Candidate replay only (%d windows, not accuracy). Push seat transitions: entered %d, continued %d, unconfirmed %d, lost %d.\n", a.Windows, a.Entered, a.Continued, a.Unconfirmed, a.Lost)
 	fmt.Fprintf(out, "Objective seat-windows %d (also pushed %d). Personal risk windows %d. Withdrawals: push %d, objective %d, linked %d, risk %d.\n", a.Objective, a.ObjectivePush, a.PersonalRisk, a.PushWithdrawals, a.ObjectiveWithdrawals, a.LinkedWithdrawals, a.RiskWithdrawals)

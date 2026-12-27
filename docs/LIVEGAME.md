@@ -2,6 +2,17 @@
 
 此模块目前只接入 Electron/Go Sidecar 候选。默认下载仍是 Wails，Electron 候选在现有快览窗显示局内信息条。正式视觉、常驻独立窗口和完整动态出装仍待后续验收。
 
+## 离线成长样本导入（BUG-0262）
+
+[ReadScalingModel](../internal/livegame/scaling_import.go) 从调用方提供的 CSV 读取匿名独立标注。记录上限为 10 万条、16 MiB。实际版本、区服、分段、队列、标注版本及阶段边界必须与预期逐行一致。缺失、混源、匿名局号重复覆盖同英雄同阶段或非法值均拒绝整批。以下只演示格式，单条不足以建立基准。
+
+```csv
+basis,patch,region,tier,queue,version,midAt,lateAt,match,champion,role,phase,strength
+reviewed_phase_strength,16.24,KR,synthetic,420,1,900,1500,g1,103,mid,1,-1
+```
+
+阶段为 1–3，强度为 −2 至 +2。每个 g 加 1 至 6 位数字是整局的匿名键，不能使用实际对局号。仅接收独立复核的阶段强度，不能把时长分组胜率改名后导入。校验不证明来源真实，复核时仍需核查证据、授权和独立留出局。实时不新增请求或成长权重。
+
 ## 成长性与推进证据（BUG-0261）
 
 玩家需要区分团战转化和独立的地图贡献。排位桌面「本局观察」沿用现有证据区，按下快览不增加新行或请求。

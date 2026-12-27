@@ -79,6 +79,7 @@ type matchTimelineResponse struct {
 			SkillSlot     int             `json:"skillSlot"`
 			Monster       string          `json:"monsterType"`
 			Building      string          `json:"buildingType"`
+			Lane          json.RawMessage `json:"laneType"`
 			Position      json.RawMessage `json:"position"`
 			Assists       json.RawMessage `json:"assistingParticipantIds"`
 		} `json:"events"`
@@ -169,6 +170,9 @@ func ParseMatchTimeline(raw []byte, detail MatchDetail) (MatchTimeline, error) {
 			switch e.Type {
 			case "CHAMPION_KILL", "BUILDING_KILL", "ELITE_MONSTER_KILL":
 				item.attribution = eventAttribution(item, teams, scoped, state, e.TeamID, e.KillerTeamID, e.Assists)
+				if scoped && e.Type == "BUILDING_KILL" && item.Building == "TOWER_BUILDING" && e.TeamID != 0 {
+					item.attribution.TowerLane = towerLane(e.Lane)
+				}
 			}
 			out.Events = append(out.Events, item)
 		}

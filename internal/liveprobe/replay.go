@@ -19,6 +19,7 @@ var errArchive = errors.New("incomplete or inconsistent match archive")
 type MatchReport struct {
 	AssistDrift                       livegame.AssistDrift
 	Rotation                          livegame.RotationAudit
+	Live, ShiftedLive                 livegame.CoreAudit
 	Shifted                           livegame.CounterAudit
 	ShiftedWindows, ShiftedConsistent int
 	// Sweep re-runs the same unchanged archive with other window anchors so
@@ -40,6 +41,7 @@ type SweepPoint struct {
 	Windows, Consistent   int
 	PushProofs, Resources int
 	PushPairs             int
+	Live                  livegame.CoreAudit
 }
 
 // sweepOffsets are diagnostic anchors only; 60 stays the published shadow.
@@ -250,13 +252,15 @@ func ReplayMatch(in io.Reader) (MatchReport, error) {
 			}
 			r.report.Reason = line.End
 			r.report.Rotation = r.audit.Rotation()
+			r.report.Live = r.audit.CoreTransitions()
+			r.report.ShiftedLive = r.shifted.CoreTransitions()
 			r.report.Counters = r.audit.Counters()
 			r.report.AssistDrift = r.drift.Stats
 			r.report.Shifted = r.shifted.Counters()
 			for i, offset := range sweepOffsets {
 				c := r.sweep[i].Counters()
 				r.report.Sweep = append(r.report.Sweep, SweepPoint{Offset: offset, Windows: r.sweepWin[i][0], Consistent: r.sweepWin[i][1],
-					PushProofs: c.PushProofs, Resources: c.ResourceProofs, PushPairs: c.PushPairs})
+					PushProofs: c.PushProofs, Resources: c.ResourceProofs, PushPairs: c.PushPairs, Live: r.sweep[i].CoreTransitions()})
 			}
 			r.report.Arrival = r.arrivals.EventArrival
 			return r.report, nil

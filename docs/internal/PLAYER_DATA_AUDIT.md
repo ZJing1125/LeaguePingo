@@ -62,6 +62,10 @@ LEAGUEPINGO_AUDIT_TARGET='玩家名称#标签' bash scripts/audit-player-data.sh
 
 离线复验可运行 `go test ./internal/source -run 'Test(Audit|PlayerAudit|ContributionAudit)' -count=1`。该命令使用合成响应。
 
+### 边路防御塔核验（BUG-0262）
+
+`tower_events` 为归属核验中的防御塔事件数，`tower_lane_known` 为分路在白名单内的子集。`side_tower_attributed` 只计上、下路且坐标和归属可用的交集，其中明确空助攻列表另计 `side_tower_empty_assists`。缺字段不等于空列表。两源唯一配对后分别读 `pair_tower_lane_agree`、`pair_tower_lane_different` 和 `pair_tower_lane_unknown`。缺计数按零条观察解释，分母为零时不报比例。该计数不能证明独自带线或牵制成功。
+
 ## 闭环标准
 
 1. 对原0负场玩家分别运行rank/all，与客户端或WeGame同一统计范围人工对照。记录两源差异与产品最终数值。原始来源正确而界面错误，才定位缓存/绑定；来源就不正确则继续调查授权/大区/统计服务。

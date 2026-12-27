@@ -120,3 +120,16 @@ func TestAttributionRequiresBoundRankedRoster(t *testing.T) {
 		})
 	}
 }
+
+func TestTowerLaneStaysBackendOnly(t *testing.T) {
+	d := rankedTimelineDetail()
+	raw := `{"gameId":42,"participants":[{"participantId":1,"puuid":"fixture"}],"frames":[{"timestamp":60000,"events":[{"timestamp":20000,"type":"BUILDING_KILL","killerId":1,"buildingType":"TOWER_BUILDING","teamId":200,"laneType":"BOT_LANE","assistingParticipantIds":[],"position":{"x":1200,"y":1300}}]}]}`
+	tl, err := ParseSGPTimeline([]byte(`{"metadata":{"product":"lol","info_type":"details","match_id":"TEST_42"},"json":`+raw+`}`), d, "fixture", "TEST")
+	if err != nil || len(tl.Events) != 1 || tl.Events[0].Attribution().TowerLane != "BOT_LANE" {
+		t.Fatal("missing tower evidence", err)
+	}
+	encoded, err := json.Marshal(tl)
+	if err != nil || strings.Contains(string(encoded), "BOT_LANE") {
+		t.Fatal("lane escaped backend")
+	}
+}

@@ -40,6 +40,17 @@ func TestMatchReplayChecksWindowInputs(t *testing.T) {
 			if err != nil || m.ChangedWindows != 0 || m.Participation.Windows < 1 || m.Attempts != 242 {
 				t.Fatalf("replay failed: %v %+v", err, m)
 			}
+			if len(m.Sweep) != 2 || m.Sweep[0].Offset != 30 || m.Sweep[1].Offset != 90 {
+				t.Fatal("expected separate replay anchors")
+			}
+			if scenario == "consistent" && (m.Live.ObservedFrames != 242 || m.ShiftedLive.ObservedFrames != 182 ||
+				m.Sweep[0].Live.ObservedFrames != 212 || m.Sweep[1].Live.ObservedFrames != 152) {
+				t.Fatal("missing or pooled anchor frames", m.Live, m.ShiftedLive, m.Sweep)
+			}
+			if scenario == "quiet" && (m.Live.Entered != 0 || m.ShiftedLive.Entered != 0 ||
+				m.Sweep[0].Live.Entered != 0 || m.Sweep[1].Live.Entered != 0) {
+				t.Fatal("quiet windows cannot create a core")
+			}
 			if scenario == "event-names" {
 				p := m.Participation
 				if p.Matched != 1 || p.Outcomes["consistent"] != 1 || p.LastHits.MatchedResources != 1 || p.LastHits.MatchedStructures != 2 || m.GameOnly != 7 || m.Exact != 0 {

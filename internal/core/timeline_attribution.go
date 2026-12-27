@@ -10,6 +10,7 @@ import (
 type TimelineAttribution struct {
 	Position, Owner, Assists string
 	AssistIDs                [4]int
+	TowerLane                string
 }
 
 func (e TimelineEvent) Attribution() TimelineAttribution {
@@ -22,6 +23,19 @@ func (e TimelineEvent) Attribution() TimelineAttribution {
 // Usable means eligible for spatial comparison, not proof of a teamfight.
 func (a TimelineAttribution) Usable() bool {
 	return a.Owner == "valid" && a.Position == "valid" && (a.Assists == "empty" || a.Assists == "valid")
+}
+
+// A lane is an event property, not the player's assigned position.
+// Keep missing, malformed and unsupported labels out of the wire model.
+func towerLane(raw json.RawMessage) string {
+	var lane string
+	if len(raw) <= 32 && json.Unmarshal(raw, &lane) == nil {
+		switch lane {
+		case "TOP_LANE", "MID_LANE", "BOT_LANE":
+			return lane
+		}
+	}
+	return ""
 }
 
 func rankedTimelineScope(game int64, d MatchDetail) bool {

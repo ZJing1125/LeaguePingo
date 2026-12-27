@@ -77,6 +77,42 @@ class Calibration(unittest.TestCase):
         self.assertEqual(result["fightUnknown"]["rate"], 0)
         self.assertIsNone(result["withdrawalUnknown"]["rate"])
 
+    def test_dynamic_denominators(self):
+        for kind in ("transfer", "surprise", "reversal"):
+            negative = "no-" + kind
+            rows = [annotation(i, a, b) for i, (a, b) in enumerate([
+                (kind, kind), (kind, negative), (negative, kind),
+                (kind, "unknown"), (negative, negative)])]
+            if kind == "reversal":
+                for row in rows:
+                    row[7] = "situation"
+            result, = summarize(rows)
+            metric = result["dynamics"][kind]
+            self.assertEqual(metric["cases"], 5)
+            self.assertEqual(metric["missed"]["rate"], .5)
+            self.assertEqual(metric["falseDiscovery"]["rate"], .5)
+            self.assertEqual(metric["positiveUnknown"]["rate"], 1/3)
+            self.assertEqual(metric["unknown"]["rate"], 1/5)
+            self.assertIsNone(result["falsePromotion"]["rate"])
+
+    def test_no_history_cannot_be_scored_as_no_surprise(self):
+        result, = summarize([annotation(1, "surprise", "unknown")])
+        metric = result["dynamics"]["surprise"]
+        self.assertEqual(metric["positiveUnknown"]["rate"], 1)
+        self.assertIsNone(metric["missed"]["rate"])
+        self.assertIsNone(metric["falseDiscovery"]["rate"])
+
+    def test_reject_cross_task_and_mismatched_policy_cases(self):
+        with self.assertRaises(ValueError):
+            summarize([annotation(1, "reversal", "no-reversal")])
+        with self.assertRaises(ValueError):
+            summarize([annotation(1, "surprise", "no-transfer")])
+        a = annotation(1, "transfer", "transfer")
+        b = annotation(1, "surprise", "surprise")
+        b[6] = "v2"
+        with self.assertRaises(ValueError):
+            summarize([a, b])
+
     def test_reject_invalid(self):
         row = annotation(1, "same", "same")
         for batch in [[], [row, row], [annotation(2, "yes", "same")], [["PRIVATE", *row[1:]]]]:

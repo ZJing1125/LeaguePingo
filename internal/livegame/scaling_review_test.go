@@ -1,6 +1,9 @@
 package livegame
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func scalingFixture() (ScalingMatch, []ScalingLabel) {
 	scope := ScalingScope{Patch: "16.24", Region: "KR", Tier: "synthetic", Queue: 420, Version: 1, MidAt: 900, LateAt: 1500}
@@ -10,8 +13,8 @@ func scalingFixture() (ScalingMatch, []ScalingLabel) {
 		for i, role := range []string{"top", "jungle", "mid", "adc", "support"} {
 			for id := uint64(1); id <= 3; id++ {
 				rows = append(rows,
-					ScalingLabel{scope, id, i + 1, role, phase, Contrast{Known: true, Value: phase - 2}},
-					ScalingLabel{scope, id, i + 6, role, phase, Contrast{Known: true}})
+					ScalingLabel{scope, id, i + 1, role, phase, Contrast{Known: true, Value: phase - 2}, PhaseStrength},
+					ScalingLabel{scope, id, i + 6, role, phase, Contrast{Known: true}, PhaseStrength})
 			}
 		}
 	}
@@ -53,6 +56,8 @@ func TestScalingComparesRolesAndKeepsFutureOutOfCurrent(t *testing.T) {
 func TestScalingRejectsContaminationAndUnstableEstimates(t *testing.T) {
 	game, rows := scalingFixture()
 	for _, edit := range []func(*ScalingLabel){
+		func(l *ScalingLabel) { l.Basis = "duration_win_rate" },
+		func(l *ScalingLabel) { l.Basis = "" },
 		func(l *ScalingLabel) { l.Scope.Patch = "16.25" },
 		func(l *ScalingLabel) { l.Scope.Queue = 440 },
 		func(l *ScalingLabel) { l.Scope.Region = "CN" },
@@ -113,5 +118,31 @@ func TestScalingReviewUsesBothWindowPhases(t *testing.T) {
 	}
 	if _, weights := riftPhase(1500); weights.Scaling != 0 {
 		t.Fatal("offline trial changed the live weights")
+	}
+}
+
+func TestScalingImportBindsActualMetadataAndReviewBasis(t *testing.T) {
+	game, _ := scalingFixture()
+	header := "basis,patch,region,tier,queue,version,midAt,lateAt,match,champion,role,phase,strength\n"
+	row := "reviewed_phase_strength,16.24,KR,synthetic,420,1,900,1500,g01,103,mid,1,-1\n"
+	read := func(raw string) (*ScalingModel, error) {
+		return ReadScalingModel(strings.NewReader(raw), game.Scope, 2, RiftScale{30, 80})
+	}
+	m, err := read(header + row)
+	if err != nil || !m.games[1] {
+		t.Fatal("eligible row lost", err)
+	}
+	for _, bad := range []string{
+		header + row + strings.Replace(row, "g01", "g1", 1),
+		header + strings.Replace(row, "16.24", "16.15", 1),
+		header + strings.Replace(row, PhaseStrength, "duration_win_rate", 1),
+		header + strings.Replace(row, ",KR,", ",GLOBAL,", 1),
+		header + strings.Replace(row, ",g01,", ",PRIVATE,", 1),
+		header + strings.Replace(row, ",-1", ",", 1),
+		header + row + "incomplete",
+	} {
+		if _, err := read(bad); err == nil || strings.Contains(err.Error(), "PRIVATE") {
+			t.Fatal("accepted mismatched source or disclosed input")
+		}
 	}
 }

@@ -75,6 +75,12 @@
 - [Overwolf GEP](https://dev.overwolf.com/ow-native/live-game-data-gep/supported-games/league-of-legends/#damage)列出对英雄、建筑、目标的累计伤害、累计承伤和减伤。未取得该产品在国服的授权、覆盖、时效及性能证据，暂不引入额外运行时。
 - 此次查阅 Riot、腾讯与 WeGame 的公开材料，未找到同时具备大陆服覆盖、面向该类第三方助手的明确授权和所需实时字段的替代接口。不能据此断言不存在合作渠道。[Riot](https://developer.riotgames.com/docs/lol#league-client-api)明确 LCU 不提供第三方稳定性支持。项目已有 SGP 接入也不代表具备公开分发许可。按[腾讯协议](https://game.qq.com/contract.shtml)、[WeGame 协议](https://www.wegame.com.cn/contract/)及[项目政策核查](22-compliance.md)分别核验。禁止恢复隐藏身份、推断迷雾敌方位置或以未获准的数据指导玩家。
 
+### BUG-0262 · 成长和多途径核心复核
+
+- [OP.GG 韩服中路阿狸](https://op.gg/lol/champions/ahri/trends/mid?patch=16.15&region=kr&tier=all&type=ranked)本次请求指定 16.15，页面显示 16.24。按终局时长分组的胜率受对局能否持续到该时长影响，不能直接标注某分钟的强度。[Lolalytics 韩服](https://lolalytics.com/lol/ahri/build/?region=kr)本次显示 16.24、翡翠以上，不能与全段位混用。两个动态页面只作口径核查。离线导入要求每行带实际版本、地区、段位、队列、阶段边界和独立判读的阶段强度。来源授权、标签真实性和留出集须独立复核，未接入线上。
+- [Live Client Data](https://developer.riotgames.com/docs/lol#game-client-api_live-client-data-api)的分路字段不能用作十人坐标。[Match-V5](https://developer.riotgames.com/apis#match-v5)及[历史字段示例](https://gist.github.com/RiotTuxedo/758ee4d88693b768a880ece93cd78663)可供设计赛后核查，无法证明国服两源都有这些字段。第 3 节记录早期解码结果。现有后端归属核查已能区分助攻名单缺失和明确为空，本批再分开核算防御塔分路与边路拆塔归属，见[字段说明](../../docs/internal/PLAYER_DATA_AUDIT.md)。
+- 归属明确的边塔事件仍缺少对手响应和另一处交战的同期证据。累计控制时长缺少先后和目标，队友护盾总量缺少受益人和时机。单带、先手、保护均保留未知，未据此新增核心晋升条件。
+
 ## 5. 落地次序及验收
 
 1. **分源核验事件。** 在既有显式测试入口按来源、队列、补丁和事件类型记录匿名分母。分别计有效事件坐标、缺失、越界、无效占位、零或无主末击、助攻列表缺失、空列表、有效列表、重复或越界参与者。事件的有效坐标与有效归属需统计交集，单列帧坐标。先做合成反例，旧工具、玩家端和读取预算均不变。

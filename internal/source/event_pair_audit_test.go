@@ -79,6 +79,18 @@ func auditEventPairs(left, right []core.TimelineEvent, c map[string]int) {
 		}
 		a, b := p[0][0], p[1][0]
 		x, y := a.Attribution(), b.Attribution()
+		// Separate the lane comparison from the older event agreement
+		// denominator. No empty lane can agree with another empty lane.
+		if a.Building == "TOWER_BUILDING" && b.Building == "TOWER_BUILDING" && a.Type == "BUILDING_KILL" {
+			switch {
+			case !x.Usable() || !y.Usable() || a.Position == nil || b.Position == nil || x.TowerLane == "" || y.TowerLane == "":
+				c["pair_tower_lane_unknown"]++
+			case x.TowerLane != y.TowerLane || a.KillerID != b.KillerID || x.AssistIDs != y.AssistIDs || *a.Position != *b.Position:
+				c["pair_tower_lane_different"]++
+			default:
+				c["pair_tower_lane_agree"]++
+			}
+		}
 		switch {
 		case !x.Usable() || !y.Usable() || a.Position == nil || b.Position == nil,
 			(a.Type == "ELITE_MONSTER_KILL" && (a.Monster == "" || b.Monster == "")) || (a.Type == "BUILDING_KILL" && (a.Building == "" || b.Building == "")):
@@ -128,6 +140,44 @@ func TestAuditEventPairsRequireUniqueTimeAndParticipants(t *testing.T) {
 		auditEventPairs([]core.TimelineEvent{one}, tc.others, c)
 		if c["pair_CHAMPION_KILL_"+tc.want] != 1 || tc.want != "agree" && c["pair_CHAMPION_KILL_agree"] != 0 {
 			t.Error(tc.want, c)
+		}
+	}
+}
+
+func TestSideTowerRequiresLaneAndAttribution(t *testing.T) {
+	d := core.MatchDetail{GameID: 42, MapID: new(11)}
+	for i := 1; i <= 10; i++ {
+		d.Players = append(d.Players, core.MatchPlayer{ParticipantID: i, Target: i == 1, TeamID: 100 * (1 + (i-1)/5), Summary: core.Match{GameID: 42, QueueID: 440}})
+	}
+	event := func(lane, assists string, team int) []core.TimelineEvent {
+		raw := fmt.Sprintf(`{"gameId":42,"frames":[{"timestamp":60000,"events":[{"type":"BUILDING_KILL","timestamp":50000,"killerId":1,"teamId":%d,"buildingType":"TOWER_BUILDING","laneType":%s,"position":{"x":1200,"y":2400},"assistingParticipantIds":%s}]}]}`, team, lane, assists)
+		tl, err := core.ParseMatchTimeline([]byte(raw), d)
+		if err != nil || len(tl.Events) != 1 {
+			t.Fatal("lost unrelated timeline data", err)
+		}
+		return tl.Events
+	}
+	top := event(`"TOP_LANE"`, "[]", 200)
+	for _, tc := range []struct {
+		lane, assists, result string
+		team, side, empty     int
+	}{
+		{`"TOP_LANE"`, "[]", "agree", 200, 1, 1},
+		{`"BOT_LANE"`, "[2]", "different", 200, 1, 0},
+		{`"MID_LANE"`, "[]", "different", 200, 0, 0},
+		{`"TOP_LANE"`, "null", "unknown", 200, 0, 0},
+		{`"TOP_LANE"`, "[]", "unknown", 100, 0, 0},
+		{`"BOT_LANE"`, "[]", "unknown", 0, 0, 0},
+		{`"OTHER"`, "[]", "unknown", 200, 0, 0},
+		{`{}`, "[]", "unknown", 200, 0, 0},
+	} {
+		b := event(tc.lane, tc.assists, tc.team)
+		counts := map[string]int{}
+		auditEventCoverage(counts, b[0])
+		auditEventPairs(top, b, counts)
+		if counts["tower_events"] != 1 || counts["side_tower_attributed"] != tc.side ||
+			counts["side_tower_empty_assists"] != tc.empty || counts["pair_tower_lane_"+tc.result] != 1 {
+			t.Fatal(tc, counts)
 		}
 	}
 }
