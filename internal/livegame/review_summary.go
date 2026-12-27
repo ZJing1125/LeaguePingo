@@ -42,7 +42,10 @@ func (r *Runner) recordReviewFocusLocked(live *roster, team optionalTeam, pair *
 		key := reviewEpisode{v.champion, wins[0].fight, v.team == team}
 		entry, known := m.episodes[key]
 		oldSurprise := entry.surprise
-		if len(entry.wins) != len(wins) {
+		// A second verified route can arrive without another fight.
+		if !slices.EqualFunc(entry.wins, wins, func(a, b coreEvidence) bool {
+			return a.fight == b.fight && a.target == b.target && a.fallback == b.fallback
+		}) {
 			entry.wins = slices.Clone(wins)
 		}
 		entry.surprise = key.allied && pair != nil && pair.allies.isSurprise(v.champion)
@@ -71,7 +74,12 @@ func (m *liveReviewMemory) revalidate(index evidenceIndex) {
 
 	changed := false
 	for k, v := range m.episodes {
-		kept := slices.DeleteFunc(v.wins, func(e coreEvidence) bool { return !index.matches(e) })
+		kept := v.wins[:0]
+		for _, e := range v.wins {
+			if updated, ok := index.reconcile(e); ok {
+				kept = append(kept, updated)
+			}
+		}
 		if len(kept) == len(v.wins) {
 			continue
 		}

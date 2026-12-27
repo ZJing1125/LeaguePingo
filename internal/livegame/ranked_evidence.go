@@ -106,6 +106,12 @@ func (f GapFact) quick() string {
 }
 
 func rankedEvidence(s Summary, raw Raw) RankedEvidence {
+	return rankedPair(s, raw, nil)
+}
+
+// Recheck both adjacent windows from the same cumulative feed. Do not
+// count a correction in the new interval or mutate the old published frame.
+func rankedPair(s Summary, raw Raw, prior *RankedEvidence) RankedEvidence {
 	w := &s.Recent
 	if s.Mode != "rift" || w.End-w.Start < previewSeconds {
 		return RankedEvidence{}
@@ -125,45 +131,67 @@ func rankedEvidence(s Summary, raw Raw) RankedEvidence {
 	if len(events) > 2048 {
 		return base
 	}
-	out := base
+	recent := eventWindow{facts: base}
+	recent.start, recent.end = w.sampleBounds()
+	var previous eventWindow
+	if prior != nil && s.HasPrevious {
+		previous.start, previous.end = s.Previous.sampleBounds()
+	}
 	seen := make(map[int]bool, len(events))
-	start, end := w.sampleBounds()
-	var resource, structure float64
-	var resources, structures uint8
 	for _, e := range events {
 		if e.ID < 0 || seen[e.ID] {
 			return base
 		}
 		seen[e.ID] = true
-		if e.Time <= start || e.Time > end || e.Time < 1 {
+		if e.Time < 1 {
 			continue
 		}
-		var side uint8
-		switch raw.mapSides[e.ID] {
-		case "opponents":
-			side = 2
-		case "allies", "self":
-			side = 1
-		}
-		switch mapCategory(e.Name) {
-		case "resource":
-			resources |= side
-			if e.Time > resource {
-				resource = e.Time
-				out.Resource, out.ResourceAt, out.ResourceSide = e.Name, int(e.Time), raw.mapSides[e.ID]
-			} else if e.Time == resource {
-				out.Resource, out.ResourceAt, out.ResourceSide = "", 0, ""
-			}
-		case "structure":
-			structures |= side
-			if e.Time > structure {
-				structure = e.Time
-				out.Structure, out.StructureAt, out.StructureSide = e.Name, int(e.Time), raw.mapSides[e.ID]
-			} else if e.Time == structure {
-				out.Structure, out.StructureAt, out.StructureSide = "", 0, ""
-			}
+		switch {
+		case e.Time > recent.start && e.Time <= recent.end:
+			recent.add(e, raw.mapSides[e.ID])
+		case e.Time > previous.start && e.Time <= previous.end:
+			previous.add(e, raw.mapSides[e.ID])
 		}
 	}
-	out.mixedResources, out.mixedStructures = resources == 3, structures == 3
-	return out
+	if prior != nil {
+		*prior = previous.facts
+	}
+	return recent.facts
+}
+
+type eventWindow struct {
+	start, end, resource, structure float64
+	resources, structures           uint8
+	facts                           RankedEvidence
+}
+
+func (w *eventWindow) add(e Event, owner string) {
+	var side uint8
+	switch owner {
+	case "opponents":
+		side = 2
+	case "allies", "self":
+		side = 1
+	}
+	out := &w.facts
+	switch mapCategory(e.Name) {
+	case "resource":
+		w.resources |= side
+		out.mixedResources = w.resources == 3
+		if e.Time > w.resource {
+			w.resource = e.Time
+			out.Resource, out.ResourceAt, out.ResourceSide = e.Name, int(e.Time), owner
+		} else if e.Time == w.resource {
+			out.Resource, out.ResourceAt, out.ResourceSide = "", 0, ""
+		}
+	case "structure":
+		w.structures |= side
+		out.mixedStructures = w.structures == 3
+		if e.Time > w.structure {
+			w.structure = e.Time
+			out.Structure, out.StructureAt, out.StructureSide = e.Name, int(e.Time), owner
+		} else if e.Time == w.structure {
+			out.Structure, out.StructureAt, out.StructureSide = "", 0, ""
+		}
+	}
 }

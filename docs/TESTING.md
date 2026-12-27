@@ -15,7 +15,7 @@ npm --prefix electron run build:host
 go test -count=1 -tags electroncheck -run '^TestElectronRankedBridge$' ./internal/livegame
 ```
 
-[合成回放](../internal/livegame/electron_bridge_test.go)逐秒驱动 420 和 440 的 Go 局内引擎，通过标准输入向[编译后宿主校验](../scripts/check-live-bridge.cjs)传递每队列 331 对桌面和快览帧。逐帧核对版本、期限、核心、反馈与局势，另断言冲突、改善、恶化和单侧撤回确实发生。无需对局文件，不写入现场数据。每帧模拟重新呼出，按住期间的撤回与原生按键另验。
+[合成回放](../internal/livegame/electron_bridge_test.go)逐秒驱动 420 和 440 的 Go 局内引擎，通过标准输入向[编译后宿主校验](../scripts/check-live-bridge.cjs)传递每队列 331 对桌面和快览帧。逐帧核对版本、期限、核心、反馈与局势，另断言冲突、改善、恶化和单侧撤回确实发生。第 299 秒与 300 秒核对建筑证据撤回后大型资源接替解释，仍是两场独立贡献。第 400 秒更正第一场击杀后仍须撤回对应核心。无需对局文件，不写入现场数据。每帧模拟重新呼出，按住期间的撤回与原生按键另验。
 
 ## 自动验证
 

@@ -160,6 +160,28 @@ type situationHistory struct {
 	byEnd [capacityFrames]SituationWindow
 }
 
+// Counters are observations at a specific time. Only map events can
+// be corrected retrospectively by the current cumulative event feed.
+func (h *situationHistory) evidenceFor(generation uint64, s Summary, raw Raw) RankedEvidence {
+	if !s.HasPrevious || s.Recent.Start < previewSeconds {
+		return rankedEvidence(s, raw)
+	}
+	slot := &h.byEnd[s.Recent.Start%capacityFrames]
+	if !slot.validScope() || slot.Generation != generation || slot.End != s.Recent.Start {
+		return rankedEvidence(s, raw)
+	}
+	if s.Previous.Start != slot.Start || s.Previous.End != slot.End {
+		*slot = SituationWindow{}
+		return rankedEvidence(s, raw)
+	}
+	var prior RankedEvidence
+	current := rankedPair(s, raw, &prior)
+	updated, _ := buildSituationWindow(generation, slot.Start, slot.End, prior)
+	slot.Evidence.Objectives = updated.Evidence.Objectives
+	slot.Evidence.Structure = updated.Evidence.Structure
+	return current
+}
+
 func (h *situationHistory) observe(cur SituationWindow, phase string) SituationSummary {
 	if !cur.validScope() {
 		return SituationSummary{}

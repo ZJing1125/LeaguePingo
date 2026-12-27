@@ -239,7 +239,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	}
 	var evidence RankedEvidence
 	if (r.queue == 420 || r.queue == 440) && r.prepared.Recent.End == s.GameTime {
-		evidence = rankedEvidence(r.prepared, raw)
+		evidence = r.situations.evidenceFor(r.generation, r.prepared, raw)
 		// Rebuild from the measured window on a same-second event correction.
 		r.quick.Recent.Self = quickWindow(&r.prepared.Recent).Self
 		if evidence.selfAssistConflict {

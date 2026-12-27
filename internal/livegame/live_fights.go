@@ -41,16 +41,20 @@ func (l *coreLedger) creditFight(raw Raw, group []killRecord, uncertain uint16, 
 	if fight.eligible == 0 {
 		return
 	}
-	var proofs [10]conversionProof
+	var objectives, structures [10]conversionProof
 	for _, event := range raw.objectives {
 		if isCoreObjective(event.kind) {
-			fight.credit([]conversionEvent{event}, end, objectiveConversionSeconds, &proofs)
+			fight.credit([]conversionEvent{event}, end, objectiveConversionSeconds, &objectives)
 		}
 	}
-	fight.credit(raw.pushes, end, quietSeconds, &proofs)
-	for seat, p := range proofs {
-		if len(p.kills) > 0 {
-			l.add(seat, coreEvidence{fight: group[0].id, target: p.target, kills: p.kills, sealedAt: int(end)})
+	fight.credit(raw.pushes, end, quietSeconds, &structures)
+	// Preserve the original building preference when both are already
+	// confirmed. A later objective can support, never duplicate, this win.
+	for _, proofs := range []*[10]conversionProof{&structures, &objectives} {
+		for seat, p := range proofs {
+			if len(p.kills) > 0 {
+				l.add(seat, coreEvidence{fight: group[0].id, target: p.target, kills: p.kills, sealedAt: int(end)})
+			}
 		}
 	}
 }

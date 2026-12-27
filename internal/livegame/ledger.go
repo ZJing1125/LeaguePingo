@@ -2,7 +2,6 @@ package livegame
 
 import (
 	"math"
-	"math/bits"
 	"slices"
 )
 
@@ -11,6 +10,7 @@ const coreMissLimit = 3
 type coreEvidence struct {
 	fight    int
 	target   conversionEvent
+	fallback conversionEvent
 	kills    []killRecord
 	sealedAt int
 }
@@ -66,6 +66,10 @@ func (l *coreLedger) add(seat int, e coreEvidence) {
 	}
 	bit := uint16(1 << seat)
 	if e.target.id < 0 || l.credited[e.target.id]&bit != 0 {
+		return
+	}
+	if l.credited[e.fight]&bit != 0 {
+		l.keepAlternate(seat, e)
 		return
 	}
 	additional := 0
@@ -131,20 +135,9 @@ func (l *coreLedger) observeFight(group []killRecord, uncertainAssists uint16) {
 		return
 	}
 	var proof []killRecord
-	var part, victims uint16
-	for _, e := range group {
-		if e.executed || e.killer == 0 {
-			continue
-		}
-		victims |= e.victim
-		part |= e.killer | (e.participants &^ uncertainAssists)
-	}
-	if bits.OnesCount16(victims) < 2 {
-		return
-	}
-	involved := part | victims
+	part, sides := fightParticipation(group, uncertainAssists)
 	for side := range 2 {
-		if bits.OnesCount16(involved&(31<<(side*5))) < 3 {
+		if sides&(1<<side) == 0 {
 			continue
 		}
 		for j := range 5 {
@@ -194,8 +187,11 @@ func (l *coreLedger) revalidate(index evidenceIndex) bool {
 		}
 		kept := l.wins[seat][:0]
 		for _, e := range l.wins[seat] {
-			if index.matches(e) {
-				kept = append(kept, e)
+			if updated, ok := index.reconcile(e); ok {
+				if updated.target != e.target {
+					changed = true
+				}
+				kept = append(kept, updated)
 			} else {
 				changed = true
 			}

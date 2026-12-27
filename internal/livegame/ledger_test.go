@@ -51,10 +51,10 @@ func TestCoreLedgerThreeMissedTeamfightsExitAndClearEvidence(t *testing.T) {
 		{id: 30, at: 600, killer: 1 << 1, participants: (1 << 1) | (1 << 2) | (1 << 3), victim: 1 << 5},
 		{id: 31, at: 602, killer: 1 << 2, participants: (1 << 1) | (1 << 2) | (1 << 3), victim: 1 << 6},
 	}, 0)
-	// Fight B: 3 allies (seats 1,2,3) get kills, seat 0 dies with 0 kills/assists -> miss 2.
+	// Fight B: the allies kill the player who killed seat 0. Seat 0 has no takedowns.
 	l.observeFight([]killRecord{
 		{id: 40, at: 720, killer: 1 << 5, participants: 1 << 5, victim: 1 << 0},
-		{id: 41, at: 722, killer: 1 << 1, participants: (1 << 1) | (1 << 2) | (1 << 3), victim: 1 << 6},
+		{id: 41, at: 722, killer: 1 << 1, participants: (1 << 1) | (1 << 2) | (1 << 3), victim: 1 << 5},
 	}, 0)
 	if l.core != 1 || l.misses[0] != 2 {
 		t.Fatalf("two missed fights must keep core with misses=2, got core=%b misses=%d", l.core, l.misses[0])
@@ -312,7 +312,7 @@ func TestObserveFightRejectsSinglePickAndPenalizesTeamWipe(t *testing.T) {
 		l.observeFight([]killRecord{
 			{id: 100 + k*10, at: float64(600 + k*120), killer: 1 << 5, participants: 1 << 5, victim: 1 << 0},
 			{id: 101 + k*10, at: float64(601 + k*120), killer: 1 << 5, participants: 1 << 5, victim: 1 << 1},
-			{id: 102 + k*10, at: float64(602 + k*120), killer: 1 << 6, participants: 1 << 6, victim: 1 << 2},
+			{id: 102 + k*10, at: float64(602 + k*120), killer: 1 << 6, participants: (1 << 5) | (1 << 6), victim: 1 << 2},
 		}, 0)
 	}
 	if l.core != 0 || len(l.wins[0]) != 0 {
@@ -375,5 +375,36 @@ func TestWithdrawnPromotionDoesNotReopenExpectation(t *testing.T) {
 	l.seedExpected(&live, 1, true, h)
 	if l.expected != 0 || l.core != 0 {
 		t.Fatal("withdrawn promotion revived a stale opening expectation")
+	}
+}
+
+func TestUnconnectedPicksCannotRetireACore(t *testing.T) {
+	for _, enemy := range []bool{false, true} {
+		side, other := uint16(1), uint16(32)
+		if enemy {
+			side, other = other, side
+		}
+		l := coreLedger{expected: side}
+		for k := range 3 {
+			l.observeFight([]killRecord{
+				{id: 10*k + 1, killer: 2 * side, participants: 6 * side, victim: other},
+				{id: 10*k + 2, killer: 8 * side, participants: 8 * side, victim: 2 * other},
+			}, 0)
+		}
+		if l.expected != side || l.misses != [10]uint8{} {
+			t.Fatal("unrelated picks were counted as an absence")
+		}
+	}
+	// A later assist joins two groups only while that seat is reliable.
+	group := []killRecord{
+		{id: 1, killer: 2, participants: 6, victim: 32},
+		{id: 2, killer: 8, participants: 8, victim: 64},
+		{id: 3, killer: 8, participants: 12, victim: 128},
+	}
+	if _, sides := fightParticipation(group, 0); sides != 3 {
+		t.Fatal("later link not recognised")
+	}
+	if _, sides := fightParticipation(group, 4); sides != 0 {
+		t.Fatal("unverified assist joined independent picks")
 	}
 }

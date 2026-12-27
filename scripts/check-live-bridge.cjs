@@ -36,6 +36,13 @@ for (const [index, line] of frames.entries()) {
   if (second === 138) assert.equal(focus.feedback, 'clean', where);
   if (second === 250) assert.equal(trend, 'improving', where);
   if (second === 350) assert.equal(trend, 'worsening', where);
+  if (second === 299 || second === 300) {
+    assert.ok(focus.allies && focus.opponents, where);
+    const route = focus.push.routes[0];
+    assert.equal(route.structures, second === 299 ? 2 : 1, where);
+    assert.equal(route.objectives, second === 299 ? 0 : 1, where);
+    assert.equal(route.structures + route.objectives, 2, where);
+  }
   if (second === 399 || second === 400) {
     assert.equal(focus.push.routes.length, second === 399 ? 2 : 1, where);
     assert.equal(!!focus.allies, second === 399, where);
