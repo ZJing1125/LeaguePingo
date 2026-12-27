@@ -30,12 +30,14 @@ const coachingPrefs=useMatchupCoachingPrefs();
 // Explicit consent belongs to this phase and matchup. Closing coaching does
 // not collapse the player's equipment guide or silently reopen detailed tips.
 watch([
+  () => props.snapshot?.connectionId, () => props.snapshot?.gameId, () => self.value?.championId,
+], () => { showDetail.value=false; });
+watch([
   () => props.snapshot?.phase, () => props.snapshot?.queueId, () => current.value?.scope,
   () => self.value?.championId, () => current.value?.query.position,
   () => current.value?.query.opponent, () => current.value?.query.mode,
   () => !!guide.value,
 ], () => {
-  showDetail.value=false;
   teachingExpanded.value=false;
 });
 watch([() => coachingPrefs.value.enabled, () => coachingPrefs.value.inGameHints], () => {
