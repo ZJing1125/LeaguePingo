@@ -93,8 +93,10 @@ function pushWindow(v:unknown, focus:Fields, now:number) {
     if (!Array.isArray(v.routes) || v.routes.length!==heroes.size) return false;
     const remaining=new Set(heroes);
     for (const route of v.routes) {
-      if (!fields(route) || Object.keys(route).length!==3 || !count(route.championId)
+      if (!fields(route) || !Object.keys(route).every(k=>['championId','structures','objectives','afterEpic'].includes(k))
+          || !count(route.championId)
           || !remaining.delete(String(route.championId)) || !count(route.structures) || !count(route.objectives)
+          || (route.afterEpic!==undefined && (!count(route.afterEpic) || route.afterEpic>route.structures))
           || route.structures+route.objectives<2 || route.structures+route.objectives>2048) return false;
     }
   }
@@ -126,6 +128,21 @@ function windowSignals(v:unknown, focus:Fields) {
   return true;
 }
 
+function mapProgress(v:unknown, now:number) {
+  if (!fields(v) || !Object.keys(v).every(k=>['start','end','allies','opponents'].includes(k)) ||
+      !count(v.start) || !count(v.end) || v.end-v.start<240 || now<=v.end || now-v.end>120) return false;
+  const seen=new Set<string>();
+  for (const team of [v.allies,v.opponents]) {
+    if (team===undefined) continue;
+    if (typeof team!=='string' || !/^[1-9]\d{0,3}(,[1-9]\d{0,3}){0,4}$/.test(team)) return false;
+    for (const id of team.split(',')) {
+      if (seen.has(id)) return false;
+      seen.add(id);
+    }
+  }
+  return seen.size>0;
+}
+
 function liveFocus(s:Fields) {
   const f=s.focus;
   if (f===undefined) return true;
@@ -133,6 +150,7 @@ function liveFocus(s:Fields) {
       !fields(f) || !count(f.expiresAtMs) || !f.expiresAtMs || !count(s.capturedAtMs) ||
       f.expiresAtMs>s.capturedAtMs+4000 || !count(f.generation) || !f.generation || !count(f.start) || !count(f.end) ||
       f.start>=f.end || f.end!==s.gameTimeSec) return false;
+  if (f.progress!==undefined && (s.queueId===480 || !mapProgress(f.progress,f.end))) return false;
   if (f.signals!==undefined && (s.queueId===480 || !windowSignals(f.signals,f))) return false;
   if (f.evidence!==undefined && !rankedEvidence(f.evidence,f.start,f.end)) return false;
   if (f.situation!==undefined && (s.queueId===480 || !situationSummary(f.situation))) return false;
@@ -150,7 +168,7 @@ function liveFocus(s:Fields) {
   if (f.activityTrend!==undefined || f.deathTrend!==undefined) {
     if (f.end<240 || ![f.activityTrend,f.deathTrend].every(v=>text(v) && ['up','down','flat'].includes(v))) return false;
   }
-  return Object.keys(f).every(k=>['signals','push','evidence','situation','expiresAtMs','role','activityTrend','deathTrend','repeatedKiller','exposureStart','exposureEnd','generation','start','end','allies','opponents','feedback'].includes(k))
+  return Object.keys(f).every(k=>['progress','signals','push','evidence','situation','expiresAtMs','role','activityTrend','deathTrend','repeatedKiller','exposureStart','exposureEnd','generation','start','end','allies','opponents','feedback'].includes(k))
     && (f.evidence!==undefined || f.repeatedKiller!==undefined || f.allies!==undefined || f.opponents!==undefined || f.feedback!==undefined)
     && validFocusRows(f,f.start,f.end)
     && (f.push===undefined || pushWindow(f.push,f,f.end));

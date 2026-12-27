@@ -159,6 +159,7 @@ func (c *contributionWindows) focusSide(live *roster, team optionalTeam, allied 
 // The enclosing live snapshot supplies scope, sequence and observation time.
 // Absence on a newer frame withdraws all previous conclusions.
 type FocusSnapshot struct {
+	Progress       progressSummary  `json:"progress,omitzero"`
 	Signals        windowSignals    `json:"signals,omitzero"`
 	Push           PushWindow       `json:"push,omitzero"`
 	Evidence       RankedEvidence   `json:"evidence,omitzero"`
@@ -207,6 +208,9 @@ func (r *Runner) focusWithEvidence(s Snapshot, evidence RankedEvidence) *FocusSn
 	// The desktop projection already includes the killer and both bounds.
 	if strings.HasPrefix(out.Feedback, "repeat:") {
 		out.Feedback = ""
+	}
+	if r.queue == 420 || r.queue == 440 {
+		out.Progress = r.contributions.mapSummary(s.GameTime)
 	}
 	out.Signals = r.windowSignals(evidence)
 	out.Role = r.opening.verifiedRole()

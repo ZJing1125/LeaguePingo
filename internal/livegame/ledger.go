@@ -188,7 +188,7 @@ func (l *coreLedger) revalidate(index evidenceIndex) bool {
 		kept := l.wins[seat][:0]
 		for _, e := range l.wins[seat] {
 			if updated, ok := index.reconcile(e); ok {
-				if updated.target != e.target {
+				if updated.target != e.target || updated.fallback != e.fallback {
 					changed = true
 				}
 				kept = append(kept, updated)
@@ -253,6 +253,9 @@ func (l *coreLedger) span(limit int) (int, int) {
 		for _, e := range l.wins[seat] {
 			s := int(e.kills[0].at)
 			t := int(math.Ceil(e.target.at))
+			if e.advancedAfterEpic(seat) {
+				t = max(t, int(math.Ceil(e.fallback.at)))
+			}
 			if start < 0 || s < start {
 				start = s
 			}

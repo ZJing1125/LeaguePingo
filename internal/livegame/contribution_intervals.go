@@ -34,6 +34,7 @@ type contributionWindows struct {
 	exposure      exposure
 	pressure      pressureState
 	linked        linkedProofs
+	progress      mapProgress
 	objectives    pressureState // independent diagnostics only, never promoted by advanceRotation
 	anchor        int
 	segment       uint64
@@ -85,6 +86,7 @@ func (c *contributionWindows) observe(h *timeline, generation, revision uint64, 
 		c.latest.previousKills = checkedGroups(raw.kills, &m.Previous, c.previousStart, w.start.sampled)
 	}
 	c.observeExposure(raw.kills, m.Recent, w.start.sampled, w.end.sampled)
+	c.observeMapProgress(raw, w.start.sampled, w.end.sampled)
 	c.updatePressure(raw, w.start.sampled, w.end.sampled)
 	for i, seat := range m.Recent.Seats {
 		if c.objectives.paired&(1<<i) != 0 {
@@ -111,7 +113,7 @@ func (r *Runner) ContributionAfter(current core.Snapshot, after uint64) (ClosedC
 	return r.contributions.latest, true
 }
 
-// HasObjectiveFollowup reports only a repeated fight-to-last-hit sequence
+// HasObjectiveFollowup reports only a repeated fight-to-resource sequence
 // as of this revision. False includes missing evidence. It does not establish
 // objective control, causation, or a second fight if a tower also fell.
 func (c *ClosedContribution) HasObjectiveFollowup(allied bool, champion int) bool {

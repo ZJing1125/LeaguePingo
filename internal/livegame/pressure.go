@@ -360,6 +360,12 @@ func (c *contributionWindows) rememberEvents(raw Raw, end float64) {
 			remember(e.id)
 		}
 	}
+	for _, step := range c.progress.current {
+		if step.resource.kind != "" {
+			remember(step.resource.id)
+			remember(step.building.id)
+		}
+	}
 	for _, state := range []*pressureState{&c.pressure, &c.objectives, &c.linked.resources, &c.linked.structures} {
 		for _, p := range state.proofs {
 			if len(p.kills) == 0 {

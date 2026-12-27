@@ -17,9 +17,12 @@ const teams=computed(()=>({
 }));
 const time=(sec:number)=>clock(sec*1000);
 const axisList=(raw?:string)=>(raw??'').split(',').filter(Boolean).map(k=>copy.situation.axes[k]??k).join(' · ');
+function participants(ids:string) {
+  return ids.split(',').map(id=>championName(Number(id))).join('、');
+}
 function conversion(id:number) {
   const route=props.focus.push?.routes?.find(r=>r.championId===id);
-  return route ? copy.conversion(route.structures,route.objectives) : '';
+  return route ? copy.conversion(route.structures,route.objectives,route.afterEpic) : '';
 }
 function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.side) {
   return time(sec)+' '+(side ? copy.side[side] : copy.unresolved)+' · '+copy.events[name];
@@ -54,6 +57,10 @@ function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.
             <small v-if="teams[side].count>1 && teams[side].leader===hero.id">{{ copy.conversionLead }}</small>
             <small v-if="focus.push?.continuing?.split(',').includes(String(hero.id))">{{ copy.continuing }}</small>
           </span>
+        </p>
+        <p v-if="focus.progress?.[side]" class="camp-row" :class="side">
+          <strong>{{ quick[side] }} · {{ participants(focus.progress[side]!) }}</strong>
+          <small>{{ copy.progress(time(focus.progress.start),time(focus.progress.end)) }}</small>
         </p>
       </template>
       <p v-if="focus.signals?.allyRisk" class="risk-row">{{ copy.recentRisk(copy.side.allies,championName(focus.signals.allyRisk)) }}</p>
@@ -95,7 +102,7 @@ summary:focus-visible{outline:2px solid var(--lp-brand);outline-offset:4px;borde
 .sit-gap{font-size:12px;color:var(--lp-enemy)}
 .camp-row.allies strong{color:var(--lp-ally)}
 .camp-row.opponents strong{color:var(--lp-enemy)}
-.hero-tag{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:6px;background:var(--lp-elev);color:var(--lp-ink);font-weight:600}
+.hero-tag{display:inline-flex;max-width:100%;flex-wrap:wrap;align-items:center;gap:5px;padding:2px 8px;border-radius:6px;background:var(--lp-elev);color:var(--lp-ink);font-weight:600}
 .conversion{font-variant-numeric:tabular-nums;color:var(--lp-ink-2)}
 .hero-tag em{font-style:normal;font-size:11px;padding:0 5px;border-radius:4px}
 .tag-me{background:var(--lp-brand-soft);color:var(--lp-brand)}

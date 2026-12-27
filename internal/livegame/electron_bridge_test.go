@@ -55,9 +55,9 @@ func replayRankedBridge(t *testing.T, enc *json.Encoder, queue int) {
 			}
 			addConversion(&raw, sec, sec*10, side, 1)
 			raw.pushes[len(raw.pushes)-1].kind = "TurretKilled"
-		case 153:
+		case 138:
 			// A second independent target in the same fight is not a third win.
-			raw.objectives = []conversionEvent{{kind: "DragonKill", at: 153, id: 8200, participants: 1}}
+			raw.objectives = []conversionEvent{{kind: "DragonKill", at: 138, id: 8200, participants: 1}}
 		case 300:
 			// Withdraw only the second allied tower. Keep the verified dragon.
 			raw.pushes = append(raw.pushes[:2], raw.pushes[3:]...)

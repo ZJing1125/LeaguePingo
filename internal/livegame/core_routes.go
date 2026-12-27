@@ -8,6 +8,7 @@ type CoreRoute struct {
 	ChampionID int `json:"championId"`
 	Structures int `json:"structures"`
 	Objectives int `json:"objectives"`
+	AfterEpic  int `json:"afterEpic,omitempty"` // subset of Structures, never an extra win
 }
 
 type CoreRoutes [10]CoreRoute
@@ -20,6 +21,19 @@ func (routes CoreRoutes) MarshalJSON() ([]byte, error) {
 	return json.Marshal(routes[:n])
 }
 
+// This records order and shared participation, not who caused the push.
+// Both targets were independently admitted by creditFight. A correction to
+// either leg removes this detail without discarding a surviving conversion.
+func (e coreEvidence) advancedAfterEpic(seat int) bool {
+	resource, building := e.fallback, e.target
+	if isCoreObjective(building.kind) {
+		resource, building = building, resource
+	}
+	return isCoreObjective(resource.kind) && mapCategory(building.kind) == "structure" &&
+		resource.id != building.id && resource.at < building.at &&
+		resource.participants&building.participants&(1<<seat) != 0
+}
+
 func (c *contributionWindows) routes() CoreRoutes {
 	var routes CoreRoutes
 	n := 0
@@ -30,6 +44,9 @@ func (c *contributionWindows) routes() CoreRoutes {
 		route := CoreRoute{ChampionID: c.lastSample.seats[seat].champion}
 		for _, e := range wins {
 			switch {
+			case e.advancedAfterEpic(seat):
+				route.Structures++
+				route.AfterEpic++
 			case mapCategory(e.target.kind) == "structure":
 				route.Structures++
 			case isCoreObjective(e.target.kind):
