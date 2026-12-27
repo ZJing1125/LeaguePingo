@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from 'vue';
+import { coreBalance } from '../design/coreBalance';
 import { desktopGap } from '../design/gapText';
 import type { LiveSnapshot } from '../composables/useLiveGame';
 import { clock } from '../analysisData';
@@ -10,6 +12,9 @@ const props=defineProps<{focus:NonNullable<LiveSnapshot['focus']>}>();
 const copy=uiText.rankedEvidence;
 const quick=uiText.quick;
 const sides=['allies','opponents'] as const;
+const teams=computed(()=>({
+  allies:coreBalance(props.focus,'allies'), opponents:coreBalance(props.focus,'opponents'),
+}));
 const time=(sec:number)=>clock(sec*1000);
 const axisList=(raw?:string)=>(raw??'').split(',').filter(Boolean).map(k=>copy.situation.axes[k]??k).join(' · ');
 function conversion(id:number) {
@@ -39,16 +44,20 @@ function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.
       <template v-for="side in sides" :key="side">
         <p v-if="focus[side]" class="camp-row" :class="side">
           <strong>{{ quick[side] }} · {{ focus[side]!.startsWith('seed') ? quick.seed(focus[side]![4]!) : quick.push }}</strong>
+          <small v-if="teams[side].count">{{ copy.coreCount(teams[side].count) }}</small>
           <span v-for="hero in entries(focus[side]!)" :key="hero.id" class="hero-tag">
             {{ hero.hero }}
             <em v-if="hero.self" class="tag-me">{{ quick.me }}</em>
             <em v-if="hero.expected" class="tag-expected">{{ quick.expected }}</em>
             <em v-if="hero.surprise" class="tag-surprise">{{ quick.surprise }}</em>
             <small v-if="!hero.expected && focus.push?.routes" class="conversion">{{ conversion(hero.id) }}</small>
+            <small v-if="teams[side].count>1 && teams[side].leader===hero.id">{{ copy.conversionLead }}</small>
             <small v-if="focus.push?.continuing?.split(',').includes(String(hero.id))">{{ copy.continuing }}</small>
           </span>
         </p>
       </template>
+      <p v-if="focus.signals?.allyRisk" class="risk-row">{{ copy.recentRisk(copy.side.allies,championName(focus.signals.allyRisk)) }}</p>
+      <p v-if="focus.signals?.enemyRisk" class="risk-row">{{ copy.recentRisk(copy.side.opponents,championName(focus.signals.enemyRisk)) }}</p>
       <p v-if="focus.activityTrend && focus.deathTrend" class="activity-row">{{ copy.activity(copy.trend[focus.activityTrend],copy.trend[focus.deathTrend]) }}</p>
       <p v-if="focus.repeatedKiller" class="risk-row"><strong>{{ copy.personalRisk }}</strong> · {{ copy.range(time(focus.exposureStart!),time(focus.exposureEnd!)) }} · {{ copy.repeated(championName(focus.repeatedKiller)) }}</p>
     </div>
@@ -59,7 +68,7 @@ function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.
         <div><dt>{{ copy.resource }}</dt><dd>{{ focus.evidence.resource ? event(focus.evidence.resource,focus.evidence.resourceAt!,focus.evidence.resourceSide) : copy.unknown }}</dd></div>
         <div><dt>{{ copy.structure }}</dt><dd>{{ focus.evidence.structure ? event(focus.evidence.structure,focus.evidence.structureAt!,focus.evidence.structureSide) : copy.unknown }}</dd></div>
         <div><dt>{{ copy.spread }}</dt><dd>{{ focus.evidence.spread ? copy.sides(focus.evidence.spread.allies,focus.evidence.spread.opponents) : copy.unknown }}</dd></div>
-        <div><dt>{{ copy.scaling }}</dt><dd>{{ copy.unverified }}</dd></div>
+        <div><dt>{{ copy.scaling }}</dt><dd>{{ focus.signals?.gearKnown ? copy.gearChange(focus.signals.allyDelta,focus.signals.enemyDelta) + ' · ' : '' }}{{ copy.unverified }}</dd></div>
       </dl>
       <small class="footnote">{{ copy.perspective }}</small>
     </template>

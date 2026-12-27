@@ -37,7 +37,8 @@ type RuleRegistry struct {
 func NewRuleRegistry(sets ...RuleSet) RuleRegistry {
 	m := make(map[RuleScope][]ObjectiveRule, len(sets))
 	for _, set := range sets {
-		scope := RuleScope{Patch: patch(set.Scope.Patch), MapNumber: set.Scope.MapNumber, Mode: set.Scope.Mode}
+		scope := set.Scope
+		scope.Patch = patch(scope.Patch)
 		if scope.Patch == "" || mode(scope.MapNumber, scope.Mode, scope.QueueID) != "rift" || len(set.Rules) == 0 {
 			continue
 		}

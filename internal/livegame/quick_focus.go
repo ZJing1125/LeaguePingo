@@ -1,6 +1,7 @@
 package livegame
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -89,6 +90,16 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 		}
 		q.Focus[i] = r.contributions.focusSide(live, team, i == 0, h, second)
 	}
+	// Do not wait for another death when a repeated direct threat has
+	// independently become a verified finisher. A core alone is insufficient.
+	if q.Recent.End-q.Recent.Start >= previewSeconds && second == q.Recent.End &&
+		q.Recent.Self.Known && q.Recent.Self.Deaths == 1 && !strings.HasPrefix(q.Feedback, "repeat:") {
+		killer, start, end := r.contributions.exposureAt(second)
+		if confirmedCoreThreat(killer, start, end, q.Focus[1]) {
+			q.Feedback = "repeat:" + strconv.Itoa(killer)
+			q.ExposureStart, q.ExposureEnd = start, end
+		}
+	}
 	if strings.HasPrefix(q.Focus[0], "push:") || strings.HasPrefix(q.Focus[1], "push:") {
 		if w := r.contributions.rotation.window; w.End > w.Start {
 			q.PushStart, q.PushEnd = w.Start, w.End
@@ -127,7 +138,7 @@ func (c *contributionWindows) focusSide(live *roster, team optionalTeam, allied 
 		if v.self {
 			value += "s"
 		}
-		if isLive && h.isSurprise(v.champion) {
+		if isLive && h != nil && h.isSurprise(v.champion) {
 			value += "b"
 		} else if isExpected {
 			value += "e"
@@ -148,6 +159,7 @@ func (c *contributionWindows) focusSide(live *roster, team optionalTeam, allied 
 // The enclosing live snapshot supplies scope, sequence and observation time.
 // Absence on a newer frame withdraws all previous conclusions.
 type FocusSnapshot struct {
+	Signals        windowSignals    `json:"signals,omitzero"`
 	Push           PushWindow       `json:"push,omitzero"`
 	Evidence       RankedEvidence   `json:"evidence,omitzero"`
 	Situation      SituationSummary `json:"situation,omitzero"`
@@ -196,6 +208,7 @@ func (r *Runner) focusWithEvidence(s Snapshot, evidence RankedEvidence) *FocusSn
 	if strings.HasPrefix(out.Feedback, "repeat:") {
 		out.Feedback = ""
 	}
+	out.Signals = r.windowSignals(evidence)
 	out.Role = r.opening.verifiedRole()
 	if a := r.prepared.Activity(); !evidence.selfAssistConflict && !evidence.priorAssistConflict && a.TakedownRate.Known && a.DeathRate.Known && r.prepared.Recent.End == q.Recent.End {
 		out.ActivityTrend = focusDirection(a.TakedownRate.Sign)
@@ -203,6 +216,10 @@ func (r *Runner) focusWithEvidence(s Snapshot, evidence RankedEvidence) *FocusSn
 	}
 	return out
 }
+func confirmedCoreThreat(killer, start, end int, focus string) bool {
+	return killer > 0 && end > start && slices.Contains(parseLiveCoreIDs(focus), killer)
+}
+
 func focusDirection(change int) string {
 	switch {
 	case change > 0:

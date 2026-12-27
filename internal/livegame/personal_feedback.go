@@ -47,6 +47,12 @@ func personalFeedback(q *QuickFacts, s *Summary, role string, killer int, eviden
 			}
 		}
 	}
+	// Prefer a verified recovery over the generic zero-death line when
+	// the player stayed involved. Never encourage simply sitting out.
+	if comparable && q.SelfChangeKnown && p.ParticipationKnown && p.Deaths == 0 &&
+		p.Takedowns >= 2 && q.SelfChange.DeathsPerMinute < 0 && q.SelfChange.TakedownsPerMinute >= 0 {
+		return "steady"
+	}
 	if confirmed && p.Takedowns >= 2 && p.Deaths == 0 {
 		return "clean"
 	}

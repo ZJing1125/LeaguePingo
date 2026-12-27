@@ -86,6 +86,7 @@ watch(
 );
 
 function threatText(slot: Extract<ResolvedCaptionSlot, { kind: 'threat' }>) {
+  if (slot.feedback === 'core' && slot.coreId) return championName(slot.coreId);
   return slot.feedback === 'repeated' && slot.repeatedKiller
     ? uiText.quick.repeated(championName(slot.repeatedKiller))
     : uiText.quick.deaths;
@@ -111,7 +112,7 @@ function threatText(slot: Extract<ResolvedCaptionSlot, { kind: 'threat' }>) {
         class="threat"
         :class="{ second: idx === 1 && resident !== undefined && reserve && !slots[0] }"
       >
-        <strong>{{ uiText.captionPreferences.threat }}</strong>
+        <strong>{{ slot.feedback === 'core' ? uiText.rankedEvidence.enemyCore : uiText.captionPreferences.threat }}</strong>
         <span>{{ threatText(slot) }}</span>
       </div>
       <div

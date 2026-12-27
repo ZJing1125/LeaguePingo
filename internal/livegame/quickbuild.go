@@ -154,13 +154,18 @@ func altMatchScore(alt BuildAlternative, damageType string) (int, bool) {
 	}
 }
 
-func selectSituationalAlt(alts []BuildAlternative, damageType string) (BuildAlternative, bool) {
+// At equal mitigation, a late carry or support can prefer a completed
+// alternative now. Never trade away the verified damage match for price.
+func selectSituationalAlt(alts []BuildAlternative, damageType string, nowMatters bool, gold int) (BuildAlternative, bool) {
 	var best BuildAlternative
 	bestScore := -1
 	for _, alt := range alts {
 		score, ok := altMatchScore(alt, damageType)
 		if !ok {
 			continue
+		}
+		if nowMatters && gold >= 0 && alt.Remaining <= gold {
+			score++
 		}
 		better := bestScore < 0 || score > bestScore ||
 			(score == bestScore && (alt.OwnedCredit > best.OwnedCredit ||
@@ -206,7 +211,10 @@ func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 			}
 		}
 		if reason != "" {
-			if alt, ok := selectSituationalAlt(a.Alternatives, dmgType); ok {
+			role := r.opening.verifiedRole()
+			late := r.situation.Phase == "late" && (role == "mid" || role == "adc" || role == "support")
+			alt, ok := selectSituationalAlt(a.Alternatives, dmgType, late && q.GoldKnown, q.Gold)
+			if ok {
 				q.AltItemID = alt.ID
 				q.AltName = alt.Name
 				q.AltRemaining = alt.Remaining
@@ -214,7 +222,7 @@ func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 				q.AltDeltaGold = alt.DeltaGold
 				q.AltThreatChampion = threatChamp
 				q.AltDamageType = dmgType
-				q.AltRole = r.opening.verifiedRole()
+				q.AltRole = role
 				q.AltPhase = r.situation.Phase
 				q.AltReason = reason
 				q.AltLostCredit = max(0, q.OwnedCredit-alt.OwnedCredit)

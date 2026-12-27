@@ -105,11 +105,15 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
           allies:'push:103sb,222',evidence:{levels:{...gap,movement:'overtook'},kills:{...gap,start:-5,end:-1,movement:'closing'},
           spread:{known:true,allies:4,opponents:2},resource:'BaronKill',resourceSide:'opponents',resourceAt:335,
           structure:'TurretKilled',structureAt:347}};
-        await emit('live',{...frame,seq:1,focus});
+        await emit('live',{...frame,seq:1,focus:{...focus,
+          signals:{gearKnown:true,allyDelta:2,enemyDelta:1,allyRisk:0,enemyRisk:238}}});
         assert.match(await stage.locator('.build').innerText(),/灭世者的死亡之帽.*还差 350 金/s);
         const panel=stage.locator('.ranked-evidence');
         assert.ok(await panel.evaluate(e=>e.open));
         assert.match(await panel.innerText(),/黑马候选/);
+        assert.match(await panel.innerText(),/2 名实证核心/);
+        assert.match(await panel.innerText(),/成装净变化/);
+        assert.match(await panel.innerText(),/本段多次阵亡/);
         assert.deepEqual(await panel.locator('.conversion').allTextContents(),['建筑 ×1 · 史诗资源 ×1','史诗资源 ×2']);
         assert.match(await panel.innerText(),/团战转化.*0?0:14.*0?2:20/);
         assert.equal(await panel.getByText('连续入选',{exact:true}).count(),1);
@@ -122,6 +126,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         assert.ok(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth));
         await emit('live',{...frame,seq:2,focus:{...focus,role:'jungle',feedback:'objectiveClean',
           evidence:{...focus.evidence,resourceSide:'self'}}});
+        assert.doesNotMatch(await panel.innerText(),/成装净变化|本段多次阵亡/);
         assert.match(await panel.innerText(),/打野.*拿下史诗野怪，保持零阵亡/);
         assert.match(await panel.innerText(),/本人 · 大龙/);
         assert.ok(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth));

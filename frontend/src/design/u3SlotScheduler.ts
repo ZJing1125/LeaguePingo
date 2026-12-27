@@ -1,3 +1,4 @@
+import { coreBalance } from './coreBalance';
 import type { LiveSnapshot } from '../composables/useLiveGame';
 import type { CaptionSlotPin, CaptionSlotPrefs } from './captionPreferences';
 
@@ -13,7 +14,8 @@ export interface ThreatSlot {
   kind: 'threat';
   factKey: string;
   repeatedKiller?: number;
-  feedback: 'repeated' | 'deaths';
+  coreId?: number;
+  feedback: 'repeated' | 'deaths' | 'core';
   expiresAtMs: number;
 }
 
@@ -33,7 +35,8 @@ export interface CaptionRowFlags {
   threat?: boolean;
 }
 
-const LATE_PHASE_SEC = 14 * 60;
+const MID_PHASE_SEC = 15 * 60;
+const LATE_PHASE_SEC = 25 * 60;
 
 function extractCandidates(
   live: LiveSnapshot | null,
@@ -74,6 +77,12 @@ function extractCandidates(
         feedback: 'deaths',
         expiresAtMs: live.focus.expiresAtMs,
       };
+    } else {
+      const { leader } = coreBalance(live.focus,'opponents');
+      if (leader) {
+        out.threat = { kind:'threat', feedback:'core', factKey:'core:'+leader,
+          coreId:leader, expiresAtMs:live.focus.expiresAtMs };
+      }
     }
   }
 
@@ -89,30 +98,36 @@ function extractCandidates(
   return out;
 }
 
-/**
- * Role- and phase-aware priority order when a slot is in 'auto' mode.
- * Unknown role never guesses: preserves conservative [resource, item, threat].
- * - ADC facing verified threat prioritizes survival ('threat') first.
- * - Jungle & Mid prioritize 'resource' contesting first, allowing resource + threat coexistence.
- * - Support prioritizes 'resource' then 'threat' then 'item'.
- * - Top prioritizes 'threat'/'item' in laning (<14m) and 'resource' in mid/late (>=14m).
- */
-function autoPriority(live: LiveSnapshot, nowMs: number, hasThreat: boolean, resourceUrgent: boolean): CaptionSlotKind[] {
-  const role = live.focus && live.focus.expiresAtMs > nowMs ? live.focus.role : undefined;
-  if (!role) return ['resource', 'item', 'threat'];
-  switch (role) {
+// Choose once at release. Direct risk outranks team-level conversion evidence.
+// Swiftplay uses measured urgency only, never ranked minute thresholds.
+function autoPriority(live: LiveSnapshot, nowMs: number, threat: ResolvedCaptionSlot | undefined,
+  urgent: boolean): CaptionSlotKind[] {
+  const focus = live.focus && live.focus.expiresAtMs > nowMs ? live.focus : undefined;
+  if (!focus?.role) return ['resource','item','threat'];
+  const personal = threat?.kind === 'threat' && threat.feedback !== 'core';
+  const phase = live.queueId === 480 ? 'swift' : focus.situation?.phase ??
+    (live.gameTimeSec < MID_PHASE_SEC ? 'early' : live.gameTimeSec < LATE_PHASE_SEC ? 'mid' : 'late');
+  const team = coreBalance(focus,'allies');
+  const solo = team.own && team.count===1;
+  const ready = live.playerGold != null && live.buildAdvice.status==='ready' &&
+    live.playerGold >= (live.buildAdvice.suggestions[0]?.remainingGold ?? Infinity);
+  if (solo && personal && !urgent) return ['threat','item','resource'];
+  switch (focus.role) {
     case 'adc':
-      if (hasThreat) return ['threat', 'item', 'resource'];
-      return resourceUrgent ? ['resource', 'item'] : ['item', 'resource'];
+      if (personal) return ['threat','item','resource'];
+      if (phase==='late' && threat) return ['item','threat','resource'];
+      return urgent ? ['resource','item','threat'] : ['item','resource','threat'];
     case 'jungle':
+      return !urgent && ready && phase==='early' ? ['resource','item','threat'] : ['resource','threat','item'];
     case 'mid':
-      return ['resource', 'threat', 'item'];
+      if (!urgent && phase==='early') return ['threat','item','resource'];
+      if (!urgent && phase==='late' && ready) return ['item','threat','resource'];
+      return ['resource','threat','item'];
     case 'support':
-      return ['resource', 'threat', 'item'];
+      return !urgent && (personal || phase==='late') ? ['threat','resource','item'] : ['resource','threat','item'];
     case 'top':
-      return live.gameTimeSec >= LATE_PHASE_SEC
-        ? ['resource', 'threat', 'item']
-        : ['threat', 'item', 'resource'];
+      return phase==='early' || (phase==='swift' && !urgent)
+        ? ['threat','item','resource'] : ['resource','threat','item'];
   }
 }
 
@@ -153,7 +168,7 @@ export function scheduleU3CaptionSlots(
 
   // Pass 2: fill remaining 'auto' slots according to role & phase priority.
   const resourceUrgent = candidates.resource?.kind === 'resource' && !!candidates.resource.timer.urgent;
-  const order = autoPriority(live, nowMs, !!candidates.threat, resourceUrgent);
+  const order = autoPriority(live, nowMs, candidates.threat, resourceUrgent);
   for (let i = 0; i < 2; i++) {
     if (slotPins[i] !== 'auto') continue;
     for (const kind of order) {

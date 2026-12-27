@@ -70,6 +70,43 @@ describe('R2.02 U3 dual-slot scheduling', () => {
     expect(scheduleU3CaptionSlots(earlyTop, ALL_ROWS, AUTO_PINS, NOW).map((s) => s?.kind)).toEqual(['threat', 'item']);
   });
 
+  it('separates a team finisher from personal danger and retires on a tie', () => {
+    const live=makeLive();
+    live.focus={...live.focus!,repeatedKiller:undefined,opponents:'push:238b,7,99e',
+      push:{start:100,end:800,routes:[
+        {championId:238,structures:2,objectives:1},{championId:7,structures:1,objectives:1},
+      ]}};
+    const initial=scheduleU3CaptionSlots(live, ALL_ROWS, AUTO_PINS, NOW);
+    expect(initial[1]).toMatchObject({feedback:'core',coreId:238});
+    live.focus.repeatedKiller=7;
+    expect(scheduleU3CaptionSlots(live, ALL_ROWS, AUTO_PINS, NOW)[1])
+      .toMatchObject({feedback:'repeated',repeatedKiller:7});
+    expect(refreshFrozenU3CaptionSlots(initial,live,ALL_ROWS,NOW)[1]).toBeUndefined();
+    live.focus.repeatedKiller=undefined;
+    live.focus.push!.routes![1]!.objectives++;
+    expect(scheduleU3CaptionSlots(live,ALL_ROWS,AUTO_PINS,NOW)[1]?.kind).toBe('item');
+    expect(refreshFrozenU3CaptionSlots(initial,live,ALL_ROWS,NOW)[1]).toBeUndefined();
+  });
+
+  it('differentiates roles, phase and sole verified carry on nonurgent timers', () => {
+    const live=makeLive({gameTimeSec:700,playerGold:1600});
+    live.timers[0]!.urgent=false;
+    const kinds=(role:'mid'|'support'|'jungle')=>{
+      live.focus={...live.focus!,role};
+      return scheduleU3CaptionSlots(live,ALL_ROWS,AUTO_PINS,NOW).map(s=>s?.kind);
+    };
+    expect(kinds('jungle')).toEqual(['resource','item']);
+    expect(kinds('mid')).toEqual(['threat','item']);
+    expect(kinds('support')).toEqual(['threat','resource']);
+    live.gameTimeSec=1500;
+    expect(kinds('mid')).toEqual(['item','threat']);
+    live.queueId=480;
+    expect(kinds('mid')).toEqual(['resource','threat']);
+    live.focus={...live.focus!,allies:'push:103s,7e',push:{start:100,end:600,
+      routes:[{championId:103,structures:1,objectives:1}]}};
+    expect(kinds('mid')).toEqual(['threat','item']);
+  });
+
   it('never guesses when role is unknown and keeps conservative default order', () => {
     const unknownRole = makeLive({
       focus: { generation: 1, start: 840, end: 960, expiresAtMs: NOW + 15_000, repeatedKiller: 238 },

@@ -114,6 +114,18 @@ function situationSummary(v:unknown) {
     && (v.strengths===undefined || (text(v.strengths) && axes.test(v.strengths)))
     && (v.shortfalls===undefined || (text(v.shortfalls) && axes.test(v.shortfalls)));
 }
+function windowSignals(v:unknown, focus:Fields) {
+  if (!fields(v) || Object.keys(v).length!==5 || !flag(v.gearKnown) ||
+      !count(focus.start) || !count(focus.end) || focus.end-focus.start<120) return false;
+  for (const delta of [v.allyDelta,v.enemyDelta]) {
+    if (typeof delta!=='number' || !Number.isSafeInteger(delta) || Math.abs(delta)>35 || (!v.gearKnown && delta!==0)) return false;
+  }
+  for (const id of [v.allyRisk,v.enemyRisk]) {
+    if (!count(id) || id>9999 || (id && (!fields(focus.evidence) || !fields(focus.evidence.spread) || focus.evidence.spread.known!==true))) return false;
+  }
+  return true;
+}
+
 function liveFocus(s:Fields) {
   const f=s.focus;
   if (f===undefined) return true;
@@ -121,6 +133,7 @@ function liveFocus(s:Fields) {
       !fields(f) || !count(f.expiresAtMs) || !f.expiresAtMs || !count(s.capturedAtMs) ||
       f.expiresAtMs>s.capturedAtMs+4000 || !count(f.generation) || !f.generation || !count(f.start) || !count(f.end) ||
       f.start>=f.end || f.end!==s.gameTimeSec) return false;
+  if (f.signals!==undefined && (s.queueId===480 || !windowSignals(f.signals,f))) return false;
   if (f.evidence!==undefined && !rankedEvidence(f.evidence,f.start,f.end)) return false;
   if (f.situation!==undefined && (s.queueId===480 || !situationSummary(f.situation))) return false;
   if (f.feedback==='objectiveClean' && (f.role!=='jungle' || !fields(f.evidence) || f.evidence.resourceSide!=='self')) return false;
@@ -137,7 +150,7 @@ function liveFocus(s:Fields) {
   if (f.activityTrend!==undefined || f.deathTrend!==undefined) {
     if (f.end<240 || ![f.activityTrend,f.deathTrend].every(v=>text(v) && ['up','down','flat'].includes(v))) return false;
   }
-  return Object.keys(f).every(k=>['push','evidence','situation','expiresAtMs','role','activityTrend','deathTrend','repeatedKiller','exposureStart','exposureEnd','generation','start','end','allies','opponents','feedback'].includes(k))
+  return Object.keys(f).every(k=>['signals','push','evidence','situation','expiresAtMs','role','activityTrend','deathTrend','repeatedKiller','exposureStart','exposureEnd','generation','start','end','allies','opponents','feedback'].includes(k))
     && (f.evidence!==undefined || f.repeatedKiller!==undefined || f.allies!==undefined || f.opponents!==undefined || f.feedback!==undefined)
     && validFocusRows(f,f.start,f.end)
     && (f.push===undefined || pushWindow(f.push,f,f.end));

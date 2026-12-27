@@ -2,6 +2,7 @@ package livegame
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -95,7 +96,7 @@ func altStillBacked(h HeldQuick) bool {
 		return false
 	}
 	if q.AltReason == "coreDeaths" {
-		return h.Facts.Feedback == "deaths" && len(parseLiveCoreIDs(h.Facts.Focus[1])) > 0
+		return h.Facts.Feedback == "deaths" && slices.Contains(parseLiveCoreIDs(h.Facts.Focus[1]), q.AltThreatChampion)
 	}
 	return parseRepeatThreat(h.Facts.Feedback) == q.AltThreatChampion
 }
