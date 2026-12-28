@@ -70,8 +70,8 @@ func TestRecipesDoNotDoubleSpendNestedComponents(t *testing.T) {
 			t.Fatal("quoted an inconsistent/unsupported recipe")
 		}
 	}
-	if _, ok := bundledItems.quote(3006, []int{999999}); ok {
-		t.Fatal("unknown inventory counted as empty")
+	if cost, ok := bundledItems.quote(3031, []int{999999, 1038}); !ok || cost != 2200 {
+		t.Fatal("unknown item erased known component credit", cost)
 	}
 }
 
@@ -162,8 +162,14 @@ func TestBuildAdviceOwnedUpgradeGoldAndModeIsolation(t *testing.T) {
 		}
 	}
 	s.Mode = "rift"
-	if a := bundledItems.advise(raw, s, "16.23", b); a.Status != "version-mismatch" || len(a.Suggestions) > 0 {
+	if a := bundledItems.advise(raw, s, "17.1", b); a.Status != "version-mismatch" || len(a.Suggestions) > 0 {
 		t.Fatal("future patch quoted with old catalog")
+	}
+	next := b
+	next.patch, next.version = "16.25", "16.25"
+	next.routes = []buildRoute{{ids: []int{999999, 3031}}}
+	if a := bundledItems.advise(raw, s, next.patch, next); a.Status != "ready" || !a.Reference || a.Suggestions[0].Remaining != 2200 {
+		t.Fatal("known route on later patch", a)
 	}
 	raw.inventory = nil
 	if a := bundledItems.advise(raw, s, fixturePatch, b); a.Status != "inventory-unavailable" {
@@ -180,7 +186,7 @@ func TestBuildAdviceCompleteUnknownAndExpired(t *testing.T) {
 		t.Fatal(a)
 	}
 	raw.inventory.items = []int{999999}
-	if a := bundledItems.advise(raw, s, fixturePatch, b); a.Status != "recipe-unavailable" || len(a.Suggestions) != 0 {
+	if a := bundledItems.advise(raw, s, fixturePatch, b); a.Status != "ready" || len(a.Suggestions) != 1 {
 		t.Fatal(a)
 	}
 	raw.inventory.champion = "Annie"

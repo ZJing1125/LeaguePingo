@@ -19,11 +19,12 @@ describe('R5.01 Hextech Mayhem independent data layers', () => {
     expect(matches).toHaveLength(3);
     expect(sampleStats(matches).winRate).toBe(50);
     const [first, second] = augmentStats(matches);
-    expect(first).toMatchObject({ id: 7, picks: 3, wins: 1, losses: 1, winRate: 50 });
-    expect(second).toMatchObject({ id: 8, picks: 1, winRate: null });
+    expect(first).toMatchObject({ id: 7, picks: 3 });
+    expect(second).toMatchObject({ id: 8, picks: 1 });
+    expect(first).not.toHaveProperty('winRate');
   });
 
-  it('computes personal co-occurrence pairs with per-match dedup and null winRate for undecided games', () => {
+  it('computes personal co-occurrence pairs with per-match dedup including undecided games', () => {
     const matches = hextechMatches([
       { queueId: 2400, championId: 103, augmentIds: [10, 10, 20, 30], win: true, duration: 900 },
       { queueId: 2400, championId: 103, augmentIds: [20, 10], win: false, duration: 850 },
@@ -31,9 +32,10 @@ describe('R5.01 Hextech Mayhem independent data layers', () => {
     ] as unknown as Match[]);
 
     const allPairs = augmentCooccurrence(matches);
-    expect(allPairs[0]).toMatchObject({ firstId: 10, secondId: 20, games: 2, wins: 1, losses: 1, winRate: 50 });
+    expect(allPairs[0]).toMatchObject({ firstId: 10, secondId: 20, games: 2 });
     const undecidedPair = allPairs.find((p) => p.secondId === 40);
-    expect(undecidedPair).toMatchObject({ firstId: 10, secondId: 40, games: 1, wins: 0, losses: 0, winRate: null });
+    expect(undecidedPair).toMatchObject({ firstId: 10, secondId: 40, games: 1 });
+    expect(allPairs[0]).not.toHaveProperty('winRate');
 
     // Filtered by partner focusId = 20 returns 10 and 30 as partners
     const for20 = augmentCooccurrence(matches, 20);
@@ -67,35 +69,5 @@ describe('R5.01 Hextech Mayhem independent data layers', () => {
       version: '16.24',
       provider: 'OP.GG',
     });
-  });
-});
-
-describe('local CN release and personal observations', () => {
-  it('counts selections per hero and skips an invalid cell without hiding its neighbours', async () => {
-    const { parseCNChoices } = await import('../../src/hextechReference');
-    const cells = parseCNChoices({
-      103: { 1002: { games:10, wins:6, low_sample:true }, 1003:{games:50,wins:0,low_sample:false},
-        1004:{games:10,wins:11,low_sample:false} },
-      7: { 1002: { games:20, wins:4, low_sample:false } },
-    });
-    expect(cells.get(103)).toEqual([{id:1003,games:50,wins:0,low:false},{id:1002,games:10,wins:6,low:true}]);
-    expect(cells.get(7)?.[0]?.wins).toBe(4);
-    expect(() => parseCNChoices([])).toThrow();
-  });
-
-  it('pairs the local files by content and keeps event rules separate', async () => {
-    const { readCNChoices } = await import('../../src/hextechReference');
-    const raw = JSON.stringify({ 103: { 1002: {games:10,wins:4,low_sample:true} } });
-    const file = new File([raw],'hero_augments.json');
-    const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
-    const hash = Array.from(bytes, x => x.toString(16).padStart(2,'0')).join('');
-    const release = (mode:string,sha256:string) => new File([JSON.stringify({
-      schema_version:1, patch:'16.24', mode, path:'patches/16.24/'+mode, snapshot_at:'2026-12-23T11:00:00+08:00',
-      files:{'hero_augments.json':{size:file.size,sha256}},
-    })], 'latest.json');
-    expect((await readCNChoices([release('normal',hash),file])).rows.get(103)?.[0]?.games).toBe(10);
-    await expect(readCNChoices([file,release('event',hash)])).rejects.toThrow();
-    await expect(readCNChoices([file,release('normal','bad')])).rejects.toThrow();
-    await expect(readCNChoices([file])).rejects.toThrow();
   });
 });

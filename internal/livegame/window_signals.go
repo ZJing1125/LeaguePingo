@@ -25,7 +25,7 @@ func (c itemCatalog) completedDelta(t *TeamSummary) (int, bool) {
 				}
 				it, ok := c.Items[int(id)]
 				if !ok || !slices.Contains(it.Maps, 11) {
-					return 0, false
+					continue
 				}
 				if it.Purchasable && len(it.From) > 0 && len(it.Into) == 0 && it.SpecialRecipe == 0 {
 					delta += 1 - 2*sign
@@ -68,7 +68,7 @@ func (r *Runner) windowSignals(e RankedEvidence) windowSignals {
 		out.AllyRisk = isolatedRisk(&w.Allies)
 		out.EnemyRisk = isolatedRisk(&w.Opponents)
 	}
-	if r.gamePatch != "" && patch(bundledItems.Version) == r.gamePatch {
+	if sameSeason(r.gamePatch, bundledItems.Version) {
 		a, ok := bundledItems.completedDelta(&w.Allies)
 		b, valid := bundledItems.completedDelta(&w.Opponents)
 		if ok && valid && (a != 0 || b != 0) {

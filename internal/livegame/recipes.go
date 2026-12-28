@@ -6,11 +6,6 @@ func (c itemCatalog) quote(id int, owned []int) (int, bool) {
 	if len(owned) > 7 {
 		return 0, false
 	}
-	for _, id := range owned {
-		if _, ok := c.Items[id]; !ok {
-			return 0, false
-		}
-	}
 	if c.hasAlternateRecipe(id, owned) {
 		return 0, false
 	}

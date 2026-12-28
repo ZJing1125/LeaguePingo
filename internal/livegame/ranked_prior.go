@@ -3,11 +3,37 @@ package livegame
 // KR Emerald+ ranked solo/duo. Derived lane coefficients, see docs/LIVEGAME.md.
 const priorPatch = "16.24"
 
+type metaCell struct {
+	champion int
+	role     string
+}
+
+func matchedLanes(live *roster) (optionalTeam, [2]map[string]int) {
+	var self optionalTeam
+	var lanes [2]map[string]int
+	lanes[0], lanes[1] = map[string]int{}, map[string]int{}
+	for _, p := range live {
+		if p.team != 1 && p.team != 2 {
+			return 0, lanes
+		}
+		if p.self {
+			self = p.team
+		}
+		side := lanes[p.team-1]
+		if _, duplicate := side[p.lane]; duplicate {
+			side[p.lane] = 0
+		} else {
+			side[p.lane] = p.champion
+		}
+	}
+	return self, lanes
+}
+
 var soloPrior = func() map[metaCell]int {
 	bands := make(map[metaCell]int)
 	add := func(role string, value int, ids ...int) {
 		for _, id := range ids {
-			bands[metaCell{420, id, role}] = value
+			bands[metaCell{id, role}] = value
 		}
 	}
 	add("top", -2, 126, 897)
@@ -41,7 +67,7 @@ var soloPrior = func() map[metaCell]int {
 // Compare only the same lane on both sides. A single outlier can contribute
 // at most two steps, even at the opposite ends of the coefficient scale.
 func patchPrior(version string, queue int, live *roster) (Contrast, int) {
-	if live == nil || version != priorPatch || queue != 420 {
+	if live == nil || !sameSeason(version, priorPatch) || (queue != 420 && queue != 440) {
 		return Contrast{}, 0
 	}
 	self, lanes := matchedLanes(live)
@@ -50,8 +76,8 @@ func patchPrior(version string, queue int, live *roster) (Contrast, int) {
 	}
 	var sum, pairs int
 	for lane, champion := range lanes[self-1] {
-		a, okA := soloPrior[metaCell{queue, champion, lane}]
-		b, okB := soloPrior[metaCell{queue, lanes[2-self][lane], lane}]
+		a, okA := soloPrior[metaCell{champion, lane}]
+		b, okB := soloPrior[metaCell{lanes[2-self][lane], lane}]
 		if okA && okB {
 			sum += max(-2, min(2, a-b))
 			pairs++

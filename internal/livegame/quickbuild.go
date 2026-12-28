@@ -184,7 +184,7 @@ func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 	a := s.Builds
 	if s.Mode != "rift" || s.Status != "active" || a.Status != "ready" || len(a.Suggestions) != 1 ||
 		!now.Before(r.baseline.expires) || a.GuideVersion != r.baseline.version ||
-		r.gamePatch == "" || patch(a.CatalogVersion) != r.gamePatch || patch(a.GuideVersion) != r.gamePatch {
+		!sameSeason(r.gamePatch, a.CatalogVersion) || patch(a.GuideVersion) != r.gamePatch {
 		return QuickBuild{}
 	}
 	item := a.Suggestions[0]

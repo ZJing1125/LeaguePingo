@@ -61,9 +61,14 @@ type baseline struct {
 func (c itemCatalog) evaluateRouteNext(route []int, inv *inventory, champion string, gold *int) (BuildItem, string) {
 	held := inv.items
 	fullBag := c.regularSlotCount(inv) >= 6
+	status := "complete"
 	for _, id := range route {
 		i, valid := c.Items[id]
-		if !valid || !i.Purchasable || i.Total <= 0 || !slices.Contains(i.Maps, 11) || i.RequiredAlly != "" || (i.RequiredChampion != "" && !strings.EqualFold(i.RequiredChampion, champion)) {
+		if !valid {
+			status = "item-unavailable"
+			continue
+		}
+		if !i.Purchasable || i.Total <= 0 || !slices.Contains(i.Maps, 11) || i.RequiredAlly != "" || (i.RequiredChampion != "" && !strings.EqualFold(i.RequiredChampion, champion)) {
 			return BuildItem{}, "item-unavailable"
 		}
 		owned := false
@@ -88,7 +93,7 @@ func (c itemCatalog) evaluateRouteNext(route []int, inv *inventory, champion str
 		}
 		return entry, "ready"
 	}
-	return BuildItem{}, "complete"
+	return BuildItem{}, status
 }
 
 func (c itemCatalog) advise(raw Raw, s Snapshot, gamePatch string, b baseline) BuildAdvice {
@@ -98,10 +103,11 @@ func (c itemCatalog) advise(raw Raw, s Snapshot, gamePatch string, b baseline) B
 		return a
 	}
 	a.CatalogVersion, a.GuideVersion, a.Reference = c.Version, b.version, b.reference
-	if gamePatch == "" || gamePatch != patch(c.Version) {
+	if !sameSeason(gamePatch, c.Version) {
 		a.Status = "version-mismatch"
 		return a
 	}
+	a.Reference = a.Reference || gamePatch != patch(c.Version)
 	routes := b.routes
 	if len(routes) == 0 && len(b.ids) > 0 {
 		routes = []buildRoute{{ids: b.ids}}

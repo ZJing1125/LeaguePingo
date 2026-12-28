@@ -106,7 +106,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
           spread:{known:true,allies:4,opponents:2},resource:'BaronKill',resourceSide:'opponents',resourceAt:335,
           structure:'TurretKilled',structureAt:347}};
         await emit('live',{...frame,seq:1,focus:{...focus,
-          opponents:'push:238',spikes:'238:3031',impact:'103,238',situation:{phase:'early',state:'lead',meta:'allies'},
+          opponents:'push:238',spikes:'238:3031',impact:'103,238',situation:{phase:'early',state:'lead',meta:'allies',patchPairs:2,priorPatch:'16.24'},
           progress:{start:0,end:240,opponents:'238,7'},
           push:{...focus.push,routes:[{...focus.push.routes[0],afterEpic:1},focus.push.routes[1],{championId:238,structures:2,objectives:0}]},
           signals:{gearKnown:true,allyDelta:2,enemyDelta:1,allyRisk:0,enemyRisk:238}}});
@@ -117,7 +117,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         assert.match(await panel.innerText(),/劫\s*新出无尽之刃/);
         assert.match(await panel.innerText(),/2 名实证核心/);
         assert.match(await panel.innerText(),/成装净变化/);
-        assert.match(await panel.innerText(),/韩服同阶段样本偏向我方/);
+        assert.match(await panel.innerText(),/基准 16\.24 · 对照 2 路 · 我方略优/);
         assert.match(await panel.innerText(),/连续参战突出.*阿狸/);
         assert.match(await panel.innerText(),/连续两段参与拿资源后推进/);
         assert.match(await panel.innerText(),/本段多次阵亡/);
@@ -133,9 +133,9 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         assert.match(await panel.innerText(),/-2 至 \+1/);
         assert.ok(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth));
         await emit('live',{...frame,seq:2,focus:{...focus,role:'jungle',feedback:'objectiveClean',
-          situation:{phase:'early',state:'lead',meta:'opponents',patchPairs:3,shortfalls:'scaling'},
+          situation:{phase:'early',state:'lead',meta:'opponents',patchPairs:3,priorPatch:'16.24',shortfalls:'scaling'},
           evidence:{...focus.evidence,resourceSide:'self'}}});
-        assert.match(await panel.innerText(),/韩服翡翠\+ · 对照 3 路 · 敌方略优/);
+        assert.match(await panel.innerText(),/韩服翡翠\+ 单双排 · 基准 16\.24 · 对照 3 路 · 敌方略优/);
         assert.match(await panel.innerText(),/版本参考/);
         assert.doesNotMatch(await panel.innerText(),/新出无尽之刃|阵容成长|成装净变化|本段多次阵亡|拿资源后推进|连续参战突出|韩服同阶段|缺少版本依据/);
         assert.deepEqual(await panel.locator('.conversion').allTextContents(),['建筑 ×1 · 史诗资源 ×1','史诗资源 ×2']);

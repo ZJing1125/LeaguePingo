@@ -11,9 +11,6 @@ export type AugmentStat = {
   id: number;
   name: string;
   picks: number;
-  wins: number;
-  losses: number;
-  winRate: number | null;
   champions: number[];
 };
 
@@ -23,9 +20,6 @@ export type CooccurrenceStat = {
   secondId: number;
   secondName: string;
   games: number;
-  wins: number;
-  losses: number;
-  winRate: number | null;
   champions: number[];
 };
 
@@ -45,24 +39,21 @@ export type HextechSourceBadge = {
 };
 
 export function augmentStats(matches: Match[]): AugmentStat[] {
-  const map = new Map<number, { id: number; name: string; picks: number; wins: number; losses: number; champs: Map<number, number> }>();
+  const map = new Map<number, { id: number; name: string; picks: number; champs: Map<number, number> }>();
   for (const m of matches) {
     const ids = new Set((m.augmentIds ?? []).filter((id) => id > 0));
     for (const id of ids) {
       let item = map.get(id);
       if (!item) {
-        item = { id, name: matchAugmentName(m, id) ?? `#${id}`, picks: 0, wins: 0, losses: 0, champs: new Map() };
+        item = { id, name: matchAugmentName(m, id) ?? `#${id}`, picks: 0, champs: new Map() };
         map.set(id, item);
       }
       item.picks++;
-      if (m.win === true) item.wins++;
-      else if (m.win === false) item.losses++;
       if (m.championId > 0) item.champs.set(m.championId, (item.champs.get(m.championId) ?? 0) + 1);
     }
   }
   return [...map.values()]
     .map((item) => {
-      const decided = item.wins + item.losses;
       const champions = [...item.champs.entries()]
         .sort((a, b) => b[1] - a[1] || a[0] - b[0])
         .slice(0, 4)
@@ -71,13 +62,10 @@ export function augmentStats(matches: Match[]): AugmentStat[] {
         id: item.id,
         name: item.name,
         picks: item.picks,
-        wins: item.wins,
-        losses: item.losses,
-        winRate: decided ? (item.wins * 100) / decided : null,
         champions,
       };
     })
-    .sort((a, b) => b.picks - a.picks || (b.winRate ?? -1) - (a.winRate ?? -1) || a.name.localeCompare(b.name, "zh-CN"));
+    .sort((a, b) => b.picks - a.picks || a.name.localeCompare(b.name, "zh-CN"));
 }
 
 // Personal co-occurrence from decided/undecided 2400 matches only.
@@ -85,7 +73,7 @@ export function augmentStats(matches: Match[]): AugmentStat[] {
 export function augmentCooccurrence(matches: Match[], focusId?: number | null): CooccurrenceStat[] {
   const pairs = new Map<
     string,
-    { firstId: number; firstName: string; secondId: number; secondName: string; games: number; wins: number; losses: number; champs: Map<number, number> }
+    { firstId: number; firstName: string; secondId: number; secondName: string; games: number; champs: Map<number, number> }
   >();
   for (const m of matches) {
     const unique = [...new Set((m.augmentIds ?? []).filter((id) => id > 0))].sort((a, b) => a - b);
@@ -106,22 +94,17 @@ export function augmentCooccurrence(matches: Match[], focusId?: number | null): 
             secondId,
             secondName: matchAugmentName(m, secondId) ?? `#${secondId}`,
             games: 0,
-            wins: 0,
-            losses: 0,
             champs: new Map(),
           };
           pairs.set(key, entry);
         }
         entry.games++;
-        if (m.win === true) entry.wins++;
-        else if (m.win === false) entry.losses++;
         if (m.championId > 0) entry.champs.set(m.championId, (entry.champs.get(m.championId) ?? 0) + 1);
       }
     }
   }
   return [...pairs.values()]
     .map((p) => {
-      const decided = p.wins + p.losses;
       const champions = [...p.champs.entries()]
         .sort((a, b) => b[1] - a[1] || a[0] - b[0])
         .slice(0, 3)
@@ -132,13 +115,10 @@ export function augmentCooccurrence(matches: Match[], focusId?: number | null): 
         secondId: p.secondId,
         secondName: p.secondName,
         games: p.games,
-        wins: p.wins,
-        losses: p.losses,
-        winRate: decided ? (p.wins * 100) / decided : null,
         champions,
       };
     })
-    .sort((a, b) => b.games - a.games || (b.winRate ?? -1) - (a.winRate ?? -1) || a.secondName.localeCompare(b.secondName, "zh-CN"));
+    .sort((a, b) => b.games - a.games || a.secondName.localeCompare(b.secondName, "zh-CN"));
 }
 
 export function hextechChampions(matches: Match[]): HextechChampionStat[] {

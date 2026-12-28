@@ -38,8 +38,8 @@ go test -count=1 -tags electroncheck -run '^TestElectronRankedBridge$' ./interna
 npm --prefix frontend run build:electron
 if [[ "$task_scope" == portable ]]; then
   npm --prefix frontend run build
-  go test ./internal/... ./cmd/sidecar ./cmd/liveprobe ./cmd/candidateclean ./cmd/migrate-settings ./cmd/rankedmeta
-  go vet ./internal/... ./cmd/sidecar ./cmd/liveprobe ./cmd/candidateclean ./cmd/migrate-settings ./cmd/rankedmeta
+  go test ./internal/... ./cmd/sidecar ./cmd/liveprobe ./cmd/candidateclean ./cmd/migrate-settings
+  go vet ./internal/... ./cmd/sidecar ./cmd/liveprobe ./cmd/candidateclean ./cmd/migrate-settings
   git diff --check
   echo 'PASS: portable subset only. NOT RUN: binding generation, Wails task execution, desktop packages, Windows build/process integration, browser interaction, real client/game acceptance.'
   exit 0

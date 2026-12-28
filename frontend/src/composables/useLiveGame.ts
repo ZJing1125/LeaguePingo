@@ -24,6 +24,7 @@ interface SituationSummary {
   reversal?:boolean;
   meta?:'allies'|'opponents'|'even';
   patchPairs?:number;
+  priorPatch?:string;
   strengths?:string;
   shortfalls?:string;
 }

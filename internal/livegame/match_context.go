@@ -57,14 +57,9 @@ func (r *Runner) contextualize(w *SituationWindow, ev RankedEvidence, live *rost
 		w.Weights.Structure = 10
 		w.Weights.Objectives -= w.Weights.Structure
 	}
-	if growth := rankedMeta.estimate(r.gamePatch, r.queue, live, w.End); growth.Known {
-		d.Scaling = growth
-		w.Weights.Scaling = 10
-	} else {
-		d.Scaling, w.patchPairs = patchPrior(r.gamePatch, r.queue, live)
-		if d.Scaling.Value != 0 {
-			w.Weights.Scaling = w.patchPairs
-		}
+	d.Scaling, w.patchPairs = patchPrior(r.gamePatch, r.queue, live)
+	if d.Scaling.Value != 0 {
+		w.Weights.Scaling = w.patchPairs
+		w.Weights.Objectives -= w.Weights.Scaling
 	}
-	w.Weights.Objectives -= w.Weights.Scaling
 }

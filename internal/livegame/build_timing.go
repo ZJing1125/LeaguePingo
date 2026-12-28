@@ -12,7 +12,7 @@ import (
 // when multiple items appeared between the two inventory snapshots.
 func (r *Runner) recentCoreItems() ([]int, string) {
 	w := &r.prepared.Recent
-	if (r.queue != 420 && r.queue != 440) || r.gamePatch == "" || patch(bundledItems.Version) != r.gamePatch ||
+	if (r.queue != 420 && r.queue != 440) ||
 		w.Start != r.quick.Recent.Start || w.End != r.quick.Recent.End || w.End-w.Start < previewSeconds {
 		return nil, ""
 	}

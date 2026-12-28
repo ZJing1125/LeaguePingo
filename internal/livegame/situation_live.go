@@ -3,10 +3,11 @@ package livegame
 import "strings"
 
 // SituationSummary is the live, anonymous projection of RiftScale.Explain.
-// The time-bucket reference is separate from the observed state.
+// Keep the source patch distinct from the observed state.
 // Strengths and Shortfalls are comma-separated axis keys so FocusSnapshot stays comparable.
 type SituationSummary struct {
 	Phase      string `json:"phase,omitempty"`
+	PriorPatch string `json:"priorPatch,omitempty"`
 	PatchPairs int    `json:"patchPairs,omitempty"`
 	Meta       string `json:"meta,omitempty"`
 	State      string `json:"state,omitempty"`
@@ -140,6 +141,9 @@ func summarizeSituation(prev, cur SituationWindow, phase string) SituationSummar
 	}
 	if c := cur.Evidence.Scaling; c.Known {
 		out.PatchPairs = cur.patchPairs
+		if cur.patchPairs > 0 {
+			out.PriorPatch = priorPatch
+		}
 		out.Meta = [3]string{"opponents", "even", "allies"}[1+signOf(c.Value)]
 	}
 	if comp.TrendKnown {

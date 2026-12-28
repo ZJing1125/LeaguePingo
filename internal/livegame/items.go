@@ -54,3 +54,9 @@ func patch(v string) string {
 	}
 	return strconv.FormatUint(major, 10) + "." + strconv.FormatUint(minor, 10)
 }
+
+func sameSeason(a, b string) bool {
+	x, _, _ := strings.Cut(patch(a), ".")
+	y, _, _ := strings.Cut(patch(b), ".")
+	return x != "" && x == y
+}

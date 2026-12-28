@@ -1,7 +1,6 @@
 package livegame
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -45,37 +44,13 @@ func TestQuietMapAndActualTrades(t *testing.T) {
 	}
 }
 
-func TestRankedAggregatesAndTeamStructure(t *testing.T) {
-	if metaError != nil {
-		t.Fatal(metaError)
-	}
-	header := "patch,region,tier,queue,role,champion,phase,wins,games\n"
-	rows := "16.24,KR,emerald,420,mid,103,early,600,1000\n16.24,KR,emerald,420,mid,7,early,400,1000\n" +
-		"16.24,KR,emerald,420,mid,103,late,350,1000\n16.24,KR,emerald,420,mid,7,late,650,1000\n"
-	table, err := readRankedData(header + rows)
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestRankedTeamStructure(t *testing.T) {
 	var live roster
 	for i := range live {
 		live[i].team = optionalTeam(i/5 + 1)
 	}
 	live[0].self, live[0].lane, live[0].champion = true, "mid", 103
 	live[5].lane, live[5].champion = "mid", 7
-	if table.estimate("16.24", 420, &live, 800).Value != 1 || table.estimate("16.24", 420, &live, 1500).Value != -1 ||
-		table.estimate("16.24", 440, &live, 800).Known || table.estimate("16.25", 420, &live, 800).Known ||
-		table.estimate("16.24", 420, &live, 900).Known {
-		t.Fatal("cohort isolation or duration direction")
-	}
-	for _, bad := range []string{rows + rows, strings.Replace(rows, "KR", "GLOBAL", 1), strings.Replace(rows, "600", "2000", 1)} {
-		if _, err := readRankedData(header + bad); err == nil {
-			t.Fatal("invalid data accepted")
-		}
-	}
-	live[1].lane = "mid"
-	if table.estimate("16.24", 420, &live, 800).Known {
-		t.Fatal("ambiguous lane")
-	}
 	var r Runner
 	r.quick.Focus = [2]string{"push:103s,1,2e", "push:7"}
 	w, _ := buildSituationWindow(1, 1400, 1520, RankedEvidence{})
@@ -120,15 +95,21 @@ func TestPatchPriorAffectsCloseGamesOnly(t *testing.T) {
 	if got := assess(0, 3); got.PatchPairs != 1 {
 		t.Fatal("ambiguous mid should leave top intact", got)
 	}
-	for _, queue := range []int{440, 480, 450} {
+	for _, queue := range []int{480, 450} {
 		r.queue = queue
 		if got := assess(0, 3); got.Meta != "" || got.State != "lead" {
 			t.Fatal("solo prior leaked", queue, got)
 		}
 	}
-	r.queue, r.gamePatch = 420, "16.25"
+	for _, queue := range []int{420, 440} {
+		r.queue, r.gamePatch = queue, "16.25"
+		if got := assess(0, 3); got.PriorPatch != "16.24" || got.Meta != "opponents" || got.PatchPairs != 1 {
+			t.Fatal("same season reference missing", queue, got)
+		}
+	}
+	r.gamePatch = "17.1"
 	if got := assess(0, 3); got.Meta != "" || got.State != "lead" {
-		t.Fatal("prior used outside patch", got)
+		t.Fatal("prior used outside season", got)
 	}
 }
 
@@ -185,7 +166,7 @@ func TestCoreCompletionBeforeFirstDeathAndWithdrawal(t *testing.T) {
 
 func TestEnemyCompletionsWithoutGuide(t *testing.T) {
 	r, _, _, live := preparedFixture(t)
-	r.gamePatch, r.queue = fixturePatch, 440
+	r.gamePatch, r.queue = "16.25", 440
 	w := &r.prepared.Recent
 	gear := &w.Opponents.Gear
 	gear[0] = GearObservation{Known: true, ChampionID: 238, Added: [7]int32{1036, 3036, 3031}}

@@ -108,7 +108,8 @@ function pushWindow(v:unknown, focus:Fields, now:number) {
 function situationSummary(v:unknown) {
   if (!fields(v)) return false;
   const axes=/^(development|combat|objectives|scaling|structure)(,(development|combat|objectives|scaling|structure)){0,4}$/;
-  return Object.keys(v).every(k=>['phase','state','trend','reversal','strengths','shortfalls','meta','patchPairs'].includes(k))
+  return Object.keys(v).every(k=>['phase','state','trend','reversal','strengths','shortfalls','meta','patchPairs','priorPatch'].includes(k))
+    && (v.priorPatch===undefined || text(v.priorPatch))
     && (v.patchPairs===undefined || (v.meta!==undefined && count(v.patchPairs) && v.patchPairs>=1 && v.patchPairs<=5))
     && (v.meta===undefined || (text(v.meta) && ['allies','opponents','even'].includes(v.meta)))
     && text(v.phase) && ['early','mid','late'].includes(v.phase)

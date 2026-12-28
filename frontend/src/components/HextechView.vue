@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef } from "vue";
-import { readCNChoices, type CNReference } from "../hextechReference";
+import { computed, ref } from "vue";
 import type { Match, Participant } from "../../bindings/leaguepingo/internal/core/models";
 import type { Augment } from "../../bindings/leaguepingo/internal/guides/models";
 import augmentCatalog from "../assets/game/match-augments.json";
@@ -54,44 +53,6 @@ const filteredAll = computed(() => {
   const q = query.value.trim().toLowerCase();
   if (!q) return allCatalogEntries.value;
   return allCatalogEntries.value.filter((item) => item.name.toLowerCase().includes(q) || String(item.id).includes(q));
-});
-
-const cn = shallowRef<CNReference>();
-const chooser = ref<HTMLInputElement>();
-const cnError = ref(false);
-let request = 0;
-
-async function chooseCN(event: Event) {
-  const el = event.target as HTMLInputElement;
-  const files = Array.from(el.files ?? []);
-  el.value = "";
-  if (!files.length) return;
-  const current = ++request;
-  cnError.value = false;
-  try {
-    const next = await readCNChoices(files);
-    if (current !== request) return;
-    cn.value = next;
-    if (!next.rows.has(selectedHeroId.value)) {
-      selectedHeroId.value = heroPool.value.find(h => next.rows.has(h.championId))?.championId ??
-        next.rows.keys().next().value ?? 0;
-    }
-  } catch {
-    if (current === request) cnError.value = true;
-  }
-}
-
-function clearCN() {
-  request++;
-  cn.value = undefined;
-  cnError.value = false;
-}
-
-const cnChoices = computed(() => {
-  const keyword = query.value.trim().toLowerCase();
-  return (cn.value?.rows.get(selectedHeroId.value) ?? []).filter(row =>
-    !keyword || String(row.id).includes(keyword) ||
-    mayhemCatalog[String(row.id)]?.toLowerCase().includes(keyword)).slice(0, 6);
 });
 
 const activeGuide = computed(() => {
@@ -164,7 +125,7 @@ async function refreshActiveGuide() {
 }
 
 function selectHero(championId: number) {
-  selectedHeroId.value = !cn.value && selectedHeroId.value === championId ? 0 : championId;
+  selectedHeroId.value = selectedHeroId.value === championId ? 0 : championId;
 }
 
 function openGuideTab() {
@@ -188,7 +149,7 @@ function openGuideTab() {
         </div>
         <div class="source-strip" :aria-label="copy.sourceLayers">
           <span>{{ copy.layerPersonal }}</span>
-          <span>{{ cn ? copy.cnSource(cn.patch, cn.through) : copy.layerCnPending }}</span>
+          <span>{{ copy.layerGuide }}</span>
         </div>
       </div>
     </header>
@@ -228,13 +189,10 @@ function openGuideTab() {
                 <span class="pick-badge">{{ copy.pickCount(item.picks) }}</span>
               </div>
               <div class="aug-card-mid">
-                <span class="wr-text">{{ percent(item.winRate) }}</span>
-                <small>{{ uiText.playerView.outcomes(item.wins, item.losses) }}</small>
                 <div class="hero-strip">
                   <GameIcon v-for="cid in item.champions" :key="cid" :id="cid" :size="20" />
                 </div>
               </div>
-              <div class="wr-bar"><i :style="{ width: `${item.winRate ?? 0}%` }" /></div>
             </button>
           </div>
           <p v-else class="empty-hint">{{ matches.length ? copy.searchEmpty : copy.recentEmpty }}</p>
@@ -261,29 +219,6 @@ function openGuideTab() {
           <p v-else class="empty-hint">{{ copy.guideEmptyHeroes }}</p>
 
           <div class="guide-panel">
-            <div class="guide-meta">
-              <input ref="chooser" type="file" hidden multiple accept=".json" @change="chooseCN" />
-              <button type="button" class="clear-btn" :title="copy.cnHelp" @click="chooser?.click()">{{ copy.cnImport }}</button>
-              <template v-if="cn">
-                <select v-model.number="selectedHeroId" class="rarity-select" :aria-label="copy.cnSelect">
-                  <option v-for="id in Array.from(cn.rows.keys())" :key="id" :value="id">{{ championName(id) }}</option>
-                </select>
-                <button type="button" class="clear-btn" @click="clearCN">{{ copy.cnClear }}</button>
-              </template>
-            </div>
-            <small v-if="cnError" role="alert" class="guide-err">{{ copy.cnError }}</small>
-            <small class="guide-aug-scores">{{ cn ? copy.cnHint : copy.cnHelp }}</small>
-            <template v-if="cn">
-              <div v-if="cnChoices.length" class="guide-aug-list">
-                <article v-for="row in cnChoices" :key="row.id" class="guide-aug-card">
-                  <strong>{{ mayhemCatalog[String(row.id)] || '#'+row.id }}</strong>
-                  <span>{{ percent(100 * row.wins / row.games) }} · {{ copy.cnSample(row.games) }}</span>
-                  <small v-if="row.low" class="guide-aug-scores">{{ copy.cnLow }}</small>
-                </article>
-              </div>
-              <p v-else class="empty-hint">{{ copy.cnNone }}</p>
-              <small class="guide-aug-scores">{{ copy.cnNotice }}</small>
-            </template>
             <div class="guide-meta">
               <span v-if="guideSource.available" class="source-pill">
                 {{ guideSource.regionKind === 'cn' ? copy.guideSourceCn(guideSource.provider, guideSource.version) : guideSource.regionKind === 'global' ? copy.guideSourceGlobal(guideSource.provider, guideSource.version) : copy.guideSourceUnknown }}
@@ -349,7 +284,7 @@ function openGuideTab() {
               @click="toggleAugment(pair.secondId)"
             >
               <span class="cooccur-names">{{ selectedAugmentId != null ? pair.secondName : `${pair.firstName} + ${pair.secondName}` }}</span>
-              <span class="cooccur-meta">{{ copy.pickCount(pair.games) }} · {{ percent(pair.winRate) }}</span>
+              <span class="cooccur-meta">{{ copy.pickCount(pair.games) }}</span>
             </button>
           </div>
           <p v-else class="empty-hint">{{ copy.cooccurEmpty }}</p>
@@ -565,11 +500,8 @@ function openGuideTab() {
 .aug-card-top strong { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick-badge { font-size: 11px; font-weight: 600; color: var(--hx); white-space: nowrap; }
 .aug-card-mid { display: flex; align-items: center; gap: 8px; }
-.wr-text { font-size: 14px; font-weight: 700; color: var(--lp-ink); }
 .aug-card-mid small { font-size: 11px; color: var(--lp-ink-2); }
 .hero-strip { margin-left: auto; display: flex; align-items: center; gap: 3px; }
-.wr-bar { height: 3px; border-radius: 99px; background: var(--lp-line); overflow: hidden; }
-.wr-bar i { display: block; height: 100%; background: var(--hx); }
 .catalog-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));

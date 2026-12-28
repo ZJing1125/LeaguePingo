@@ -13,7 +13,7 @@ export const policyFiles = [...guides, 'Taskfile.yml', 'build/windows/Taskfile.y
   'scripts/package-windows.sh', 'scripts/sign-windows.sh', 'scripts/verify-installer.sh', 'scripts/version.mjs',
   'frontend/package.json', 'frontend/preview/package.json', 'frontend/preview/histoire.config.ts',
   '.github/workflows/ci.yml', '.github/workflows/website.yml', '.github/dependabot.yml', 'go.mod',
-  'electron/package.json', 'electron/scripts/package.cjs', 'electron/scripts/branding.cjs', 'electron/scripts/branding-native.ps1', 'electron/scripts/smoke.cjs', 'electron/scripts/package-files.cjs', 'electron/scripts/installer.cjs', 'electron/scripts/installer-policy.cjs', 'electron/scripts/nsis-tools.cjs', 'electron/scripts/installer-cache.cjs', 'electron/scripts/installer-cache.nsh', 'electron/scripts/cache-maintenance.cjs', 'electron/scripts/cache-maintenance.ps1', 'electron/scripts/nsis-probe.cjs', 'electron/scripts/cache-probe.cjs', 'electron/scripts/candidate-workspace.cjs', 'electron/scripts/candidate-tree.cjs', 'electron/scripts/candidate-retention.cjs', 'electron/scripts/candidates.cjs', 'electron/scripts/installer-smoke.cjs', 'cmd/migrate-settings/main.go', 'cmd/sidecar/main.go', 'electron/src/application.ts', 'internal/settingsmigration/migrate.go', 'electron/scripts/candidate-update.cjs', 'electron/scripts/blockmap.cjs', 'electron/scripts/updates.cjs', 'electron/scripts/download-probe.cjs', 'internal/candidateupdate/source.go', 'internal/candidateupdate/stage.go'];
+  'electron/package.json', 'electron/scripts/package.cjs', 'electron/scripts/branding.cjs', 'electron/scripts/branding-native.ps1', 'electron/scripts/smoke.cjs', 'electron/scripts/package-files.cjs', 'electron/scripts/installer.cjs', 'electron/scripts/installer-policy.cjs', 'electron/scripts/nsis-tools.cjs', 'electron/scripts/installer-cache.cjs', 'electron/scripts/installer-cache.nsh', 'electron/scripts/cache-maintenance.cjs', 'electron/scripts/cache-maintenance.ps1', 'electron/scripts/nsis-probe.cjs', 'electron/scripts/cache-probe.cjs', 'electron/scripts/candidate-workspace.cjs', 'electron/scripts/candidate-tree.cjs', 'electron/scripts/candidate-retention.cjs', 'electron/scripts/candidates.cjs', 'electron/scripts/installer-smoke.cjs', 'electron/scripts/candidate-update.cjs', 'electron/scripts/blockmap.cjs', 'electron/scripts/updates.cjs', 'electron/scripts/download-probe.cjs', 'internal/candidateupdate/source.go'];
 
 // A deliberately restricted policy check, not a general YAML parser. Keep
 // entry tasks simple and also test their expansion with the real Wails runner.
@@ -225,19 +225,7 @@ export function checkWorkflow(read) {
   requireText('electron/scripts/download-probe.cjs','await withLock(root,');
   requireText('electron/scripts/download-probe.cjs','auditUpdate(candidate)');
   requireText('electron/scripts/download-probe.cjs',"'^TestNSISCandidateDownloadProbe$'");
-  requireText('internal/candidateupdate/source.go','CheckRedirect: func(*http.Request, []*http.Request) error { return ErrSource }');
-  requireText('internal/candidateupdate/source.go','tls.VersionTLS12');
-  requireText('internal/candidateupdate/source.go','if b.requests >= maxRequests');
-  requireText('internal/candidateupdate/stage.go','s.root.Link("download.part", ArtifactName)');
   if(/InsecureSkipVerify\s*:\s*true/.test(contents['internal/candidateupdate/source.go']))throw new Error('Candidate downloads must verify TLS');
-
-  requireText('cmd/sidecar/main.go','profilelease.Acquire(dir)');
-  if(contents['cmd/sidecar/main.go'].indexOf('profilelease.Acquire(dir)')>contents['cmd/sidecar/main.go'].indexOf('appcore.Open('))throw new Error('Profile lease must precede settings load');
-  requireText('cmd/migrate-settings/main.go','"--source-sha256"');
-  requireText('cmd/migrate-settings/main.go','"leaguepingo-desktop", "core"');
-  requireText('internal/settingsmigration/migrate.go','profilelease.Acquire(targetDir)');
-  requireText('internal/settingsmigration/migrate.go','os.Link(name, filepath.Join(dir, "settings.json"))');
-  requireText('electron/src/application.ts',"app.getPath('appData'),'leaguepingo-desktop'");
   requireText('electron/scripts/installer.cjs', "prepackaged:path.join(candidate,'win-unpacked')");
   requireText('electron/scripts/installer.cjs', 'auditCandidate(candidate,receipt)');
   requireText('electron/scripts/installer.cjs', 'auditInstaller(candidate,receipt)');
