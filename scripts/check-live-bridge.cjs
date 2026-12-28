@@ -17,7 +17,7 @@ for (const [index, line] of frames.entries()) {
   assert.equal(quick.liveSeq, seq, where);
   assert.equal(quick.generation, focus.generation, where);
   assert.equal(quick.expires, focus.expiresAtMs, where);
-  for (const key of ['allies', 'opponents', 'feedback']) {
+  for (const key of ['allies', 'opponents', 'feedback', 'impact']) {
     assert.equal(quick.rows[key], focus[key], where + ' ' + key);
   }
   assert.equal(quick.pushStart, focus.push?.start, where);

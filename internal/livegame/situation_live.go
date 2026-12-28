@@ -91,6 +91,30 @@ func summarizeSituation(prev, cur SituationWindow, phase string) SituationSummar
 		return SituationSummary{}
 	}
 	comp, axes := liveRiftScale.Explain(prev, cur)
+	// The first confirmation of a second team's core adds context to
+	// today's assessment. Compare changes on common axes so that a new
+	// input cannot either create a reversal or mask a genuine map swing.
+	if cur.follows(prev) && comp.Current.Kind == ExactBand && !comp.TrendKnown {
+		a, b := prev, cur
+		changed := a.Evidence.Structure.Known != b.Evidence.Structure.Known
+		metaChanged := a.Evidence.Scaling.Known != b.Evidence.Scaling.Known
+		if changed || metaChanged {
+			for _, w := range []*SituationWindow{&a, &b} {
+				if changed {
+					w.Weights.Objectives += w.Weights.Structure
+					w.Weights.Structure = 0
+				}
+				if metaChanged {
+					w.Weights.Objectives += w.Weights.Scaling
+					w.Weights.Scaling = 0
+				}
+			}
+			common := liveRiftScale.Compare(a, b)
+			if common.TrendKnown && common.Trend != 0 {
+				comp.TrendKnown, comp.Trend = true, common.Trend
+			}
+		}
+	}
 	// Limits on a missing or conflicted objective log must not erase
 	// matching, independently observed leads. Never infer a reversal here.
 	if comp.Current.Kind == Insufficient || comp.Current.Kind == Conflicting {

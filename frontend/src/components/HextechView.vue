@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, shallowRef } from "vue";
+import { readCNChoices, type CNReference } from "../hextechReference";
 import type { Match, Participant } from "../../bindings/leaguepingo/internal/core/models";
 import type { Augment } from "../../bindings/leaguepingo/internal/guides/models";
 import augmentCatalog from "../assets/game/match-augments.json";
@@ -53,6 +54,44 @@ const filteredAll = computed(() => {
   const q = query.value.trim().toLowerCase();
   if (!q) return allCatalogEntries.value;
   return allCatalogEntries.value.filter((item) => item.name.toLowerCase().includes(q) || String(item.id).includes(q));
+});
+
+const cn = shallowRef<CNReference>();
+const chooser = ref<HTMLInputElement>();
+const cnError = ref(false);
+let request = 0;
+
+async function chooseCN(event: Event) {
+  const el = event.target as HTMLInputElement;
+  const files = Array.from(el.files ?? []);
+  el.value = "";
+  if (!files.length) return;
+  const current = ++request;
+  cnError.value = false;
+  try {
+    const next = await readCNChoices(files);
+    if (current !== request) return;
+    cn.value = next;
+    if (!next.rows.has(selectedHeroId.value)) {
+      selectedHeroId.value = heroPool.value.find(h => next.rows.has(h.championId))?.championId ??
+        next.rows.keys().next().value ?? 0;
+    }
+  } catch {
+    if (current === request) cnError.value = true;
+  }
+}
+
+function clearCN() {
+  request++;
+  cn.value = undefined;
+  cnError.value = false;
+}
+
+const cnChoices = computed(() => {
+  const keyword = query.value.trim().toLowerCase();
+  return (cn.value?.rows.get(selectedHeroId.value) ?? []).filter(row =>
+    !keyword || String(row.id).includes(keyword) ||
+    mayhemCatalog[String(row.id)]?.toLowerCase().includes(keyword)).slice(0, 6);
 });
 
 const activeGuide = computed(() => {
@@ -148,7 +187,7 @@ function openGuideTab() {
         </div>
         <div class="source-strip" :aria-label="copy.sourceLayers">
           <span>{{ copy.layerPersonal }}</span>
-          <span>{{ copy.layerCnPending }}</span>
+          <span>{{ cn ? copy.cnSource(cn.patch, cn.through) : copy.layerCnPending }}</span>
         </div>
       </div>
     </header>
@@ -221,6 +260,29 @@ function openGuideTab() {
           <p v-else class="empty-hint">{{ copy.guideEmptyHeroes }}</p>
 
           <div class="guide-panel">
+            <div class="guide-meta">
+              <input ref="chooser" type="file" hidden multiple accept=".json" @change="chooseCN" />
+              <button type="button" class="clear-btn" :title="copy.cnHelp" @click="chooser?.click()">{{ copy.cnImport }}</button>
+              <template v-if="cn">
+                <select v-model.number="selectedHeroId" class="rarity-select" :aria-label="copy.cnSelect">
+                  <option v-for="id in Array.from(cn.rows.keys())" :key="id" :value="id">{{ championName(id) }}</option>
+                </select>
+                <button type="button" class="clear-btn" @click="clearCN">{{ copy.cnClear }}</button>
+              </template>
+            </div>
+            <small v-if="cnError" role="alert" class="guide-err">{{ copy.cnError }}</small>
+            <small class="guide-aug-scores">{{ cn ? copy.cnHint : copy.cnHelp }}</small>
+            <template v-if="cn">
+              <div v-if="cnChoices.length" class="guide-aug-list">
+                <article v-for="row in cnChoices" :key="row.id" class="guide-aug-card">
+                  <strong>{{ mayhemCatalog[String(row.id)] || '#'+row.id }}</strong>
+                  <span>{{ percent(100 * row.wins / row.games) }} · {{ copy.cnSample(row.games) }}</span>
+                  <small v-if="row.low" class="guide-aug-scores">{{ copy.cnLow }}</small>
+                </article>
+              </div>
+              <p v-else class="empty-hint">{{ copy.cnNone }}</p>
+              <small class="guide-aug-scores">{{ copy.cnNotice }}</small>
+            </template>
             <div class="guide-meta">
               <span v-if="guideSource.available" class="source-pill">
                 {{ guideSource.regionKind === 'cn' ? copy.guideSourceCn(guideSource.provider, guideSource.version) : guideSource.regionKind === 'global' ? copy.guideSourceGlobal(guideSource.provider, guideSource.version) : copy.guideSourceUnknown }}

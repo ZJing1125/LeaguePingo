@@ -69,3 +69,33 @@ describe('R5.01 Hextech Mayhem independent data layers', () => {
     });
   });
 });
+
+describe('local CN release and personal observations', () => {
+  it('counts selections per hero and skips an invalid cell without hiding its neighbours', async () => {
+    const { parseCNChoices } = await import('../../src/hextechReference');
+    const cells = parseCNChoices({
+      103: { 1002: { games:10, wins:6, low_sample:true }, 1003:{games:50,wins:0,low_sample:false},
+        1004:{games:10,wins:11,low_sample:false} },
+      7: { 1002: { games:20, wins:4, low_sample:false } },
+    });
+    expect(cells.get(103)).toEqual([{id:1003,games:50,wins:0,low:false},{id:1002,games:10,wins:6,low:true}]);
+    expect(cells.get(7)?.[0]?.wins).toBe(4);
+    expect(() => parseCNChoices([])).toThrow();
+  });
+
+  it('pairs the local files by content and keeps event rules separate', async () => {
+    const { readCNChoices } = await import('../../src/hextechReference');
+    const raw = JSON.stringify({ 103: { 1002: {games:10,wins:4,low_sample:true} } });
+    const file = new File([raw],'hero_augments.json');
+    const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+    const hash = Array.from(bytes, x => x.toString(16).padStart(2,'0')).join('');
+    const release = (mode:string,sha256:string) => new File([JSON.stringify({
+      schema_version:1, patch:'16.24', mode, path:'patches/16.24/'+mode, snapshot_at:'2026-12-23T11:00:00+08:00',
+      files:{'hero_augments.json':{size:file.size,sha256}},
+    })], 'latest.json');
+    expect((await readCNChoices([release('normal',hash),file])).rows.get(103)?.[0]?.games).toBe(10);
+    await expect(readCNChoices([file,release('event',hash)])).rejects.toThrow();
+    await expect(readCNChoices([file,release('normal','bad')])).rejects.toThrow();
+    await expect(readCNChoices([file])).rejects.toThrow();
+  });
+});
