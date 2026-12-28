@@ -50,8 +50,7 @@ func (h *quickHold) withdraw(now time.Time, next QuickFacts) {
 	}
 }
 
-// Freeze the exact source version. A later withdrawal may trim rows but
-// cannot make a held packet appear to originate from a newer snapshot.
+// Preserve both the facts and their source version for the entire press.
 func (r *Runner) captureQuick(q QuickFacts, expires time.Time) HeldQuick {
 	return HeldQuick{Generation: r.generation, LiveSeq: r.latest.Seq, Facts: q, ExpiresAt: expires}
 }

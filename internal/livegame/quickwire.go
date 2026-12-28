@@ -7,8 +7,7 @@ import (
 	"time"
 )
 
-// NativeQuick is a bounded, anonymous projection. Later messages contain
-// only a subset of the original keys, never replacement values.
+// NativeQuick carries the anonymous snapshot captured at key-down.
 type NativeQuick struct {
 	Generation    uint64            `json:"generation"`
 	LiveSeq       uint64            `json:"liveSeq"`

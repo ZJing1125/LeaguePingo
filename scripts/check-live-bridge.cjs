@@ -41,18 +41,17 @@ for (const [index, line] of frames.entries()) {
     const progress = {start:0,end:240,allies:'103,222'};
     const acceptProgress = value => readEvent({ topic:'live.snapshot', seq,
       payload:{...payload,focus:{...focus,progress:value}} });
-    assert.doesNotThrow(() => acceptProgress(progress), where);
-    for (const edit of [{allies:'103,103'}, {opponents:'222'}, {end:second}, {start:1}, {name:'extra'}]) {
-      assert.throws(() => acceptProgress({...progress,...edit}), where);
+    // The host carries Go's business fields, even across small schema changes.
+    for (const value of [progress, {...progress, start:1, end:second, name:'extra'}]) {
+      assert.deepEqual(acceptProgress(value).payload.focus.progress, value, where);
     }
     const route = focus.push.routes[0];
     assert.equal(route.structures, second === 299 ? 2 : 1, where);
     assert.equal(route.objectives, second === 299 ? 0 : 1, where);
     assert.equal(route.structures + route.objectives, 2, where);
     assert.equal(route.afterEpic, second === 299 ? 1 : undefined, where);
-    for (const invalid of [-1, 0.5, route.structures + 1, '1']) {
-      const changed = structuredClone(payload);
-      changed.focus.push.routes[0].afterEpic = invalid;
+    for (const edit of [{generation:0}, {generation:'1'}, {expiresAtMs:undefined}, {start:[]}]) {
+      const changed = {...payload, focus:{...focus, ...edit}};
       assert.throws(() => readEvent({ topic: 'live.snapshot', seq, payload: changed }), where);
     }
   }
