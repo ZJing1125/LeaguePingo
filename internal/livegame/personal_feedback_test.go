@@ -74,7 +74,7 @@ func TestPersonalRoleWithdrawalDuringHold(t *testing.T) {
 	r.refreshFocus()
 	after := r.SnapshotFor(game).Focus
 	if after == nil || after.Feedback != "" || after.Role != "" || after.Evidence != f.Evidence || after.ExpiresAt != f.ExpiresAt ||
-		r.hold.frame.packet(1).Rows["feedback"] != "" {
+		r.hold.frame.packet(1).Rows["feedback"] != held.Facts.Feedback {
 		t.Fatalf("stale projection: %+v", after)
 	}
 }

@@ -3,15 +3,6 @@ package livegame
 import "strconv"
 
 // Live roles affect which fact is selected, never the player's score.
-// A role-specific fact must also disappear on a role correction.
-func roleFeedback(code string) bool {
-	switch code {
-	case "objectiveClean", "pushClean", "assistClean", "tempoClean", "surviveClean":
-		return true
-	}
-	return false
-}
-
 func personalFeedback(q *QuickFacts, s *Summary, role string, killer int, evidence RankedEvidence) string {
 	p := q.Recent.Self
 	confirmed := !evidence.selfAssistConflict

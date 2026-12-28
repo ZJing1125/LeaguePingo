@@ -66,12 +66,12 @@ func TestNativeSituationIsFrozenAndTrimmedWithoutRefill(t *testing.T) {
 	before := r.hold.frame
 	r.prepareFocusWith(401, RankedEvidence{})
 	r.hold.withdraw(time.Now(), r.quick)
-	if r.hold.frame.Facts.Situation != "" || before.Facts.Situation == "" {
+	if r.hold.frame != before || before.Facts.Situation == "" {
 		t.Fatal("withdrew wrong version")
 	}
 	r.prepareFocusWith(401, ev)
 	hold(true)
-	if packet == nil || packet.Rows["situation"] != "" {
+	if packet == nil || packet.Rows["situation"] != before.Facts.Situation {
 		t.Fatal("same press refilled")
 	}
 	hold(false)
@@ -81,24 +81,18 @@ func TestNativeSituationIsFrozenAndTrimmedWithoutRefill(t *testing.T) {
 	}
 }
 
-func TestNativeTrimRetractsUnchangedRowBounds(t *testing.T) {
+func TestNativeHoldDoesNotTrimBounds(t *testing.T) {
 	now := time.Now()
 	f := QuickFacts{Recent: QuickWindow{Start: 240, End: 360}, Focus: [2]string{"push:103", ""}, PushStart: 1, PushEnd: 210, Feedback: "repeat:22", ExposureStart: 0, ExposureEnd: 240}
 	before := HeldQuick{Facts: f, ExpiresAt: now.Add(time.Second)}
 	r := Runner{press: 2, hold: quickHold{down: true, frame: before}}
-	var trim struct{ DropPush, DropExposure bool }
-	r.emit = func(topic string, data any) {
-		b, _ := json.Marshal(data)
-		if topic != "hold.trim" || json.Unmarshal(b, &trim) != nil {
-			t.Fatal("bad withdrawal")
-		}
-	}
+	r.emit = func(string, any) { t.Fatal("unexpected partial withdrawal") }
 	f.PushEnd = 180
 	f.ExposureStart = 20
 	f.Recent.End++
 	r.hold.withdraw(now, f)
 	r.trimNative(before)
-	if !trim.DropPush || !trim.DropExposure || r.hold.frame.Facts.Focus[0] == "" {
-		t.Fatal("changed range must retract independently of hero")
+	if r.hold.frame != before {
+		t.Fatal("press-time observation ranges changed")
 	}
 }

@@ -258,27 +258,27 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 		t.Fatalf("unexpected 2-rod alt row: %+v", pkt2)
 	}
 
-	// Counterexample: stale starter-only gear (< 800g) must not trigger a resistance pivot.
+	// A physical assassin is a threat before completing an item.
 	starterOnlyRaw := Raw{
 		inventory: &inventory{champion: "Ahri", items: []int{1058}},
 		roster:    rosterWithThreatGear(238, [7]int32{1036}, true),
 	}
 	live.Builds = bundledItems.advise(starterOnlyRaw, live, r.gamePatch, r.baseline)
-	if qStarter := r.prepareBuild(starterOnlyRaw, live, now); qStarter.ItemID != 3089 || qStarter.AltItemID != 0 {
-		t.Fatalf("stale starter-only gear must not trigger resistance pivot: %+v", qStarter)
+	if qStarter := r.prepareBuild(starterOnlyRaw, live, now); qStarter.ItemID != 3089 || qStarter.AltItemID != 3157 {
+		t.Fatalf("missing early armor option: %+v", qStarter)
 	}
 
-	// Counterexample 1 (Threat gear unknown / empty) -> never blindly recommend pure Armor or pure MR!
+	// With no gear use the champion prior.
 	unknownGearRaw := Raw{
 		inventory: &inventory{champion: "Ahri", items: []int{1058}},
 		roster:    rosterWithThreatGear(238, [7]int32{}, false),
 	}
 	live.Builds = bundledItems.advise(unknownGearRaw, live, r.gamePatch, r.baseline)
-	if qUnk := r.prepareBuild(unknownGearRaw, live, now); qUnk.ItemID != 3089 || qUnk.AltItemID != 0 {
-		t.Fatalf("must not blindly guess Armor/MR when threat gear is unknown: %+v", qUnk)
+	if qUnk := r.prepareBuild(unknownGearRaw, live, now); qUnk.ItemID != 3089 || qUnk.AltItemID != 3157 {
+		t.Fatalf("missing champion prior: %+v", qUnk)
 	}
 
-	// Failure / withdrawal (Threat expires while held) -> alt clears, primary stays intact.
+	// Failure / withdrawal (Threat expires while held) -> next press drops the alternative.
 	r.quick.Feedback = "clean"
 	live.Builds = bundledItems.advise(zedRaw1, live, r.gamePatch, r.baseline)
 	qNoThreat := r.prepareBuild(zedRaw1, live, now)
@@ -287,12 +287,12 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 	}
 	held := quickHold{down: true, frame: HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: qZed}, ExpiresAt: now.Add(time.Second)}}
 	held.withdraw(now, QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "clean", Build: qNoThreat})
-	if held.frame.Facts.Build.ItemID != 3089 || held.frame.Facts.Build.AltItemID != 0 {
-		t.Fatalf("expected held alt withdrawal without dropping primary: %+v", held.frame.Facts.Build)
+	if held.frame.Facts.Build != qZed {
+		t.Fatalf("expected held quote: %+v", held.frame.Facts.Build)
 	}
 }
 
-func TestMissingGearRejectsEvenHealthAlternative(t *testing.T) {
+func TestChampionPriorSupportsHealthAlternative(t *testing.T) {
 	r, _, _, live := preparedFixture(t)
 	r.gamePatch = fixturePatch
 	_, guide := multiRouteGuideFixture([]guides.Build{
@@ -307,7 +307,7 @@ func TestMissingGearRejectsEvenHealthAlternative(t *testing.T) {
 		gear  int32
 		want  int
 	}{
-		{true, 3134, 3152}, {false, 0, 0}, {true, 0, 0}, {true, 1001, 0},
+		{true, 3134, 3152}, {false, 0, 3152}, {true, 0, 3152}, {true, 1001, 3152},
 	} {
 		raw.roster = rosterWithThreatGear(238, [7]int32{tc.gear}, tc.known)
 		got := r.prepareBuild(raw, live, time.Now())
@@ -317,7 +317,18 @@ func TestMissingGearRejectsEvenHealthAlternative(t *testing.T) {
 	}
 }
 
-func TestGuideRevokesAllPublishedQuotesBeforeNextPoll(t *testing.T) {
+func TestThreatProfileDefersToGear(t *testing.T) {
+	for _, tc := range []struct {
+		id, gear int
+		want     string
+	}{{238, 0, "physical"}, {7, 0, "magic"}, {145, 0, "mixed"}, {238, 3089, "magic"}, {7, 3031, "physical"}, {9999, 0, "unknown"}} {
+		if got := threatDamageProfile(rosterWithThreatGear(tc.id, [7]int32{int32(tc.gear)}, true), tc.id); got != tc.want {
+			t.Fatal(tc, got)
+		}
+	}
+}
+
+func TestGuideChangeLeavesCurrentPressAlone(t *testing.T) {
 	for _, warm := range []bool{false, true} {
 		r, current, raw, live := preparedFixture(t)
 		r.cancel = func() {}
@@ -356,8 +367,8 @@ func TestGuideRevokesAllPublishedQuotesBeforeNextPoll(t *testing.T) {
 		if len(sent) != 1 || sent[0].Builds.Status != "baseline-unavailable" ||
 			sent[0].Seq <= before.Seq || sent[0].CapturedAt != before.CapturedAt ||
 			sent[0].Builds.Suggestions == nil || len(sent[0].Builds.Suggestions)+len(sent[0].Builds.Alternatives) != 0 ||
-			after.Builds.Status != "baseline-unavailable" || r.quick.Build.ItemID != 0 || r.hold.frame.Facts.Build.ItemID != 0 ||
-			trimmed == warm || len(r.baseline.ids) != 0 {
+			after.Builds.Status != "baseline-unavailable" || r.quick.Build.ItemID != 0 || (r.hold.frame.Facts.Build.ItemID == 0) != warm ||
+			trimmed || len(r.baseline.ids) != 0 {
 			t.Fatalf("inconsistent guide withdrawal warm=%v trimmed=%v events=%d", warm, trimmed, len(sent))
 		}
 	}

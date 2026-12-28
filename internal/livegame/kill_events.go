@@ -41,9 +41,10 @@ func isNonPlayerKiller(name string) bool {
 func seatAliases(players []wirePlayer, seats *roster) map[string]uint16 {
 	aliases := make(map[string]uint16, 30)
 	for _, p := range players {
-		id := championIDs[strings.TrimPrefix(p.Champion, "game_character_displayname_")]
+		name := strings.TrimPrefix(p.Champion, "game_character_displayname_")
+		id := championIDs[name]
 		for i, s := range seats {
-			if p.Team == s.team && id == s.champion {
+			if p.Team == s.team && id == s.champion && (id != 0 || name == s.unlisted) {
 				// Match only explicit values on this roster. A collision across
 				// any fields or teams must stay ambiguous, even for a legacy alias.
 				var gameName string

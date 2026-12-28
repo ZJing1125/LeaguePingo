@@ -23,7 +23,7 @@ func mode(mapID int, gameMode string, queue int) string {
 }
 
 // 480 has no draft. Final roster, contribution and personal observations
-// can be shared, but match history, clocks and timer rules cannot.
+// can be shared. Timer defaults are scoped separately to CLASSIC.
 func liveAnalysisQueue(queue int) bool {
 	return queue == 420 || queue == 440 || queue == 480
 }

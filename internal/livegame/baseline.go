@@ -65,14 +65,9 @@ func (r *Runner) SetGuide(state guides.State) {
 	if !changed {
 		return
 	}
-	if r.quick.Build.ItemID != 0 || r.hold.frame.Facts.Build.ItemID != 0 {
-		r.quick.Build = QuickBuild{}
-		before := r.hold.frame
-		r.hold.frame.Facts.Build = QuickBuild{}
-		r.trimNative(before)
-	}
-	// A guide change is not a new game sample. Revoke both live surfaces
-	// immediately, preserving the original capture and focus expiry times.
+	// Future presses and the live view use the new guide. An existing
+	// press keeps its original quote until release or expiry.
+	r.quick.Build = QuickBuild{}
 	if r.latest.Builds.Status == "ready" {
 		r.latest.Builds = BuildAdvice{Status: "baseline-unavailable", Suggestions: []BuildItem{}}
 		r.seq++

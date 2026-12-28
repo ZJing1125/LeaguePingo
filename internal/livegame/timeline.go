@@ -55,6 +55,7 @@ var championIDs = func() map[string]int {
 
 type seat struct {
 	champion  int
+	unlisted  string // canonical game key only for champions newer than our catalog
 	lane      string
 	team      optionalTeam
 	self      bool
@@ -75,13 +76,16 @@ func projectRoster(rows []wirePlayer, self *wirePlayer) *roster {
 		p := &rows[i]
 		name, ok := strings.CutPrefix(p.Champion, "game_character_displayname_")
 		id := championIDs[name]
-		if !ok || id == 0 || p.Team == 0 {
+		if !ok || name == "" || p.Team == 0 {
 			return nil
 		}
 		if p.Team == 1 {
 			order++
 		}
 		s := seat{champion: id, lane: livePosition(p.Position), team: p.Team, self: p == self, level: p.Level, scores: p.Scores}
+		if id == 0 {
+			s.unlisted = name
+		}
 		if s.level <= 1 || s.level > 101 {
 			s.level = 0
 		}
@@ -105,10 +109,13 @@ func projectRoster(rows []wirePlayer, self *wirePlayer) *roster {
 		if a.team != b.team {
 			return int(a.team) - int(b.team)
 		}
+		if a.champion == b.champion {
+			return strings.Compare(a.unlisted, b.unlisted)
+		}
 		return a.champion - b.champion
 	})
 	for i := 1; i < len(out); i++ {
-		if out[i].team == out[i-1].team && out[i].champion == out[i-1].champion {
+		if out[i].team == out[i-1].team && out[i].champion == out[i-1].champion && out[i].unlisted == out[i-1].unlisted {
 			return nil
 		}
 	}
@@ -139,7 +146,7 @@ func (p seat) complete() bool {
 func continuous(prev, cur *roster) bool {
 	for i, p := range prev {
 		c := cur[i]
-		if p.champion != c.champion || p.team != c.team || p.self != c.self {
+		if p.champion != c.champion || p.unlisted != c.unlisted || p.team != c.team || p.self != c.self {
 			return false
 		}
 		if c.complete() && p.complete() && (c.scores.Kills < p.scores.Kills || c.scores.Deaths < p.scores.Deaths || c.scores.Assists < p.scores.Assists) {
@@ -151,7 +158,7 @@ func continuous(prev, cur *roster) bool {
 
 // observe returns true only for a new or corrected observation.
 func (h *timeline) observe(raw Raw, s Snapshot, champion, gamePatch string, now time.Time) bool {
-	if raw.roster == nil || s.Status != "active" || s.Mode == "other" || gamePatch == "" || champion == "" {
+	if raw.roster == nil || s.Status != "active" || s.Mode == "other" || gamePatch == "" {
 		*h = timeline{}
 		return false
 	}

@@ -61,6 +61,22 @@ func TestTenSeats(t *testing.T) {
 		}
 	}
 }
+func TestNewChampionsDoNotEraseKnownPlayers(t *testing.T) {
+	body := strings.NewReplacer("_Jinx", "_NewHero", "_Ashe", "_NextHero").Replace(tenRows(false))
+	raw := readTen(t, body)
+	var known, unknown int
+	for _, s := range raw.roster {
+		if s.champion > 0 {
+			known++
+		} else if s.unlisted != "" {
+			unknown++
+		}
+	}
+	if known != 8 || unknown != 2 {
+		t.Fatal("roster lost known players", known, unknown)
+	}
+}
+
 func TestIntervals(t *testing.T) {
 	r := readTen(t, tenRows(false))
 	var h timeline

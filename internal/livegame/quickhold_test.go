@@ -19,15 +19,11 @@ func TestQuickHoldCorrectionsAndRepress(t *testing.T) {
 	raw.roster[6].scores.Kills = kills
 	r.recordLocked(raw, live, time.Now())
 	want := first
-	want.Facts.Recent.TeamKills = TeamPair{}
-	want.Facts.KillGap = ""
 	if got, ok := r.QuickWhileHeld(current, true); !ok || got != want {
-		t.Fatal("withdrawal lost or unrelated facts erased")
+		t.Fatal("a correction rewrote the held frame")
 	}
 	raw.roster[1].level++
 	r.recordLocked(raw, live, time.Now())
-	want.Facts.Recent.LevelsGained = TeamPair{}
-	want.Facts.LevelGap = ""
 	if got, ok := r.QuickWhileHeld(current, true); !ok || got != want {
 		t.Fatal("correction changed text or added content")
 	}
@@ -96,19 +92,16 @@ func TestQuickHoldPersonalAndBuild(t *testing.T) {
 	next.Build.Gold++
 	next.Recent.Self.Participation = 0.4
 	h.withdraw(now, next)
-	kept := h.frame.Facts
-	if kept.Build.GoldKnown || kept.Build.Gap != 0 || kept.Build.ItemID != 3006 ||
-		kept.Recent.Self.ParticipationKnown || !kept.Recent.Self.Known || !kept.SelfChangeKnown {
-		t.Fatal("dependent facts")
-	}
-	h.withdraw(now, q)
-	if h.frame.Facts != kept {
-		t.Fatal("restored a withdrawn field")
-	}
-	next.Recent.Self.Deaths++
+	next.Situation = "lead"
+	next.Recent.End++
 	h.withdraw(q.Build.ExpiresAt, next)
-	if h.frame.Facts.Build != (QuickBuild{}) || h.frame.Facts.Recent.Self.Known || h.frame.Facts.SelfChangeKnown || h.frame.Facts.Previous != q.Previous {
-		t.Fatal("stale dependencies")
+	if h.frame.Facts != q {
+		t.Fatal("balance, role, quote or clock update changed a held frame")
+	}
+	next.Recent.End = 399
+	h.withdraw(q.Build.ExpiresAt, next)
+	if h.frame != (HeldQuick{}) {
+		t.Fatal("rewound clock retained a future frame")
 	}
 }
 
@@ -135,6 +128,7 @@ func TestQuickHoldWarmupAndLoss(t *testing.T) {
 			t.Fatal("repress after recovery")
 		}
 		r.recordLocked(Raw{}, Snapshot{Status: "unavailable"}, time.Now())
+		r.hold.withdraw(r.hold.frame.ExpiresAt, r.quick)
 	}
 }
 

@@ -32,31 +32,18 @@ func TestNativeQuickFirstFrameAndWithdrawal(t *testing.T) {
 			return
 		}
 		calls++
-		var keep struct {
-			Press uint64
-			Keys  []string
-		}
-		data, _ := json.Marshal(v)
-		if json.Unmarshal(data, &keep) != nil || keep.Press != id || len(keep.Keys) == 0 {
-			t.Fatal("withdrawal scope")
-		}
-		for _, key := range keep.Keys {
-			if key == "kills" || initial.Rows[key] == "" {
-				t.Fatal("incorrect surviving keys")
-			}
-		}
 	}
 	kills := raw.roster[6].scores.Kills
 	raw.roster[6].scores.Kills = 0
 	r.recordLocked(raw, live, time.Now())
 	raw.roster[6].scores.Kills = kills
 	r.recordLocked(raw, live, time.Now())
-	if calls != 1 {
+	if calls != 0 {
 		t.Fatalf("%d withdrawals", calls)
 	}
 	send(true)
-	if initial.Press != id || initial.LiveSeq != seq || initial.Rows["kills"] != "" {
-		t.Fatal("late refill")
+	if initial.Press != id || initial.LiveSeq != seq || initial.Rows["kills"] == "" {
+		t.Fatal("held version changed")
 	}
 	send(false)
 	if initial != nil {
@@ -161,24 +148,14 @@ func TestHeldAlternativeGoldDependencies(t *testing.T) {
 		case "changed":
 			next.Build.Gold++
 		case "withdrawn":
-			next.Build.clearAlt()
+			next.Build = QuickBuild{}
 		}
 		r := Runner{press: 1, hold: quickHold{down: true, frame: before}}
-		keep := map[string]bool{}
-		r.emit = func(topic string, v any) {
-			var event struct{ Keys []string }
-			data, _ := json.Marshal(v)
-			if topic != "hold.trim" || json.Unmarshal(data, &event) != nil {
-				t.Fatal(topic)
-			}
-			for _, k := range event.Keys {
-				keep[k] = true
-			}
-		}
+		r.emit = func(string, any) { t.Fatal("partial hold update", reason) }
 		r.hold.withdraw(now, next)
 		r.trimNative(before)
-		if keep["gold"] || !keep["build"] || keep["alt"] != (reason != "withdrawn") {
-			t.Fatalf("%s: %+v", reason, keep)
+		if r.hold.frame != before {
+			t.Fatal("purchase quote changed", reason)
 		}
 	}
 }
@@ -234,15 +211,14 @@ func TestNativeQuickProjectsIndependentPushAndExposureSpans(t *testing.T) {
 		pkt.ExposureStart == nil || *pkt.ExposureStart != 1200 || pkt.ExposureEnd != 1440 {
 		t.Fatalf("missing independent evidence spans: %+v", pkt)
 	}
-	// Held withdrawal of push and feedback must clear their spans too.
+	// A new sample cannot rewrite the observed ranges.
 	held := quickHold{down: true, frame: HeldQuick{Generation: 1, LiveSeq: 2, Facts: f, ExpiresAt: until}}
 	next := f
 	next.Focus = [2]string{}
 	next.Feedback = "clean"
 	held.withdraw(now, next)
-	if held.frame.Facts.PushStart != 0 || held.frame.Facts.PushEnd != 0 ||
-		held.frame.Facts.ExposureStart != 0 || held.frame.Facts.ExposureEnd != 0 {
-		t.Fatalf("withdrawn push/feedback retained evidence spans: %+v", held.frame.Facts)
+	if held.frame.Facts != f {
+		t.Fatal("press-time spans changed")
 	}
 }
 

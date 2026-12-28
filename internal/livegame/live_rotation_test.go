@@ -45,6 +45,7 @@ func replayRunnerLiveRotationBothSides(t *testing.T) {
 	raw := readTen(t, tenRows(true))
 	live := normalize(raw, game.QueueID, nil)
 	first := strconv.Itoa(raw.roster[0].champion)
+	var pressed [2]string
 	second := strconv.Itoa(raw.roster[1].champion)
 	third := strconv.Itoa(raw.roster[2].champion)
 	enemy := strconv.Itoa(raw.roster[5].champion)
@@ -68,12 +69,13 @@ func replayRunnerLiveRotationBothSides(t *testing.T) {
 		}
 		r.recordLocked(sample, live, now)
 		if sec == 285 {
+			pressed = r.quick.Focus
 			if _, ok := r.QuickWhileHeld(game, true); !ok {
 				t.Fatal("hold before rotation")
 			}
 		}
 		if sec == 286 {
-			if r.hold.frame.Facts.Focus != [2]string{"", "push:" + enemy} {
+			if r.hold.frame.Facts.Focus != pressed {
 				t.Fatalf("held roster changed in place: %+v", r.hold.frame.Facts.Focus)
 			}
 			r.QuickWhileHeld(game, false)

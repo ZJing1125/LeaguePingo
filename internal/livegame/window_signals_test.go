@@ -62,17 +62,6 @@ func TestCoreThreatAndContextualPurchase(t *testing.T) {
 			t.Fatal(tc, got)
 		}
 	}
-	q := QuickBuild{AltItemID: 1, AltReason: "repeat", AltPhase: "late"}
-	other := q
-	other.AltPhase = "mid"
-	if q.sameAlt(other) {
-		t.Fatal("old phase survived")
-	}
-	other = q
-	other.AltReason = "coreDeaths"
-	if q.sameAlt(other) {
-		t.Fatal("old reason survived")
-	}
 }
 
 func TestRecoveryNeedsRealParticipation(t *testing.T) {

@@ -70,8 +70,8 @@ func TestGapLanguageAndFirstFrame(t *testing.T) {
 	}
 	raw.roster[1].level++
 	r.recordLocked(raw, live, r.history.last)
-	if r.hold.frame.packet(1).Rows["levels"] != "" {
-		t.Fatal("corrected row still held")
+	if r.hold.frame.packet(1).Rows["levels"] != rows["levels"] {
+		t.Fatal("correction rewrote press")
 	}
 	r.QuickWhileHeld(s, false)
 	r.queue = 2400
@@ -133,13 +133,13 @@ func TestDelayedAssistsCannotFabricateCleanParticipation(t *testing.T) {
 	raw.kills[1].at = 280
 	r.recordLocked(raw, live, r.history.last)
 	f := r.Snapshot().Focus
-	if f == nil || f.Feedback != "" || f.Evidence.Spread.Known || f.ActivityTrend != "" || r.quick.Feedback != "" || r.quick.Recent.Self.ParticipationKnown || r.hold.frame.Facts.Feedback != "" {
+	if f == nil || f.Feedback != "" || f.Evidence.Spread.Known || f.ActivityTrend != "" || r.quick.Feedback != "" || r.quick.Recent.Self.ParticipationKnown || r.hold.frame.Facts.Feedback != "clean" {
 		t.Fatalf("old assists mislabeled as recent positive participation: %+v", f)
 	}
 	raw.kills[0].at = 321
 	raw.kills[1].at = 325
 	r.recordLocked(raw, live, r.history.last)
-	if r.quick.Feedback != "clean" || !r.quick.Recent.Self.ParticipationKnown || r.hold.frame.Facts.Feedback != "" {
+	if r.quick.Feedback != "clean" || !r.quick.Recent.Self.ParticipationKnown || r.hold.frame.Facts.Feedback != "clean" {
 		t.Fatal("must recover only for a new press")
 	}
 }

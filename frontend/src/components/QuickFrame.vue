@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUpdate, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { acknowledgeQuick } from '../desktop';
 import { championName, quickIconReady } from '../gameAssets';
 import { quickGap } from '../design/gapText';
@@ -20,7 +20,7 @@ const props=defineProps<{view:QuickView}>();
 const panel=ref<HTMLElement>();
 const copy=uiText.quick;
 const order=['allies','opponents','kills','levels','feedback','self','share','build','reference','gold','alt'] as const;
-// Keep the original grid tracks when a dependent fact is withdrawn.
+// Derive density and portrait availability once per press.
 const initial={...props.view.frame.rows};
 const present=order.filter(key=>initial[key]!==undefined);
 const dense=present.length>6;
@@ -35,7 +35,6 @@ function formation(row:string) {
   return copy.formation(entries(row).filter(entry=>!entry.expected).length);
 }
 const initialSpan=props.view.frame.pushStart!=null && props.view.frame.pushEnd!=null;
-const initialExposure=props.view.frame.exposureStart!=null && props.view.frame.exposureEnd!=null;
 const situation=uiText.rankedEvidence.situation;
 const impact=computed(()=>{
   const [a,b]=(props.view.frame.rows.impact??'').split(',').map(Number);
@@ -66,43 +65,6 @@ function feedback(value:string) {
     default: return '';
   }
 }
-// A long threat or build may span several lines. Preserve the original
-// height even when only the exposure time is withdrawn.
-onBeforeUpdate(() => {
-  const header=panel.value?.querySelector<HTMLElement>('header');
-  if (header && initial.situation && !props.view.frame.rows.situation && !header.style.height) {
-    header.style.boxSizing='border-box';
-    header.style.height=header.getBoundingClientRect().height+'px';
-  }
-  const footer=panel.value?.querySelector<HTMLElement>('footer');
-  if (footer && (props.view.frame.pushStart==null || !impact.value) && !footer.style.height) {
-    footer.style.height=footer.getBoundingClientRect().height+'px';
-  }
-  for (const row of Array.from(panel.value?.querySelectorAll<HTMLElement>('[data-fact]') ?? [])) {
-    const key = row.dataset.fact;
-    if (key==='opponents' && initial.spikes && !props.view.frame.rows.spikes) {
-      for (const badge of Array.from(row.querySelectorAll<HTMLElement>('.candidate.equipped'))) {
-        badge.style.boxSizing='border-box';
-        badge.style.width=badge.getBoundingClientRect().width+'px';
-      }
-      row.style.height=row.getBoundingClientRect().height+'px';
-    }
-    if (key==='opponents' && !props.view.frame.rows.feedback) {
-      const badge=row.querySelector<HTMLElement>('.candidate.threat');
-      if (badge) {
-        // Keep line breaks and neighbours fixed after the threat label retires.
-        badge.style.boxSizing='border-box';
-        badge.style.width=badge.getBoundingClientRect().width+'px';
-        badge.style.paddingInline='2px 4px';
-        row.style.height=row.getBoundingClientRect().height+'px';
-      }
-    }
-    const shorter = key==='feedback' && initialExposure && props.view.frame.exposureStart==null;
-    if (key && (!props.view.frame.rows[key] || shorter) && !row.style.height) {
-      row.style.height = row.getBoundingClientRect().height + 'px';
-    }
-  }
-});
 const clock=(seconds:number)=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
 
 // Run after Vue commits the whole packet. Superseded callbacks must not

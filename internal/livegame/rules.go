@@ -2,8 +2,7 @@ package livegame
 
 import "slices"
 
-// Rules must be selected for a verified patch, queue and map by the owner.
-// No current-season defaults are inferred from old API examples.
+// A zero respawn denotes a single spawn.
 type ObjectiveRule struct {
 	Key            string
 	Label          string
@@ -16,8 +15,7 @@ type ObjectiveRule struct {
 	StopAfterKills int
 }
 
-// Rules never cross queues, even when map and gameMode match (480 may
-// report CLASSIC). Register each independently verified queue explicitly.
+// Exact overrides and season defaults both include the queue and game mode.
 type RuleScope struct {
 	QueueID   int
 	Patch     string
@@ -35,7 +33,7 @@ type RuleRegistry struct {
 }
 
 func NewRuleRegistry(sets ...RuleSet) RuleRegistry {
-	m := make(map[RuleScope][]ObjectiveRule, len(sets))
+	m := DefaultRuleRegistry().sets
 	for _, set := range sets {
 		scope := set.Scope
 		scope.Patch = patch(scope.Patch)
@@ -51,10 +49,20 @@ func NewRuleRegistry(sets ...RuleSet) RuleRegistry {
 	return RuleRegistry{sets: m}
 }
 
-// DefaultRuleRegistry stays empty until R3.04 completes real-client verification
-// across all major epic timers (Dragon/Soul/Elder, Herald-to-Baron, Baron respawn).
+// Season defaults are limited to the listed CLASSIC queues. A scoped
+// override may replace all clocks for a particular patch.
 func DefaultRuleRegistry() RuleRegistry {
-	return RuleRegistry{}
+	rules := []ObjectiveRule{
+		{Key: "dragon", Label: "小龙", KillEventNames: []string{"DragonKill"}, FirstSpawnSec: 300, RespawnSec: 300, StopAfterKills: 4},
+		{Key: "baron", Label: "大龙", KillEventNames: []string{"BaronKill"}, FirstSpawnSec: 1200, RespawnSec: 360},
+		{Key: "herald", Label: "峡谷先锋", KillEventNames: []string{"HeraldKill"}, FirstSpawnSec: 840, RetireAtSec: 1185, StopAfterKills: 1},
+		{Key: "grubs", Label: "虚空巢虫", KillEventNames: []string{"HordeKill", "VoidGrubKill"}, FirstSpawnSec: 360, RespawnSec: 240, StopAfterKills: 2},
+	}
+	reg := RuleRegistry{sets: make(map[RuleScope][]ObjectiveRule)}
+	for _, queue := range []int{420, 440, 400, 430, 480} {
+		reg.sets[RuleScope{QueueID: queue, MapNumber: 11, Mode: "CLASSIC"}] = rules
+	}
+	return reg
 }
 
 func validRules(rules []ObjectiveRule) bool {
@@ -62,7 +70,7 @@ func validRules(rules []ObjectiveRule) bool {
 	events := make(map[string]bool)
 	for _, rule := range rules {
 		if rule.Key == "" || keys[rule.Key] || rule.Label == "" || len(rule.KillEventNames) == 0 ||
-			rule.FirstSpawnSec <= 0 || rule.RespawnSec <= 0 || rule.StopAfterKills < 0 ||
+			rule.FirstSpawnSec <= 0 || rule.RespawnSec < 0 || rule.RespawnSec == 0 && rule.StopAfterKills != 1 || rule.StopAfterKills < 0 ||
 			rule.RetireAtSec != 0 && rule.RetireAtSec <= rule.FirstSpawnSec {
 			return false
 		}
@@ -93,9 +101,11 @@ func (r RuleRegistry) Lookup(gamePatch string, mapNumber int, gameMode string, q
 	if p == "" {
 		return nil
 	}
-	rules := r.sets[RuleScope{QueueID: queue, Patch: p, MapNumber: mapNumber, Mode: gameMode}]
-	if len(rules) == 0 {
-		return nil
+	scope := RuleScope{QueueID: queue, Patch: p, MapNumber: mapNumber, Mode: gameMode}
+	rules, exact := r.sets[scope]
+	if !exact {
+		scope.Patch = ""
+		rules = r.sets[scope]
 	}
 	return cloneRules(rules)
 }

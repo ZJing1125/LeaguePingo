@@ -94,7 +94,7 @@ func TestCandidateFromOpeningThroughPushAndWithdrawal(t *testing.T) {
 			if corrected.Focus == nil || corrected.Focus.Allies != "push:103s,222" || corrected.Seq <= published.Seq || corrected.CapturedAt != published.CapturedAt {
 				t.Fatal("correction missing or renewed stale data")
 			}
-			if r.quick.Focus[0] != "push:103s,222" || r.hold.frame.Facts.Focus[0] != "" {
+			if r.quick.Focus[0] != "push:103s,222" || r.hold.frame != h {
 				t.Fatal("lost history did not revoke comparison", r.quick.Focus)
 			}
 			r.QuickWhileHeld(game, false)
@@ -107,8 +107,8 @@ func TestCandidateFromOpeningThroughPushAndWithdrawal(t *testing.T) {
 			raw.kills[0].at++
 			r.recordLocked(raw, live, now)
 			after := r.Snapshot()
-			if after.Focus == nil || after.Focus.Allies != "" || after.Seq <= corrected.Seq || r.hold.frame.Facts.Focus[0] != "" {
-				t.Fatal("same second revision did not retire both surfaces")
+			if after.Focus == nil || after.Focus.Allies != "" || after.Seq <= corrected.Seq || r.hold.frame.Facts.Focus[0] != "push:103s,222" {
+				t.Fatal("correction should only change the live surface")
 			}
 			r.QuickWhileHeld(game, false)
 		case 361:
@@ -229,7 +229,7 @@ func TestQuickFeedbackScopeAndTrim(t *testing.T) {
 	r.quick.Recent.Self.Deaths = 0
 	r.prepareFocus(400)
 	hold.withdraw(time.Now(), r.quick)
-	if hold.frame.Facts.Feedback != "" || r.quick.Feedback != "clean" {
+	if hold.frame.Facts.Feedback != "deaths" || r.quick.Feedback != "clean" {
 		t.Fatal("updated in place")
 	}
 	r.queue = 2400

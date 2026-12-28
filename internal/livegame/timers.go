@@ -38,7 +38,7 @@ func timersAt(sample float64, events []Event, rules []ObjectiveRule) []Objective
 	}
 	cards := make([]ObjectiveCard, 0, len(rules))
 	for _, rule := range rules {
-		if rule.FirstSpawnSec <= 0 || rule.RespawnSec <= 0 {
+		if rule.FirstSpawnSec <= 0 || rule.RespawnSec < 0 {
 			continue
 		}
 		due := rule.FirstSpawnSec

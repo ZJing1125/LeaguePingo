@@ -159,8 +159,8 @@ func TestCoreCompletionBeforeFirstDeathAndWithdrawal(t *testing.T) {
 	}
 	r.quick.Focus[1] = "push:238e"
 	h.withdraw(now, r.quick)
-	if h.frame.Facts.Build.AltItemID != 0 || h.frame.Facts.Build.ItemID != 3089 {
-		t.Fatal("stale spike or missing baseline")
+	if h.frame.Facts.Build != q {
+		t.Fatal("held spike changed")
 	}
 }
 
@@ -195,8 +195,8 @@ func TestEnemyCompletionsWithoutGuide(t *testing.T) {
 	h.withdraw(now, r.quick)
 	r.quick.Spikes = pairs
 	h.withdraw(now, r.quick)
-	if got := h.frame.packet(1); got.Rows["spikes"] != "" || got.Rows["opponents"] == "" {
-		t.Fatal("item returned on hold or core disappeared", got)
+	if got := h.frame.packet(1); got.Rows["spikes"] != pairs || got.Rows["opponents"] == "" {
+		t.Fatal("held equipment or core changed", got)
 	}
 	gear[1].Known = true
 	r.queue = 480
@@ -222,7 +222,7 @@ func TestImmediateAlternativeRequiresCurrentGold(t *testing.T) {
 	for _, gold := range []int{2101, 2299, 2000} {
 		next.Build.Gold = gold
 		h.withdraw(now, next)
-		if got := h.frame.packet(1); got.Rows["gold"] != "" || first == "" || got.Rows["alt"] != first {
+		if got := h.frame.packet(1); got.Rows["gold"] == "" || first == "" || got.Rows["alt"] != first {
 			t.Fatal("balance changed within purchase window", gold, got)
 		}
 	}
@@ -232,8 +232,8 @@ func TestImmediateAlternativeRequiresCurrentGold(t *testing.T) {
 		held.withdraw(now, next)
 		next.Build = q
 		held.withdraw(now, next)
-		if got := held.frame.Facts.Build; got.AltItemID != 0 || got.ItemID == 0 {
-			t.Fatal("expired timing comparison returned", gold, got)
+		if got := held.frame.Facts.Build; got != q {
+			t.Fatal("original timing comparison changed", gold, got)
 		}
 	}
 }

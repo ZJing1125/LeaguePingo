@@ -111,12 +111,12 @@ func TestQuickExposureIsWithdrawOnly(t *testing.T) {
 	r.quick.Recent.End++
 	r.prepareFocus(401)
 	hold.withdraw(now, r.quick)
-	if hold.frame.Facts.Feedback != "" {
-		t.Fatal("stale risk")
+	if hold.frame.Facts.Feedback != "repeat:22" {
+		t.Fatal("held risk changed")
 	}
 	r.quick.Feedback = "repeat:22"
 	hold.withdraw(now, r.quick)
-	if hold.frame.Facts.Feedback != "" {
+	if hold.frame.Facts.Feedback != "repeat:22" {
 		t.Fatal("added while held")
 	}
 }

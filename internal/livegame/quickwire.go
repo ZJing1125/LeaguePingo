@@ -106,9 +106,7 @@ func altStillBacked(h HeldQuick) bool {
 		return false
 	}
 	if q.AltReason == "completeNow" {
-		// A held frame drops stale numbers. withdraw still checks affordability
-		// against the latest observation before retaining this row.
-		return q.canFinishFirst() || (!q.GoldKnown && q.AltRemaining < q.Remaining)
+		return q.GoldKnown && q.AltRemaining <= q.Gold && q.Gold < q.Remaining
 	}
 	if q.AltReason == "coreSpike" {
 		return slices.Contains(parseLiveCoreIDs(h.Facts.Focus[1]), q.AltThreatChampion)
@@ -189,7 +187,7 @@ func (r *Runner) PublishNativeHold(connection uint64, game int64, down bool, pub
 		}
 	}
 	// Repeat callbacks can only preserve or revoke the original press.
-	if !valid || !now.Before(r.hold.frame.ExpiresAt) {
+	if !valid || r.hold.frame.Generation != r.generation || !now.Before(r.hold.frame.ExpiresAt) {
 		r.hold.frame = HeldQuick{}
 	} else {
 		r.hold.withdraw(now, r.quick)
@@ -201,18 +199,10 @@ func (r *Runner) trimNative(before HeldQuick) {
 	if r.press == 0 || before == r.hold.frame || before.ExpiresAt.IsZero() {
 		return
 	}
-	keys := []string{}
-	if p := r.hold.frame.packet(r.press); p != nil {
-		for k := range p.Rows {
-			keys = append(keys, k)
-		}
-	}
 	r.emit("hold.trim", struct {
-		Press        uint64   `json:"press"`
-		Keys         []string `json:"keys"`
-		DropPush     bool     `json:"dropPush,omitempty"`
-		DropExposure bool     `json:"dropExposure,omitempty"`
-	}{r.press, keys, before.Facts.PushEnd > 0 && r.hold.frame.Facts.PushEnd == 0, before.Facts.ExposureEnd > 0 && r.hold.frame.Facts.ExposureEnd == 0})
+		Press uint64   `json:"press"`
+		Keys  []string `json:"keys"`
+	}{r.press, []string{}})
 }
 
 // While the full comparison is warming up, expose only the interval actually

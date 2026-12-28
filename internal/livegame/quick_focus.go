@@ -4,16 +4,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 )
 
 // Recompute when LCU withdraws an opening report, even between live samples.
-// A held packet may lose a row but never acquire a new one.
+// The new evaluation applies to the desktop and the next press.
 func (r *Runner) refreshFocus() {
 	r.prepareFocus(r.latest.GameTime)
-	before := r.hold.frame
-	r.hold.withdraw(time.Now(), r.quick)
-	r.trimNative(before)
 	// An LCU correction is not a new live sample. Preserve its original expiry.
 	old := r.latest.Focus
 	next := r.focusSnapshot(r.latest)
@@ -123,7 +119,7 @@ func (c *contributionWindows) focusSide(live *roster, team optionalTeam, allied 
 	}
 	var entries []string
 	for i, v := range live {
-		if (v.team == team) != allied {
+		if v.champion == 0 || (v.team == team) != allied {
 			continue
 		}
 		var seat coreSeat

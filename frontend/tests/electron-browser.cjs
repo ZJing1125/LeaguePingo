@@ -276,17 +276,10 @@ async function run() {
         assert.match(frozen,/4 \/ 1/);
         assert.match(frozen,/75%/);
         assert.match(frozen,/连续参战突出.*阿狸/);
-        const heldSeq=6;
+        let heldSeq=60;
         await push({...live,seq:heldSeq,playerGold:9999});
         assert.equal(await quick.innerText(),frozen);
         assert.equal(await bar.count(),0);
-        const before=await quick.locator('dd').last().boundingBox();
-        await page.evaluate(()=>window.testEmit('leaguepingo:quick',{token:3,frame:{
-          press:1,start:180,end:300,expires:Date.now()+3000,rows:{share:'75%'}
-        }}));
-        await page.waitForFunction(()=>window.quickAcks.includes(3));
-        assert.doesNotMatch(await quick.innerText(),/4 \/ 1|连续参战突出|阿狸/);
-        assert.equal((await quick.locator('dd').last().boundingBox()).y,before.y);
         await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
         await quick.waitFor({state:'detached'});
         await page.setViewportSize({width:400,height:360});
@@ -296,12 +289,9 @@ async function run() {
         await page.waitForFunction(()=>window.quickAcks.includes(4));
         const original=await quick.boundingBox();
         assert.equal(original.width,360);
-        await page.evaluate(()=>window.testEmit('leaguepingo:quick',{token:5,anchored:true,frame:{
-          press:2,start:180,end:300,expires:Date.now()+3000,rows:{share:'75%'}
-        }}));
-        await page.waitForFunction(()=>window.quickAcks.includes(5));
+        await push({...live,seq:++heldSeq,playerGold:752});
         assert.deepEqual(await quick.boundingBox(),original);
-        assert.doesNotMatch(await quick.textContent(),/装备名称/);
+        assert.match(await quick.textContent(),/装备名称/);
         await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
         await page.setViewportSize({width:1280,height:800});
         const focus={situation:'strongLead:worsening',allies:'push:103sb,99',opponents:'push:22',spikes:'22:3031',self:'4 / 0',feedback:'objectiveClean',share:'75%',kills:'gap:closing:-5:-1',levels:'gap:overtook:-2:1',build:'灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2400',gold:'持有 750 · 还差 1650'};
@@ -337,12 +327,11 @@ async function run() {
           assert.match(await quick.innerText(),/拿下史诗野怪，保持零阵亡/);
           assert.match(await quick.innerText(),/正在追回 · -1/);
           assert.match(await quick.innerText(),/我方反超 · \+1/);
-          if(token!==8 && process.env.QUICK_FOCUS_SCREENSHOT)await page.screenshot({path:process.env.QUICK_FOCUS_SCREENSHOT+'-'+width+'.png'});
-          await emit({self:'4 / 0'},token+10);
-          await page.waitForFunction(t=>window.quickAcks.includes(t),token+10,{timeout:2000});
-          assert.doesNotMatch(await quick.innerText(),/新出无尽之刃|新成装|阿狸|黑马候选|破高地|史诗野怪|态势走弱|明显优势/);
-          assert.match(await quick.locator('header').innerText(),/对局快览/);
+          const atPress=await quick.innerText();
+          await push({...live,seq:++heldSeq,gameTimeSec:live.gameTimeSec+1,playerGold:752});
+          assert.equal(await quick.innerText(),atPress);
           assert.deepEqual(await quick.boundingBox(),box);
+          if(token!==8 && process.env.QUICK_FOCUS_SCREENSHOT)await page.screenshot({path:process.env.QUICK_FOCUS_SCREENSHOT+'-'+width+'.png'});
           await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
         }
         // R2.04: merged core+threat badge, dual-core, self darkhorse, unknown/no-history, long Chinese names at 400x320 & 780x480
@@ -412,13 +401,8 @@ async function run() {
             assert.match(await quick.locator('[data-fact="allies"] dt').innerText(),/单核/);
             const self=quick.locator('[data-fact="self"]');
             const before=await self.boundingBox();
-            await page.evaluate(({token,rows})=>{
-              delete rows.spikes;
-              window.testEmit('leaguepingo:quick',{token:119,anchored:true,frame:{press:token,start:120,end:240,expires:Date.now()+4000,rows}});
-            },tc);
-            await page.waitForFunction(()=>window.quickAcks.includes(119));
-            assert.equal(await enemy.locator('.spike-tag').count(),0);
-            assert.match(await enemy.innerText(),/劫/);
+            await push({...live,seq:++heldSeq,focus:undefined});
+            assert.equal(await enemy.locator('.spike-tag').count(),1);
             assert.deepEqual(await self.boundingBox(),before);
           }
           if (tc.expectThreat) {
@@ -434,30 +418,9 @@ async function run() {
           if (tc.expectSpans) {
             assert.match(await quick.locator('footer').innerText(), /20:00–24:00/);
             assert.match(await quick.locator('[data-fact="feedback"]').innerText(), /20:00–24:00/);
-            // Withdraw only the two evidence ranges. The same hero, threat
-            // and build stay visible and no other row can shift.
-            const alt = quick.locator('[data-fact="alt"]');
-            const altBox = await alt.boundingBox();
-            await page.evaluate(({token, rows, start, end}) => window.testEmit('leaguepingo:quick', {
-              token: token + 100, anchored: true, frame: {press: token, start, end, expires: Date.now() + 4000, rows},
-            }), tc);
-            await page.waitForFunction(t => window.quickAcks.includes(t), tc.token + 100, {timeout: 2000});
-            assert.doesNotMatch(await quick.innerText(), /20:00–24:00/);
-            assert.equal(await quick.locator('[data-fact="opponents"] .candidate.threat').count(), 1);
-            assert.deepEqual(await alt.boundingBox(), altBox);
-            assert.deepEqual(await quick.boundingBox(), box);
-            const self = quick.locator('[data-fact="self"]');
-            const selfBox = await self.boundingBox();
-            await page.evaluate(({token, rows, start, end}) => {
-              delete rows.feedback;
-              window.testEmit('leaguepingo:quick', {
-                token: token + 200, anchored: true, frame: {press: token, start, end, expires: Date.now() + 4000, rows},
-              });
-            }, tc);
-            await page.waitForFunction(t => window.quickAcks.includes(t), tc.token + 200, {timeout: 2000});
-            assert.equal(await quick.locator('.threat-tag').count(),0);
-            assert.deepEqual(await self.boundingBox(),selfBox);
-            assert.deepEqual(await alt.boundingBox(),altBox);
+            const original=await quick.innerText();
+            await push({...live,seq:++heldSeq,playerGold:752,gameTimeSec:1441});
+            assert.equal(await quick.innerText(),original);
             assert.deepEqual(await quick.boundingBox(),box);
           }
           await page.evaluate(() => window.testEmit('leaguepingo:quick', null));

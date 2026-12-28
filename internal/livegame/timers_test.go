@@ -11,7 +11,7 @@ import (
 )
 
 // R3.04: Verify timer boundaries against observed 16.24 / 440 event timelines
-// without enabling unverified production rules.
+// without extrapolating an Elder spawn.
 func TestTimersStopAfterKillsPreventsPostSoulElderGuess(t *testing.T) {
 	dragonRule := ObjectiveRule{
 		Key:            "dragon",
@@ -66,7 +66,7 @@ func TestRuleRegistryExactScopeMatching(t *testing.T) {
 	if got := reg.Lookup("16.24.725", 11, "CLASSIC", 420); len(got) != 1 || got[0].Key != "dragon" {
 		t.Fatalf("expected exact scope match, got %+v", got)
 	}
-	for _, queue := range []int{0, 440, 480, 490, 2400} {
+	for _, queue := range []int{0, 490, 2400} {
 		if got := reg.Lookup("16.24", 11, "CLASSIC", queue); len(got) != 0 {
 			t.Fatalf("queue %d borrowed ranked timers", queue)
 		}
@@ -75,14 +75,13 @@ func TestRuleRegistryExactScopeMatching(t *testing.T) {
 	if got := reg.Lookup("16.24", 11, "CLASSIC", 420); got[0].KillEventNames[0] != "DragonKill" {
 		t.Fatal("registry changed through caller-owned slice")
 	}
-	// Cross-patch, non-CLASSIC mode, wrong map, empty patch, and default registry all fail closed.
+	// Do not leak into other maps or modes.
 	for _, tc := range []struct {
 		name  string
 		patch string
 		m     int
 		mode  string
 	}{
-		{"next patch", "16.25.1", 11, "CLASSIC"},
 		{"swiftplay mode", "16.24.1", 11, "SWIFTPLAY"},
 		{"aram map", "16.24.1", 12, "ARAM"},
 		{"missing patch", "", 11, "CLASSIC"},
@@ -91,8 +90,42 @@ func TestRuleRegistryExactScopeMatching(t *testing.T) {
 			t.Fatalf("%s must fail closed, got %+v", tc.name, got)
 		}
 	}
-	if got := DefaultRuleRegistry().Lookup("16.24.1", 11, "CLASSIC", 420); len(got) != 0 {
-		t.Fatalf("default production registry must remain empty until R3.04 sign-off: %+v", got)
+}
+
+func TestDefaultRiftClocks(t *testing.T) {
+	reg := DefaultRuleRegistry()
+	for _, id := range []int{400, 420, 430, 440, 480} {
+		if len(reg.Lookup("16.25.1", 11, "CLASSIC", id)) != 4 {
+			t.Fatal("missing seasonal timers", id)
+		}
+	}
+	if len(reg.Lookup("16.25", 11, "SWIFTPLAY", 480))+len(reg.Lookup("16.25", 12, "ARAM", 2400))+len(reg.Lookup("16.25", 11, "CLASSIC", 490)) != 0 {
+		t.Fatal("unexpected timer scope")
+	}
+	rules := reg.Lookup("16.25", 11, "CLASSIC", 420)
+	reg.sets[RuleScope{420, "16.24", 11, "CLASSIC"}] = rules[:1]
+	if len(reg.Lookup("16.24.3", 11, "CLASSIC", 420)) != 1 {
+		t.Fatal("seasonal rules overrode exact patch")
+	}
+	cards := timers(200, nil, rules)
+	for i, want := range []int{100, 1000, 640, 160} {
+		if cards[i].RemainingSec != want {
+			t.Fatal(cards)
+		}
+	}
+	events := []Event{{0, "GameStart", 0}, {1, "DragonKill", 320}, {2, "HordeKill", 380}}
+	cards = timers(400, events, rules)
+	if cards[0].RemainingSec != 220 || cards[3].RemainingSec != 220 {
+		t.Fatal(cards)
+	}
+	if timers(1185, events, rules)[2].State != "retired" {
+		t.Fatal("herald still shown")
+	}
+	events = append(events, Event{3, "VoidGrubKill", 630}, Event{4, "HeraldKill", 880}, Event{5, "BaronKill", 1240},
+		Event{6, "DragonKill", 700}, Event{7, "DragonKill", 1050}, Event{8, "DragonKill", 1360})
+	cards = timers(1400, events, rules)
+	if len(cards) != 1 || cards[0].Key != "baron" || cards[0].RemainingSec != 200 {
+		t.Fatal(cards)
 	}
 }
 
@@ -190,17 +223,17 @@ func TestRunnerObjectiveRulesEndToEndAndWithdrawal(t *testing.T) {
 	reader.mu.Unlock()
 	waitStatus("unavailable", "unverified", 0)
 
-	// 3. Unmatched patch (16.25) -> stays unverified even when reader recovers.
+	// 3. The recovered feed uses the standard clocks on the next patch.
 	reader.mu.Lock()
 	reader.err = nil
 	reader.mu.Unlock()
 	r.Observe(core.Snapshot{Connected: true, GameID: 102, ConnectionID: 1, QueueID: 420, Phase: "InProgress", GameVersion: "16.25.1", Generation: 2, UpdatedAt: time.Now()})
-	waitStatus("active", "unverified", 0)
+	waitStatus("active", "configured", 4)
 
 	// 4. Same verified patch, mode and map but another queue.
 	wantQueue = 480
 	r.Observe(core.Snapshot{Connected: true, GameID: 103, ConnectionID: 1, QueueID: 480, Phase: "InProgress", GameVersion: "16.24.1", Generation: 3, UpdatedAt: time.Now()})
-	waitStatus("active", "unverified", 0)
+	waitStatus("active", "configured", 4)
 	r.Close()
 }
 

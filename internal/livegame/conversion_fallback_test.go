@@ -40,12 +40,12 @@ func TestConversionFallbackAcrossLiveHeldAndReview(t *testing.T) {
 		raw.pushes = raw.pushes[:1]
 		r.recordLocked(raw, live, time.Now())
 		check(1, 1, 175)
-		if r.hold.frame.Facts.PushEnd != 0 {
-			t.Fatal("held time range was replaced instead of withdrawn")
+		if r.hold.frame.Facts.PushEnd != 140 {
+			t.Fatal("held time range was replaced")
 		}
 		raw.objectives = nil
 		r.recordLocked(raw, live, time.Now())
-		if r.contributions.ledger.core != 0 || r.quick.Focus[0] != "" || r.hold.frame.Facts.Focus[0] != "" ||
+		if r.contributions.ledger.core != 0 || r.quick.Focus[0] != "" || r.hold.frame.Facts.Focus[0] == "" ||
 			r.ReviewStore().Load(3, 42) != nil {
 			t.Fatal("last proof withdrawn but promotion or review survived")
 		}

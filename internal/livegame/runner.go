@@ -268,7 +268,11 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 		r.quick.Build = r.prepareBuild(raw, s, now)
 	}
 	before := r.hold.frame
-	r.hold.withdraw(now, r.quick)
+	if s.Status == "active" && s.GameTime < before.Facts.Recent.End {
+		r.hold.frame = HeldQuick{}
+	} else {
+		r.hold.withdraw(now, r.quick)
+	}
 	r.trimNative(before)
 	s.Focus = r.focusWithEvidence(s, evidence)
 	r.publishLocked(s)
