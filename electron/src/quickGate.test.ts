@@ -105,6 +105,27 @@ test('situational build alternative requires build and repeat threat, and withdr
   assert.deepEqual(seen.at(-1),['self','feedback','build','gold']);
 });
 
+test('timing and item spike routes retract only when their own evidence changes',t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1000});
+  const seen:string[][]=[];
+  const gate=new QuickGate(value=>{if(value)seen.push(Object.keys(value.frame.rows));},()=>{});
+  const rows={build:'main',gold:'both quotes',alt:'choice',impact:'103,0'};
+  const timing={...packet,altBasis:'completeNow' as const,rows};
+  assert.ok(validQuick(timing));
+  assert.ok(!validQuick({...timing,rows:{build:'main',alt:'choice'}}));
+  assert.ok(!validQuick({...timing,rows:{...rows,impact:'1,1'}}));
+  gate.start(timing);
+  gate.trim(1,['build','alt']);
+  assert.deepEqual(seen.at(-1),['build']);
+  const spike={...packet,altBasis:'coreSpike' as const,rows:{...rows,opponents:'push:238'}};
+  assert.ok(validQuick(spike));
+  assert.ok(!validQuick({...spike,rows:{...spike.rows,opponents:'push:238e'}}));
+  gate.start(spike);
+  assert.ok(seen.at(-1)?.includes('alt'));
+  gate.trim(1,['build','gold','alt']);
+  assert.deepEqual(seen.at(-1),['build']);
+});
+
 test('independent push and exposure spans require matching rows and withdraw on trim',t=>{
   t.mock.timers.enable({apis:['Date','setTimeout'],now:1000});
   const base={...packet,start:1320,end:1440,pushStart:1200,pushEnd:1440,exposureStart:1200,exposureEnd:1440,rows:{self:'3 / 2',feedback:'repeat:238',allies:'push:103sb,51b'}};

@@ -179,7 +179,8 @@ export class QuickGate {
     if (!p.rows.self) delete p.rows.feedback;
     if (!p.rows.feedback) { delete p.exposureStart; delete p.exposureEnd; }
     if (!backedAlternative(p)) {
-      delete p.rows.alt; delete p.rows.gold; delete p.altBasis;
+      if (p.altBasis) delete p.rows.gold;
+      delete p.rows.alt; delete p.altBasis;
     }
     if (![p.rows.allies,p.rows.opponents].some(hasVerifiedCore)) { delete p.pushStart; delete p.pushEnd; }
     if (now>=p.expires || p.expires-now>4000 || !Object.keys(p.rows).length) {
