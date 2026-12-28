@@ -84,7 +84,7 @@
 ### BUG-0263 · 实时输入、统计参考与校准分开
 
 - 以当前 16.24 核对。上节的历史补丁查询不构成否定当前返回数据的依据。[OP.GG 趋势](https://op.gg/lol/champions/ahri/trends/mid?region=kr)与 [Lolalytics KR](https://lolalytics.com/lol/ahri/build/?region=kr)可看分路或时长表现。[OP.GG MCP](https://github.com/opgginc/opgg-mcp)另有英雄分析与分路榜。项目[已有适配](../../internal/guides/opgg.go)的版本趋势和出装样本不能替代分时胜负分母。本次未取得可直接分发、同分段且队列可分的韩服分时明细。
-- [Match-V5](https://developer.riotgames.com/apis#match-v5)可按实际版本、地图、队列、时长、英雄、位置、胜负聚合。已实现[离线生成器](../../cmd/rankedmeta/main.go)和[运行时计算](../../internal/livegame/ranked_meta.go)。不要求人工强度标注。空表时仍通过 2999 的成装、等级、击杀、资源、交战及核心转化给出局内判断。LCU 与 SGP 的赛后历史用于复核，不能倒填当前帧。
+- [Match-V5](https://developer.riotgames.com/apis#match-v5)可按实际版本、地图、队列、时长、英雄、位置、胜负聚合。已移除无数据的离线导入器。420 与 440 使用[同赛季分路参考](../../internal/livegame/situation.go)，通过 2999 的成装、等级、击杀、资源、交战及核心转化给出局内判断。LCU 与 SGP 的赛后历史用于复核，不能倒填当前帧。
 - [AramHex](https://github.com/czgreat/aramhex-data) 的常规数据 16.24，序号 29，快照截至 2026-12-23。来源清单声明 64,451,257 场有效对局。用本项目解析函数检查 normal/hero_augments.json，读出 173 名英雄、25,674 组组合，其中 3,002 组有小样本标记。场次是来源声明，组合数是本次文件核对，两者不能互换。按来源 CC BY-NC 4.0 保留署名，本仓库不随包分发数据。另见 [HexData 方法说明](https://hexdata.com.cn/methodology)。
 - 在「英雄适配与效果」选择本机 hero_augments.json，已核对的 16.24 文件可单选。其他快照同时选择匹配的 latest.json。校验普通模式、摘要与大小，显示版本和样本，按样本标记与场数排序。校验文件一致性不能保证提供者身份。未读取玩家当前三选一，未把历史共现当成协同。参考 [HexKit](https://github.com/kupakupar/HexKit) 的识别思路，本次不新增截屏或持续识别。
 
