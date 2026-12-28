@@ -5,7 +5,7 @@ import { desktopGap } from '../design/gapText';
 import type { LiveSnapshot } from '../composables/useLiveGame';
 import { clock } from '../analysisData';
 import { championName } from '../gameAssets';
-import { entries } from '../design/focusEntries';
+import { completedItems, entries } from '../design/focusEntries';
 import { uiText } from '../uiText';
 
 const props=defineProps<{focus:NonNullable<LiveSnapshot['focus']>}>();
@@ -15,6 +15,7 @@ function impactNames(raw:string):[string,string] {
   const [a,b]=raw.split(',').map(Number);
   return [a ? championName(a) : '',b ? championName(b) : ''];
 }
+const items=computed(()=>completedItems(props.focus.spikes));
 const sides=['allies','opponents'] as const;
 const teams=computed(()=>({
   allies:coreBalance(props.focus,'allies'), opponents:coreBalance(props.focus,'opponents'),
@@ -58,6 +59,7 @@ function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.
             <em v-if="hero.self" class="tag-me">{{ quick.me }}</em>
             <em v-if="hero.expected" class="tag-expected">{{ quick.expected }}</em>
             <em v-if="hero.surprise" class="tag-surprise">{{ quick.surprise }}</em>
+            <small v-if="side==='opponents' && items.has(hero.id)">{{ quick.completed(items.get(hero.id)) }}</small>
             <small v-if="!hero.expected && focus.push?.routes" class="conversion">{{ conversion(hero.id) }}</small>
             <small v-if="teams[side].count>1 && teams[side].leader===hero.id">{{ copy.conversionLead }}</small>
             <small v-if="focus.push?.continuing?.split(',').includes(String(hero.id))">{{ copy.continuing }}</small>

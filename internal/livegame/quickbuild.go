@@ -211,7 +211,7 @@ func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 			}
 		}
 		if reason == "" && (r.queue == 420 || r.queue == 440) {
-			if cores := r.recentCoreItems(); len(cores) != 0 {
+			if cores, _ := r.recentCoreItems(); len(cores) != 0 {
 				threatChamp, reason = cores[0], "coreSpike"
 				dmgType = combinedThreatDamageProfile(raw.roster, cores)
 			}

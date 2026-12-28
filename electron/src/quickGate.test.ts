@@ -52,6 +52,20 @@ test('focus accepts anonymous champion codes only and binds feedback to self',()
   }
 });
 
+test('new items stay attached to verified enemy cores without a build recommendation',t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1000});
+  const rows={self:'1 / 0',opponents:'push:238b,22,1e',spikes:'238:3031,22:3036'};
+  assert.ok(validQuick({...packet,rows}));
+  for (const spikes of ['1:3031','99:3031','238:3031,238:3036','238:0']) {
+    assert.ok(!validQuick({...packet,rows:{...rows,spikes}}));
+  }
+  const seen:string[][]=[];
+  const gate=new QuickGate(value=>{if(value)seen.push(Object.keys(value.frame.rows));},()=>{});
+  gate.start({...packet,rows});
+  gate.trim(1,['self','spikes']);
+  assert.deepEqual(seen.at(-1),['self']);
+});
+
 test('a full focus snapshot can be trimmed without breaking the bridge',()=>{
   const trim=(keys:string[])=>readEvent({seq:2,topic:'hold.trim',payload:{press:1,keys}});
   const keys=['self','share','allies','opponents','feedback','levels','kills','build','gold'];

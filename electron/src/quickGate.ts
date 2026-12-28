@@ -6,7 +6,7 @@ export interface QuickPacket {
 }
 
 export interface EvidenceTrim { dropPush?:boolean; dropExposure?:boolean }
-const keys = new Set(['situation','impact','allies','opponents','feedback','self','share','kills','levels','build','reference','gold','alt']);
+const keys = new Set(['situation','impact','spikes','allies','opponents','feedback','self','share','kills','levels','build','reference','gold','alt']);
 const quickKey = (key:unknown) => typeof key === 'string' && keys.has(key);
 
 // All rows can coexist except for build and reference. Derive this limit
@@ -38,6 +38,14 @@ export function validFocusRows(rows:Record<string,unknown>, start:number, end:nu
   }
   if (allies!==undefined && (typeof allies!=='string' || !validFocus(allies,true,end))) return false;
   if (opponents!==undefined && (typeof opponents!=='string' || !validFocus(opponents,false,end))) return false;
+  if (rows.spikes!==undefined) {
+    if (end-start<intervalSeconds || typeof opponents!=='string' || !opponents.startsWith('push:') ||
+        typeof rows.spikes!=='string' || !/^\d{1,4}:[1-9]\d{0,6}(,\d{1,4}:[1-9]\d{0,6}){0,4}$/.test(rows.spikes)) return false;
+    const cores=new Set(opponents.slice(5).split(',').filter(v=>!v.endsWith('e')).map(v=>String(parseInt(v,10))));
+    for (const pair of rows.spikes.split(',')) {
+      if (!cores.delete(pair.slice(0,pair.indexOf(':')))) return false;
+    }
+  }
   if (typeof allies==='string' && typeof opponents==='string') {
     const champions=(v:string)=>v.slice(v.indexOf(':')+1).split(',').map(id=>parseInt(id,10));
     const own=new Set(champions(allies));
@@ -176,6 +184,7 @@ export class QuickGate {
       delete p.rows.build; delete p.rows.reference;
     }
     if (!p.rows.build && !p.rows.reference) { delete p.rows.gold; delete p.rows.alt; }
+    if (!p.rows.opponents) delete p.rows.spikes;
     if (!p.rows.self) delete p.rows.feedback;
     if (!p.rows.feedback) { delete p.exposureStart; delete p.exposureEnd; }
     // A held row may outlive its exact balance. Go rechecks the price

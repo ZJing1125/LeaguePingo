@@ -304,12 +304,12 @@ async function run() {
         assert.doesNotMatch(await quick.textContent(),/装备名称/);
         await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
         await page.setViewportSize({width:1280,height:800});
-        const focus={situation:'strongLead:worsening',allies:'push:103sb,99',opponents:'push:22',self:'4 / 0',feedback:'objectiveClean',share:'75%',kills:'gap:closing:-5:-1',levels:'gap:overtook:-2:1',build:'灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2400',gold:'持有 750 · 还差 1650'};
+        const focus={situation:'strongLead:worsening',allies:'push:103sb,99',opponents:'push:22',spikes:'22:3031',self:'4 / 0',feedback:'objectiveClean',share:'75%',kills:'gap:closing:-5:-1',levels:'gap:overtook:-2:1',build:'灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2400',gold:'持有 750 · 还差 1650'};
         for (const [token,width,height] of [[6,400,320],[7,780,480],[8,400,320]]) {
           await page.setViewportSize({width,height});
           const emit=(rows,n)=>page.evaluate(({token,rows,press})=>window.testEmit('leaguepingo:quick',{token,anchored:true,frame:{press,start:120,end:240,expires:Date.now()+4000,rows,...(rows.allies?{pushStart:14,pushEnd:140}:{})}}),{token:n,rows,press:token});
           const callsBefore = await page.evaluate(() => window.testCalls.length);
-          await emit(token===8?{...focus,impact:'103,1',allies:'push:103sb,99b,222b,22b,64',opponents:'push:1b,2b,3b,4b,5'}:focus,token);
+          await emit(token===8?{...focus,spikes:'1:3031,2:3036',impact:'103,1',allies:'push:103sb,99b,222b,22b,64',opponents:'push:1b,2b,3b,4b,5'}:focus,token);
           await page.waitForFunction(t=>window.quickAcks.includes(t),token,{timeout:2000});
           assert.equal(await page.evaluate(() => window.testCalls.length), callsBefore);
           if (token===6) {
@@ -325,7 +325,14 @@ async function run() {
           assert.ok(box.y>=0 && box.y+box.height<=height);
           assert.match(await quick.locator('header').innerText(),/我方明显优势 · 态势走弱/);
           assert.match(await quick.locator('footer').innerText(),/0:14–2:20/);
-          if (token===8) assert.match(await quick.locator('footer').innerText(),/连续参战突出/);
+          if (token===8) {
+            assert.match(await quick.locator('footer').innerText(),/连续参战突出/);
+            assert.match(await quick.locator('[data-fact="opponents"] dt').innerText(),/多核/);
+            assert.equal(await quick.locator('.spike-tag').count(),2);
+          } else {
+            assert.match(await quick.locator('[data-fact="allies"] dt').innerText(),/双核/);
+            assert.match(await quick.locator('[data-fact="opponents"]').innerText(),/单核.*新出无尽之刃/s);
+          }
           assert.match(await quick.innerText(),/阿狸.*黑马候选/s);
           assert.match(await quick.innerText(),/拿下史诗野怪，保持零阵亡/);
           assert.match(await quick.innerText(),/正在追回 · -1/);
@@ -333,13 +340,18 @@ async function run() {
           if(token!==8 && process.env.QUICK_FOCUS_SCREENSHOT)await page.screenshot({path:process.env.QUICK_FOCUS_SCREENSHOT+'-'+width+'.png'});
           await emit({self:'4 / 0'},token+10);
           await page.waitForFunction(t=>window.quickAcks.includes(t),token+10,{timeout:2000});
-          assert.doesNotMatch(await quick.innerText(),/阿狸|黑马候选|破高地|史诗野怪|态势走弱|明显优势/);
+          assert.doesNotMatch(await quick.innerText(),/新出无尽之刃|新成装|阿狸|黑马候选|破高地|史诗野怪|态势走弱|明显优势/);
           assert.match(await quick.locator('header').innerText(),/对局快览/);
           assert.deepEqual(await quick.boundingBox(),box);
           await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
         }
         // R2.04: merged core+threat badge, dual-core, self darkhorse, unknown/no-history, long Chinese names at 400x320 & 780x480
         const r204Cases = [
+          {
+            token: 19, width: 400, height: 320,
+            rows: { allies:'push:103s,51e',opponents:'push:238b,136e',spikes:'238:3031',self:'1 / 0' },
+            expectThreat: false,
+          },
           {
             token: 20, width: 400, height: 320,
             rows: {
@@ -394,6 +406,21 @@ async function run() {
           const box = await quick.boundingBox();
           assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= tc.width && box.y + box.height <= tc.height, `R2.04 overflow at ${tc.width}x${tc.height}: ${JSON.stringify(box)}`);
           assert.ok(await quick.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `R2.04 horizontal clip at ${tc.width}x${tc.height}`);
+          if (tc.token===19) {
+            const enemy=quick.locator('[data-fact="opponents"]');
+            assert.match(await enemy.innerText(),/单核.*劫.*新出无尽之刃.*预期/s);
+            assert.match(await quick.locator('[data-fact="allies"] dt').innerText(),/单核/);
+            const self=quick.locator('[data-fact="self"]');
+            const before=await self.boundingBox();
+            await page.evaluate(({token,rows})=>{
+              delete rows.spikes;
+              window.testEmit('leaguepingo:quick',{token:119,anchored:true,frame:{press:token,start:120,end:240,expires:Date.now()+4000,rows}});
+            },tc);
+            await page.waitForFunction(()=>window.quickAcks.includes(119));
+            assert.equal(await enemy.locator('.spike-tag').count(),0);
+            assert.match(await enemy.innerText(),/劫/);
+            assert.deepEqual(await self.boundingBox(),before);
+          }
           if (tc.expectThreat) {
             const threatCandidate = quick.locator('[data-fact="opponents"] .candidate.threat');
             assert.equal(await threatCandidate.count(), 1, 'core+threat must merge on the same opponent candidate');

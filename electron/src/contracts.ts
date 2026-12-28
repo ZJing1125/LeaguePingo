@@ -152,6 +152,7 @@ function liveFocus(s:Fields) {
       !fields(f) || !count(f.expiresAtMs) || !f.expiresAtMs || !count(s.capturedAtMs) ||
       f.expiresAtMs>s.capturedAtMs+4000 || !count(f.generation) || !f.generation || !count(f.start) || !count(f.end) ||
       f.start>=f.end || f.end!==s.gameTimeSec) return false;
+  if (s.queueId===480 && f.spikes!==undefined) return false;
   if (f.impact!==undefined && (s.queueId===480 || f.end-f.start<120 || !validImpact(f.impact))) return false;
   if (f.progress!==undefined && (s.queueId===480 || !mapProgress(f.progress,f.end))) return false;
   if (f.signals!==undefined && (s.queueId===480 || !windowSignals(f.signals,f))) return false;
@@ -171,7 +172,7 @@ function liveFocus(s:Fields) {
   if (f.activityTrend!==undefined || f.deathTrend!==undefined) {
     if (f.end<240 || ![f.activityTrend,f.deathTrend].every(v=>text(v) && ['up','down','flat'].includes(v))) return false;
   }
-  return Object.keys(f).every(k=>['impact','progress','signals','push','evidence','situation','expiresAtMs','role','activityTrend','deathTrend','repeatedKiller','exposureStart','exposureEnd','generation','start','end','allies','opponents','feedback'].includes(k))
+  return Object.keys(f).every(k=>['impact','spikes','progress','signals','push','evidence','situation','expiresAtMs','role','activityTrend','deathTrend','repeatedKiller','exposureStart','exposureEnd','generation','start','end','allies','opponents','feedback'].includes(k))
     && (f.evidence!==undefined || f.repeatedKiller!==undefined || f.allies!==undefined || f.opponents!==undefined || f.feedback!==undefined)
     && validFocusRows(f,f.start,f.end)
     && (f.push===undefined || pushWindow(f.push,f,f.end));

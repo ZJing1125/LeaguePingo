@@ -32,7 +32,7 @@ interface Scope { connectionId:number; gameId:number; queueId:number }
 interface Session extends Scope { connected:boolean; phase:string }
 export interface LiveSnapshot extends Scope {
   seq:number; capturedAtMs:number; status:string; modeKind:string; gameTimeSec:number;
-  focus?:{impact?:string;signals?:{gearKnown:boolean;allyDelta:number;enemyDelta:number;allyRisk:number;enemyRisk:number};
+  focus?:{impact?:string;spikes?:string;signals?:{gearKnown:boolean;allyDelta:number;enemyDelta:number;allyRisk:number;enemyRisk:number};
     progress?:{start:number;end:number;allies?:string;opponents?:string};
     push?:{start:number;end:number;continuing?:string;routes?:CoreRoute[]};evidence?:RankedEvidence;situation?:SituationSummary;expiresAtMs:number;role?:'top'|'jungle'|'mid'|'adc'|'support';activityTrend?:Trend;deathTrend?:Trend;repeatedKiller?:number;exposureStart?:number;exposureEnd?:number;generation:number;start:number;end:number;allies?:string;opponents?:string;feedback?:'clean'|'steady'|'deaths'|'pushClean'|'assistClean'|'tempoClean'|'objectiveClean'|'surviveClean'};
   playerGold?:number; rulesStatus:string;

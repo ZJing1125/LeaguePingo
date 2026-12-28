@@ -40,6 +40,9 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 	if (len(parseLiveCoreIDs(rows["allies"])) > 0 || len(parseLiveCoreIDs(rows["opponents"])) > 0) && h.Facts.PushEnd > h.Facts.PushStart {
 		p.PushStart, p.PushEnd = new(h.Facts.PushStart), h.Facts.PushEnd
 	}
+	if h.Facts.Spikes != "" {
+		rows["spikes"] = h.Facts.Spikes
+	}
 	if h.Facts.Impact != "" {
 		rows["impact"] = h.Facts.Impact
 	}

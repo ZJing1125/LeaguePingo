@@ -1,30 +1,47 @@
 package livegame
 
-import "slices"
+import (
+	"slices"
+	"strconv"
+	"strings"
+)
 
 // Compare the same enemy's observed change against their current inventory.
 // Component purchases, a removed item or an opening prediction alone do not qualify.
-func (r *Runner) recentCoreItems() []int {
+// Show one purchase per champion. Prefer the largest completed investment
+// when multiple items appeared between the two inventory snapshots.
+func (r *Runner) recentCoreItems() ([]int, string) {
 	w := &r.prepared.Recent
-	if w.Start != r.quick.Recent.Start || w.End != r.quick.Recent.End || w.End-w.Start < previewSeconds {
-		return nil
+	if (r.queue != 420 && r.queue != 440) || r.gamePatch == "" || patch(bundledItems.Version) != r.gamePatch ||
+		w.Start != r.quick.Recent.Start || w.End != r.quick.Recent.End || w.End-w.Start < previewSeconds {
+		return nil, ""
 	}
 	cores := parseLiveCoreIDs(r.quick.Focus[1])
 	var ids []int
+	var pairs []string
 	for _, g := range w.Opponents.Gear {
 		if !g.Known || !slices.Contains(cores, g.ChampionID) {
 			continue
 		}
+		var best int
 		for _, id := range g.Added {
+			if id == 0 {
+				continue
+			}
 			it := bundledItems.Items[int(id)]
 			if it.Purchasable && len(it.From) != 0 && len(it.Into) == 0 && it.SpecialRecipe == 0 &&
 				slices.Contains(it.Maps, 11) && !slices.Contains(g.Removed[:], id) {
-				ids = append(ids, g.ChampionID)
-				break
+				if best == 0 || it.Total > bundledItems.Items[best].Total || it.Total == bundledItems.Items[best].Total && int(id) < best {
+					best = int(id)
+				}
 			}
 		}
+		if best != 0 {
+			ids = append(ids, g.ChampionID)
+			pairs = append(pairs, strconv.Itoa(g.ChampionID)+":"+strconv.Itoa(best))
+		}
 	}
-	return ids
+	return ids, strings.Join(pairs, ",")
 }
 
 func (q *QuickBuild) setAlternative(a BuildAlternative, reason string) {

@@ -183,6 +183,47 @@ func TestCoreCompletionBeforeFirstDeathAndWithdrawal(t *testing.T) {
 	}
 }
 
+func TestEnemyCompletionsWithoutGuide(t *testing.T) {
+	r, _, _, live := preparedFixture(t)
+	r.gamePatch, r.queue = fixturePatch, 440
+	w := &r.prepared.Recent
+	gear := &w.Opponents.Gear
+	gear[0] = GearObservation{Known: true, ChampionID: 238, Added: [7]int32{1036, 3036, 3031}}
+	gear[1] = GearObservation{Known: true, ChampionID: 22, Added: [7]int32{3036}}
+	gear[2] = GearObservation{Known: true, ChampionID: 1, Added: [7]int32{3089}}
+	r.quick.Focus = [2]string{"", "push:238b,22,1e"}
+	ids, pairs := r.recentCoreItems()
+	if len(ids) != 2 || pairs != "238:3031,22:3036" {
+		t.Fatal("pick one completed item per verified core", ids, pairs)
+	}
+	r.quick.Spikes = pairs
+	if got := r.focusSnapshot(live); got == nil || got.Spikes != pairs {
+		t.Fatal("missing desktop observation", got)
+	}
+	now := time.Now()
+	h := quickHold{down: true, frame: r.captureQuick(r.quick, now.Add(time.Second))}
+	if got := h.frame.packet(1); got.Rows["spikes"] != pairs || got.Rows["alt"] != "" {
+		t.Fatal("missing quick observation or invented recommendation", got)
+	}
+	gear[0].Removed = [7]int32{3031, 3036}
+	gear[1].Known = false
+	_, r.quick.Spikes = r.recentCoreItems()
+	if r.quick.Spikes != "" {
+		t.Fatal("component, removed item, unobserved gear or expected core")
+	}
+	h.withdraw(now, r.quick)
+	r.quick.Spikes = pairs
+	h.withdraw(now, r.quick)
+	if got := h.frame.packet(1); got.Rows["spikes"] != "" || got.Rows["opponents"] == "" {
+		t.Fatal("item returned on hold or core disappeared", got)
+	}
+	gear[1].Known = true
+	r.queue = 480
+	if _, got := r.recentCoreItems(); got != "" {
+		t.Fatal("ranked reference leaked to swiftplay")
+	}
+}
+
 func TestImmediateAlternativeRequiresCurrentGold(t *testing.T) {
 	q := QuickBuild{ItemID: 3089, GoldKnown: true, Gold: 2100, Remaining: 2300, Gap: 200, OwnedCredit: 1200}
 	q.compareCompletion([]BuildAlternative{{ID: 4645, Name: "Shadowflame", Games: 250, ReusesHeldComponent: true, OwnedCredit: 1200, Remaining: 2000}})

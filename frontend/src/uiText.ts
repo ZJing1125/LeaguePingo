@@ -112,6 +112,8 @@ export const uiText = {
     surviveClean:'多次参与击杀，保持零阵亡',
     clean:'参与击杀，保持零阵亡', steady:'阵亡减少，参战节奏保持', deaths:'这段阵亡偏多',
     seed:(count:string)=>`开局预期 · ${count}/5`, push:'本局核心', expected:'预期', surprise:'黑马候选', threat:'威胁', me:'我',
+    formation:(count:number)=>count===0?'开局预期':count===1?'单核':count===2?'双核':'多核',
+    completed:(item?:string)=>item?'新出'+item:'新成装',
     evidence:'两次以上团战转化为拆塔或史诗野怪', shortEvidence:'团战转化',
     title: '对局快览', self: '参与击杀 / 死亡', share: '参团率',
     kills: '击杀 · 我方 / 敌方', levels: '等级增量 · 我方 / 敌方',

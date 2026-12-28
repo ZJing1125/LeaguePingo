@@ -35,6 +35,7 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 	q := &r.quick
 	q.Focus = [2]string{}
 	q.Situation = ""
+	q.Spikes = ""
 	r.situation = SituationSummary{}
 	q.PushStart, q.PushEnd = 0, 0
 	q.Feedback = ""
@@ -85,6 +86,7 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 	}
 	// Swiftplay has a different pace. Compare ranked games only.
 	if (r.queue == 420 || r.queue == 440) && q.Recent.End-q.Recent.Start >= previewSeconds && second == q.Recent.End {
+		_, q.Spikes = r.recentCoreItems()
 		cur, phase := buildSituationWindow(r.generation, q.Recent.Start, q.Recent.End, evidence)
 		r.contextualize(&cur, evidence, live)
 		r.situation = r.situations.observe(cur, phase)
@@ -177,6 +179,7 @@ type FocusSnapshot struct {
 	Allies         string           `json:"allies,omitempty"`
 	Opponents      string           `json:"opponents,omitempty"`
 	Feedback       string           `json:"feedback,omitempty"`
+	Spikes         string           `json:"spikes,omitempty"`
 	Impact         string           `json:"impact,omitempty"`
 }
 
@@ -198,7 +201,7 @@ func (r *Runner) focusWithEvidence(s Snapshot, evidence RankedEvidence) *FocusSn
 		q.Recent.End != s.GameTime || (evidence == (RankedEvidence{}) && killer == 0 && q.Focus == [2]string{} && q.Feedback == "") {
 		return nil
 	}
-	out := &FocusSnapshot{Evidence: evidence, Situation: r.situation, Impact: q.Impact, ExpiresAt: r.history.last.Add(observationLifetime).UnixMilli(), RepeatedKiller: killer, ExposureStart: start, ExposureEnd: end, Generation: r.generation, Start: q.Recent.Start, End: q.Recent.End, Allies: q.Focus[0], Opponents: q.Focus[1], Feedback: q.Feedback}
+	out := &FocusSnapshot{Evidence: evidence, Situation: r.situation, Impact: q.Impact, Spikes: q.Spikes, ExpiresAt: r.history.last.Add(observationLifetime).UnixMilli(), RepeatedKiller: killer, ExposureStart: start, ExposureEnd: end, Generation: r.generation, Start: q.Recent.Start, End: q.Recent.End, Allies: q.Focus[0], Opponents: q.Focus[1], Feedback: q.Feedback}
 
 	if strings.HasPrefix(out.Allies, "push:") || strings.HasPrefix(out.Opponents, "push:") {
 		out.Push = r.contributions.rotation.window

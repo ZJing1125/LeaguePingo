@@ -3,7 +3,7 @@ import { computed, onBeforeUpdate, ref, watch } from 'vue';
 import { acknowledgeQuick } from '../desktop';
 import { championName, quickIconReady } from '../gameAssets';
 import { quickGap } from '../design/gapText';
-import { entries } from '../design/focusEntries';
+import { completedItems, entries } from '../design/focusEntries';
 import { uiText } from '../uiText';
 import GameIcon from './GameIcon.vue';
 
@@ -28,6 +28,12 @@ const crowded=[initial.allies,initial.opponents].some(v=>v && v.split(',').lengt
 const portraitSize=crowded ? 16 : 20;
 const portraits=new Set([initial.allies,initial.opponents]
   .flatMap(value=>entries(value??'')).map(entry=>entry.id).filter(quickIconReady));
+const items=completedItems(initial.spikes);
+const manyOpponents=items.size>1 || entries(initial.opponents??'').length>2;
+function formation(row:string) {
+  if (row.startsWith('seed')) return copy.seed(row[4]!);
+  return copy.formation(entries(row).filter(entry=>!entry.expected).length);
+}
 const initialSpan=props.view.frame.pushStart!=null && props.view.frame.pushEnd!=null;
 const initialExposure=props.view.frame.exposureStart!=null && props.view.frame.exposureEnd!=null;
 const situation=uiText.rankedEvidence.situation;
@@ -74,6 +80,13 @@ onBeforeUpdate(() => {
   }
   for (const row of Array.from(panel.value?.querySelectorAll<HTMLElement>('[data-fact]') ?? [])) {
     const key = row.dataset.fact;
+    if (key==='opponents' && initial.spikes && !props.view.frame.rows.spikes) {
+      for (const badge of Array.from(row.querySelectorAll<HTMLElement>('.candidate.equipped'))) {
+        badge.style.boxSizing='border-box';
+        badge.style.width=badge.getBoundingClientRect().width+'px';
+      }
+      row.style.height=row.getBoundingClientRect().height+'px';
+    }
     if (key==='opponents' && !props.view.frame.rows.feedback) {
       const badge=row.querySelector<HTMLElement>('.candidate.threat');
       if (badge) {
@@ -111,12 +124,15 @@ watch(()=>props.view, (view,_,cancel)=>{
     <dl>
       <div v-for="key in present" :key="key" :data-fact="key" :class="{withdrawn: !view.frame.rows[key], caution:key==='feedback' && (initial.feedback==='deaths'||initial.feedback?.startsWith('repeat:'))}">
         <template v-if="key==='allies' || key==='opponents'">
-          <dt>{{ copy[key] }} · {{ initial[key]!.startsWith('seed') ? copy.seed(initial[key]![4]!) : copy.push }}</dt>
+          <dt>{{ copy[key] }} · {{ formation(initial[key]!) }}</dt>
           <dd class="candidates">
-            <span v-for="entry in entries(view.frame.rows[key]??'')" :key="entry.id" class="candidate" :class="{me:entry.self, expected:entry.expected, threat:key==='opponents' && entry.id===threatId}">
+            <span v-for="entry in entries(view.frame.rows[key]??'')" :key="entry.id" class="candidate" :class="{me:entry.self, expected:entry.expected, equipped:key==='opponents' && items.has(entry.id) && view.frame.rows.spikes, threat:key==='opponents' && entry.id===threatId}">
               <GameIcon v-if="portraits.has(entry.id)" :id="entry.id" :size="portraitSize"/>
               <span v-else class="portrait-fallback" aria-hidden="true" :data-initial="entry.hero.slice(0,1)" :style="{width:portraitSize+'px',height:portraitSize+'px'}"></span>
               <small v-if="entry.self">{{ copy.me }}</small>{{ entry.hero }}<i v-if="entry.expected" class="expected-tag">{{ copy.expected }}</i><b v-if="entry.surprise">{{ copy.surprise }}</b><em v-if="key==='opponents' && entry.id===threatId" class="threat-tag">{{ copy.threat }}</em>
+              <i v-if="key==='opponents' && view.frame.rows.spikes && items.has(entry.id)" class="spike-tag">
+                {{ copy.completed(manyOpponents ? undefined : items.get(entry.id)) }}
+              </i>
             </span>
           </dd>
         </template>
@@ -174,6 +190,7 @@ footer {color:var(--lp-ink-2);font-size:.85em;text-align:right}
 .candidates small,.candidates b,.candidates .threat-tag,.candidates .expected-tag {font-size:.82em;padding:0 4px;border-radius:4px;background:var(--lp-ally-soft);font-style:normal;font-weight:700}
 .candidates b {color:var(--lp-gold);background:var(--lp-gold-soft)}
 .candidates .expected-tag {color:var(--lp-ink-2);background:rgb(255 255 255 / 10%);font-weight:600}
+.spike-tag {font-size:.85em;color:var(--lp-gold);font-weight:600;font-style:normal}
 .candidates .threat-tag {color:var(--lp-enemy);background:var(--lp-enemy-soft)}
 [data-fact="allies"] dd,[data-fact="feedback"] dd {color:var(--lp-ally)}
 [data-fact="opponents"] dd,.caution dd {color:var(--lp-enemy)}

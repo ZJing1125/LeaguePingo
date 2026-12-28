@@ -66,6 +66,9 @@ func (h *quickHold) withdraw(now time.Time, next QuickFacts) {
 			q.Focus[i] = ""
 		}
 	}
+	if q.Focus[1] == "" || q.Spikes != next.Spikes {
+		q.Spikes = ""
+	}
 	if !strings.HasPrefix(q.Focus[0], "push:") && !strings.HasPrefix(q.Focus[1], "push:") {
 		q.PushStart, q.PushEnd = 0, 0
 	} else if q.PushStart != next.PushStart || q.PushEnd != next.PushEnd {
