@@ -9,7 +9,7 @@
 <!-- handoff:start -->
 |优先级|任务|等级|依据|下一步|
 |---|---|---|---|---|
-|P0|R0.06 快速模式直达对局|L3|BUG-0260 房间第一预选、排队、确认、直接进局，480 两个模式名及 490、2400 反例。无选人简报，不继承排位计时|预选字段只按已支持结构读取，未知时直接等正式名单。尚无国服字段覆盖率，不要求用户另开一局|
+|P0|R0.06 快速模式直达对局|L3|BUG-0260 房间第一预选、排队、确认、直接进局，480 两个模式名及 490、2400 反例。无选人简报，480 仅 CLASSIC 使用默认计时，SWIFTPLAY 不套用|预选字段只按已支持结构读取，未知时直接等正式名单。尚无国服字段覆盖率，不要求用户另开一局|
 |P0|R1.01 真实事件可信度|L2|16.24 / 440 中途局击杀 78/78，十席一致 11/15。5 段助攻偏差均恢复，2 段跨窗。BUG-0262 增加边塔事件落点、归属和助攻状态的交集及两源分路核对|核实国服 LCU / SGP 三类事件覆盖。重开无完整区间，420 未验，不向用户补采|
 |P0|R1.02 跨窗口一致性|L2|BUG-0255 匿名序列加模拟宿主，桌面 1882 帧、快览 1881 个非空包通过解析。进入赛后冻结本局评价，结算三态可见。另纳入 662 对合成帧常规回归|Windows 实机核对换局、失联和按键释放，按住期间保留首帧|
 |P0|R1.03 独立交战与修订|L3|BUG-0253、0254 全组核对。BUG-0257 区分事件落点和玩家帧，显式空助攻与缺失单列|用有归属的赛后落点独立复查同时异地击杀和同地多杀，缺证时保持未知|
@@ -58,26 +58,26 @@ R0.07 已有回归基线。继续核对 R1.01、R1.09 的事件归属和独立�
 - [x] **R0.03** 上局复盘与补同步｜工程｜无｜App.vue:83–87、531–532，MatchStage.vue，ReviewRoom.vue，internal/engine/review_state.go、match_review.go｜清理永远不会置真的 detail 分支。在新舞台保留上局入口，迁回 RefreshReview、完整战绩和赛前快照能力。以账号、连接、局号约束手动刷新。｜模拟直接回大厅后才结算、等待、部分、失败后重试、下一局、重连及切号。上局可找回，不覆盖当前舞台。局内禁刷，旧回包不能串局。
 - [x] **R0.04** 统一重开和胜负｜工程｜无｜frontend/src/design/workspace.ts:84、matchStats.ts:31–43，internal/core/models.go:146｜舞台复用统一重开判定，去掉单凭 earlyEnd 判重开。本人无法唯一核验时保留未知，不按同英雄猜测阵营。｜普通模式覆盖 300 秒、301 秒、600 秒提前投降、缺时长、缺结果、双方同英雄和特殊模式。600 秒判负样例在舞台、历史及 Go 统计一致。
 - [x] **R0.05** 海克斯统计分母｜工程｜R0.04｜HextechView.vue:20–68、matchStats.ts｜区分使用次数和有效胜负，统一排除重开及无结果场次。强化同局去重，显示样本量与个人来源。｜同局重复强化、重开、未结算、零有效样本、非 2400 混入均有断言。总览与单强化遵循同一有效局规则，零分母留空。
-- [ ] **R0.06** 快速模式 480 契约｜工程与现场｜无｜internal/core/swiftplay.go、internal/guides/service.go、internal/livegame/modes.go｜房间确认第一预选和位置后显示参考，跳过选人，直接使用对局正式名单。核验地图 11 的 CLASSIC 和 SWIFTPLAY，490 和 2400 独立。｜离线覆盖预选冲突、换英雄和计时隔离。未来已有现场材料可补核国服字段，缺失时不推断、不要求专场采样。
+- [ ] **R0.06** 快速模式 480 契约｜工程与现场｜无｜internal/core/swiftplay.go、internal/guides/service.go、internal/livegame/runner.go｜房间确认第一预选和位置后显示参考，跳过选人，直接使用对局正式名单。核验地图 11 的 CLASSIC 和 SWIFTPLAY，490 和 2400 独立。｜离线覆盖预选冲突、换英雄和计时隔离。未来已有现场材料可补核国服字段，缺失时不推断、不要求专场采样。
 - [x] **R0.07** 验证记录与回归基线｜工程｜R0.01、R0.02、R0.03、R0.04、R0.05｜collab/README.md、scripts/verify.sh、frontend/tests｜在干净工作树复核。区分本地忽略目录的历史 Go 文件、Linux GTK 依赖和 Windows 攻略失败。新回归纳入现有脚本，记录跳过项。｜看板附对应提交、检查链接、失败阶段及未覆盖范围。未完成的 Windows 任务和发布不得标绿。
 
 ## R1 局内分析引擎
 
 当前排位候选使用开局五马和两次独立净胜交战后的建筑或大型史诗资源转化。30 秒交战间隔与 120 秒统计窗分别服务于独立交战识别和区间诊断。时间接近不足以证明同一地点。实时规则以[局内引擎](../../docs/LIVEGAME.md#实时推进候选轮转)为准。参考[核心交接](18-core.md)、[终结途径](20-carry.md)、[纠错](30-corrections.md)。
 
-- [ ] **R1.01** 真实事件可信度｜现场｜无｜cmd/liveprobe、internal/liveprobe/review.go、participation_audit.go｜按补丁、队列、模式分组收集匿名报告。420 与 440 分列，训练营单列。补齐来源延迟、重复、修订、无法匹配和缺席原因分类。｜按下文三项公式提供分子、分母、局数和缺失原因。另核建筑参与字段。损坏报告拒绝，零分母 N/A。没有现场报告时不报真实匹配率。
-- [ ] **R1.02** 跨窗口统一判断契约｜工程｜无｜internal/livegame/snapshot.go、quickfacts.go、quickwire.go，electron/src/contracts.ts、quickGate.ts，useLiveGame.ts｜Go 输出同一版本的判断与依据摘要，包含对局代次、观测时段、阵营、英雄、状态、原因、有效期、撤回标记。主窗与 U3 分别投影，前端不重算核心。｜同局两端相同版本结论一致。换号、换局、时间回退、重连、补丁切换、迟到旧包、非法字段均隔离。休眠时不追加轮询。
-- [ ] **R1.03** 独立交战与修订｜工程｜R1.02｜pressure.go、episodes.go、episode_revision.go、contribution_intervals.go｜合并候选与回放的去重依据。按事件标识、参与集合及时间复核同一交战，保留不确定状态。旧记录修订时撤回依赖它的结论。｜同团五杀、多塔和跨 120 秒边界至多贡献一次。两次独立交战可累计。补测 29、30、31 秒间隔、乱序、重复、同时异地不可辨、小兵拆塔与缺失助攻。
-- [ ] **R1.04** 开局预期交接｜工程｜R1.02、R1.03｜opening_session.go、opening_binding.go、handoff.go、quick_focus.go｜个人五马独立定档，允许同档。双方分别建立预期，排除隐藏身份。开局后按可信局内表现接管，不改写历史评级。｜无历史、迟加入、换位换英雄、资料撤回、开局到期仍无局内依据时不造结论。先验消失与局内证据生效可以有空档。
-- [ ] **R1.05** 多途径终结能力｜工程｜R1.03、R1.04｜carry.go、assessment.go、pressure.go、[贡献方案](19-contribution.md)｜按团战转推进、单带牵制、资源转化、先手机会与保护分别列可观测字段、反例和缺失策略。可证实的逐条接入，其他保留未知。｜为每条途径提供成立、反例、证据缺失和撤回回放。高 KDA、补刀上涨、一次推塔或队伍拿龙均不能单独认定个人核心。切换途径不继承旧贡献次数。
-- [ ] **R1.06** 核心轮转与黑马｜工程｜R1.05｜handoff.go、reversal.go、quick_focus.go｜按游戏时间与阶段重评，分开晋升、维持、失势和证据过期。黑马需要可信开局参照与持续超预期贡献。｜回放 A → A+B → B+C → C、均势未知、开局核心失势、本人黑马、短时爆发后回落。资料不足不宣布单核，不把失联视作失势。
-- [ ] **R1.07** 双方局势、威胁与短板｜工程｜R1.05｜assessment.go、summary.go、[局势对照](28-situation.md)｜分开发育、战斗、资源、成长、结构五维，输出当前五档与独立变化趋势。区分对方核心、对本人威胁与双方可观察短板。｜覆盖领先转均势、劣势反转、单核对多核、核心与威胁分离、不同位置受威胁不同。证据冲突显示未知，不推定动机、配合或胜负。
-- [ ] **R1.08** 本人状态与正向反馈｜工程｜R1.07｜quick_focus.go、summary.go、quickhold.go｜保留近期存活与参与反馈，补本人位置、阶段、职责及趋势。每条只说可核实的变化，标注时段。｜相同击杀数下辅助保护、ADC 存活和中野节奏可有不同依据。无可靠保护记录时不虚构。死亡频率下降但完全脱战时不误报改善。
+- [ ] **R1.01** 真实事件可信度｜现场｜无｜cmd/liveprobe、internal/liveprobe/review.go、participation.go｜按补丁、队列、模式分组收集匿名报告。420 与 440 分列，训练营单列。补齐来源延迟、重复、修订、无法匹配和缺席原因分类。｜按下文三项公式提供分子、分母、局数和缺失原因。另核建筑参与字段。损坏报告拒绝，零分母 N/A。没有现场报告时不报真实匹配率。
+- [ ] **R1.02** 跨窗口统一判断契约｜工程｜无｜internal/livegame/runner.go、quick.go，electron/src/contracts.ts、quickGate.ts，useLiveGame.ts｜Go 输出同一版本的判断与依据摘要，包含对局代次、观测时段、阵营、英雄、状态、原因、有效期、撤回标记。主窗与 U3 分别投影，前端不重算核心。｜同局两端相同版本结论一致。换号、换局、时间回退、重连、补丁切换、迟到旧包、非法字段均隔离。休眠时不追加轮询。
+- [ ] **R1.03** 独立交战与修订｜工程｜R1.02｜pressure.go、episodes.go、contribution.go｜合并候选与回放的去重依据。按事件标识、参与集合及时间复核同一交战，保留不确定状态。旧记录修订时撤回依赖它的结论。｜同团五杀、多塔和跨 120 秒边界至多贡献一次。两次独立交战可累计。补测 29、30、31 秒间隔、乱序、重复、同时异地不可辨、小兵拆塔与缺失助攻。
+- [ ] **R1.04** 开局预期交接｜工程｜R1.02、R1.03｜opening.go、ledger.go、focus.go｜个人五马独立定档，允许同档。双方分别建立预期，排除隐藏身份。开局后按可信局内表现接管，不改写历史评级。｜无历史、迟加入、换位换英雄、资料撤回、开局到期仍无局内依据时不造结论。先验消失与局内证据生效可以有空档。
+- [ ] **R1.05** 多途径终结能力｜工程｜R1.03、R1.04｜ledger.go、situation.go、pressure.go、[贡献方案](19-contribution.md)｜按团战转推进、单带牵制、资源转化、先手机会与保护分别列可观测字段、反例和缺失策略。可证实的逐条接入，其他保留未知。｜为每条途径提供成立、反例、证据缺失和撤回回放。高 KDA、补刀上涨、一次推塔或队伍拿龙均不能单独认定个人核心。切换途径不继承旧贡献次数。
+- [ ] **R1.06** 核心轮转与黑马｜工程｜R1.05｜ledger.go、review.go、focus.go｜按游戏时间与阶段重评，分开晋升、维持、失势和证据过期。黑马需要可信开局参照与持续超预期贡献。｜回放 A → A+B → B+C → C、均势未知、开局核心失势、本人黑马、短时爆发后回落。资料不足不宣布单核，不把失联视作失势。
+- [ ] **R1.07** 双方局势、威胁与短板｜工程｜R1.05｜situation.go、quick.go、[局势对照](28-situation.md)｜分开发育、战斗、资源、成长、结构五维，输出当前五档与独立变化趋势。区分对方核心、对本人威胁与双方可观察短板。｜覆盖领先转均势、劣势反转、单核对多核、核心与威胁分离、不同位置受威胁不同。证据冲突显示未知，不推定动机、配合或胜负。
+- [ ] **R1.08** 本人状态与正向反馈｜工程｜R1.07｜focus.go、quick.go｜保留近期存活与参与反馈，补本人位置、阶段、职责及趋势。每条只说可核实的变化，标注时段。｜相同击杀数下辅助保护、ADC 存活和中野节奏可有不同依据。无可靠保护记录时不虚构。死亡频率下降但完全脱战时不误报改善。
 - [ ] **R1.09** 真实样本校准｜现场｜R1.01、R1.06、R1.07、R1.08｜[证据核对](26-analysis-evidence.md)、[回放](27-analysis-replay.md)｜按补丁和分路复核误合并、误拆分、错误晋升、迟撤回与未知率。分开校准样本和独立复核样本。｜记录样本覆盖和分歧案例，保留参数版本及回退方式。缺证据的途径只保留实验结果，不把模拟命中率当实测。
 
 ### R1.05 资源收尾证据
 
-[两段结算](../../internal/livegame/contribution_intervals.go)复用原有排位轮询，按双方匿名席位分别核对团战后资源参与。该诊断与实时账本分开。[合成回放](../../internal/livegame/objective_followup_test.go)覆盖同场推塔与拿龙、跨途径、两边独立、归属缺失、超窗与前段更正。两次结算之间也会按席位撤回，同秒更正只更新原区间修订号，不能计作新贡献。Go 通用回归及 livegame、liveprobe 竞态测试通过。新增[资源后推进](../../internal/livegame/objective_push_test.go)核对，同段要求资源先于本人参与的建筑击破。两段各自验证，不能与推进候选重复计分。未认定资源增益的因果效果，未增加核心或黑马标签。详见[证据限制](../../docs/LIVEGAME.md#个人风险与状态证据)。继续使用现有样本，暂不要求额外对局。
+[两段结算](../../internal/livegame/contribution.go)复用原有排位轮询，按双方匿名席位分别核对团战后资源参与。该诊断与实时账本分开。[合成回放](../../internal/livegame/objective_followup_test.go)覆盖同场推塔与拿龙、跨途径、两边独立、归属缺失、超窗与前段更正。两次结算之间也会按席位撤回，同秒更正只更新原区间修订号，不能计作新贡献。Go 通用回归及 livegame、liveprobe 竞态测试通过。新增[资源后推进](../../internal/livegame/objective_push_test.go)核对，同段要求资源先于本人参与的建筑击破。两段各自验证，不能与推进候选重复计分。未认定资源增益的因果效果，未增加核心或黑马标签。详见[证据限制](../../docs/LIVEGAME.md#个人风险与状态证据)。继续使用现有样本，暂不要求额外对局。
 
 ### R1 现场交接
 
@@ -120,25 +120,25 @@ BUG-0255 将中途局的匿名时序输入 Go 局内投影，补模拟宿主和�
 
 BUG-0251 对同一中途局按原始、+30、+60、+90 秒分别复算。十席一致依次为 11/15、12/15、15/15、11/15。单窗建筑席次均为 4，资源席次依次为 1、2、2、1，连续建筑席次均为 0。这些是区间诊断，不能合并分母或代替交战评价。原始起点的封口计数为一次进入核心，归档原始区间核对变化为 0。
 
-[实时交战](../../internal/livegame/live_fights.go)在四个起点均识别 21:17.8 拆塔的两席贡献，随后同一席凭 29:01.2 水晶与 31:21.8 小龙在 31:23 成为核心。原始起点旧实现到 33:07 才晋升。按原时间序列投影到 Go 快照，使用合成连接、时钟和空攻略字段验证 Electron 事件入口，带证据范围的 197 帧全部接收。旧时间限制对同组样本为 0/197。该回放与四组偏移共享一局，不能证明晋升准确率或代表 420。另用合成 420 与 440 对局分别从第 120 秒逐秒检查至第 450 秒，Go 输出经编译后的 Electron 校验，快照和原生快览包各通过 662/662，含同秒修订后的状态。下一步由独立标注核对误合并、漏判和黑马，保留 R1.09 现场边界。
+[实时交战](../../internal/livegame/fights.go)在四个起点均识别 21:17.8 拆塔的两席贡献，随后同一席凭 29:01.2 水晶与 31:21.8 小龙在 31:23 成为核心。原始起点旧实现到 33:07 才晋升。按原时间序列投影到 Go 快照，使用合成连接、时钟和空攻略字段验证 Electron 事件入口，带证据范围的 197 帧全部接收。旧时间限制对同组样本为 0/197。该回放与四组偏移共享一局，不能证明晋升准确率或代表 420。另用合成 420 与 440 对局分别从第 120 秒逐秒检查至第 450 秒，Go 输出经编译后的 Electron 校验，快照和原生快览包各通过 662/662，含同秒修订后的状态。下一步由独立标注核对误合并、漏判和黑马，保留 R1.09 现场边界。
 
 ## R2 U3 实际接入
 
 保留已确认视觉和手动触发策略。候选已接入分路、阶段、风险偏好和固定双槽。常驻模式仍需主动快览松键触发，跨窗关闭只撤回，重新开启不在战斗中补入。参照[局内运行边界](../../docs/LIVEGAME.md)和[按键规范](../../docs/HOLD_INPUT.md)。
 
-- [ ] **R2.01** 快览首帧完整｜工程｜R1.02｜quickfacts.go、quickhold.go、quickGate.ts、QuickFrame.vue｜快览读取预计算内存快照，头像、本地降级图及必要文字随首帧一次可读。按下不发起分析请求，不等待过渡。｜冷缓存、缺图、慢接口、连续按放、失焦、超时、过期 ACK 逐项测。按住只允许失效内容撤回，禁止新增、换位或渐进补字。松开立即隐藏。
+- [ ] **R2.01** 快览首帧完整｜工程｜R1.02｜quick.go、quickGate.ts、QuickFrame.vue｜快览读取预计算内存快照，头像、本地降级图及必要文字随首帧一次可读。按下不发起分析请求，不等待过渡。｜冷缓存、缺图、慢接口、连续按放、失焦、超时、过期 ACK 逐项测。按住固定首帧，跳钱、窗口滑动或修订均不擦字。切局、时钟回退或到期撤回整帧。松开立即隐藏。
 - [ ] **R2.02** 两个独立槽位｜工程｜R1.07、R2.01｜slots.go、matchWorkspaceContract.ts、captionPreferences.ts、U3Caption.vue｜接入真实位置、阶段、用户固定偏好和候选有效期。默认允许两个槽位，资源和威胁可并存。无有效数据可空，锁定槽不被另一槽替换。｜同局同刻对比中、野、辅、上、ADC。ADC 面临近身威胁时优先自身生存，中野可优先争夺资源。位置未知不猜，单关、双关、重新启用独立生效。调度可先用回放验收，真实资源行启用另验 R3.05。
 - [ ] **R2.03** 战斗与撤回安全｜工程｜R2.01｜AuxiliaryApp.vue、U3Caption.vue、electron/src/desktopController.ts｜战斗状态无法可靠识别时继续主动呼出。固定字幕仅允许原项数值更新或撤回，过期不补播。｜战斗中或状态未知时模拟候选突变、时间回退、断流、切局及失焦。禁止突现、扩张、挤动、夺焦。核对九项撤回、键重复和互斥字段。
-- [ ] **R2.04** 快览突出局势结论｜工程｜R1.06、R1.07、R1.08、R2.01｜quickwire.go、QuickFrame.vue、uiText.ts｜本人状态和局势位置固定，核心、威胁、黑马合并同人标记。保留有判断价值的区间变化，减少重复计分板数字。｜双核、核心兼威胁、本人黑马、无历史、均势未知、长中文英雄名在 400×320 和 780×480 无裁切。截图与文本断言同时通过。
+- [ ] **R2.04** 快览突出局势结论｜工程｜R1.06、R1.07、R1.08、R2.01｜quick.go、QuickFrame.vue、uiText.ts｜本人状态和局势位置固定，核心、威胁、黑马合并同人标记。保留有判断价值的区间变化，减少重复计分板数字。｜双核、核心兼威胁、本人黑马、无历史、均势未知、长中文英雄名在 400×320 和 780×480 无裁切。截图与文本断言同时通过。
 - [ ] **R2.05** 对位教学与提醒权限｜工程｜R2.03｜攻略入口、游戏辅助、U3 输出｜局内外均可关闭。详细教学只在主动查看或已确认开局移动受限窗口出现。上线后仅保留关键提示，不自动推断熟练程度。｜无安全信号不自动展开。关闭立即停止，新局按设置执行。语音独立分类、可取消和过期丢弃另按[语音方案](14-voice.md)推进，样音后置。
 
 ## R3 版本、出装与野区资源
 
 - [ ] **R3.01** 来源与版本台账｜工程｜无｜internal/guides/opgg.go、mayhem.go、[来源核对](09-d4-sources.md)｜峡谷韩服优先，国服补充，海克斯优先国服。记录实际响应的区域、补丁、队列、分路、样本与时间。分清来源页面、查询参数和响应覆盖。｜全球数据明确标全球，未知区域不冒充韩服或国服。跨版本、过期、队列不符、来源缺失均可降级，校验使用许可。
-- [ ] **R3.02** 主流路线候选｜工程｜R3.01｜baseline.go、builds.go、recipes.go｜复用当前合成抵扣，校验当前版本、英雄、地图、可购性和装备互斥。仅比较有主流样本的路线。｜覆盖重复组件、已合成、背包不足、未知金币、退款、已购成装与版本更新。配方不可证时不报价格或替代路线。
-- [ ] **R3.03** 局势驱动与理由｜工程｜R3.02、R1.07｜builds.go、quickbuild.go、QuickFrame.vue｜根据可见且新鲜的威胁、本人职责和已有散件解释收益与代价。沿用玩家选择权，不自动购买。｜用当期配方验证无用大棒场景。只有保命路线确实复用该组件且有威胁依据时才提出备选。威胁失效、装备滞后、无主流备选时保留原路线或撤回，禁止硬编码装备结论。
-- [ ] **R3.04** 资源事件与计时校验｜现场｜无｜rules.go、timers.go、raw_types.go、[采样说明](../../docs/LIVEGAME_PROBE.md)｜沿用 16.23 训练营已有观察，另核正常队列的事件名称、击杀时间、刷新规则、先锋转大龙、龙魂与远古龙。单独校验归属。｜按补丁、地图、队列记录规则来源与反例。未知事件、漏事件、重连和跨版本均不生成伪精确计时。不得根据粗补刀声称知道敌方位置。
-- [ ] **R3.05** 接通生产计时｜工程｜R3.04｜runner.go:120、snapshot.go、U3Caption.vue｜已接入规则表，仅按已核验版本、地图、模式、队列注入规则。区分未核验、无资源、有效倒计时与过期。｜用真实 Runner 到字幕链路验证匹配配置能显示，未命中仍为 unverified。关闭或失效后立即撤回。合成测试可先行，生产激活需 R3.04 证据。
+- [ ] **R3.02** 主流路线候选｜工程｜R3.01｜builds.go、recipes.go｜复用当前合成抵扣，校验当前版本、英雄、地图、可购性和装备互斥。仅比较有主流样本的路线。｜覆盖重复组件、已合成、背包不足、未知金币、退款、已购成装与版本更新。配方不可证时不报价格或替代路线。
+- [ ] **R3.03** 局势驱动与理由｜工程｜R3.02、R1.07｜builds.go、QuickFrame.vue｜根据可见且新鲜的威胁、本人职责和已有散件解释收益与代价。沿用玩家选择权，不自动购买。｜用当期配方验证无用大棒场景。只有保命路线确实复用该组件且有威胁依据时才提出备选。威胁失效、装备滞后、无主流备选时保留原路线或撤回，禁止硬编码装备结论。
+- [ ] **R3.04** 资源事件与计时校验｜现场｜无｜rules.go、timers.go、raw.go、[采样说明](../../docs/LIVEGAME_PROBE.md)｜沿用 16.23 训练营已有观察，另核正常队列的事件名称、击杀时间、刷新规则、先锋转大龙、龙魂与远古龙。单独校验归属。｜按补丁、地图、队列记录规则来源与反例。未知事件、漏事件、重连和跨版本均不生成伪精确计时。不得根据粗补刀声称知道敌方位置。
+- [ ] **R3.05** 接通生产计时｜工程｜R3.04｜runner.go:120、runner.go、U3Caption.vue｜已接入规则表，仅按已核验版本、地图、模式、队列注入规则。区分未核验、无资源、有效倒计时与过期。｜用真实 Runner 到字幕链路验证匹配配置能显示，未命中仍为 unverified。关闭或失效后立即撤回。合成测试可先行，生产激活需 R3.04 证据。
 
 ### 动态出装交接
 
@@ -148,8 +148,8 @@ BUG-0251 对同一中途局按原始、+30、+60、+90 秒分别复算。十席�
 
 **R3.02 · 复核主流路线与实际可购性**
 
-- [攻略解析](../../internal/guides/opgg.go)每类最多三套。[基线](../../internal/livegame/baseline.go)要求首选至少 30 场才允许比较，备选至少 30 场且达到首选场次的 10%。这些是当前实现参数，尚无实战最优性结论。保留原路线与独立备选，区域偏好和实际来源分列。
-- [背包](../../internal/livegame/inventory.go)按物理槽位处理。[配方](../../internal/livegame/recipes.go)与[报价](../../internal/livegame/builds.go)需对照满包、重复散件、已购升级、装备互斥、退款、换局及补丁变化。仅备选变化时也应撤回旧建议。复核不同版本真实可购性，未核实的配方不报价。
+- [攻略解析](../../internal/guides/opgg.go)每类最多三套。[基线](../../internal/livegame/builds.go)要求首选至少 30 场才允许比较，备选至少 30 场且达到首选场次的 10%。这些是当前实现参数，尚无实战最优性结论。保留原路线与独立备选，区域偏好和实际来源分列。
+- [背包](../../internal/livegame/raw.go)按物理槽位处理。[配方](../../internal/livegame/recipes.go)与[报价](../../internal/livegame/builds.go)需对照满包、重复散件、已购升级、装备互斥、退款、换局及补丁变化。仅备选变化时也应撤回旧建议。复核不同版本真实可购性，未核实的配方不报价。
 - [多路线测试](../../internal/livegame/builds_test.go)已包含以下 16.24.1 配方对照。余额 800，单位为金币。两件装备分别用同一个背包试算，同一路线里只允许抵扣一次同一件散件。
 
 | 已有无用大棒 | 死亡之帽剩余价 / 还差 | 中娅沙漏剩余价 / 还差 | 应识别的取舍 |
@@ -159,7 +159,7 @@ BUG-0251 对同一中途局按原始、+30、+60、+90 秒分别复算。十席�
 
 **R3.03 · 核对威胁依据和局势解释**
 
-[备选筛选](../../internal/livegame/quickbuild.go)已根据重复直接威胁及可见装备估计物理、魔法或混合倾向。[快览文案](../../internal/livegame/quickwire.go)区分配方价格和金币缺口。推进候选单独显示，不能据此称为核心或触发转装。现有[回归](../../internal/livegame/quickbuild_test.go)覆盖部分组合。待补本人职责、收益与机会成本的解释，核实建议随证据更新或消失。
+[备选筛选](../../internal/livegame/builds.go)已根据重复直接威胁及可见装备估计物理、魔法或混合倾向。[快览文案](../../internal/livegame/quick.go)区分配方价格和金币缺口。推进候选单独显示，不能据此称为核心或触发转装。现有[回归](../../internal/livegame/quickbuild_test.go)覆盖部分组合。待补本人职责、收益与机会成本的解释，核实建议随证据更新或消失。
 
 | 复核场景 | 预期与反例 |
 |---|---|
@@ -167,7 +167,7 @@ BUG-0251 对同一中途局按原始、+30、+60、+90 秒分别复算。十席�
 | 同一威胁，切换本人职责或阶段 | 解释为什么值得牺牲输出换生存，或为什么继续原路线。结果相同须能解释依据。不能把装备倾向说成实际伤害占比 |
 | 一根大棒，余额改为 2400 或未知 | 前者两件都够买，价格差 250。后者只说合成价格，不能断言能否购买 |
 | 只剩核心标签、无主流备选或装备过期 | 撤回依赖失效证据的建议。未知伤害不盲猜纯护甲或纯魔抗 |
-| 按住快览后金币变化、失焦或断流 | 逐层核对 [Go 撤回](../../internal/livegame/quickhold.go)、[Electron 校验](../../electron/src/quickGate.ts)、[Vue 首帧](../../frontend/src/components/QuickFrame.vue)。过期缺口和旧理由不得残留，不插入新行，不抢焦点 |
+| 按住快览后金币变化、失焦或断流 | 逐层核对 [Go 撤回](../../internal/livegame/quick.go)、[Electron 校验](../../electron/src/quickGate.ts)、[Vue 首帧](../../frontend/src/components/QuickFrame.vue)。过期缺口和旧理由不得残留，不插入新行，不抢焦点 |
 
 **R2.05 · 走完局内和局外操作**
 
@@ -209,16 +209,17 @@ BUG-0251 对同一中途局按原始、+30、+60、+90 秒分别复算。十席�
 
 |编号|提交与范围|自动化与失败原因|玩家入口及验证方式|实机环境或评审记录|剩余问题及回退方式|
 |---|---|---|---|---|---|
+|R1–R3 · 第三批|[局内引擎目录](../../docs/LIVEGAME.md#代码入口)|合并前后逐段比对生产代码，保留测试与对外接口|采样、交战与局势、出装与计时、界面投影共 20 个生产文件|待 R5.03|仅调整文件归属和引用，不改变对局判定|
 |R2.01、R3.03/05 · 第二批|[计时和快览](../../docs/LIVEGAME.md)|默认时钟、装备与基础伤害、冻结及按键释放、跨端桥接|排位前期、资源字幕、按住读数|待 R5.03|不推演远古龙，SWIFTPLAY 独立模式无 CLASSIC 默认规则|
 |R1.07、R3.03、R5.01 · 第一批|[分路参考](../../docs/LIVEGAME.md#韩服版本参考)|16.25 参考、未知 ID、2400 个人记录、构建门禁|海克斯和排位本局观察|待国服实机|不再维护空导入器，标注实际统计基准|
 |R1.07、R2.04、R3.03 · BUG-0265|[核心与成装](../../docs/FRONTEND_GUIDE.md#u3-排位快览)|无攻略、多人、装备修订、预期排除、按住撤回、窄屏|排位按住快览，看双方核心和敌方新增成装|待国服实机|同一英雄只展示一件，密集态保留标记|
 |R1.07、R3.03 · BUG-0264|[版本与合成比较](../../docs/LIVEGAME.md)|换边、模式隔离、边界金币、未知塔归属、Electron 撤回和桌面文案|本局观察看对照路数，按住快览核对备选|待国服实机|整版参考仅限 16.24 单双排，分时与商业使用授权待补|
 |R1.05/07、R2.04、R3.03、R5.01 · BUG-0263|[实时判断](../../docs/LIVEGAME.md)、[来源复查](36-source-audit.md)、[提交与验证](https://github.com/ZJing1125/LeaguePingo/pull/16)|跨阶段、部分事件流、独立交战、核心成装、金币保留、分时聚合及国服强化解析|不要求用户补采或提供账号|外部统计文件已核对，未重跑原始 440 或 Windows 国服实机|韩服真实分母与留出校准、国服统计分发授权、原生遮挡和焦点|
-|R1.01/05/06/07/09 · BUG-0262|[证据来源](36-source-audit.md)、[核心回放](../../internal/livegame/core_audit.go)、[成长导入](../../internal/livegame/scaling_import.go)、[独立核算](35-calibration.py)|韩服版本与指标错配、两源边塔事件、四起点同秒撤回及标注反例见本批 CI|沿用 Schema 4 离线回放。校准入口见文末，玩家端不变|无原档可读，按 440 公开在协作文档内的时点做合成回归，无真实正确率|待授权赛后数据与独立标注。未改在线评分、协议或默认发行，可整体回退|
-|R1.05/07 · BUG-0261|[成长基准](../../internal/livegame/scaling_model.go)、[区间回放](../../internal/livegame/scaling_review.go)、[地图贡献](../../internal/livegame/map_progress.go)、[本局观察](../../frontend/src/components/RankedEvidence.vue)|同场去重、无近期击杀的独立记录、同秒修订、分路和留出局隔离、跨端与编译页回归见 CI|桌面展开本局观察，对比同场与独立两段。换侧或阶段后复核离线成长差值，未知不填均势|仅合成对照，未通过真实标注校准或用户验收|待同版本韩服分路基准、真实留出局及独立复核。两段事实不作晋升。回退同批 Go、宿主和前端，无配置迁移|
-|R0.06、R1、R2.02、R3.03/05、R4.04 · BUG-0260|[快速模式](../../internal/core/swiftplay.go)、[局内观察](../../internal/livegame/window_signals.go)、[分路调度](../../frontend/src/design/u3SlotScheduler.ts)、[副屏](../../electron/src/desktopController.ts)|首次回归发现规则注册丢失队列，已修正。房间到进局、资源撤回、镜像英雄、出装与副屏见 PR #13 对应提交 CI|侧栏本局攻略看第一预选，进局后核对实际英雄。按住快览，松开看双槽。托盘可选保留副屏|离线合成和模拟宿主，未新增国服现场或 Windows 游戏验收|未启用生产资源规则，未改成长权重。关闭副屏选项可恢复默认，若回退需同步撤销 Go、契约与界面，无配置迁移|
+|R1.01/05/06/07/09 · BUG-0262|[证据来源](36-source-audit.md)、[核心回放](../../internal/livegame/participation.go)、[成长导入](../../internal/livegame/scaling_import.go)、[独立核算](35-calibration.py)|韩服版本与指标错配、两源边塔事件、四起点同秒撤回及标注反例见本批 CI|沿用 Schema 4 离线回放。校准入口见文末，玩家端不变|无原档可读，按 440 公开在协作文档内的时点做合成回归，无真实正确率|待授权赛后数据与独立标注。未改在线评分、协议或默认发行，可整体回退|
+|R1.05/07 · BUG-0261|[成长基准](../../internal/livegame/scaling_model.go)、[区间回放](../../internal/livegame/scaling_review.go)、[地图贡献](../../internal/livegame/pressure.go)、[本局观察](../../frontend/src/components/RankedEvidence.vue)|同场去重、无近期击杀的独立记录、同秒修订、分路和留出局隔离、跨端与编译页回归见 CI|桌面展开本局观察，对比同场与独立两段。换侧或阶段后复核离线成长差值，未知不填均势|仅合成对照，未通过真实标注校准或用户验收|待同版本韩服分路基准、真实留出局及独立复核。两段事实不作晋升。回退同批 Go、宿主和前端，无配置迁移|
+|R0.06、R1、R2.02、R3.03/05、R4.04 · BUG-0260|[快速模式](../../internal/core/swiftplay.go)、[局内观察](../../internal/livegame/evidence.go)、[分路调度](../../frontend/src/design/u3SlotScheduler.ts)、[副屏](../../electron/src/desktopController.ts)|首次回归发现规则注册丢失队列，已修正。房间到进局、资源撤回、镜像英雄、出装与副屏见 PR #13 对应提交 CI|侧栏本局攻略看第一预选，进局后核对实际英雄。按住快览，松开看双槽。托盘可选保留副屏|离线合成和模拟宿主，未新增国服现场或 Windows 游戏验收|未启用生产资源规则，未改成长权重。关闭副屏选项可恢复默认，若回退需同步撤销 Go、契约与界面，无配置迁移|
 |R2.01–05 · BUG-0259|[快览](../../frontend/src/components/QuickFrame.vue)、[字幕](../../frontend/src/components/U3Caption.vue)、[教学](../../frontend/src/components/GuidePanel.vue)|分路与失效单测、编译页延迟解码、槽位撤回、同人合标和手动教学回归，结果见对应 CI|按住快览，松开看常驻，跨窗关闭后重新开启。交互浮窗展开教学并切换对手|合成数据，未新增实机验证|原生定位、权限与首帧耗时待 R5.03，回退本批前端即可，无配置迁移|
-|R1.02、03、05–07 · BUG-0258|[转化备选](../../internal/livegame/conversion_fallback.go)、[参战关联](../../internal/livegame/fight_participation.go)、[趋势区间](../../internal/livegame/assessment.go)|[跨端回归](../../docs/TESTING.md#排位跨端回归)及 Go 边界用例，结果见对应提交 CI|桌面、按住快览与赛后复盘，目标撤回和整场修订分开验证|合成 420/440，未重跑旧档，无新增实机结论|独立标注与现场验收待办。可回退本批判断及测试，无存储迁移|
+|R1.02、03、05–07 · BUG-0258|[转化备选](../../internal/livegame/episodes.go)、[参战关联](../../internal/livegame/fights.go)、[趋势区间](../../internal/livegame/situation.go)|[跨端回归](../../docs/TESTING.md#排位跨端回归)及 Go 边界用例，结果见对应提交 CI|桌面、按住快览与赛后复盘，目标撤回和整场修订分开验证|合成 420/440，未重跑旧档，无新增实机结论|独立标注与现场验收待办。可回退本批判断及测试，无存储迁移|
 |R1.09 · 同局击杀配对|[仅测试代码](../../internal/livegame/postgame_pair_test.go)使用脱敏席位与赛后事件|新增 420/440 合成对照、错时、断流和错局反例，见对应提交 CI|不新增玩家入口，不保存关联信息|无可关联的历史局，不给出真实匹配率|待独立验证时钟和同场授权样本。移除测试即可回退|
 |R1.01、03、05、08、09 · BUG-0257|[同源名单与赛后归属](36-source-audit.md)、12 项贡献字段、本人分路计数|初版 Linux portable、三包竞态、Windows 目标静态检查及双源合成反例通过。恢复版本另核 CI|赛后时间线异常坐标隔离。核验仅测试入口，分路对照仅 Go 内存，无新增 UI|16.24 / 440 旧档复算 88/88、1882/1882 帧双方分路齐全。无同局 LCU 或真实结算|待 2999 与赛后同场对照及独立判读。可回退本批解析和计数，无持久化改动|
 |R1.01、03、05、08、09 · 数据源审计|[36 · 六项核对及复验](36-source-audit.md)，产品基线 b2c3724|两份 Schema 4 独立复算、LCU 与 SGP 解析对照、五包竞态通过。有效事件坐标保留，新增助攻者列表未改变输出|离线审查，无新增用户入口。归档双方完整五路稳定帧分别为 88/88、1882/1882|Linux 复用 16.24 / 440，无同场赛后或 420 真值|先核验分源字段及同局关联，未知保持未知。仅协作材料，无产品回退|
@@ -237,10 +238,10 @@ BUG-0251 对同一中途局按原始、+30、+60、+90 秒分别复算。十席�
 |R4.02 + R4.04 首批 · 玩家焦点裁剪与移除 Ctrl+K|5215a3b、c6aa039（App.vue、SessionRail.vue、MatchStage.vue、RankedEvidence.vue、uiText.ts、workspace-browser.cjs）|`check-copy`（70 组件）、`check-styles`（70 组件）、Vitest 107/107、双构建、CSP、`test:electron`、Electron 宿主 88 通过 2 跳过|桌面移除 Ctrl+K 与选人/载入大舞台（改为选人伴侣与快览轻量委托引导）、修复浅色品牌字对比度、对局中默认展开 3 秒阵亡速览（`RankedEvidence`）|Windows 离线自动化与实渲染截图核验通过；未做国服实机验收|下一步推进 R4.05 赛后过程复盘信息量扩容|
 |R4.01 · 桌面设计差异评审签收|e930765（DESIGN.md、34 母版、35 清单）|`node scripts/check-handoff.mjs` 通过|基于 `9d381f5` 编译产物 `frontend/dist-electron` 产出 5 阶段深/浅色 `1280×800` 及 `880×620` 实渲染截图|2026-12-24 用户逐页签收：锁定 DESIGN.md 双主题、彻底移除 Ctrl+K、主窗仅保留大厅/阵亡速览/完整赛后复盘（选人与载入交由伴侣与快览）、个人主页与战绩后续结合同类插件与实机反馈演进、海克斯过渡版待 R5.01 升级|下一步按决议推进 R4.02（移除 Ctrl+K、修浅色品牌字对比度）、R4.03（选人伴侣）、R4.04（主窗裁剪与阵亡速览）与 R4.05（赛后过程复盘扩容）|
 |P0 审查修复 · 五马独立定档与快览 400×320 首帧|eedefd9（BUG-0231、BUG-0232）|`cmd/functioncheck`、`go test -race ./internal/core ./internal/engine ./internal/lcu`、`check-copy`/`check-styles`、Vitest 107/107、双构建、CSP、`test:electron`（含 400×320 完整 10 行包首帧确认）与 Electron 87 通过 2 跳过|[horse_team.go](../../internal/core/horse_team.go)、[PLAYER_RATINGS.md](../../docs/PLAYER_RATINGS.md)与[QuickFrame.vue](../../frontend/src/components/QuickFrame.vue)|Windows 离线自动化与模拟桥接通过；未做国服实机焦点测试|另已定位 CI 51547542634 官网失败为 `astro >=5.16.0` 下游 `svgo`/`domutils` 审计告警（5 项），暂未强降级 `astro`|
-|P0 审查修复 · 单席助攻降级与跨窗交战|05a799d（BUG-0233）|`cmd/functioncheck`、`go test -race ./internal/livegame ./internal/liveprobe ./cmd/liveprobe` 全绿；已用本机 16.24 / 440 两份脱敏归档离线 `-replay` 复算（重开局 0 窗；中途局击杀 78/78、十席一致 11/15 不虚增，原起点单窗推进证明 0→2，+60s 起点 2→4，零原判变更）|[kill_groups.go](../../internal/livegame/kill_groups.go)、[pressure.go](../../internal/livegame/pressure.go)与[exposure.go](../../internal/livegame/exposure.go)|Windows Go 竞态与真实 440 归档离线复算通过|保持 `known` 仍严格代表十席全一致，不放宽身份核验或挑窗；420 与独立校准仍待外部数据|
-|P1 审查修复 · 快览独立证据时段|a259f5c（BUG-0234）|`cmd/functioncheck`、`go test -race ./internal/livegame`、`check-copy`/`check-styles`、Vitest 107/107、双构建、CSP、`test:electron`（400×320 `token: 23` 同时校验 `20:00–24:00` 推进/受击独立时段与零裁切）与 Electron 88 通过 2 跳过|[quickwire.go](../../internal/livegame/quickwire.go)、[quickGate.ts](../../electron/src/quickGate.ts)与[QuickFrame.vue](../../frontend/src/components/QuickFrame.vue)|Windows 离线自动化与模拟桥接通过；未做国服实机验收|快览与桌面共享同一推进/受击证据时段，撤回时同步清除|
+|P0 审查修复 · 单席助攻降级与跨窗交战|05a799d（BUG-0233）|`cmd/functioncheck`、`go test -race ./internal/livegame ./internal/liveprobe ./cmd/liveprobe` 全绿；已用本机 16.24 / 440 两份脱敏归档离线 `-replay` 复算（重开局 0 窗；中途局击杀 78/78、十席一致 11/15 不虚增，原起点单窗推进证明 0→2，+60s 起点 2→4，零原判变更）|[fights.go](../../internal/livegame/fights.go)、[pressure.go](../../internal/livegame/pressure.go)与[fights.go](../../internal/livegame/fights.go)|Windows Go 竞态与真实 440 归档离线复算通过|保持 `known` 仍严格代表十席全一致，不放宽身份核验或挑窗；420 与独立校准仍待外部数据|
+|P1 审查修复 · 快览独立证据时段|a259f5c（BUG-0234）|`cmd/functioncheck`、`go test -race ./internal/livegame`、`check-copy`/`check-styles`、Vitest 107/107、双构建、CSP、`test:electron`（400×320 `token: 23` 同时校验 `20:00–24:00` 推进/受击独立时段与零裁切）与 Electron 88 通过 2 跳过|[quick.go](../../internal/livegame/quick.go)、[quickGate.ts](../../electron/src/quickGate.ts)与[QuickFrame.vue](../../frontend/src/components/QuickFrame.vue)|Windows 离线自动化与模拟桥接通过；未做国服实机验收|快览与桌面共享同一推进/受击证据时段，撤回时同步清除|
 |P1 审查修复 · 选人伴侣分阵营禁用与敌方已选|e345f70（BUG-0235）|`cmd/functioncheck`、`go test -race ./internal/source ./internal/core ./internal/engine`、`check-copy`/`check-styles`、Vitest 107/107、双构建、CSP、`test:electron`（`workspace-browser.cjs` 324×640 验证 5+5 分阵营禁用零溢出、敌方已选显示且排除 intent、footer 跨阶段像素不变）与 Electron 88 通过 2 跳过|[draft.go](../../internal/source/draft.go)、[DraftCompanion.vue](../../frontend/src/components/DraftCompanion.vue)与[MatchStage.vue](../../frontend/src/components/MatchStage.vue)|Windows 离线自动化与模拟桥接通过；未做国服实机验收|绝不猜测隐藏身份或未公开敌方预选；兼容旧版 `draftBans` 契约|
-|P1 审查修复 · 动态出装职责代价与滞后装备门禁|本批提交（BUG-0236）|`cmd/functioncheck`、`go test -race ./internal/livegame`（新增中单/上单/未知分路对照、双大棒 `闲置散件 1200`、350 金出门装拒猜）、`test:electron`（400×320 `保输出延后原装` 零裁切）与 Electron 宿主回归|[recipes.go](../../internal/livegame/recipes.go)、[quickbuild.go](../../internal/livegame/quickbuild.go)与[quickwire.go](../../internal/livegame/quickwire.go)|Windows 离线自动化与模拟桥接通过；未做国服实机验收|防御收益、分路取舍与散件沉没成本已可视化；非防御进攻转装与桌面双路线完整对比仍待后续迭代|
+|P1 审查修复 · 动态出装职责代价与滞后装备门禁|本批提交（BUG-0236）|`cmd/functioncheck`、`go test -race ./internal/livegame`（新增中单/上单/未知分路对照、双大棒 `闲置散件 1200`、350 金出门装拒猜）、`test:electron`（400×320 `保输出延后原装` 零裁切）与 Electron 宿主回归|[recipes.go](../../internal/livegame/recipes.go)、[builds.go](../../internal/livegame/builds.go)与[quick.go](../../internal/livegame/quick.go)|Windows 离线自动化与模拟桥接通过；未做国服实机验收|防御收益、分路取舍与散件沉没成本已可视化；非防御进攻转装与桌面双路线完整对比仍待后续迭代|
 |R1.01、05、06 · 440 实局|Schema 4，counter_audit.go、replay.go|两份归档重算零变更，合成助攻延后、错席、改时、断段回归|开发工具 -replay，按原起点与后移起点分列|16.24 重开和中途启动，详见采样统计口径|保留原判定，未验收核心准确率及 420|
 |R1.02 · 原生快览测试|BUG-0230|修正模拟包版本字段，宿主契约回归通过|快览 4 次按下样例通过 readEvent|Linux 单测，Windows 待 CI|不放宽正式 IPC 契约|
 |R1.01、05、06 · 单局回放|BUG-0228，liveprobe 与独立组合记录|242 帧启动自检、五段合成回放、改时与复用反例|单局工具 -match 与 -replay|旧版 440 复核，缺 Schema 4 实局|只作匿名诊断，不新增核心标签|
@@ -286,18 +287,18 @@ BUG-0251 对同一中途局按原始、+30、+60、+90 秒分别复算。十席�
 |R1.09 · 工具就绪|本文件同批|分组统计、同局隔离、跨版本真值一致性、未知与零分母|下文离线工具|4 项合成测试|待匿名标注与独立复核，不调生产权重|
 |R1.02–03 · 候选回归|f948a4d|复用交战跟踪，时段和连续入选只投影至桌面。最早一段更正只撤连续标记，按住快览不补人|[事件约束](../../docs/LIVEGAME.md#实时推进候选轮转)|Linux Go 竞态、Electron 契约、Chromium 展开与撤回|同时异地交战仍不可判，真实归属待复核|
 |R1.06 · 推进路径接入|f948a4d|601 秒双边模拟 A → A+B → B+C → C、已消费交战改时、未知中断失势计数|[Runner 测试](../../internal/livegame/live_rotation_test.go)|合成 2999，非正式评分|单带、资源、先手、保护仍缺独立实时归属。待正常排位校准|
-|R1.07 · 分项接入|7eeff78|等级差和击杀差分开对比，参与人数去重，地图归属缺失和冲突时撤回|[Go 生成](../../internal/livegame/ranked_evidence.go)，桌面保留起止，快览复用原两行|Linux 合成、Electron 契约、浏览器首帧和更正|双边五档、阵容成长、短板及阶段权重待证据。差距只代表该项|
-|R1.08 · 位置接入|e316771|上路建筑、打野野怪、中路参与节奏、辅助助攻、下路存活与风险，位置撤回和脱战反例|[反馈选择](../../internal/livegame/personal_feedback.go)，两端复用，按住不补入|Linux 竞态与浏览器，400×320 拥挤帧|不把团队目标当个人贡献。保护、先手与阶段划分仍待验证|
+|R1.07 · 分项接入|7eeff78|等级差和击杀差分开对比，参与人数去重，地图归属缺失和冲突时撤回|[Go 生成](../../internal/livegame/evidence.go)，桌面保留起止，快览复用原两行|Linux 合成、Electron 契约、浏览器首帧和更正|双边五档、阵容成长、短板及阶段权重待证据。差距只代表该项|
+|R1.08 · 位置接入|e316771|上路建筑、打野野怪、中路参与节奏、辅助助攻、下路存活与风险，位置撤回和脱战反例|[反馈选择](../../internal/livegame/focus.go)，两端复用，按住不补入|Linux 竞态与浏览器，400×320 拥挤帧|不把团队目标当个人贡献。保护、先手与阶段划分仍待验证|
 |R1.01 / R1.09 · 待现场|16c76d1|史诗野怪和建筑最后一击唯一匹配率，去重、改时、旧报告与零分母|[采样与复核](../../docs/LIVEGAME_PROBE.md#地图事件最后一击覆盖率)|合成报告、Windows x64 交叉编译|正常排位 420、440 各 0 份，真实匹配率 N/A。首次各采一局仅核查字段，不足以校准|
 |R2.02 · 调度与偏好接入|9fe5b22|Vitest 100/100（新增 6 项五分路/未知位置/锁定空槽/单双关/常驻冻结回放）、Electron 84 通过 2 跳过、`test:electron` 新增中单资源+威胁并存断言|[调度器](../../frontend/src/design/u3SlotScheduler.ts)、[U3Caption](../../frontend/src/components/U3Caption.vue)、[偏好](../../frontend/src/design/captionPreferences.ts)与游戏辅助双槽固定项|Windows 编译后浏览器模拟桥接，未接真实资源规则|真实资源行启用仍依赖 R3.05 生产计时；常驻冻结期只刷新数值或撤回，不轮换|
 |R2.04 · 快览层次与同人合标|48e8cbf|`check-copy`/`check-styles`（70 组件）、Vitest 100/100、双构建、CSP、`test:electron`（覆盖双核、核心+黑马+威胁合标、本人黑马、无历史/均势未知、长中文英雄名在 400×320 与 780×480 无溢出/裁切）、Electron 84 通过 2 跳过|[QuickFrame](../../frontend/src/components/QuickFrame.vue)、[uiText](../../frontend/src/uiText.ts)与[浏览器回归](../../frontend/tests/electron-browser.cjs)|Windows 编译后浏览器模拟桥接，双视口边界与文本断言通过|沿用现有 `quickwire` 契约，不改后端字段；真实排位多核与五档局势仍受 R1.06–09 证据约束|
-|R3.01 · 来源与版本台账|ace27b7 / 50abea1|`cmd/functioncheck`、`go test -race ./internal/guides ./internal/livegame ./internal/liveprobe ./cmd/liveprobe` 全绿（新增 `ledger_test.go` 区域策略/未知不冒充/页与参数覆盖分离/8 项降级门禁 + `builds_test.go` 3 项台账阻断基线回归）|[台账](../../internal/guides/ledger.go)、[opgg.go](../../internal/guides/opgg.go)、[mayhem.go](../../internal/guides/mayhem.go)、[service.go](../../internal/guides/service.go)与[baseline.go](../../internal/livegame/baseline.go)|Windows 本地 Go 竞态与功能检查通过|OP.GG MCP 与公开页均如实标 `global`，不冒充韩服/国服；后续接入韩服/国服授权来源时沿用同一台账校验|
+|R3.01 · 来源与版本台账|ace27b7 / 50abea1|`cmd/functioncheck`、`go test -race ./internal/guides ./internal/livegame ./internal/liveprobe ./cmd/liveprobe` 全绿（新增 `ledger_test.go` 区域策略/未知不冒充/页与参数覆盖分离/8 项降级门禁 + `builds_test.go` 3 项台账阻断基线回归）|[台账](../../internal/guides/ledger.go)、[opgg.go](../../internal/guides/opgg.go)、[mayhem.go](../../internal/guides/mayhem.go)、[service.go](../../internal/guides/service.go)与[builds.go](../../internal/livegame/builds.go)|Windows 本地 Go 竞态与功能检查通过|OP.GG MCP 与公开页均如实标 `global`，不冒充韩服/国服；后续接入韩服/国服授权来源时沿用同一台账校验|
 |R1.01 · 名称兼容|08cab17|补齐事件游戏名，复核时按匹配版本隔离|[引擎回归](../../internal/livegame/game_name_test.go)及旧文件复核|旧 440 实机 1 份，另有一次字段检查，合成新报告回归|待新版闭合区间，尚未校准核心或五维评分|
 |R1.01 / R1.09 · 单局回放|c192809|开局前自检、匿名等值关系、十席状态、变化事件流、重算归属与区间|[单局回放](../../internal/liveprobe/replay.go)及[测试](../../internal/liveprobe/match_test.go)|旧 440 数据保留检查，合成两小时回放、断连与截断回归|旧文件不能重建缺失关系，合成回放不计入现场匹配率或独立校准|
-|R3.02 · 主流多路线比较|f85e61f|`cmd/functioncheck`、`go test -race ./internal/livegame ./internal/guides ./internal/liveprobe ./cmd/liveprobe` 全绿（覆盖 16.24.1 无用大棒 1/2 根对照死亡之帽与中娅沙漏、缺场次/低样本/重复过滤、满 6 格背包、鞋类互斥、退款/未知金币与仅备选变更失效）|[baseline.go](../../internal/livegame/baseline.go)、[builds.go](../../internal/livegame/builds.go)、[recipes.go](../../internal/livegame/recipes.go)与[builds_test.go](../../internal/livegame/builds_test.go)|Windows 本地 Go 竞态通过|仅限峡谷 16.24.1 配方验证；海克斯不套峡谷价格与路线|
-|R3.03 · 局势驱动出装与 U3 联调|7d427a3|`cmd/functioncheck`、Go 竞态、`check-copy`/`check-styles`（70 组件）、Vitest 100/100、双构建、CSP、`test:electron`（400×320 与 780×480 `备选` 行无裁切）与 Electron 宿主 85 通过 2 跳过|[quickbuild.go](../../internal/livegame/quickbuild.go)、[quickhold.go](../../internal/livegame/quickhold.go)、[quickwire.go](../../internal/livegame/quickwire.go)、[quickGate.ts](../../electron/src/quickGate.ts)与[QuickFrame.vue](../../frontend/src/components/QuickFrame.vue)|Windows Go 竞态与编译后浏览器模拟桥接通过|仅在可见新鲜个人重复威胁 + 配方推导保命件 + 复用已有散件同时成立时显示 `备选`，不硬编码结论；威胁/构建过期即撤回|
-|R3.02 · 边界修正（离线实现）|3c1fa5f|`cmd/functioncheck`、Go 竞态全绿；补齐首选缺样本禁比较、物理槽位 0..5 满包（含 0 金装备）与穿甲/法穿/救主灵刃/九头蛇/女神泪/水银互斥回归|[baseline.go](../../internal/livegame/baseline.go)、[inventory.go](../../internal/livegame/inventory.go)、[recipes.go](../../internal/livegame/recipes.go)与[builds_test.go](../../internal/livegame/builds_test.go)|Windows 本地 Go 竞态通过，未做国服实机验收|仅限峡谷 16.24.1 配方；待产品/实机验收后再勾选|
-|R3.03 · 伤害画像与文案修正（离线实现）|3c1fa5f|Go 竞态、`test:electron`（400×320/780×480 无裁切）与 Electron 宿主回归通过；新增物理（劫→中娅）vs 魔法（妖姬→女妖）对照、2400 金双够买文案（`均够买(少花 250)`）、未知金币与未知敌方装备拒猜回归|[quickbuild.go](../../internal/livegame/quickbuild.go)、[quickwire.go](../../internal/livegame/quickwire.go)与[quickbuild_test.go](../../internal/livegame/quickbuild_test.go)|Windows 离线自动化通过，未做国服实机验收|尚缺分路职责权重、非防御转装与桌面双路线完整对比，未达最终目标前不勾选|
+|R3.02 · 主流多路线比较|f85e61f|`cmd/functioncheck`、`go test -race ./internal/livegame ./internal/guides ./internal/liveprobe ./cmd/liveprobe` 全绿（覆盖 16.24.1 无用大棒 1/2 根对照死亡之帽与中娅沙漏、缺场次/低样本/重复过滤、满 6 格背包、鞋类互斥、退款/未知金币与仅备选变更失效）|[builds.go](../../internal/livegame/builds.go)、[builds.go](../../internal/livegame/builds.go)、[recipes.go](../../internal/livegame/recipes.go)与[builds_test.go](../../internal/livegame/builds_test.go)|Windows 本地 Go 竞态通过|仅限峡谷 16.24.1 配方验证；海克斯不套峡谷价格与路线|
+|R3.03 · 局势驱动出装与 U3 联调|7d427a3|`cmd/functioncheck`、Go 竞态、`check-copy`/`check-styles`（70 组件）、Vitest 100/100、双构建、CSP、`test:electron`（400×320 与 780×480 `备选` 行无裁切）与 Electron 宿主 85 通过 2 跳过|[builds.go](../../internal/livegame/builds.go)、[quick.go](../../internal/livegame/quick.go)、[quick.go](../../internal/livegame/quick.go)、[quickGate.ts](../../electron/src/quickGate.ts)与[QuickFrame.vue](../../frontend/src/components/QuickFrame.vue)|Windows Go 竞态与编译后浏览器模拟桥接通过|仅在可见新鲜个人重复威胁 + 配方推导保命件 + 复用已有散件同时成立时显示 `备选`，不硬编码结论；威胁/构建过期即撤回|
+|R3.02 · 边界修正（离线实现）|3c1fa5f|`cmd/functioncheck`、Go 竞态全绿；补齐首选缺样本禁比较、物理槽位 0..5 满包（含 0 金装备）与穿甲/法穿/救主灵刃/九头蛇/女神泪/水银互斥回归|[builds.go](../../internal/livegame/builds.go)、[raw.go](../../internal/livegame/raw.go)、[recipes.go](../../internal/livegame/recipes.go)与[builds_test.go](../../internal/livegame/builds_test.go)|Windows 本地 Go 竞态通过，未做国服实机验收|仅限峡谷 16.24.1 配方；待产品/实机验收后再勾选|
+|R3.03 · 伤害画像与文案修正（离线实现）|3c1fa5f|Go 竞态、`test:electron`（400×320/780×480 无裁切）与 Electron 宿主回归通过；新增物理（劫→中娅）vs 魔法（妖姬→女妖）对照、2400 金双够买文案（`均够买(少花 250)`）、未知金币与未知敌方装备拒猜回归|[builds.go](../../internal/livegame/builds.go)、[quick.go](../../internal/livegame/quick.go)与[quickbuild_test.go](../../internal/livegame/quickbuild_test.go)|Windows 离线自动化通过，未做国服实机验收|尚缺分路职责权重、非防御转装与桌面双路线完整对比，未达最终目标前不勾选|
 |R2.05 · 局内浮窗开关补齐（离线实现）|3c1fa5f|`check-copy`/`check-styles`、Vitest 105/105、双构建、CSP、`test:electron` 与 Electron 宿主通过；局内 `summary` 浮窗已开放关闭/展开按钮并接入 `gameTimeSec` 属性|[GuidePanel.vue](../../frontend/src/components/GuidePanel.vue)与[OverlayView.vue](../../frontend/src/components/OverlayView.vue)|Windows 离线自动化通过，未做国服实机验收|开局泉水移动限制信号仍缺真实来源保持安全降级 `false`；U3 常驻字幕与语音另行推进|
 
 ### R1.09 离线标注与复核

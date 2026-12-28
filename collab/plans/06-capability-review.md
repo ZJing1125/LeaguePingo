@@ -11,7 +11,7 @@
 | 组队、选人、对局室 | MatchRoom、ClientSidebar、MatchupSummary、internal/core/horse_team.go | 保留五马 V5、标签、简报、敌我对比。个人分与团队顺延档位分开，隐藏身份不占档；最终校准后分布待复测 |
 | 攻略和强化 | GuidePanel、MayhemAugments、internal/guides | 已有按模式展示、搜索和品质筛选入口。当前没有可验证的实时候选卡片闭环 |
 | 自动化 | AutomationView、internal/readycheck、postgame、teambrief | 已有接受对局、赛后流程、选人简报。迁移核对授权、取消、重复执行及错误反馈，不新增自动操作 |
-| 局内快览 | internal/appcore/runtime.go、internal/livegame/snapshot.go、AuxiliaryApp、OverlayView、LiveGameBar | Electron 候选通过 hostBridge 订阅。快照含时间、本人金币、装备建议和计时字段。四秒过期撤回。计时生产规则未启用；缺少十人阶段序列 |
+| 局内快览 | internal/appcore/runtime.go、internal/livegame/runner.go、AuxiliaryApp、OverlayView、LiveGameBar | Electron 候选通过 hostBridge 订阅。快照含时间、本人金币、装备建议和计时字段。四秒过期撤回。计时生产规则未启用；缺少十人阶段序列 |
 | 赛后回看 | ReviewRoom、MatchDetails | 已有赛前资料和结果切换、同步与部分结果提示。无法单凭结算记录重建局内变化 |
 | 安装与更新 | internal/settingsmigration、candidatefiles、candidateupdate | 候选工具有迁移、轮转和更新预检；完整升级事务及首启迁移体验仍待完成 |
 

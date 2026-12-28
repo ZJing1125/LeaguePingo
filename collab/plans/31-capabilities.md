@@ -36,15 +36,15 @@
 
 ## 代码路径和复现
 
-- [解码](../../internal/livegame/inventory.go)按本人关联生成背包和[匿名阵容](../../internal/livegame/timeline.go)。[事件](../../internal/livegame/raw_types.go)没有击杀方。实测观察需要同代连续样本，满四秒失效。相邻窗口按实际跨度算频率。当前[区间测量](../../internal/livegame/metrics.go)没有正式调用方。
-- [Runner](../../internal/livegame/runner.go)分别更新历史和发布[摘要](../../internal/livegame/snapshot.go)。现有 live.snapshot 没有十席测量。若后续接入，宜在同一轮采样内生成摘要并参与去重，避免异步再读造成跨帧拼接。发布锁内不能重入会再次加锁的 MeasurementsFor。
+- [解码](../../internal/livegame/raw.go)按本人关联生成背包和[匿名阵容](../../internal/livegame/timeline.go)。[事件](../../internal/livegame/raw.go)没有击杀方。实测观察需要同代连续样本，满四秒失效。相邻窗口按实际跨度算频率。当前[区间测量](../../internal/livegame/timeline.go)没有正式调用方。
+- [Runner](../../internal/livegame/runner.go)分别更新历史和发布[摘要](../../internal/livegame/runner.go)。现有 live.snapshot 没有十席测量。若后续接入，宜在同一轮采样内生成摘要并参与去重，避免异步再读造成跨帧拼接。发布锁内不能重入会再次加锁的 MeasurementsFor。
 - [Electron 校验](../../electron/src/contracts.ts)、[Vue 订阅](../../frontend/src/composables/useLiveGame.ts)与[信息条](../../frontend/src/components/LiveGameBar.vue)使用同一份输出。[快览容器](../../frontend/src/components/OverlayView.vue)在攻略显示时不展示该条。睡眠、旧序号、过期和切局分别验证。
 - 仓库根目录执行 `node collab/plans/31-capabilities.mjs`，需要 Go 竞态工具链、Node 24 和前端锁定依赖。[Go 测试](_replay/capabilities_test.go)以临时 overlay 加载，逐帧 decode 后以模拟时钟测量。末帧另交给真实 Runner，以内存 Reader 替代网络。[验证脚本](31-capabilities.mjs)调用实际事件校验和 Vue 订阅，模拟宿主传输与接收时间，使用 Vue 服务端渲染检查文本。没有启动真实窗口或测试游戏焦点、帧率。
 - Linux 验证通过。livegame、appcore、rpc 三包竞态测试通过，前端 80 项通过，Electron 65 项通过，跳过 Windows 原生候选轮转 1 项。未生成交付包。
 
 ## 工程跟进 · 本人变化和双方观察
 
-2026-12-14。在 52f161b 后实现了 [Go 内部摘要](../../internal/livegame/summary.go)。测试把前四帧提前写入同一 Runner 的匿名历史，末帧由实际采样循环接收。13 组输入均重新核对 SummaryFor 的可用性、同局测量、双方击杀覆盖、本人变化、队友装备与切局清空。现有事件和 Vue 信息条的输出未变。当前只有验证代码调用摘要。
+2026-12-14。在 52f161b 后实现了 [Go 内部摘要](../../internal/livegame/quick.go)。测试把前四帧提前写入同一 Runner 的匿名历史，末帧由实际采样循环接收。13 组输入均重新核对 SummaryFor 的可用性、同局测量、双方击杀覆盖、本人变化、队友装备与切局清空。现有事件和 Vue 信息条的输出未变。当前只有验证代码调用摘要。
 
 [新增单测](../../internal/livegame/summary_test.go)覆盖 120 秒相邻区间、仅一段、团队零击杀、字段缺失与恢复、双方同英雄且本人在另一侧、海克斯不等时长、重复装备与移槽、过期和关闭。跨平台验证、livegame/appcore/rpc 三包竞态测试及早期回放 27、29 通过。尚未测 Windows 实机。
 

@@ -5,7 +5,7 @@
 ## 公开证据与边界
 
 - [Riot Live Client Data API](https://developer.riotgames.com/docs/lol#game-client-api) 提供游戏内回环服务，运行版本可从本机 /swagger/v3/openapi.json 核验。本轮没有游戏客户端。公开[数据样例](https://static.developer.riotgames.com/docs/lol/liveclientdata_sample.json)只有一席，含 currentHealth、maxHealth、resourceValue、isDead 和 respawnTimer。[事件样例](https://static.developer.riotgames.com/docs/lol/liveclientdata_events.json)共 15 条。两份样例均未找到名称含 combat 的字段，不能据此排除其他版本有额外字段。
-- 事件样例中 Ace 有 AcingTeam（1/1），DragonKill（2/2）和 BaronKill（1/1）有 KillerName。前者提供核验团灭阵营的线索，后两者不能直接当作队伍字段。事件发生也不能证明本人已脱战。当前 internal/livegame/raw_types.go 仅保留事件编号、类型、时间；inventory.go 未采集血量或死亡状态。若后续验证归属，只在后端短暂匹配并输出匿名结果，缺失或歧义时不认定。
+- 事件样例中 Ace 有 AcingTeam（1/1），DragonKill（2/2）和 BaronKill（1/1）有 KillerName。前者提供核验团灭阵营的线索，后两者不能直接当作队伍字段。事件发生也不能证明本人已脱战。当前 internal/livegame/raw.go 仅保留事件编号、类型、时间；inventory.go 未采集血量或死亡状态。若后续验证归属，只在后端短暂匹配并输出匿名结果，缺失或歧义时不认定。
 - [Overwolf LoL GEP](https://dev.overwolf.com/ow-native/live-game-data-gep/supported-games/league-of-legends/) 列出累计对英雄伤害、累计承伤、死亡和复活。累计承伤也可能来自小兵，累计值不变仍可能在拉扯。未见可靠的本人脱战标志，不为该目标引入额外运行时。未验证国服适配。
 - [lol-death-replay](https://github.com/robinwibom/lol-death-replay/blob/c811f9e27f489fafe33c536aa1933ecd5d6f757a/src-tauri/src/live_client.rs#L72-L84) 用本人死亡标志和复活时间。[同文件回溯逻辑](https://github.com/robinwibom/lol-death-replay/blob/c811f9e27f489fafe33c536aa1933ecd5d6f757a/src-tauri/src/live_client.rs#L161-L210) 用参与者重叠和 10 秒击杀间隔还原死亡前片段。这个间隔不适合作为安全弹窗阈值。
 - [Flamed](https://github.com/galpodlipnik1/Flamed/blob/3545dbca1b87de57806ad886f3b878ec611fdac0/src-tauri/src/lol.rs#L470-L485) 以 ChampionKill 和本人受害者匹配触发死亡处理。两项均为公开源码审阅，没有独立运行、准确率或延迟验证。

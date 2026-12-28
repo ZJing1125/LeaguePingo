@@ -12,7 +12,7 @@
 
 [Riot 2999 文档](https://developer.riotgames.com/docs/lol#game-client-api)的 playerlist 示例有位置、等级、物品和战绩。position 示例为 MIDDLE，不能当成地图坐标。[事件样例](https://static.developer.riotgames.com/docs/lol/liveclientdata_events.json)中六类事件共七条，均有 KillerName 和 Assisters。四条 Stolen 为字符串，不能把非空字符串当真。全部 15 条共用一个编号和时间组合，无法验证去重、延迟、事件完整性或跨团战独立性。样例不保证当期国服可用。
 
-[Event](../../internal/livegame/raw_types.go)只保留编号、事件名和时间。[反例测试](../../internal/livegame/assessment_test.go)证明更换击杀方后事件相同。[SeatChanges](../../internal/livegame/metrics.go)已有十席区间战绩、参团、等级与装备净变化。仓库中 MeasurementsFor 当前只见测试调用。早期[字段记录](07-live-data.md)中未保留十席等级的结论已过时。不能把原始接口能力当作产品已接入能力。
+[Event](../../internal/livegame/raw.go)只保留编号、事件名和时间。[反例测试](../../internal/livegame/assessment_test.go)证明更换击杀方后事件相同。[SeatChanges](../../internal/livegame/timeline.go)已有十席区间战绩、参团、等级与装备净变化。仓库中 MeasurementsFor 当前只见测试调用。早期[字段记录](07-live-data.md)中未保留十席等级的结论已过时。不能把原始接口能力当作产品已接入能力。
 
 | 途径 | 可研究的个人证据 | 无法据此断言 |
 | --- | --- | --- |

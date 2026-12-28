@@ -26,7 +26,7 @@
 ## 本仓库应提交的核对材料
 
 - 以实际外发构建和候选构建分别列清单。[设置](../../internal/settings/store.go)中自动化默认关闭。核对[接受](../../internal/lcu/ready_check.go)、[点赞流程](../../internal/lcu/honor.go)、[赛后继续](../../internal/lcu/post_game_sequence.go)、[返回和排队](../../internal/lcu/post_game.go)、[聊天](../../internal/lcu/analysis_brief.go)。说明触发、取消、频率、受众及是否代操作。按实际语义分类，别把所有 POST 都算作动作。
-- 单列[国服历史](../../internal/source/sgp_session.go)、[局内指标](../../internal/livegame/metrics.go)和拟接入的韩服历史来源。列出字段类别、用途、缓存期限、清理时机和展示对象。仅提交匿名流程图和模拟截图，不附玩家资料、凭据、原始响应或命令行。
+- 单列[国服历史](../../internal/source/sgp_session.go)、[局内指标](../../internal/livegame/timeline.go)和拟接入的韩服历史来源。列出字段类别、用途、缓存期限、清理时机和展示对象。仅提交匿名流程图和模拟截图，不附玩家资料、凭据、原始响应或命令行。
 - [设置页文案](../../frontend/src/uiText.ts)已有 [Legal Jibber Jabber](https://www.riotgames.com/en/legal)素材声明。另核对开发者政策要求的显眼声明，当前措辞未覆盖其完整原文。适用时在保留原素材声明的基础上增加以下文本，并对照[既有素材评估](../../docs/RIOT_ASSET_PACKAGING.md)复查打包范围。
 
 > LeaguePingo is not endorsed by Riot Games and does not reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc

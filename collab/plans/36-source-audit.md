@@ -9,20 +9,20 @@
 下方第 1–4 节记录 b2c3724 的观察。现已完成第 5 节前两项的代码和合成反例，另完成两条赛后来源之间的逐事件对照。
 
 - [赛后分源核验](../../docs/internal/PLAYER_DATA_AUDIT.md)分别检查 LCU 与 SGP 同源名单、12 项贡献字段、三类事件坐标、归属、助攻列表与交集。排位有效助攻编号只在 Go 后端保留。复验脚本现检查单有坐标或单有参与者均不足，两项齐全且归属成立才可做空间对照。
-- [本人分路对照](../../internal/livegame/role_coverage.go)只做本局匿名计数，不改变建议、开局评分或快览。16.24 / 440 原档复算双方完整五路仍为 88/88 和 1882/1882，无法据此计算与 LCU 的一致率。
+- [本人分路对照](../../internal/livegame/opening.go)只做本局匿名计数，不改变建议、开局评分或快览。16.24 / 440 原档复算双方完整五路仍为 88/88 和 1882/1882，无法据此计算与 LCU 的一致率。
 - 两份赛后响应按毫秒、事件类型与受害者唯一配对。此项无法验证 2999 与赛后时钟是否对齐。第 3 项的击杀配对已加入离线反例，尚需独立判读。两份旧档不能强行关联。无实机赛后样本，未更改实时评分、采样器与请求预算。
 
 ## 1. 2999 现有响应还能提供什么
 
-[Riot 的 Live Client Data 文档](https://developer.riotgames.com/docs/lol#game-client-api_live-client-data-api)明确各细分端点提供总响应的子集。继续只读 [allgamedata](../../internal/livegame/client.go)，不增加轮询。以下“文档列出”仅指公开契约，无法替代当前国服版本观测。采集白名单以外的字段无法从旧归档恢复。
+[Riot 的 Live Client Data 文档](https://developer.riotgames.com/docs/lol#game-client-api_live-client-data-api)明确各细分端点提供总响应的子集。继续只读 [allgamedata](../../internal/livegame/runner.go)，不增加轮询。以下“文档列出”仅指公开契约，无法替代当前国服版本观测。采集白名单以外的字段无法从旧归档恢复。
 
 | 信息 | 产品代码、现场证据 | 可用结论与限制 |
 |---|---|---|
-| 时钟、地图、模式、本人金币、背包 | [解码](../../internal/livegame/inventory.go)已读取。两份归档有覆盖 | 当前可做阶段和所持装备分析。金币不等于本局累计经济，空背包也可能是有效数组 |
-| 十席等级、KDA、CS | [统计](../../internal/livegame/metrics.go)使用可比较窗口。两份归档有覆盖 | 助攻补记不能计入新参与。不能从粗粒度 CS 反推刷野路线或实时经济 |
-| 击杀参与、建筑和史诗资源 | [排位解析](../../internal/livegame/kill_events.go)在响应内匹配别名。中途局 78/78 次击杀匹配，十席计数一致 11/15 窗 | 可确认部分团战后转化。末击者未知不分配给个人。探针另读部分目标细节，生产[计时规则表](../../internal/livegame/rules.go)仍为空 |
-| allPlayers[].position | [探针](../../internal/liveprobe/players.go)记录枚举，BUG-0263 产品读取位置用于版本统计配对。[本人职责](../../internal/livegame/opening_binding.go)取已核实的客户端名单 | 两局可用作分路一致性研究。该字段为 MIDDLE 等角色，绝非小地图坐标，也不证明实际换线 |
-| activePlayer.championStats 中的生命、资源、抗性、攻击力等 | 官方列出，[产品本人结构](../../internal/livegame/raw_types.go)和现有 Schema 4 均未保存这些属性 | 可研究本人状态及出装解释。属性面板没有逐次伤害来源。血量稳定不能确认脱战 |
+| 时钟、地图、模式、本人金币、背包 | [解码](../../internal/livegame/raw.go)已读取。两份归档有覆盖 | 当前可做阶段和所持装备分析。金币不等于本局累计经济，空背包也可能是有效数组 |
+| 十席等级、KDA、CS | [统计](../../internal/livegame/timeline.go)使用可比较窗口。两份归档有覆盖 | 助攻补记不能计入新参与。不能从粗粒度 CS 反推刷野路线或实时经济 |
+| 击杀参与、建筑和史诗资源 | [排位解析](../../internal/livegame/raw.go)在响应内匹配别名。中途局 78/78 次击杀匹配，十席计数一致 11/15 窗 | 可确认部分团战后转化。末击者未知不分配给个人。探针另读部分目标细节，生产[计时规则表](../../internal/livegame/rules.go)仍为空 |
+| allPlayers[].position | [探针](../../internal/liveprobe/players.go)记录枚举，BUG-0263 产品读取位置用于版本统计配对。[本人职责](../../internal/livegame/opening.go)取已核实的客户端名单 | 两局可用作分路一致性研究。该字段为 MIDDLE 等角色，绝非小地图坐标，也不证明实际换线 |
+| activePlayer.championStats 中的生命、资源、抗性、攻击力等 | 官方列出，[产品本人结构](../../internal/livegame/raw.go)和现有 Schema 4 均未保存这些属性 | 可研究本人状态及出装解释。属性面板没有逐次伤害来源。血量稳定不能确认脱战 |
 | isDead、respawnTimer | 官方列出，现有归档无法验证 | 只研究本人状态矛盾及撤回。不能据此自动弹出详情，参考[战斗边界](11-combat-evidence.md) |
 | abilities、fullRunes、runes、summonerSpells、wardScore | 文档列出，当前排位实时分析未消费。LCU 选人配置是另一来源 | 可校验本人配置及技能等级。技能配置不能用作敌方冷却，视野分不能证明实时可见范围 |
 

@@ -28,7 +28,7 @@
 <!-- handoff:start -->
 |优先级|任务|等级|依据|下一步|
 |---|---|---|---|---|
-|P0|R0.06 快速模式直达对局|L3|BUG-0260 房间第一预选、排队、确认、直接进局，480 两个模式名及 490、2400 反例。无选人简报，不继承排位计时|预选字段只按已支持结构读取，未知时直接等正式名单。尚无国服字段覆盖率，不要求用户另开一局|
+|P0|R0.06 快速模式直达对局|L3|BUG-0260 房间第一预选、排队、确认、直接进局，480 两个模式名及 490、2400 反例。无选人简报，480 仅 CLASSIC 使用默认计时，SWIFTPLAY 不套用|预选字段只按已支持结构读取，未知时直接等正式名单。尚无国服字段覆盖率，不要求用户另开一局|
 |P0|R1.01 真实事件可信度|L2|16.24 / 440 中途局击杀 78/78，十席一致 11/15。5 段助攻偏差均恢复，2 段跨窗。BUG-0262 增加边塔事件落点、归属和助攻状态的交集及两源分路核对|核实国服 LCU / SGP 三类事件覆盖。重开无完整区间，420 未验，不向用户补采|
 |P0|R1.02 跨窗口一致性|L2|BUG-0255 匿名序列加模拟宿主，桌面 1882 帧、快览 1881 个非空包通过解析。进入赛后冻结本局评价，结算三态可见。另纳入 662 对合成帧常规回归|Windows 实机核对换局、失联和按键释放，按住期间保留首帧|
 |P0|R1.03 独立交战与修订|L3|BUG-0253、0254 全组核对。BUG-0257 区分事件落点和玩家帧，显式空助攻与缺失单列|用有归属的赛后落点独立复查同时异地击杀和同地多杀，缺证时保持未知|
@@ -61,7 +61,7 @@
 
 **R1.01 · 数据源审计** 两份 440 归档复算完成。重开无完整区间，中途局击杀 78/78、十席一致 11/15。跨窗助攻及归属见[统计口径](plans/35-review-actions.md#采样统计口径)。[36 审计](plans/36-source-audit.md)补充分路覆盖与时间线解析对照，尚无同场赛后证据。本轮不向用户补采。
 
-**R3.01 · 攻略来源与版本台账已落地 Go 业务层（ace27b7，绑定见 50abea1）**。新增 [ledger.go](../internal/guides/ledger.go) 与 [ledger_test.go](../internal/guides/ledger_test.go)，并在 [opgg.go](../internal/guides/opgg.go)、[mayhem.go](../internal/guides/mayhem.go)、[rotating.go](../internal/guides/rotating.go)、[service.go](../internal/guides/service.go) 与 [baseline.go](../internal/livegame/baseline.go) 接入 `SourceLedger`：明确记录 `PreferredRegions`（峡谷 `kr`/`cn`，海克斯 `cn`）与 `ActualRegion`（OP.GG MCP 与 `/zh-cn/` 公开页均如实标 `global`，绝不将语言地区或未知区域冒充韩服/国服），区分来源页面、查询参数与实际响应覆盖，并按跨版本、缺版本、过期、队列不符、来源缺失、许可禁用自动降级并阻断局内出装推导。通过 `cmd/functioncheck` 与 `go test -race ./internal/guides ./internal/livegame ./internal/liveprobe ./cmd/liveprobe`。
+**R3.01 · 攻略来源与版本台账已落地 Go 业务层（ace27b7，绑定见 50abea1）**。新增 [ledger.go](../internal/guides/ledger.go) 与 [ledger_test.go](../internal/guides/ledger_test.go)，并在 [opgg.go](../internal/guides/opgg.go)、[mayhem.go](../internal/guides/mayhem.go)、[rotating.go](../internal/guides/rotating.go)、[service.go](../internal/guides/service.go) 与 [builds.go](../internal/livegame/builds.go) 接入 `SourceLedger`：明确记录 `PreferredRegions`（峡谷 `kr`/`cn`，海克斯 `cn`）与 `ActualRegion`（OP.GG MCP 与 `/zh-cn/` 公开页均如实标 `global`，绝不将语言地区或未知区域冒充韩服/国服），区分来源页面、查询参数与实际响应覆盖，并按跨版本、缺版本、过期、队列不符、来源缺失、许可禁用自动降级并阻断局内出装推导。通过 `cmd/functioncheck` 与 `go test -race ./internal/guides ./internal/livegame ./internal/liveprobe ./cmd/liveprobe`。
 
 **48e8cbf · R2.04 快览局势层次与核心/黑马/威胁同人合标已接入 Electron 候选**。[QuickFrame.vue](../frontend/src/components/QuickFrame.vue) 与 [uiText.ts](../frontend/src/uiText.ts) 固定按「局势（双方候选、击杀/等级变化）→ 本人状态与反馈 → 装备/金币」三层渲染，并在不改动 `quickwire` 契约的前提下将 `feedback` 的直接威胁来源合并标注至对应敌方候选（如 `劫 · 黑马候选 · 威胁`），撤回即消。[electron-browser.cjs](../frontend/tests/electron-browser.cjs) 已在 `400×320` 与 `780×480` 双视口通过双核、核心兼威胁、本人黑马、无历史/均势未知与长中文英雄名的无溢出错位回归；Electron 宿主 84/86（2 跳过）与 Vitest 100/100 全绿。
 
@@ -127,9 +127,9 @@ R0 窄窗、复盘与统计已完成离线回归。现场采样、页面评审�
 
 - U3 第六轮[局内视野原型](plans/33-hud.html)只供设计对照。浏览器打开仓库内 HTML，按 1、2、3 比较侧边、顶部和轻字幕，4 查看原画。用户选定 C 轻字幕作为常驻默认，A、B 仅供对照。手动模拟团战时延后阶段切换，不代表已能自动判断交战。Q 独立切换概览、重点高亮、紧凑概览与融合版。用户选定重点高亮作为快览默认样式，按住空格查看十人分析，其他样式仅供对照。空格仅供演示。背景来自 [Riot 教学页](https://www.leagueoflegends.com/en-us/how-to-play/)，可改用本地截图，数据均为虚构。执行 `CHROMIUM_PATH=$(command -v chromium) node collab/plans/33-hud.mjs` 可离线检查四种视口、三种常驻布局、四种快览、五种分路和两个阶段。480 组通过，融合版与紧凑概览的主要区块位置、文案、字号及面板尺寸一致。待补完整原生 HUD 遮挡对照和设计评审，未接产品或实战数据。
 
-- 2026-12-16 [十席参与与核心候选](../docs/LIVEGAME.md#十席参与与核心候选)已接双方匿名计数。多人参与只给覆盖上下界，核心晋升条件仅合成回放。[开局交接回放](../internal/livegame/handoff_test.go)已覆盖多核并存、旧核心退出、缺失历史和断流。[身份核对回放](../internal/livegame/opening_binding_test.go)已覆盖换位、交换英雄、隐藏身份、同名换人和重连。[迟到资料回放](../internal/livegame/opening_refresh_test.go)已验证接管前补齐、接管后只撤回历史依据。[候选开局状态](../internal/livegame/opening_session.go)已接快照更新、采样核对、换代和退出清理，仅保留匿名覆盖。[非重叠贡献区间](../internal/livegame/contribution_intervals.go)已接候选采样，边界纠正与断流回放通过。[跨区间团战去重](../internal/livegame/episodes_test.go)已通过合成回放，实战缺少已确认的团战边界。[迟到更正与撤回](../internal/livegame/episode_revision_test.go)已通过合成回放。下一批核对不同终结途径的证据独立性，避免撤回一项时误伤其他有效依据。
+- 2026-12-16 [十席参与与核心候选](../docs/LIVEGAME.md#十席参与与核心候选)已接双方匿名计数。多人参与只给覆盖上下界，核心晋升条件仅合成回放。[开局交接回放](../internal/livegame/handoff_test.go)已覆盖多核并存、旧核心退出、缺失历史和断流。[身份核对回放](../internal/livegame/opening_binding_test.go)已覆盖换位、交换英雄、隐藏身份、同名换人和重连。[迟到资料回放](../internal/livegame/opening_refresh_test.go)已验证接管前补齐、接管后只撤回历史依据。[候选开局状态](../internal/livegame/opening.go)已接快照更新、采样核对、换代和退出清理，仅保留匿名覆盖。[非重叠贡献区间](../internal/livegame/contribution.go)已接候选采样，边界纠正与断流回放通过。[跨区间团战去重](../internal/livegame/episodes_test.go)已通过合成回放，实战缺少已确认的团战边界。[迟到更正与撤回](../internal/livegame/episode_revision_test.go)已通过合成回放。下一批核对不同终结途径的证据独立性，避免撤回一项时误伤其他有效依据。
 
-- 2026-12-15 [局势分析首批](../docs/LIVEGAME.md#峡谷差距与局势比较go-内部)已把峡谷累计击杀与总等级的差距变化接入同帧摘要。五维比较仅离线回放，阶段换权不能制造趋势。[反转持续性](../internal/livegame/reversal_test.go)已覆盖中断重置与同秒纠正。[本人参与](../internal/livegame/activity.go)已分开比较个人频率、团队击杀频率与占比。参与次数不直接作为核心判断。
+- 2026-12-15 [局势分析首批](../docs/LIVEGAME.md#峡谷差距与局势比较go-内部)已把峡谷累计击杀与总等级的差距变化接入同帧摘要。五维比较仅离线回放，阶段换权不能制造趋势。[反转持续性](../internal/livegame/reversal_test.go)已覆盖中断重置与同秒纠正。[本人参与](../internal/livegame/timeline.go)已分开比较个人频率、团队击杀频率与占比。参与次数不直接作为核心判断。
 
 - [U2 设计决策与工程实现对照表](plans/32-decisions.md) 2026-12-14。继续设计前先核对已确认项，再查专题。按分路、阶段、个人处境与团队职责调度，两个槽可独立固定。ADC 对大龙的默认关注度低于中野辅，不重开方案选择。[双槽调度](../internal/livegame/slots_test.go)已离线验证锁定、去重、过期与战斗冻结。[三项冲突](plans/32-decisions.md#三项冲突对照)已完成独立模拟，Go 回归见对应 CI。[依据分别过期](plans/32-decisions.md#同一事实的多项依据)已加入离线调度，[同级有限抢占](plans/32-decisions.md#同级信息允许有限抢占)已获确认并加入合成回放。[装备报价回查](../internal/livegame/quickbuild_test.go)已完成 Go 同批验证。[按住冻结与撤回](../internal/livegame/quickhold_test.go)已完成 Go 回放。[按键至窗口路径](../docs/HOLD_INPUT.md#electron-候选按住路径核查)已核查并修正重连、前台校验与发送顺序。[冻结快照与布局回执](../docs/HOLD_INPUT.md#按住专用冻结帧)已接入候选。Linux 真实 Electron 已离线验证隐藏布局、首次捕获和松键撤回。[caeafd3 的 Windows 验证](https://github.com/ZJing1125/LeaguePingo/actions/runs/49548940656)已通过源码、目录包与安装后测试。国服焦点和首帧仍需单独验收。
 - [同帧摘要与快览事实](../docs/LIVEGAME.md)已在 Go 候选采样循环预先生成。[13 组输入](plans/31-capabilities.md)复测通过，未接 IPC 和新界面。快览禁止渐进加载，不另设阶段面板。

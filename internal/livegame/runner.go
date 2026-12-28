@@ -1,8 +1,14 @@
+// Package livegame reads the local, read-only Live Client Data API.
 package livegame
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
+	"errors"
+	"io"
+	"math"
+	"net/http"
 	"sync"
 	"time"
 
@@ -370,4 +376,133 @@ func (r *Runner) Close() {
 
 func (r *Runner) needsKillEvents(second int) bool {
 	return liveAnalysisQueue(r.queue) && r.history.mode == "rift" && r.contributions.segment != 0 && second >= r.contributions.anchor
+}
+
+const endpoint = "https://127.0.0.1:2999/liveclientdata/allgamedata"
+
+type Client struct{ http *http.Client }
+
+func NewClient() *Client {
+	// This transport is private to a fixed loopback endpoint. It never follows
+	// redirects, uses proxies, or accepts a remote URL from the renderer.
+	transport := &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}, MaxIdleConnsPerHost: 1, IdleConnTimeout: 15 * time.Second}
+	return &Client{http: &http.Client{Transport: transport, Timeout: 800 * time.Millisecond, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+}
+
+func (c *Client) Read(ctx context.Context) (Raw, error) {
+	return c.read(ctx, (*Raw).UnmarshalJSON)
+}
+
+func (c *Client) readContribution(ctx context.Context) (Raw, error) {
+	return c.read(ctx, (*Raw).decodeContribution)
+}
+
+func (c *Client) readRanked(ctx context.Context) (Raw, error) {
+	return c.read(ctx, (*Raw).decodeRanked)
+}
+
+type frameDecoder func(*Raw, []byte) error
+
+func (c *Client) read(ctx context.Context, parse frameDecoder) (Raw, error) {
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return Raw{}, errors.New("live data unavailable")
+	}
+	response, err := c.http.Do(r)
+	if err != nil {
+		return Raw{}, errors.New("live data unavailable")
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return Raw{}, errors.New("live data unavailable")
+	}
+	return readFrame(io.LimitReader(response.Body, (2<<20)+1), parse)
+}
+
+func decode(reader io.Reader) (Raw, error) {
+	return decodeFrame(reader, false)
+}
+
+func decodeFrame(reader io.Reader, contribution bool) (Raw, error) {
+	if contribution {
+		return readFrame(reader, (*Raw).decodeContribution)
+	}
+	return readFrame(reader, (*Raw).UnmarshalJSON)
+}
+func readFrame(reader io.Reader, parse frameDecoder) (Raw, error) {
+	data, err := io.ReadAll(reader)
+	if err != nil || len(data) > 2<<20 {
+		return Raw{}, errors.New("invalid live data")
+	}
+	var raw Raw
+	// The custom decoder already calls json.Unmarshal on its wire projection;
+	// calling json.Unmarshal on Raw first would scan the full payload twice.
+	if parse(&raw, data) != nil || raw.Game.Time == nil || *raw.Game.Time < 0 || *raw.Game.Time > 7*24*60*60 || raw.Game.MapNumber <= 0 || raw.Game.Mode == "" {
+		return Raw{}, errors.New("invalid live data")
+	}
+	return raw, nil
+}
+
+func (c *Client) Close() { c.http.CloseIdleConnections() }
+
+func mode(mapID int, gameMode string, queue int) string {
+	if queue == 2400 {
+		if mapID == 12 && (gameMode == "ARAM" || gameMode == "ARAM_MAYHEM") {
+			return "hextech_aram"
+		}
+		return "other"
+	}
+	if mapID == 12 && gameMode == "ARAM" && queue == 450 {
+		return "aram"
+	}
+	if mapID == 11 && queue == 480 && gameMode == "SWIFTPLAY" {
+		return "rift"
+	}
+	if mapID == 11 && gameMode == "CLASSIC" {
+		switch queue {
+		case 400, 420, 430, 440, 480, 490, 830, 840, 850:
+			return "rift"
+		}
+	}
+	return "other"
+}
+
+// 480 has no draft. Final roster, contribution and personal observations
+// can be shared. Timer defaults are scoped separately to CLASSIC.
+func liveAnalysisQueue(queue int) bool {
+	return queue == 420 || queue == 440 || queue == 480
+}
+
+type Snapshot struct {
+	Focus        *FocusSnapshot  `json:"focus,omitempty"`
+	ConnectionID uint64          `json:"connectionId"`
+	GameID       int64           `json:"gameId"`
+	QueueID      int             `json:"queueId"`
+	CapturedAt   int64           `json:"capturedAtMs"`
+	Seq          uint64          `json:"seq"`
+	Status       string          `json:"status"`
+	Mode         string          `json:"modeKind"`
+	GameTime     int             `json:"gameTimeSec"`
+	Gold         *int            `json:"playerGold,omitempty"`
+	Timers       []ObjectiveCard `json:"timers"`
+	RulesStatus  string          `json:"rulesStatus"`
+	Builds       BuildAdvice     `json:"buildAdvice"`
+}
+
+func normalize(raw Raw, queue int, rules []ObjectiveRule) Snapshot {
+	s := Snapshot{Status: "active", Mode: mode(raw.Game.MapNumber, raw.Game.Mode, queue), GameTime: int(*raw.Game.Time), Timers: []ObjectiveCard{}, RulesStatus: "unverified"}
+	if raw.Active.Gold != nil && !math.IsNaN(*raw.Active.Gold) && *raw.Active.Gold >= 0 && *raw.Active.Gold < 1e7 {
+		gold := int(*raw.Active.Gold)
+		s.Gold = &gold
+	}
+	if s.Mode == "rift" && len(rules) > 0 && eventsComplete(s.GameTime, raw.Events.Events) {
+		for _, event := range raw.Events.Events {
+			if event.Time > *raw.Game.Time {
+				return s
+			}
+		}
+		s.Timers = timersAt(*raw.Game.Time, raw.Events.Events, rules)
+		s.RulesStatus = "configured"
+	}
+	return s
 }

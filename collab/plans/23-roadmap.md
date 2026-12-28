@@ -15,7 +15,7 @@
 | 层 | 已接通或验证 | 仍缺的闭环 |
 | --- | --- | --- |
 | P0 Go 服务 | [Sidecar](../../cmd/sidecar)、appcore、RPC、会话鉴权和父进程退出已有实现 | 在目标电脑重跑握手、拒绝非法请求、父进程退出和配置互斥，核对业务嵌套数据 |
-| P1 局内引擎 | [指标](../../internal/livegame/metrics.go)已有匿名十席、两个区间与末等级。基础出装和补差价进入候选，内嵌装备表 16.24.1 | MeasurementsFor 目前仅测试调用。生产计时未放行，事件归属不足，排位样本及海克斯数据缺口见[证据复核](21-route-evidence.md) |
+| P1 局内引擎 | [指标](../../internal/livegame/timeline.go)已有匿名十席、两个区间与末等级。基础出装和补差价进入候选，内嵌装备表 16.24.1 | MeasurementsFor 目前仅测试调用。生产计时未放行，事件归属不足，排位样本及海克斯数据缺口见[证据复核](21-route-evidence.md) |
 | P2 宿主 | [窗口控制](../../electron/src/desktopController.ts)支持穿透、显式交互和焦点管理。Electron 45.5.0 | 多客户端选择、权限冲突处理、显示模式、Snap、多屏 DPI、实战帧时间 |
 | P3 前端 | Vue 主窗与辅助入口、[订阅](../../frontend/src/composables/useLiveGame.ts)与[快览条](../../frontend/src/components/LiveGameBar.vue)已有实现 | 十人真实组件仍需验证裁切、可读性与视觉。布局编辑、语音、核心分析均未正式交付 |
 | P4 候选交付 | 已有 NSIS、缓存回收与轮转、设置显式迁移、受限下载与回环重建证据 | [安装标记](../../electron/scripts/installer-policy.cjs)仅 AppId 和 Commit。缺逐文件回执、首启迁移交互、升级回滚和公开来源认证。四个更新入口继续降级 |
