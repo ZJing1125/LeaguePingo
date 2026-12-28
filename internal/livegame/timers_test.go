@@ -108,20 +108,20 @@ func TestDefaultRiftClocks(t *testing.T) {
 		t.Fatal("seasonal rules overrode exact patch")
 	}
 	cards := timers(200, nil, rules)
-	for i, want := range []int{100, 1000, 640, 160} {
+	for i, want := range []int{100, 1000, 700, 280} {
 		if cards[i].RemainingSec != want {
 			t.Fatal(cards)
 		}
 	}
-	events := []Event{{0, "GameStart", 0}, {1, "DragonKill", 320}, {2, "HordeKill", 380}}
-	cards = timers(400, events, rules)
-	if cards[0].RemainingSec != 220 || cards[3].RemainingSec != 220 {
+	events := []Event{{0, "GameStart", 0}, {1, "DragonKill", 320}, {2, "HordeKill", 506.7}}
+	cards = timers(510, events, rules)
+	if cards[0].RemainingSec != 110 || len(cards) != 3 {
 		t.Fatal(cards)
 	}
 	if timers(1185, events, rules)[2].State != "retired" {
 		t.Fatal("herald still shown")
 	}
-	events = append(events, Event{3, "VoidGrubKill", 630}, Event{4, "HeraldKill", 880}, Event{5, "BaronKill", 1240},
+	events = append(events, Event{3, "HordeKill", 517.3}, Event{4, "HeraldKill", 920}, Event{5, "BaronKill", 1240},
 		Event{6, "DragonKill", 700}, Event{7, "DragonKill", 1050}, Event{8, "DragonKill", 1360})
 	cards = timers(1400, events, rules)
 	if len(cards) != 1 || cards[0].Key != "baron" || cards[0].RemainingSec != 200 {

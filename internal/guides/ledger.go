@@ -96,7 +96,7 @@ func (l *SourceLedger) BlocksLiveBaseline() bool {
 	for _, r := range l.DegradeReasons {
 		switch r {
 		case DegradeSourceMissing, DegradeLicenseProhibited, DegradeModeMismatch,
-			DegradePatchMissing, DegradePatchMismatch, DegradeStale:
+			DegradePatchMissing, DegradeStale:
 			return true
 		}
 	}

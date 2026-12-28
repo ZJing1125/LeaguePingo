@@ -112,12 +112,12 @@ func (c itemCatalog) advise(raw Raw, s Snapshot, gamePatch string, b baseline) B
 		a.Status = "version-mismatch"
 		return a
 	}
-	a.Reference = a.Reference || gamePatch != patch(c.Version)
+	a.Reference = a.Reference || gamePatch != patch(c.Version) || gamePatch != patch(b.version)
 	routes := b.routes
 	if len(routes) == 0 && len(b.ids) > 0 {
 		routes = []buildRoute{{ids: b.ids}}
 	}
-	if b.patch != gamePatch || len(routes) == 0 || !time.Now().Before(b.expires) {
+	if !sameSeason(b.patch, gamePatch) || len(routes) == 0 || !time.Now().Before(b.expires) {
 		a.Status = "baseline-unavailable"
 		return a
 	}
@@ -229,13 +229,13 @@ func (r *Runner) SetGuide(state guides.State) {
 func baselineFrom(s guides.State, queue int, gamePatch, champion string) baseline {
 	g := s.Base
 	spec, supported := core.ScoutModeFor(queue)
-	if !supported || s.Status == "disabled" || s.Stale || s.VersionMismatch || g == nil || champion == "" || !strings.EqualFold(bundledItems.Champions[s.Query.Champion], champion) {
+	if !supported || s.Status == "disabled" || s.Stale || g == nil || champion == "" || !strings.EqualFold(bundledItems.Champions[s.Query.Champion], champion) {
 		return baseline{}
 	}
 	if g.Ledger != nil && g.Ledger.BlocksLiveBaseline() {
 		return baseline{}
 	}
-	if s.Query.Mode != spec.Guide || s.Query.Patch != gamePatch || g.Query.Patch != gamePatch || patch(g.Version) != gamePatch || gamePatch == "" {
+	if s.Query.Mode != spec.Guide || !sameSeason(s.Query.Patch, gamePatch) || !sameSeason(g.Query.Patch, gamePatch) || !sameSeason(g.Version, gamePatch) {
 		return baseline{}
 	}
 	if g.Query.Champion != s.Query.Champion || g.Query.Mode != s.Query.Mode || g.Query.Position != s.Query.Position || g.Query.Opponent != 0 {
@@ -244,7 +244,7 @@ func baselineFrom(s guides.State, queue int, gamePatch, champion string) baselin
 	if time.Since(g.FetchedAt) < 0 || time.Since(g.FetchedAt) >= 6*time.Hour {
 		return baseline{}
 	}
-	if g.BuildsStatus != nil && (g.BuildsStatus.State != "ready" || patch(g.BuildsStatus.Version) != gamePatch) {
+	if g.BuildsStatus != nil && (g.BuildsStatus.State != "ready" || !sameSeason(g.BuildsStatus.Version, gamePatch)) {
 		return baseline{}
 	}
 	for _, section := range g.Builds {
@@ -275,7 +275,7 @@ func baselineFrom(s guides.State, queue int, gamePatch, champion string) baselin
 			version:   g.Version,
 			ids:       routes[0].ids,
 			routes:    routes,
-			reference: s.Reference,
+			reference: s.Reference || s.VersionMismatch || g.BuildsStatus != nil && patch(g.BuildsStatus.Version) != gamePatch,
 			expires:   g.FetchedAt.Add(6 * time.Hour),
 		}
 	}
@@ -466,7 +466,7 @@ func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 	a := s.Builds
 	if s.Mode != "rift" || s.Status != "active" || a.Status != "ready" || len(a.Suggestions) != 1 ||
 		!now.Before(r.baseline.expires) || a.GuideVersion != r.baseline.version ||
-		!sameSeason(r.gamePatch, a.CatalogVersion) || patch(a.GuideVersion) != r.gamePatch {
+		!sameSeason(r.gamePatch, a.CatalogVersion) || !sameSeason(a.GuideVersion, r.gamePatch) {
 		return QuickBuild{}
 	}
 	item := a.Suggestions[0]

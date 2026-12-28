@@ -110,10 +110,10 @@ func TestBaselineRejectsWrongChampionModePatchAndOldData(t *testing.T) {
 		t.Fatal("valid guide rejected")
 	}
 	for _, change := range []func(*guides.State){
-		func(s *guides.State) { s.Stale = true }, func(s *guides.State) { s.VersionMismatch = true },
+		func(s *guides.State) { s.Stale = true }, func(s *guides.State) { s.Query.Patch = "15.22" },
 		func(s *guides.State) { s.Status = "disabled" }, func(s *guides.State) { s.Query.Mode = "aram" },
-		func(s *guides.State) { s.Query.Champion = 1 }, func(s *guides.State) { s.Base.Version = "16.22" },
-		func(s *guides.State) { s.Base.Query.Patch = "16.22" }, func(s *guides.State) { s.Base.Query.Position = "top" },
+		func(s *guides.State) { s.Query.Champion = 1 }, func(s *guides.State) { s.Base.Version = "15.22" },
+		func(s *guides.State) { s.Base.Query.Patch = "15.22" }, func(s *guides.State) { s.Base.Query.Position = "top" },
 		func(s *guides.State) { s.Base.Query.Opponent = 1 }, func(s *guides.State) { s.Base.FetchedAt = time.Now().Add(-7 * time.Hour) },
 		func(s *guides.State) {
 			s.Base.BuildsStatus = &guides.GuidePart{State: "pending", Version: fixturePatch}
@@ -166,7 +166,7 @@ func TestBuildAdviceOwnedUpgradeGoldAndModeIsolation(t *testing.T) {
 		t.Fatal("future patch quoted with old catalog")
 	}
 	next := b
-	next.patch, next.version = "16.25", "16.25"
+	next.patch = "16.25"
 	next.routes = []buildRoute{{ids: []int{999999, 3031}}}
 	if a := bundledItems.advise(raw, s, next.patch, next); a.Status != "ready" || !a.Reference || a.Suggestions[0].Remaining != 2200 {
 		t.Fatal("known route on later patch", a)

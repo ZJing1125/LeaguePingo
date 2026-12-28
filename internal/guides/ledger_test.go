@@ -135,7 +135,7 @@ func TestSourceLedgerDegradationGates(t *testing.T) {
 		reason string
 		blocks bool
 	}{
-		{"patch_mismatch", func(g *Guide) { g.Version = "16.23.1" }, DegradePatchMismatch, true},
+		{"patch_mismatch", func(g *Guide) { g.Version = "16.23.1" }, DegradePatchMismatch, false},
 		{"patch_missing", func(g *Guide) { g.Version = "" }, DegradePatchMissing, true},
 		{"stale", func(g *Guide) { g.FetchedAt = now.Add(-guideCacheFreshness - time.Minute) }, DegradeStale, true},
 		{"mode_mismatch", func(g *Guide) { g.Ledger.ActualMode = "aram" }, DegradeModeMismatch, true},
