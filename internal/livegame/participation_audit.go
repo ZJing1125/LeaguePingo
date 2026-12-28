@@ -65,6 +65,10 @@ func ProjectAudit(rows []AuditSeat, self int, events []AuditEvent) AuditSample {
 		return AuditSample{}
 	}
 	aliases := seatAliases(players[:], seats)
+	// Anonymous samples retain only the catalog IDs and resolved seat order.
+	for i := range seats {
+		seats[i].unlisted = ""
+	}
 	var kills []killRecord
 	if events != nil && len(events) <= 2048 {
 		kills = projectKillList(events, aliases)

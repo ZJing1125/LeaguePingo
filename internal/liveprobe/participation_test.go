@@ -44,6 +44,9 @@ func decodeAuditFrame(t *testing.T, sec int, scenario string, links *links) Obse
 			d = -1
 		}
 		if scenario == "roster" && sec == 42 && i == 8 {
+			champ = ""
+		}
+		if scenario == "unlisted" && i == 8 {
 			champ = "PRIVATE"
 		}
 		rows = append(rows, fmt.Sprintf(`{"riotId":"PRIVATE%d","team":"%s","rawChampionName":"game_character_displayname_%s","scores":{"kills":%d,"deaths":%d,"assists":%d}}`, i, team, champ, k, d, a))
@@ -93,7 +96,7 @@ func decodeAuditFrame(t *testing.T, sec int, scenario string, links *links) Obse
 }
 
 func TestClosedParticipationOutcomes(t *testing.T) {
-	for _, scenario := range []string{"consistent", "retimed", "mismatch", "quiet", "invalid-feed", "unmatched", "incomplete-kda", "roster", "failure", "gap"} {
+	for _, scenario := range []string{"consistent", "retimed", "mismatch", "quiet", "invalid-feed", "unmatched", "incomplete-kda", "roster", "unlisted", "failure", "gap"} {
 		t.Run(scenario, func(t *testing.T) {
 			var b bytes.Buffer
 			r := newRecorder(&b)
@@ -116,6 +119,10 @@ func TestClosedParticipationOutcomes(t *testing.T) {
 				t.Fatal("raw identifier or participant list leaked")
 			}
 			switch scenario {
+			case "unlisted":
+				if stats.MissingRoster != 0 || stats.Windows != 2 || stats.Outcomes["consistent"] != 1 || stats.Matched != 1 {
+					t.Fatal("new champion disrupted other seats", stats)
+				}
 			case "gap", "failure", "roster":
 				if stats.Windows != 1 || stats.Outcomes["consistent"] != 1 || scenario == "gap" && stats.Resets != 1 || scenario == "roster" && stats.MissingRoster != 1 {
 					t.Fatal(stats)
