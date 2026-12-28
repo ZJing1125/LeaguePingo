@@ -14,13 +14,13 @@ func mapContrast(ev RankedEvidence) Contrast {
 		}
 		return Contrast{Known: true, Value: max(-2, min(2, b.net))}
 	}
-	// A partial feed can establish a specific trade, never a quiet window.
+	// A partial feed can establish a specific gain, never a quiet window.
 	a := eventContrast(ev.Resource, ev.ResourceSide, ev.mixedResources, "BaronKill")
 	c := eventContrast(ev.Structure, ev.StructureSide, ev.mixedStructures, "InhibKilled")
 	if a.Conflict || c.Conflict {
 		return Contrast{Conflict: true}
 	}
-	if !a.Known || !c.Known || b.unattributed {
+	if (!a.Known && !c.Known) || b.unattributed {
 		return Contrast{}
 	}
 	return Contrast{Known: true, Value: max(-2, min(2, a.Value+c.Value))}

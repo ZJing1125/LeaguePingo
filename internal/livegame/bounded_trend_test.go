@@ -24,20 +24,20 @@ func TestPartialTrendsRequireStrictSeparationUnderBothPhases(t *testing.T) {
 		if got.quickStatus() != want || got.Reversal || current.Evidence.Scaling.Known {
 			t.Fatalf("unsupported projection %+v", got)
 		}
-		// Every independent value for the missing objective/structure
-		// must still support the reported direction.
+		// Buildings now contribute to the map axis. Replay every possible
+		// building result on both sides, including a fully cancelling trade.
 		for a := -2; a <= 2; a++ {
 			for b := -2; b <= 2; b++ {
 				x, y := before, current
-				x.Evidence.Structure = Contrast{Value: a, Known: true}
-				y.Evidence.Structure = Contrast{Value: b, Known: true}
+				x.Evidence.Objectives.Value = max(-2, min(2, -2*sign+a))
+				y.Evidence.Objectives.Value = max(-2, min(2, 2*sign+b))
 				result := liveRiftScale.Compare(x, y)
 				if !result.TrendKnown || result.Trend != sign {
 					t.Fatal("completion contradicts projected direction")
 				}
 			}
 		}
-		before.Evidence.Structure = Contrast{Known: true}
+		before.partialMap = false
 		if got := summarizeSituation(before, current, phase); got.Trend != "" {
 			t.Fatal("changed coverage must withdraw the trend")
 		}

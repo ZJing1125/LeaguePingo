@@ -44,6 +44,7 @@ type SituationWindow struct {
 	Start, End int
 	Evidence   Dimensions[Contrast]
 	Weights    Dimensions[int]
+	partialMap bool // only one category present in an incomplete feed
 }
 
 func (s RiftScale) band(score int) int {

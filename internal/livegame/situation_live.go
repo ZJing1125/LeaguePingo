@@ -72,16 +72,18 @@ func eventContrast(name, side string, mixed bool, major ...string) Contrast {
 
 func buildSituationWindow(generation uint64, start, end int, ev RankedEvidence) (SituationWindow, string) {
 	phase, weights := riftPhase(end)
+	observed := mapContrast(ev)
 	return SituationWindow{
 		Mode:       "rift",
 		Generation: generation,
 		Start:      start,
 		End:        end,
 		Weights:    weights,
+		partialMap: observed.Known && !ev.balance.complete && (ev.Resource == "" || ev.Structure == ""),
 		Evidence: Dimensions[Contrast]{
 			Development: gapContrast(ev.Levels, 2, 4),
 			Combat:      gapContrast(ev.Kills, 3, 6),
-			Objectives:  mapContrast(ev),
+			Objectives:  observed,
 		},
 	}, phase
 }
@@ -113,6 +115,13 @@ func summarizeSituation(prev, cur SituationWindow, phase string) SituationSummar
 			if common.TrendKnown && common.Trend != 0 {
 				comp.TrendKnown, comp.Trend = true, common.Trend
 			}
+		}
+	}
+	// A newly covered category cannot by itself establish a change.
+	if cur.partialMap || prev.partialMap {
+		comp.ReversalCandidate = false
+		if cur.partialMap != prev.partialMap {
+			comp.TrendKnown = false
 		}
 	}
 	// Limits on a missing or conflicted objective log must not erase
@@ -212,6 +221,7 @@ func (h *situationHistory) evidenceFor(generation uint64, s Summary, raw Raw) Ra
 	current := rankedPair(s, raw, &prior)
 	updated, _ := buildSituationWindow(generation, slot.Start, slot.End, prior)
 	slot.Evidence.Objectives = updated.Evidence.Objectives
+	slot.partialMap = updated.partialMap
 	return current
 }
 

@@ -96,7 +96,8 @@ const cnChoices = computed(() => {
 
 const activeGuide = computed(() => {
   const g = guideState.value?.base;
-  if (!g || g.query?.mode !== "aram-mayhem" || !g.augments?.length) {
+  if (!g || g.query?.mode !== "aram-mayhem" || !g.augments?.length ||
+      (selectedHeroId.value && g.query.champion !== selectedHeroId.value)) {
     return null;
   }
   return g;
@@ -163,7 +164,7 @@ async function refreshActiveGuide() {
 }
 
 function selectHero(championId: number) {
-  selectedHeroId.value = selectedHeroId.value === championId ? 0 : championId;
+  selectedHeroId.value = !cn.value && selectedHeroId.value === championId ? 0 : championId;
 }
 
 function openGuideTab() {
