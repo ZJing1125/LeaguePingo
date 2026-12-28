@@ -108,7 +108,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         await emit('live',{...frame,seq:1,focus:{...focus,
           opponents:'push:238',spikes:'238:3031',impact:'103,238',situation:{phase:'early',state:'lead',meta:'allies'},
           progress:{start:0,end:240,opponents:'238,7'},
-          push:{...focus.push,routes:[{...focus.push.routes[0],afterEpic:1},focus.push.routes[1]]},
+          push:{...focus.push,routes:[{...focus.push.routes[0],afterEpic:1},focus.push.routes[1],{championId:238,structures:2,objectives:0}]},
           signals:{gearKnown:true,allyDelta:2,enemyDelta:1,allyRisk:0,enemyRisk:238}}});
         assert.match(await stage.locator('.build').innerText(),/灭世者的死亡之帽.*还差 350 金/s);
         const panel=stage.locator('.ranked-evidence');
@@ -121,7 +121,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         assert.match(await panel.innerText(),/连续参战突出.*阿狸/);
         assert.match(await panel.innerText(),/连续两段参与拿资源后推进/);
         assert.match(await panel.innerText(),/本段多次阵亡/);
-        assert.deepEqual(await panel.locator('.conversion').allTextContents(),['拿资源后推进 ×1 · 史诗资源 ×1','史诗资源 ×2']);
+        assert.deepEqual(await panel.locator('.conversion').allTextContents(),['拿资源后推进 ×1 · 史诗资源 ×1','史诗资源 ×2','建筑 ×2']);
         assert.doesNotMatch(await panel.innerText(),/转化次数领先/);
         assert.match(await panel.innerText(),/团战转化.*0?0:14.*0?2:20/);
         assert.equal(await panel.getByText('连续入选',{exact:true}).count(),1);
