@@ -88,9 +88,9 @@ export function validImpact(value:unknown) {
     && value.split(',')[0]!==value.split(',')[1];
 }
 
-function backedAlternative(p:QuickPacket) {
+function backedAlternative(p:QuickPacket, held=false) {
   if (!p.rows.alt) return p.altBasis===undefined;
-  if (p.altBasis==='completeNow') return !!p.rows.gold && p.end-p.start>=intervalSeconds;
+  if (p.altBasis==='completeNow') return (held || !!p.rows.gold) && p.end-p.start>=intervalSeconds;
   if (p.altBasis==='coreSpike') return hasVerifiedCore(p.rows.opponents) && p.end-p.start>=intervalSeconds;
   return p.altBasis===undefined && (typeof p.rows.feedback==='string' && /^repeat:[1-9]\d{0,3}$/.test(p.rows.feedback)
     || (p.rows.feedback==='deaths' && hasVerifiedCore(p.rows.opponents)));
@@ -178,7 +178,9 @@ export class QuickGate {
     if (!p.rows.build && !p.rows.reference) { delete p.rows.gold; delete p.rows.alt; }
     if (!p.rows.self) delete p.rows.feedback;
     if (!p.rows.feedback) { delete p.exposureStart; delete p.exposureEnd; }
-    if (!backedAlternative(p)) {
+    // A held row may outlive its exact balance. Go rechecks the price
+    // interval and trims the alternative when eligibility changes.
+    if (!backedAlternative(p,true)) {
       if (p.altBasis) delete p.rows.gold;
       delete p.rows.alt; delete p.altBasis;
     }

@@ -29,6 +29,15 @@ func TestQuietMapAndActualTrades(t *testing.T) {
 		if m := mapContrast(rankedEvidence(s, raw)); m.Known {
 			t.Fatal("unknown owner became a quiet window", m)
 		}
+		raw.Events.Events[1].Name = "BaronKill"
+		delete(raw.mapSides, 3)
+		for owner, want := range map[string]int{"self": 1, "opponents": -1} {
+			raw.mapSides[2] = owner
+			w, _ := buildSituationWindow(1, end-120, end, rankedEvidence(s, raw))
+			if !w.partialMap || w.Evidence.Objectives.Value != want {
+				t.Fatal("unknown tower erased or overstated Baron", owner, w)
+			}
+		}
 		missing, _ := buildSituationWindow(1, end-120, end, rankedEvidence(s, Raw{}))
 		if missing.Evidence.Objectives.Known || summarizeSituation(SituationWindow{}, missing, phase).quickStatus() == "" {
 			t.Fatal("missing log should retain independent direction only")
@@ -73,6 +82,53 @@ func TestRankedAggregatesAndTeamStructure(t *testing.T) {
 	r.contextualize(&w, RankedEvidence{}, &live)
 	if w.Evidence.Structure.Value != 1 || w.Weights.Structure == 0 {
 		t.Fatal("two verified cores vs one", w)
+	}
+}
+
+func TestPatchPriorAffectsCloseGamesOnly(t *testing.T) {
+	var live roster
+	for i := range live {
+		live[i].team = optionalTeam(i/5 + 1)
+	}
+	live[0].self, live[0].lane, live[0].champion = true, "mid", 55
+	live[5].lane, live[5].champion = "mid", 61
+	live[1].lane, live[1].champion = "top", 54
+	live[6].lane, live[6].champion = "top", 126
+	var r Runner
+	r.queue, r.gamePatch = 420, "16.24"
+	assess := func(levels, kills int) SituationSummary {
+		ev := RankedEvidence{
+			Levels: GapFact{Known: true, End: levels},
+			Kills:  GapFact{Known: true, End: kills},
+		}
+		ev.balance.complete = true
+		w, phase := buildSituationWindow(1, 600, 720, ev)
+		r.contextualize(&w, ev, &live)
+		return summarizeSituation(SituationWindow{}, w, phase)
+	}
+	if got := assess(0, 0); got.PatchPairs != 2 || got.Meta != "allies" || got.State != "even" {
+		t.Fatal("lineup alone should not call a lead", got)
+	}
+	if got := assess(-4, -6); got.State != "strongDeficit" {
+		t.Fatal("real deficit erased", got)
+	}
+	live[0].self, live[5].self = false, true
+	if got := assess(0, 3); got.Meta != "opponents" || got.State != "even" {
+		t.Fatal("borderline combat lead should be tempered", got)
+	}
+	live[2].lane = "mid"
+	if got := assess(0, 3); got.PatchPairs != 1 {
+		t.Fatal("ambiguous mid should leave top intact", got)
+	}
+	for _, queue := range []int{440, 480, 450} {
+		r.queue = queue
+		if got := assess(0, 3); got.Meta != "" || got.State != "lead" {
+			t.Fatal("solo prior leaked", queue, got)
+		}
+	}
+	r.queue, r.gamePatch = 420, "16.25"
+	if got := assess(0, 3); got.Meta != "" || got.State != "lead" {
+		t.Fatal("prior used outside patch", got)
 	}
 }
 
@@ -140,9 +196,22 @@ func TestImmediateAlternativeRequiresCurrentGold(t *testing.T) {
 		t.Fatal(got)
 	}
 	next := h.frame.Facts
-	next.Build.Gold++
-	h.withdraw(now, next)
-	if h.frame.Facts.Build.AltItemID != 0 || h.frame.Facts.Build.ItemID == 0 {
-		t.Fatal("stale timing comparison")
+	first := h.frame.packet(1).Rows["alt"]
+	for _, gold := range []int{2101, 2299, 2000} {
+		next.Build.Gold = gold
+		h.withdraw(now, next)
+		if got := h.frame.packet(1); got.Rows["gold"] != "" || first == "" || got.Rows["alt"] != first {
+			t.Fatal("balance changed within purchase window", gold, got)
+		}
+	}
+	for _, gold := range []int{2300, 1999, -1} {
+		held := h
+		next.Build.Gold, next.Build.GoldKnown = gold, gold >= 0
+		held.withdraw(now, next)
+		next.Build = q
+		held.withdraw(now, next)
+		if got := held.frame.Facts.Build; got.AltItemID != 0 || got.ItemID == 0 {
+			t.Fatal("expired timing comparison returned", gold, got)
+		}
 	}
 }

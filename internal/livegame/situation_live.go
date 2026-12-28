@@ -7,6 +7,7 @@ import "strings"
 // Strengths and Shortfalls are comma-separated axis keys so FocusSnapshot stays comparable.
 type SituationSummary struct {
 	Phase      string `json:"phase,omitempty"`
+	PatchPairs int    `json:"patchPairs,omitempty"`
 	Meta       string `json:"meta,omitempty"`
 	State      string `json:"state,omitempty"`
 	Trend      string `json:"trend,omitempty"`
@@ -79,7 +80,7 @@ func buildSituationWindow(generation uint64, start, end int, ev RankedEvidence) 
 		Start:      start,
 		End:        end,
 		Weights:    weights,
-		partialMap: observed.Known && !ev.balance.complete && (ev.Resource == "" || ev.Structure == ""),
+		partialMap: observed.Known && (ev.balance.unattributed || !ev.balance.complete && (ev.Resource == "" || ev.Structure == "")),
 		Evidence: Dimensions[Contrast]{
 			Development: gapContrast(ev.Levels, 2, 4),
 			Combat:      gapContrast(ev.Kills, 3, 6),
@@ -99,7 +100,7 @@ func summarizeSituation(prev, cur SituationWindow, phase string) SituationSummar
 	if cur.follows(prev) && comp.Current.Kind == ExactBand && !comp.TrendKnown {
 		a, b := prev, cur
 		changed := a.Evidence.Structure.Known != b.Evidence.Structure.Known
-		metaChanged := a.Evidence.Scaling.Known != b.Evidence.Scaling.Known
+		metaChanged := a.Evidence.Scaling.Known != b.Evidence.Scaling.Known || a.patchPairs != b.patchPairs
 		if changed || metaChanged {
 			for _, w := range []*SituationWindow{&a, &b} {
 				if changed {
@@ -138,6 +139,7 @@ func summarizeSituation(prev, cur SituationWindow, phase string) SituationSummar
 		Reversal: comp.ReversalCandidate,
 	}
 	if c := cur.Evidence.Scaling; c.Known {
+		out.PatchPairs = cur.patchPairs
 		out.Meta = [3]string{"opponents", "even", "allies"}[1+signOf(c.Value)]
 	}
 	if comp.TrendKnown {

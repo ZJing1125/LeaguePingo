@@ -9,8 +9,13 @@ func signOf(n int) int { return cmp.Compare(n, 0) }
 func mapContrast(ev RankedEvidence) Contrast {
 	b := ev.balance
 	if b.complete {
+		// Keep only the gain that survives crediting every unknown
+		// objective to the trailing side.
 		if b.unattributed {
-			return Contrast{}
+			if b.net <= b.uncertain && b.net >= -b.uncertain {
+				return Contrast{}
+			}
+			b.net -= signOf(b.net) * b.uncertain
 		}
 		return Contrast{Known: true, Value: max(-2, min(2, b.net))}
 	}
@@ -55,6 +60,11 @@ func (r *Runner) contextualize(w *SituationWindow, ev RankedEvidence, live *rost
 	if growth := rankedMeta.estimate(r.gamePatch, r.queue, live, w.End); growth.Known {
 		d.Scaling = growth
 		w.Weights.Scaling = 10
-		w.Weights.Objectives -= w.Weights.Scaling
+	} else {
+		d.Scaling, w.patchPairs = patchPrior(r.gamePatch, r.queue, live)
+		if d.Scaling.Value != 0 {
+			w.Weights.Scaling = w.patchPairs
+		}
 	}
+	w.Weights.Objectives -= w.Weights.Scaling
 }

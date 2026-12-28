@@ -84,16 +84,13 @@ func metaRate(v [3]bucket, phase int) float64 {
 	return (float64(b.wins) + 400*base) / (float64(b.games) + 400)
 }
 
-func (t metaTable) estimate(version string, queue int, live *roster, second int) Contrast {
-	if live == nil || t.patch == "" || version != t.patch {
-		return Contrast{}
-	}
+func matchedLanes(live *roster) (optionalTeam, [2]map[string]int) {
 	var self optionalTeam
 	var lanes [2]map[string]int
 	lanes[0], lanes[1] = map[string]int{}, map[string]int{}
 	for _, p := range live {
 		if p.team != 1 && p.team != 2 {
-			return Contrast{}
+			return 0, lanes
 		}
 		if p.self {
 			self = p.team
@@ -105,6 +102,14 @@ func (t metaTable) estimate(version string, queue int, live *roster, second int)
 			side[p.lane] = p.champion
 		}
 	}
+	return self, lanes
+}
+
+func (t metaTable) estimate(version string, queue int, live *roster, second int) Contrast {
+	if live == nil || t.patch == "" || version != t.patch {
+		return Contrast{}
+	}
+	self, lanes := matchedLanes(live)
 	if self == 0 {
 		return Contrast{}
 	}

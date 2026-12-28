@@ -23,6 +23,7 @@ interface SituationSummary {
   trend?:'improving'|'flat'|'worsening';
   reversal?:boolean;
   meta?:'allies'|'opponents'|'even';
+  patchPairs?:number;
   strengths?:string;
   shortfalls?:string;
 }

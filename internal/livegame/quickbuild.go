@@ -227,7 +227,8 @@ func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 				q.AltRole = role
 				q.AltPhase = r.situation.Phase
 			}
-		} else if (r.queue == 420 || r.queue == 440) && (r.situation.Phase == "mid" || r.situation.Phase == "late") {
+		}
+		if q.AltItemID == 0 && (r.queue == 420 || r.queue == 440) && (r.situation.Phase == "mid" || r.situation.Phase == "late") {
 			q.compareCompletion(a.Alternatives)
 		}
 	}

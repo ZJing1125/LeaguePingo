@@ -6,7 +6,7 @@ import "strconv"
 // of no change only when the cumulative log covers it.
 type mapBalance struct {
 	complete, unattributed bool
-	net                    int
+	net, uncertain         int
 }
 
 type RankedEvidence struct {
@@ -198,6 +198,7 @@ func (w *eventWindow) add(e Event, owner string) {
 		out.balance.net -= value
 	default:
 		out.balance.unattributed = true
+		out.balance.uncertain += value
 	}
 	switch kind {
 	case "resource":

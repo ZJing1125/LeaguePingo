@@ -20,7 +20,8 @@ const teams=computed(()=>({
   allies:coreBalance(props.focus,'allies'), opponents:coreBalance(props.focus,'opponents'),
 }));
 const time=(sec:number)=>clock(sec*1000);
-const axisList=(raw?:string)=>(raw??'').split(',').filter(Boolean).map(k=>copy.situation.axes[k]??k).join(' · ');
+const axisList=(raw?:string)=>(raw??'').split(',').filter(Boolean).map(k=>
+  k==='scaling' && props.focus.situation?.patchPairs ? copy.patchLabel : copy.situation.axes[k]??k).join(' · ');
 function participants(ids:string) {
   return ids.split(',').map(id=>championName(Number(id))).join('、');
 }
@@ -81,10 +82,12 @@ function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.
         <div><dt>{{ copy.structure }}</dt><dd>{{ focus.evidence.structure ? event(focus.evidence.structure,focus.evidence.structureAt!,focus.evidence.structureSide) : copy.unknown }}</dd></div>
         <div><dt>{{ copy.spread }}</dt><dd>{{ focus.evidence.spread ? copy.sides(focus.evidence.spread.allies,focus.evidence.spread.opponents) : copy.unknown }}</dd></div>
         <div v-if="focus.signals?.gearKnown || focus.situation?.meta">
-          <dt>{{ focus.situation?.meta ? copy.scaling : copy.gearLabel }}</dt>
+          <dt>{{ focus.situation?.patchPairs ? copy.patchLabel : focus.situation?.meta ? copy.scaling : copy.gearLabel }}</dt>
           <dd>
             <span v-if="focus.signals?.gearKnown">{{ copy.gearChange(focus.signals.allyDelta,focus.signals.enemyDelta) }}</span>
-            <span v-if="focus.situation?.meta">{{ focus.signals?.gearKnown ? ' · ' : '' }}{{ copy.meta[focus.situation.meta] }}</span>
+            <span v-if="focus.situation?.meta">{{ focus.signals?.gearKnown ? ' · ' : '' }}{{ focus.situation.patchPairs
+          ? copy.patchHint(focus.situation.patchPairs)+copy.patchMeta[focus.situation.meta]
+          : copy.meta[focus.situation.meta] }}</span>
           </dd>
         </div>
       </dl>

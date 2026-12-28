@@ -114,7 +114,7 @@ func (h *quickHold) withdraw(now time.Time, next QuickFacts) {
 		} else {
 			// The original gold row includes both gaps when an alternative is shown.
 			dropAlt := q.Build.AltItemID != 0 && (!altStillBacked(h.frame) || !q.Build.sameAlt(next.Build) ||
-				q.Build.AltReason == "completeNow" && (!next.Build.GoldKnown || q.Build.Gold != next.Build.Gold))
+				q.Build.AltReason == "completeNow" && !next.Build.canFinishFirst())
 			if dropAlt || !next.Build.GoldKnown || q.Build.Gold != next.Build.Gold {
 				q.Build.GoldKnown = false
 				q.Build.Gold, q.Build.Gap = 0, 0
@@ -124,6 +124,10 @@ func (h *quickHold) withdraw(now time.Time, next QuickFacts) {
 			}
 		}
 	}
+}
+
+func (q QuickBuild) canFinishFirst() bool {
+	return q.GoldKnown && q.AltRemaining <= q.Gold && q.Gold < q.Remaining
 }
 
 func (q QuickBuild) sameQuote(other QuickBuild) bool {

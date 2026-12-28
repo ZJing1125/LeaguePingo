@@ -116,6 +116,8 @@ test('timing and item spike routes retract only when their own evidence changes'
   assert.ok(!validQuick({...timing,rows:{...rows,impact:'1,1'}}));
   gate.start(timing);
   gate.trim(1,['build','alt']);
+  assert.deepEqual(seen.at(-1),['build','alt']);
+  gate.trim(1,['build']);
   assert.deepEqual(seen.at(-1),['build']);
   const spike={...packet,altBasis:'coreSpike' as const,rows:{...rows,opponents:'push:238'}};
   assert.ok(validQuick(spike));

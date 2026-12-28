@@ -103,7 +103,9 @@ func altStillBacked(h HeldQuick) bool {
 		return false
 	}
 	if q.AltReason == "completeNow" {
-		return q.GoldKnown && q.Remaining > q.Gold && q.AltRemaining <= q.Gold
+		// A held frame drops stale numbers. withdraw still checks affordability
+		// against the latest observation before retaining this row.
+		return q.canFinishFirst() || (!q.GoldKnown && q.AltRemaining < q.Remaining)
 	}
 	if q.AltReason == "coreSpike" {
 		return slices.Contains(parseLiveCoreIDs(h.Facts.Focus[1]), q.AltThreatChampion)
@@ -116,7 +118,7 @@ func altStillBacked(h HeldQuick) bool {
 
 func formatQuickAlt(q QuickBuild) string {
 	if q.AltReason == "completeNow" {
-		return fmt.Sprintf("可先成装 · %s · 复用散件，原路线仍差 %d", q.AltName, q.Gap)
+		return fmt.Sprintf("可先成装 · %s · 复用散件，合成需 %d 金", q.AltName, q.AltRemaining)
 	}
 	prefix := "保命备选"
 	switch q.AltDamageType {
