@@ -80,7 +80,13 @@ function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.
         <div><dt>{{ copy.resource }}</dt><dd>{{ focus.evidence.resource ? event(focus.evidence.resource,focus.evidence.resourceAt!,focus.evidence.resourceSide) : copy.unknown }}</dd></div>
         <div><dt>{{ copy.structure }}</dt><dd>{{ focus.evidence.structure ? event(focus.evidence.structure,focus.evidence.structureAt!,focus.evidence.structureSide) : copy.unknown }}</dd></div>
         <div><dt>{{ copy.spread }}</dt><dd>{{ focus.evidence.spread ? copy.sides(focus.evidence.spread.allies,focus.evidence.spread.opponents) : copy.unknown }}</dd></div>
-        <div><dt>{{ copy.scaling }}</dt><dd>{{ focus.signals?.gearKnown ? copy.gearChange(focus.signals.allyDelta,focus.signals.enemyDelta) + ' · ' : '' }}{{ focus.situation?.meta ? copy.meta[focus.situation.meta] : copy.unverified }}</dd></div>
+        <div v-if="focus.signals?.gearKnown || focus.situation?.meta">
+          <dt>{{ focus.situation?.meta ? copy.scaling : copy.gearLabel }}</dt>
+          <dd>
+            <span v-if="focus.signals?.gearKnown">{{ copy.gearChange(focus.signals.allyDelta,focus.signals.enemyDelta) }}</span>
+            <span v-if="focus.situation?.meta">{{ focus.signals?.gearKnown ? ' · ' : '' }}{{ copy.meta[focus.situation.meta] }}</span>
+          </dd>
+        </div>
       </dl>
       <small class="footnote">{{ copy.perspective }}</small>
     </template>

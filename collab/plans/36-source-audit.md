@@ -21,7 +21,7 @@
 | 时钟、地图、模式、本人金币、背包 | [解码](../../internal/livegame/inventory.go)已读取。两份归档有覆盖 | 当前可做阶段和所持装备分析。金币不等于本局累计经济，空背包也可能是有效数组 |
 | 十席等级、KDA、CS | [统计](../../internal/livegame/metrics.go)使用可比较窗口。两份归档有覆盖 | 助攻补记不能计入新参与。不能从粗粒度 CS 反推刷野路线或实时经济 |
 | 击杀参与、建筑和史诗资源 | [排位解析](../../internal/livegame/kill_events.go)在响应内匹配别名。中途局 78/78 次击杀匹配，十席计数一致 11/15 窗 | 可确认部分团战后转化。末击者未知不分配给个人。探针另读部分目标细节，生产[计时规则表](../../internal/livegame/rules.go)仍为空 |
-| allPlayers[].position | [探针](../../internal/liveprobe/players.go)记录枚举，产品的 wirePlayer 未读。[本人职责](../../internal/livegame/opening_binding.go)取已核实的客户端名单 | 两局可用作分路一致性研究。该字段为 MIDDLE 等角色，绝非小地图坐标，也不证明实际换线 |
+| allPlayers[].position | [探针](../../internal/liveprobe/players.go)记录枚举，BUG-0263 产品读取位置用于版本统计配对。[本人职责](../../internal/livegame/opening_binding.go)取已核实的客户端名单 | 两局可用作分路一致性研究。该字段为 MIDDLE 等角色，绝非小地图坐标，也不证明实际换线 |
 | activePlayer.championStats 中的生命、资源、抗性、攻击力等 | 官方列出，[产品本人结构](../../internal/livegame/raw_types.go)和现有 Schema 4 均未保存这些属性 | 可研究本人状态及出装解释。属性面板没有逐次伤害来源。血量稳定不能确认脱战 |
 | isDead、respawnTimer | 官方列出，现有归档无法验证 | 只研究本人状态矛盾及撤回。不能据此自动弹出详情，参考[战斗边界](11-combat-evidence.md) |
 | abilities、fullRunes、runes、summonerSpells、wardScore | 文档列出，当前排位实时分析未消费。LCU 选人配置是另一来源 | 可校验本人配置及技能等级。技能配置不能用作敌方冷却，视野分不能证明实时可见范围 |
@@ -80,6 +80,13 @@
 - [OP.GG 韩服中路阿狸](https://op.gg/lol/champions/ahri/trends/mid?patch=16.15&region=kr&tier=all&type=ranked)本次请求指定 16.15，页面显示 16.24。按终局时长分组的胜率受对局能否持续到该时长影响，不能直接标注某分钟的强度。[Lolalytics 韩服](https://lolalytics.com/lol/ahri/build/?region=kr)本次显示 16.24、翡翠以上，不能与全段位混用。两个动态页面只作口径核查。离线导入要求每行带实际版本、地区、段位、队列、阶段边界和独立判读的阶段强度。来源授权、标签真实性和留出集须独立复核，未接入线上。
 - [Live Client Data](https://developer.riotgames.com/docs/lol#game-client-api_live-client-data-api)的分路字段不能用作十人坐标。[Match-V5](https://developer.riotgames.com/apis#match-v5)及[历史字段示例](https://gist.github.com/RiotTuxedo/758ee4d88693b768a880ece93cd78663)可供设计赛后核查，无法证明国服两源都有这些字段。第 3 节记录早期解码结果。现有后端归属核查已能区分助攻名单缺失和明确为空，本批再分开核算防御塔分路与边路拆塔归属，见[字段说明](../../docs/internal/PLAYER_DATA_AUDIT.md)。
 - 归属明确的边塔事件仍缺少对手响应和另一处交战的同期证据。累计控制时长缺少先后和目标，队友护盾总量缺少受益人和时机。单带、先手、保护均保留未知，未据此新增核心晋升条件。
+
+### BUG-0263 · 实时输入、统计参考与校准分开
+
+- 以当前 16.24 核对。上节的历史补丁查询不构成否定当前返回数据的依据。[OP.GG 趋势](https://op.gg/lol/champions/ahri/trends/mid?region=kr)与 [Lolalytics KR](https://lolalytics.com/lol/ahri/build/?region=kr)可看分路或时长表现。[OP.GG MCP](https://github.com/opgginc/opgg-mcp)另有英雄分析与分路榜。项目[已有适配](../../internal/guides/opgg.go)的版本趋势和出装样本不能替代分时胜负分母。本次未取得可直接分发、同分段且队列可分的韩服分时明细。
+- [Match-V5](https://developer.riotgames.com/apis#match-v5)可按实际版本、地图、队列、时长、英雄、位置、胜负聚合。已实现[离线生成器](../../cmd/rankedmeta/main.go)和[运行时计算](../../internal/livegame/ranked_meta.go)。不要求人工强度标注。空表时仍通过 2999 的成装、等级、击杀、资源、交战及核心转化给出局内判断。LCU 与 SGP 的赛后历史用于复核，不能倒填当前帧。
+- [AramHex](https://github.com/czgreat/aramhex-data) 的常规数据 16.24，序号 29，快照截至 2026-12-23。来源清单声明 64,451,257 场有效对局。用本项目解析函数检查 normal/hero_augments.json，读出 173 名英雄、25,674 组组合，其中 3,002 组有小样本标记。场次是来源声明，组合数是本次文件核对，两者不能互换。按来源 CC BY-NC 4.0 保留署名，本仓库不随包分发数据。另见 [HexData 方法说明](https://hexdata.com.cn/methodology)。
+- 在「英雄适配与效果」选择本机 hero_augments.json，已核对的 16.24 文件可单选。其他快照同时选择匹配的 latest.json。校验普通模式、摘要与大小，显示版本和样本，按样本标记与场数排序。校验文件一致性不能保证提供者身份。未读取玩家当前三选一，未把历史共现当成协同。参考 [HexKit](https://github.com/kupakupar/HexKit) 的识别思路，本次不新增截屏或持续识别。
 
 ## 5. 落地次序及验收
 

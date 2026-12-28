@@ -69,7 +69,7 @@ onBeforeUpdate(() => {
     header.style.height=header.getBoundingClientRect().height+'px';
   }
   const footer=panel.value?.querySelector<HTMLElement>('footer');
-  if (footer && props.view.frame.pushStart==null && !footer.style.height) {
+  if (footer && (props.view.frame.pushStart==null || !impact.value) && !footer.style.height) {
     footer.style.height=footer.getBoundingClientRect().height+'px';
   }
   for (const row of Array.from(panel.value?.querySelectorAll<HTMLElement>('[data-fact]') ?? [])) {
@@ -129,11 +129,11 @@ watch(()=>props.view, (view,_,cancel)=>{
         </template>
       </div>
     </dl>
-    <footer v-if="initial.impact" :class="{withdrawn:!impact}">{{ impact || ' ' }}</footer>
-    <footer v-else-if="initialSpan" :class="{withdrawn:view.frame.pushStart==null || view.frame.pushEnd==null}">
-      <template v-if="view.frame.pushStart!=null && view.frame.pushEnd!=null">
-        {{ clock(view.frame.pushStart) }}–{{ clock(view.frame.pushEnd) }} · {{ copy.evidence }}
-      </template>
+    <footer v-if="initial.impact || initialSpan">
+      <span v-if="impact">{{ impact }}</span>
+      <span v-if="initialSpan && view.frame.pushStart!=null && view.frame.pushEnd!=null">
+        {{ impact ? ' · ' : '' }}{{ clock(view.frame.pushStart) }}–{{ clock(view.frame.pushEnd) }} · {{ initial.impact ? copy.shortEvidence : copy.evidence }}
+      </span>
     </footer>
   </section>
 </template>

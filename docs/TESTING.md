@@ -21,7 +21,7 @@ go test -count=1 -tags electroncheck -run '^TestElectronRankedBridge$' ./interna
 
 | 入口 | 范围 |
 | --- | --- |
-| `bash scripts/verify.sh portable` | 策略/工具脚本、组件样式/文案、Go AST函数长度、前端类型/纯逻辑单测与生产构建、internal、cmd/sidecar 与 cmd/liveprobe Go test/vet、diff |
+| `bash scripts/verify.sh portable` | 策略/工具脚本、组件样式/文案、Go AST函数长度、前端类型/纯逻辑单测与生产构建、internal、cmd/sidecar、cmd/liveprobe、cmd/candidateclean、cmd/migrate-settings 与 cmd/rankedmeta 的 Go test/vet、diff |
 | `bash scripts/verify.sh windows` | Windows amd64 完整验证，含绑定生成/一致性、原生 Go test/vet及全包竞态、前端浏览器回归 |
 | `go run ./cmd/functioncheck` | 检查Git受管及未忽略的新生产Go声明/闭包不超过100物理行；包含平台专用文件，排除测试 |
 | `node scripts/check-copy.mjs` | 检查含根应用的全部产品组件无中文硬编码（脚本、模板、属性及转义）；沿用uiText，无新依赖 |

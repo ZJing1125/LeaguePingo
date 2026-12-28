@@ -260,7 +260,7 @@ async function run() {
         await push({...live,seq:5,modeKind:'hextech_aram',rulesStatus:'configured'});
         assert.doesNotMatch(await bar.innerText(),/小龙|死亡之帽/);
         await page.evaluate(()=>{
-          const frame={press:1,start:180,end:300,expires:Date.now()+4000,rows:{self:'4 / 1',share:'75%'}};
+          const frame={press:1,start:180,end:300,expires:Date.now()+4000,rows:{self:'4 / 1',share:'75%',impact:'103,0'}};
           window.testQuick=token=>window.testEmit('leaguepingo:quick',{token,frame});
           window.testQuick(1);
           window.testEmit('leaguepingo:quick',null);
@@ -275,6 +275,7 @@ async function run() {
         const frozen=await quick.innerText();
         assert.match(frozen,/4 \/ 1/);
         assert.match(frozen,/75%/);
+        assert.match(frozen,/连续参战突出.*阿狸/);
         const heldSeq=6;
         await push({...live,seq:heldSeq,playerGold:9999});
         assert.equal(await quick.innerText(),frozen);
@@ -284,7 +285,7 @@ async function run() {
           press:1,start:180,end:300,expires:Date.now()+3000,rows:{share:'75%'}
         }}));
         await page.waitForFunction(()=>window.quickAcks.includes(3));
-        assert.doesNotMatch(await quick.innerText(),/4 \/ 1/);
+        assert.doesNotMatch(await quick.innerText(),/4 \/ 1|连续参战突出|阿狸/);
         assert.equal((await quick.locator('dd').last().boundingBox()).y,before.y);
         await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
         await quick.waitFor({state:'detached'});
@@ -308,7 +309,7 @@ async function run() {
           await page.setViewportSize({width,height});
           const emit=(rows,n)=>page.evaluate(({token,rows,press})=>window.testEmit('leaguepingo:quick',{token,anchored:true,frame:{press,start:120,end:240,expires:Date.now()+4000,rows,...(rows.allies?{pushStart:14,pushEnd:140}:{})}}),{token:n,rows,press:token});
           const callsBefore = await page.evaluate(() => window.testCalls.length);
-          await emit(token===8?{...focus,allies:'push:103sb,99b,222b,22b,64',opponents:'push:1b,2b,3b,4b,5'}:focus,token);
+          await emit(token===8?{...focus,impact:'103,1',allies:'push:103sb,99b,222b,22b,64',opponents:'push:1b,2b,3b,4b,5'}:focus,token);
           await page.waitForFunction(t=>window.quickAcks.includes(t),token,{timeout:2000});
           assert.equal(await page.evaluate(() => window.testCalls.length), callsBefore);
           if (token===6) {
@@ -324,6 +325,7 @@ async function run() {
           assert.ok(box.y>=0 && box.y+box.height<=height);
           assert.match(await quick.locator('header').innerText(),/我方明显优势 · 态势走弱/);
           assert.match(await quick.locator('footer').innerText(),/0:14–2:20/);
+          if (token===8) assert.match(await quick.locator('footer').innerText(),/连续参战突出/);
           assert.match(await quick.innerText(),/阿狸.*黑马候选/s);
           assert.match(await quick.innerText(),/拿下史诗野怪，保持零阵亡/);
           assert.match(await quick.innerText(),/正在追回 · -1/);

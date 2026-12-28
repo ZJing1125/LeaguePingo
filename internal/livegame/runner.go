@@ -213,6 +213,8 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 		}
 	}
 	r.compareRoles(raw.selfRole, s.GameTime, newRing)
+	checkImpact := len(raw.kills) >= 4 && (r.queue == 420 || r.queue == 440)
+	var impact string
 	if changed || len(r.history.frames) == 0 {
 		if len(r.history.frames) == 0 {
 			r.situations, r.situation = situationHistory{}, SituationSummary{}
@@ -226,6 +228,10 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 		var next Summary
 		if m, ok := r.history.measure(previewSeconds, now); ok {
 			next = m.summary(r.history.mode)
+			if checkImpact && m.Recent.End == s.GameTime {
+				p := &m.Recent
+				impact = recentImpact(raw.kills, p, p.sampleStart, p.sampleEnd)
+			}
 		}
 		if next != r.prepared {
 			r.prepared = next
@@ -237,11 +243,12 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	if r.prepared.Recent.Samples == 0 {
 		r.quick = r.history.warmQuick(s.GameTime, now)
 	}
-	r.quick.Impact = ""
+	r.quick.Impact = impact
 	var evidence RankedEvidence
 	if liveAnalysisQueue(r.queue) && r.prepared.Recent.End == s.GameTime {
 		evidence = r.situations.evidenceFor(r.generation, r.prepared, raw)
-		if len(raw.kills) >= 4 && (r.queue == 420 || r.queue == 440) {
+		// Event attribution may change without a new player sample.
+		if !changed && checkImpact {
 			if w, ok := r.history.window(previewSeconds, now); ok {
 				p := w.measure()
 				r.quick.Impact = recentImpact(raw.kills, &p, w.start.sampled, w.end.sampled)
