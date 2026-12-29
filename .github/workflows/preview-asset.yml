@@ -1,0 +1,33 @@
+name: Stage verified Electron installer in draft
+on:
+  push:
+    branches: [publish/electron-26cb1e9b]
+permissions: {}
+jobs:
+  stage:
+    if: github.repository == 'ZJing1125/LeaguePingo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Verify the pinned Windows build and upload its three preview files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: '26cb1e9b54aad9cd7a0a3e9cd29f14cf7f4f431d'
+          TAG: 'electron-preview-26cb1e9b'
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/actions/runs/52506506484" | jq -e '.head_sha == env.SOURCE and .conclusion == "success" and .event == "push"'
+          gh api "$repo/releases/502239870" | jq -e '.draft and .prerelease and .tag_name == env.TAG and .target_commitish == env.SOURCE and (.assets | length == 0)'
+          gh api "$repo/actions/artifacts/18139641507/zip" > build.zip
+          echo '4991b9e67d13a6c81598d922eb1a52278adc8b92efd8a1ae1ba149af74184670  build.zip' | sha256sum -c -
+          unzip -q build.zip leaguepingo-candidate-setup.exe INSTALLER.json SHA256SUMS.txt
+          jq -e '.commit == env.SOURCE and .file.name == "leaguepingo-candidate-setup.exe" and .file.sha256 == "5976a4b04a82332aa191a09b3c19f0b8506ccace0a67b9acd1761e89d12a9b60" and .defaultDelivery == false' INSTALLER.json
+          echo '5976a4b04a82332aa191a09b3c19f0b8506ccace0a67b9acd1761e89d12a9b60  leaguepingo-candidate-setup.exe' | diff - SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          sha256sum INSTALLER.json SHA256SUMS.txt
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" leaguepingo-candidate-setup.exe INSTALLER.json SHA256SUMS.txt
