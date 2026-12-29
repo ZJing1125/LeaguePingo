@@ -241,6 +241,8 @@ jobs:
 
       - name: Verify candidate install, protection and exact uninstall (isolated offline)
         timeout-minutes: 5
+        env:
+          LEAGUEPINGO_U3_CAPTION: resident
         run: npm --prefix electron run test:installer
 
       - name: Package NSIS installer

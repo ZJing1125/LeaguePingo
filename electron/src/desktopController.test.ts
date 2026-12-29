@@ -421,7 +421,9 @@ test('resident captions require an acknowledged hold, retire on empty and reject
   assert.equal(f.controller.getStatus().visible,false);
   f.controller.holdChanged(press);
   f.controller.quickReady(2);
+  const beforeRelease=f.operations.length;
   release();
+  assert.ok(!f.operations.slice(beforeRelease).some(op=>op.startsWith('focusable:')));
   const first=f.controller.getStatus();
   assert.equal(first.mode,'caption');
   assert.equal(f.operations.includes('focus'),false);
