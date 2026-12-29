@@ -7,3 +7,10 @@
 details p{font-size:16px}footer p,.visual-caption,.release-meta{font-size:13px}.button{font-size:16px}.updates .update-description{max-width:52ch}footer p{max-width:75ch}
 section.entered .mayhem-image,section.entered .start ol,section.entered .questions,section.entered .button{animation:enter .65s ease-out}
 @media(prefers-reduced-motion:reduce){section.entered *{animation:none!important}}
+
+#electron{margin-top:24px;border-top:1px solid #36363e;padding-top:14px;max-width:370px}
+#electron .preview-link{display:inline-flex;align-items:center;gap:12px;min-height:40px;font-size:16px;font-weight:650;color:#c7adff}
+#electron small{margin-left:8px;color:var(--muted);white-space:nowrap}
+#electron p{font-size:13px;line-height:1.85;color:var(--muted)}
+#electron p a{white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+#electron .preview-link:hover,#electron p a:hover{color:var(--text)}

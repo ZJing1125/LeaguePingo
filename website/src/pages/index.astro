@@ -6,6 +6,8 @@ if (!current) throw new Error('No verified download available');
 const base = import.meta.env.BASE_URL;
 const media = (name: string) => `${base}media/${name}.webp`;
 const repo = 'https://github.com/ZJing1125/LeaguePingo';
+const electronTag = 'electron-preview-26cb1e9b';
+const electronInstaller = `${repo}/releases/download/${electronTag}/leaguepingo-candidate-setup.exe`;
 const label = current.channel === 'preview' ? '下载 Windows 测试版' : '下载 Windows 版';
 const date = new Date(current.publishedAt).toLocaleDateString('zh-CN', {timeZone:'Asia/Shanghai'});
 const mb = (size: number) => `${(size/1024/1024).toFixed(1)} MB`;
@@ -44,6 +46,11 @@ const stages = [
           <div class="download-actions"><a class="button" data-download="installer" href={current.files['leaguepingo-setup.exe'].url}>{label}<span aria-hidden="true">↓</span></a><a class="portable" data-download="portable" href={current.files['leaguepingo.exe'].url}>免安装版 <span aria-hidden="true">↗</span></a></div>
           <p class="release-meta">Windows 64 位 · {current.version} · {date}</p>
           <p class="platform-note" hidden>请在 Windows 电脑上安装使用。<button id="copy-link" type="button">复制下载链接</button><span role="status" id="copy-status"></span></p>
+          <aside id="electron" aria-label="Electron 体验版">
+            <a class="preview-link" data-download="electron" href={electronInstaller}>下载 Electron 体验版 <span aria-hidden="true">↓</span></a> <small>GitHub · 166.7 MiB</small>
+            <p>新版选人伴侣 · 按住看局势 · 松开留字幕</p>
+            <p>独立安装，未签名，国服实机待验证。<a href={`${repo}/releases/tag/${electronTag}`}>说明与校验 ↗</a></p>
+          </aside>
         </div>
         <div class="hero-visual"><img class="overview" src={media('overview')} alt="LeaguePingo 战绩界面：段位、常用英雄及最近比赛" width="1280" height="900" fetchpriority="high" /><div class="visual-caption"><span>LeaguePingo</span><span>你的下一局，从这里开始。</span></div></div>
       </section>
@@ -56,11 +63,12 @@ const stages = [
       <section class="start wrap" id="start"><h2>下载，然后开始下一局。</h2><ol><li><h3>选一个版本</h3><p>安装版带快捷方式；免安装版直接运行。</p></li><li><h3>启动助手</h3><p>更新时先从托盘退出旧版，再运行新版。</p></li><li><h3>登录客户端</h3><p>登录腾讯国服客户端，助手会自动连接。</p></li></ol></section>
       <section class="updates wrap" id="updates"><div><h2>当前版本</h2><p class="version">{current.version}</p><p class="release-meta">{date} · {current.channel==='preview'?'开发测试版':'稳定版'}</p></div><div><img class="update-image" src={media('review')} alt="当前版本的双方复盘界面" width="1280" height="900" loading="eager" /><p class="update-description">多模式玩家资料与近期评级，选人、加载和局内连续查看；公共英雄攻略、战绩与双方详情集中呈现。</p><a href={current.url}>查看本版发布说明 <span aria-hidden="true">↗</span></a><details><summary>其他版本与文件校验</summary><p>安装版 {mb(current.files['leaguepingo-setup.exe'].size)} · 免安装版 {mb(current.files['leaguepingo.exe'].size)}</p><div class="file-links"><a href={current.files['BUILD-INFO.json'].url}>构建信息</a><a href={current.files['SHA256SUMS.txt'].url}>SHA-256 校验值</a><a href={repo+'/releases'}>历史版本</a>{releases.stable&&releases.preview&&<a href={releases.preview.url}>最新测试版</a>}</div><p>提交 {current.commit.slice(0,8)}</p></details></div></section>
       <section class="help wrap" id="help"><h2>还想了解</h2><div class="questions">
-        <details><summary>支持什么系统和服务器？</summary><p>当前提供 Windows 64 位版本，面向英雄联盟腾讯国服。需要 Microsoft Edge WebView2 Runtime，缺失时程序会引导安装。</p></details>
+        <details><summary>支持什么系统和服务器？</summary><p>当前提供 Windows 64 位版本，面向英雄联盟腾讯国服。默认版需要 Microsoft Edge WebView2 Runtime，缺失时程序会引导安装。Electron 体验版自带运行环境。</p></details>
+        <details><summary>怎样试用 Electron 版，再切回默认版？</summary><p>先从托盘退出原助手，再安装体验版。从开始菜单打开 LeaguePingo Candidate。游戏建议使用无边框模式，按住数字 1 左侧的反引号键查看快览，松开后最多保留两条字幕。两版设置独立。想切回时，从托盘退出体验版，再启动原助手即可。</p><p>体验版暂不支持自动更新或覆盖安装。如果装过旧体验版，请先卸载 LeaguePingo Candidate。无需卸载默认版。</p></details>
         <details><summary>安装后没有连接到客户端？</summary><p>先启动腾讯国服客户端并完成登录，再保持助手运行。仍无法连接时，可在助手中查看连接指引，通过 GitHub 反馈问题。</p></details>
         <details><summary>自动接受和赛后排队怎么开启？</summary><p>进入“游戏辅助”，分别开启并保存需要的选项。自动接受、跳过点赞、返回房间和排队均默认关闭，随时可以一键停用。</p></details>
-        <details><summary>浏览器或 Windows 提示下载风险？</summary><p>当前为开发测试版，尚未配置发布签名。请从本官网下载程序，可在「其他版本与文件校验」核对 SHA-256。</p></details>
-        <details><summary>下载缓慢或失败怎么办？</summary><p>可从 <a href={current.url}>GitHub Releases 备用下载</a> 选择同版本安装包或免安装版。</p></details>
+        <details><summary>浏览器或 Windows 提示下载风险？</summary><p>请核对下载来源和 SHA-256。默认版见「其他版本与文件校验」，体验版见「说明与校验」。如有疑问，请暂停安装。</p></details>
+        <details><summary>下载缓慢或失败怎么办？</summary><p>默认版可从 <a href={current.url}>GitHub Releases 备用下载</a> 选择同版本安装包或免安装版。体验版请查看 <a href={`${repo}/releases/tag/${electronTag}`}>独立发布页</a>。</p></details>
         <details><summary>玩家数据会上传到官网吗？</summary><p>官网仅提供介绍和下载。客户端连接和玩家查询在本地助手中完成，不向官网上传玩家数据。界面演示使用匿名合成数据。</p></details>
       </div></section>
       <section class="closing wrap"><h2>下一局，带上 LeaguePingo。</h2><a class="button" href={current.files['leaguepingo-setup.exe'].url}>{label}<span aria-hidden="true">↓</span></a></section>

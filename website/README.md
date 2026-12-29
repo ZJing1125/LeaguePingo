@@ -15,6 +15,10 @@ npm --prefix website run preview
 
 默认网址为 `https://zjing1125.github.io/LeaguePingo/`，用户已购买 `lolpingo.top` 用于官网。工作流读取 GitHub Pages 当前地址，自动设置构建的 `WEBSITE_SITE` 与 `WEBSITE_BASE`；自定义域名使用根路径，未绑定时使用原项目路径。部署前再次检查源码和 Pages 地址，设置变更时重跑工作流。手动构建可使用这两个环境变量覆盖默认值。`downloads.json`与HTML在同批构建生成，无浏览器GitHub API请求和客户端令牌。
 
+## Electron 体验版
+
+首页 `#electron` 单独链接已核对提交和 SHA-256 的 GitHub 预发布附件，当前版本未签名。体验分支不合入默认发布历史，不向 Wails 的 `downloads.json` 添加文件。更新时同步核对体验标签、下载地址及文件大小，回退时可单独移除该入口。
+
 ## 域名接入
 
 GitHub 仓库 Settings → Pages → Custom domain 填写 `lolpingo.top` 并保存。通过 Actions 发布的站点以此设置绑定域名，构建文件中的 CNAME 不承担绑定作用。
