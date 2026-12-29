@@ -157,8 +157,8 @@ function installIPC() {
 }
 
 const captionPreview = process.env.LEAGUEPINGO_U3_CAPTION === '1';
-const residentCaption = process.env.LEAGUEPINGO_U3_CAPTION === 'resident';
-const workspacePreview = process.env.LEAGUEPINGO_WORKSPACE === '1';
+const residentCaption = (process.env.LEAGUEPINGO_U3_CAPTION ?? (app.isPackaged ? 'resident' : '')) === 'resident';
+const workspacePreview = (process.env.LEAGUEPINGO_WORKSPACE ?? (app.isPackaged ? '1' : '0')) === '1';
 
 function createWindows() {
   const preload = path.join(__dirname,'preload.js');
