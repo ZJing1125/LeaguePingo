@@ -213,7 +213,7 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 				rows["gold"] = fmt.Sprintf("持有 %d · 金币足够", q.Gold)
 			}
 		}
-		if altStillBacked(h) {
+		if h.Facts.hasAlternative() {
 			rows["alt"] = formatQuickAlt(q)
 			if q.AltReason == "completeNow" || q.AltReason == "coreSpike" {
 				p.AltBasis = q.AltReason
@@ -229,8 +229,8 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 	return p
 }
 
-func altStillBacked(h HeldQuick) bool {
-	q := h.Facts.Build
+func (f QuickFacts) hasAlternative() bool {
+	q := f.Build
 	if q.AltItemID == 0 {
 		return false
 	}
@@ -238,52 +238,63 @@ func altStillBacked(h HeldQuick) bool {
 		return q.GoldKnown && q.AltRemaining <= q.Gold && q.Gold < q.Remaining
 	}
 	if q.AltReason == "coreSpike" {
-		return slices.Contains(parseLiveCoreIDs(h.Facts.Focus[1]), q.AltThreatChampion)
+		return slices.Contains(parseLiveCoreIDs(f.Focus[1]), q.AltThreatChampion)
 	}
 	if q.AltReason == "coreDeaths" {
-		return h.Facts.Feedback == "deaths" && slices.Contains(parseLiveCoreIDs(h.Facts.Focus[1]), q.AltThreatChampion)
+		return f.Feedback == "deaths" && slices.Contains(parseLiveCoreIDs(f.Focus[1]), q.AltThreatChampion)
 	}
-	return parseRepeatThreat(h.Facts.Feedback) == q.AltThreatChampion
+	return parseRepeatThreat(f.Feedback) == q.AltThreatChampion
 }
 
 func formatQuickAlt(q QuickBuild) string {
-	if q.AltReason == "completeNow" {
-		return fmt.Sprintf("可先成装 · %s · 复用散件，合成需 %d 金", q.AltName, q.AltRemaining)
-	}
-	prefix := "保命备选"
-	switch q.AltDamageType {
-	case "physical":
-		prefix = "防物理"
-	case "magic":
-		prefix = "防魔法"
-	case "mixed":
-		prefix = "防混合"
-	}
-	if q.AltReason == "coreDeaths" {
-		prefix += "·敌核"
-	} else if q.AltReason == "coreSpike" {
-		prefix += "·敌核新成装"
-	}
-	tradeoff := "换生存延后原装"
-	if q.AltLostCredit > 0 {
-		tradeoff = fmt.Sprintf("闲置散件 %d", q.AltLostCredit)
-	} else if q.AltRole == "mid" || q.AltRole == "adc" {
-		if q.AltPhase == "late" {
-			tradeoff = "后期保活延后原装"
-		} else {
-			tradeoff = "保输出延后原装"
+	return q.AltName + " · " + q.altContext(true)
+}
+
+func (q QuickBuild) altContext(quick bool) string {
+	var parts []string
+	switch q.AltReason {
+	case "repeat":
+		// The quick feedback row already names the repeated threat.
+		if !quick {
+			parts = append(parts, "多次被同一人击杀")
 		}
-	} else if q.AltRole == "top" || q.AltRole == "jungle" || q.AltRole == "support" {
-		tradeoff = "补抗性延后原装"
+	case "completeNow":
+		parts = append(parts, "可先成装")
+	case "coreDeaths":
+		parts = append(parts, "近期多次阵亡，防敌方核心")
+	case "coreSpike":
+		parts = append(parts, "敌方核心新成装")
 	}
-	// The held frame can only lose rows. Keep balance-dependent claims in gold.
-	costText := "合成同价"
+	if q.AltDefense != "" {
+		benefit := q.AltDefense
+		switch q.AltRole {
+		case "mid", "adc":
+			if q.AltPhase == "late" {
+				benefit += "保命"
+			} else {
+				benefit += "保输出"
+			}
+		case "top", "jungle":
+			benefit += "提高容错"
+		case "support":
+			benefit += "保命"
+		}
+		parts = append(parts, benefit)
+	}
+	part := "沿用" + q.AltComponent
+	if q.AltLostCredit > 0 {
+		part += fmt.Sprintf("，少抵 %d", q.AltLostCredit)
+	}
+	cost := "合成同价"
 	if q.AltDeltaGold < 0 {
-		costText = fmt.Sprintf("合成少花 %d", -q.AltDeltaGold)
+		cost = fmt.Sprintf("合成少花 %d", -q.AltDeltaGold)
 	} else if q.AltDeltaGold > 0 {
-		costText = fmt.Sprintf("合成多花 %d", q.AltDeltaGold)
+		cost = fmt.Sprintf("合成多花 %d", q.AltDeltaGold)
 	}
-	return fmt.Sprintf("%s · 可转 %s · %s · 复用省 %d · %s", prefix, q.AltName, tradeoff, q.AltOwnedCredit, costText)
+	if quick && !q.GoldKnown {
+		cost = fmt.Sprintf("合成需 %d，%s", q.AltRemaining, cost)
+	}
+	return strings.Join(append(parts, part, cost), " · ")
 }
 
 func gapText(gap int) string {

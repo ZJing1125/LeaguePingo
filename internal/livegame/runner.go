@@ -272,6 +272,9 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	r.prepareFocusWith(s.GameTime, evidence)
 	if r.quick.Recent.End > r.quick.Recent.Start {
 		r.quick.Build = r.prepareBuild(raw, s, now)
+		if q := r.quick.Build; r.quick.hasAlternative() {
+			s.Builds.Pivot = BuildPivot{ID: q.AltItemID, Name: q.AltName, Remaining: q.AltRemaining, Context: q.altContext(false)}
+		}
 	}
 	before := r.hold.frame
 	if s.Status == "active" && s.GameTime < before.Facts.Recent.End {

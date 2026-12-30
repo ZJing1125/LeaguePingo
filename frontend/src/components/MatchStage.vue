@@ -37,11 +37,16 @@ const emit = defineEmits<{
 
 const copy = uiText.workspace;
 const live = useLiveGame(computed(() => props.snapshot));
-const liveSuggestions = computed(() =>
+const builds = computed(() =>
   desktopStage.value === 'live' && live.value?.buildAdvice?.status === 'ready'
-    ? (live.value.buildAdvice.suggestions ?? []).slice(0, 3)
-    : [],
+    ? live.value.buildAdvice
+    : null,
 );
+function buildCost(remaining: number) {
+  const gold = live.value?.playerGold;
+  if (gold == null) return uiText.liveHUD.cost(remaining);
+  return gold >= remaining ? uiText.liveHUD.enough : uiText.liveHUD.gap(remaining - gold);
+}
 const review = computed(() => props.stage === 'review' ? reviewSummary(props.snapshot) : null);
 const scoutQueue = computed(() => props.stage === 'review'
   ? (props.snapshot?.review?.scoutQueue ?? props.snapshot?.scoutQueue ?? 0)
@@ -289,13 +294,22 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
     </nav>
 
     <RankedEvidence v-if="desktopStage === 'live' && live?.focus" :key="live.focus.generation" :focus="live.focus" />
-    <div v-if="liveSuggestions.length" class="build">
-      <strong>{{ live?.buildAdvice?.reference ? uiText.liveHUD.reference : uiText.liveHUD.core }}</strong>
-      <div v-for="sug in liveSuggestions" :key="sug.itemId" class="live-build-item">
+    <div v-if="builds?.suggestions.length" class="build">
+      <div v-for="sug in builds.suggestions" :key="sug.itemId" class="live-build-item">
+        <strong>{{ builds.reference ? uiText.liveHUD.reference : uiText.liveHUD.core }}</strong>
         <GameIcon :id="sug.itemId" kind="items" :size="24" :title="sug.name" />
         <span>{{ sug.name }}</span>
-        <b v-if="live?.playerGold != null">{{ live.playerGold >= sug.remainingGold ? uiText.liveHUD.enough : uiText.liveHUD.gap(sug.remainingGold - live.playerGold) }}</b>
+        <b>{{ buildCost(sug.remainingGold) }}</b>
       </div>
+      <template v-if="builds.pivot">
+        <div class="live-build-item">
+          <strong>{{ uiText.liveHUD.alternative }}</strong>
+          <GameIcon :id="builds.pivot.itemId" kind="items" :size="24" :title="builds.pivot.name" />
+          <span>{{ builds.pivot.name }}</span>
+          <b>{{ buildCost(builds.pivot.remainingGold) }}</b>
+        </div>
+        <span class="build-context">{{ builds.pivot.context }}</span>
+      </template>
     </div>
 
     <section v-if="stage === 'review' && snapshot?.connected && review" class="review-summary">
@@ -657,7 +671,9 @@ h2::before { content: ""; width: 3px; height: 12px; border-radius: 99px; backgro
   font-weight: 600;
   border-bottom: 1px solid var(--lp-line);
 }
+.build-context { flex-basis: 100%; color: var(--lp-ink-2); }
 .live-build-item { display: inline-flex; align-items: center; gap: 6px; color: var(--lp-ink); }
+.live-build-item strong { color: var(--lp-brand); margin-right: 6px; }
 .live-build-item b { color: var(--lp-gold); font-weight: 700; }
 .lobby-grid {
   display: grid;

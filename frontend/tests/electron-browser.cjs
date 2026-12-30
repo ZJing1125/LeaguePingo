@@ -349,7 +349,7 @@ async function run() {
               feedback: 'repeat:238', self: '4 / 1', share: '75%',
               build: '灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2300',
               gold: '持有 2400 · 原路线够买 · 备选够买',
-              alt: '防物理 · 可转 中娅沙漏 · 复用省 1200 · 合成少花 250',
+              alt: '中娅沙漏 · 补护甲 · 沿用无用大棒 · 合成少花 250',
             },
             expectThreat: true,
             expectAlt: true,
@@ -379,7 +379,7 @@ async function run() {
               feedback: 'repeat:136', self: '3 / 2', share: '75%',
               build: '灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2300',
               gold: '持有 750 · 还差 1550',
-              alt: '防物理 · 可转 中娅沙漏 · 保输出延后原装 · 复用省 1200 · 合成少花 250',
+              alt: '中娅沙漏 · 补护甲保输出 · 沿用无用大棒 · 合成少花 250',
             },
             expectThreat: true,
             expectAlt: true,
@@ -413,7 +413,7 @@ async function run() {
           if (tc.expectAlt) {
             const altRow = quick.locator('[data-fact="alt"]');
             assert.equal(await altRow.count(), 1, 'R3.03 situational alt row must render');
-            assert.match(await altRow.innerText(), /备选.*防物理.*可转 中娅沙漏.*合成少花 250/s);
+            assert.match(await altRow.innerText(), /备选.*中娅沙漏.*补护甲.*沿用无用大棒.*合成少花 250/s);
           }
           if (tc.expectSpans) {
             assert.match(await quick.locator('footer').innerText(), /20:00–24:00/);

@@ -37,7 +37,7 @@ func TestBundledItemProvenanceAndRecipeQuotes(t *testing.T) {
 		{3006, []int{3006}, 0},
 		{3031, []int{1038, 1037, 1018}, 725},
 	} {
-		got, valid := c.quote(tc.id, tc.owned)
+		got, _, valid := c.quote(tc.id, tc.owned)
 		if !valid || got != tc.want {
 			t.Fatalf("quote %d/%v: got %d/%v want %d", tc.id, tc.owned, got, valid, tc.want)
 		}
@@ -55,7 +55,7 @@ func TestRecipesDoNotDoubleSpendNestedComponents(t *testing.T) {
 	}{
 		{[]int{1}, 1100}, {[]int{1, 1}, 1000}, {[]int{2, 1}, 700}, {[]int{2, 3}, 300},
 	} {
-		if got, ok := c.quote(4, tc.owned); !ok || got != tc.cost {
+		if got, _, ok := c.quote(4, tc.owned); !ok || got != tc.cost {
 			t.Fatalf("%v -> %d/%v", tc.owned, got, ok)
 		}
 	}
@@ -66,11 +66,11 @@ func TestRecipesDoNotDoubleSpendNestedComponents(t *testing.T) {
 		func() { c.Items[3] = item{Total: 500, SpecialRecipe: 1} },
 	} {
 		mutate()
-		if _, ok := c.quote(4, nil); ok {
+		if _, _, ok := c.quote(4, nil); ok {
 			t.Fatal("quoted an inconsistent/unsupported recipe")
 		}
 	}
-	if cost, ok := bundledItems.quote(3031, []int{999999, 1038}); !ok || cost != 2200 {
+	if cost, _, ok := bundledItems.quote(3031, []int{999999, 1038}); !ok || cost != 2200 {
 		t.Fatal("unknown item erased known component credit", cost)
 	}
 }
@@ -89,10 +89,10 @@ func TestSpecialTransformsAndAlternateRecipes(t *testing.T) {
 	if advice.Status != "ready" || advice.Suggestions[0].ID != 3031 {
 		t.Fatal("suggested already transformed Manamune", advice)
 	}
-	if _, ok := bundledItems.quote(3006, []int{2422, 1042}); ok {
+	if _, _, ok := bundledItems.quote(3006, []int{2422, 1042}); ok {
 		t.Fatal("unverified alternate boots recipe quoted as ordinary boots")
 	}
-	if got, ok := bundledItems.quote(3031, []int{2422, 1038}); !ok || got != 2200 {
+	if got, _, ok := bundledItems.quote(3031, []int{2422, 1038}); !ok || got != 2200 {
 		t.Fatal("unrelated alternate item blocked core quote")
 	}
 }

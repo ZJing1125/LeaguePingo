@@ -63,23 +63,27 @@ func sameSeason(a, b string) bool {
 
 // A mask reserves physical inventory slots, so one component cannot discount
 // two branches. Keeping all feasible masks avoids greedy recipe mispricing.
-func (c itemCatalog) quote(id int, owned []int) (int, bool) {
+func (c itemCatalog) quote(id int, owned []int) (int, uint, bool) {
 	if len(owned) > 7 {
-		return 0, false
+		return 0, 0, false
 	}
 	if c.hasAlternateRecipe(id, owned) {
-		return 0, false
+		return 0, 0, false
 	}
 	budget := 64
 	options, ok := c.recipeOptions(id, owned, map[int]bool{}, &budget)
 	if !ok {
-		return 0, false
+		return 0, 0, false
 	}
 	best := c.Items[id].Total
-	for _, cost := range options {
-		best = min(best, cost)
+	var used uint
+	for mask, cost := range options {
+		// Prefer earlier slots on ties so duplicate components match across routes.
+		if cost < best || cost == best && mask < used {
+			best, used = cost, mask
+		}
 	}
-	return best, true
+	return best, used, true
 }
 
 // Some nonstandard components (e.g. Magical Footwear) only list their upgrade
@@ -233,16 +237,15 @@ func (c itemCatalog) mutuallyExclusive(id int, owned []int) bool {
 	return false
 }
 
-func (c itemCatalog) sharesHeldComponent(a, b int, owned []int) bool {
-	for _, held := range owned {
-		if held == a || held == b {
-			continue
-		}
-		if c.includes(a, held, 0) && c.includes(b, held, 0) {
-			return true
+// Name the largest part actually credited by both quotes.
+func (c itemCatalog) sharedComponent(slots uint, owned []int) string {
+	var best item
+	for slot, id := range owned {
+		if slots&(1<<slot) != 0 && c.Items[id].Total > best.Total {
+			best = c.Items[id]
 		}
 	}
-	return false
+	return best.Name
 }
 
 type defensiveProfile struct {

@@ -20,9 +20,18 @@ type BuildAdvice struct {
 	Reference      bool               `json:"reference"`
 	Suggestions    []BuildItem        `json:"suggestions"`
 	Alternatives   []BuildAlternative `json:"alternatives,omitempty"`
+	Pivot          BuildPivot         `json:"pivot,omitzero"`
+}
+
+type BuildPivot struct {
+	ID        int    `json:"itemId"`
+	Name      string `json:"name"`
+	Remaining int    `json:"remainingGold"`
+	Context   string `json:"context"`
 }
 
 type BuildItem struct {
+	usedSlots   uint
 	ID          int    `json:"itemId"`
 	Name        string `json:"name"`
 	Reason      string `json:"reason"`
@@ -33,6 +42,7 @@ type BuildItem struct {
 }
 
 type BuildAlternative struct {
+	component           string
 	ID                  int    `json:"itemId"`
 	Name                string `json:"name"`
 	Games               int    `json:"games"`
@@ -83,7 +93,7 @@ func (c itemCatalog) evaluateRouteNext(route []int, inv *inventory, champion str
 		if owned || c.mutuallyExclusive(id, held) {
 			continue
 		}
-		remaining, valid := c.quote(id, held)
+		remaining, slots, valid := c.quote(id, held)
 		if !valid {
 			return BuildItem{}, "recipe-unavailable"
 		}
@@ -91,7 +101,7 @@ func (c itemCatalog) evaluateRouteNext(route []int, inv *inventory, champion str
 		if fullBag && ownedCredit <= 0 {
 			return BuildItem{}, "bag-full"
 		}
-		entry := BuildItem{ID: id, Name: i.Name, Reason: "guide-next-core", TotalGold: i.Total, OwnedCredit: ownedCredit, Remaining: remaining}
+		entry := BuildItem{usedSlots: slots, ID: id, Name: i.Name, Reason: "guide-next-core", TotalGold: i.Total, OwnedCredit: ownedCredit, Remaining: remaining}
 		if gold != nil {
 			affordable := *gold >= remaining
 			entry.Affordable = &affordable
@@ -139,6 +149,7 @@ func (c itemCatalog) advise(raw Raw, s Snapshot, gamePatch string, b baseline) B
 		}
 		seenAlt[alt.ID] = true
 		def := c.defensiveProfile(alt.ID)
+		shared := primary.usedSlots & alt.usedSlots
 		a.Alternatives = append(a.Alternatives, BuildAlternative{
 			ID:                  alt.ID,
 			Name:                alt.Name,
@@ -148,7 +159,8 @@ func (c itemCatalog) advise(raw Raw, s Snapshot, gamePatch string, b baseline) B
 			Remaining:           alt.Remaining,
 			DeltaGold:           alt.Remaining - primary.Remaining,
 			Affordable:          alt.Affordable,
-			ReusesHeldComponent: alt.OwnedCredit > 0 && c.sharesHeldComponent(primary.ID, alt.ID, raw.inventory.items),
+			ReusesHeldComponent: shared != 0,
+			component:           c.sharedComponent(shared, raw.inventory.items),
 			Defensive:           def.any(),
 			Armor:               def.Armor,
 			MR:                  def.MR,
@@ -295,6 +307,7 @@ type QuickBuild struct {
 	AltName                        string
 	AltRemaining                   int
 	AltOwnedCredit                 int
+	AltComponent, AltDefense       string
 	AltDeltaGold                   int
 	AltThreatChampion              int
 	AltDamageType                  string
@@ -624,8 +637,18 @@ func (r *Runner) recentCoreItems() ([]int, string) {
 func (q *QuickBuild) setAlternative(a BuildAlternative, reason string) {
 	q.AltItemID, q.AltName = a.ID, a.Name
 	q.AltRemaining, q.AltDeltaGold = a.Remaining, a.DeltaGold
-	q.AltOwnedCredit = a.OwnedCredit
-	q.AltLostCredit = max(0, q.OwnedCredit-a.OwnedCredit)
+	q.AltOwnedCredit, q.AltComponent = a.OwnedCredit, a.component
+	switch {
+	case a.Armor && a.MR:
+		q.AltDefense = "补双抗"
+	case a.Armor:
+		q.AltDefense = "补护甲"
+	case a.MR:
+		q.AltDefense = "补魔抗"
+	case a.HP:
+		q.AltDefense = "撑血量"
+	}
+	q.AltLostCredit = max(0, q.OwnedCredit-q.AltOwnedCredit)
 	q.AltReason = reason
 }
 

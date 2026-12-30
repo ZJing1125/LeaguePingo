@@ -190,19 +190,19 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 		t.Fatalf("expected Zhonya for physical threat, got %+v", qZed)
 	}
 	pktZed := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: qZed}, ExpiresAt: now.Add(time.Second)}.packet(1)
-	if pktZed == nil || pktZed.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 换生存延后原装 · 复用省 1200 · 合成少花 250" || pktZed.Rows["gold"] != "持有 800 · 原路线差 1500 · 备选差 1250" {
+	if pktZed == nil || pktZed.Rows["alt"] != "中娅沙漏 · 补护甲 · 沿用无用大棒 · 合成少花 250" || pktZed.Rows["gold"] != "持有 800 · 原路线差 1500 · 备选差 1250" {
 		t.Fatalf("unexpected physical alt row: %+v", pktZed)
 	}
 
 	// Role contrast: mid carry vs top/support explains role-specific survival tradeoff.
 	qMid := qZed
 	qMid.AltRole = "mid"
-	if got := formatQuickAlt(qMid); got != "防物理 · 可转 中娅沙漏 · 保输出延后原装 · 复用省 1200 · 合成少花 250" {
+	if got := formatQuickAlt(qMid); got != "中娅沙漏 · 补护甲保输出 · 沿用无用大棒 · 合成少花 250" {
 		t.Fatalf("mid role tradeoff mismatch: %s", got)
 	}
 	qTop := qZed
 	qTop.AltRole = "top"
-	if got := formatQuickAlt(qTop); got != "防物理 · 可转 中娅沙漏 · 补抗性延后原装 · 复用省 1200 · 合成少花 250" {
+	if got := formatQuickAlt(qTop); got != "中娅沙漏 · 补护甲提高容错 · 沿用无用大棒 · 合成少花 250" {
 		t.Fatalf("top role tradeoff mismatch: %s", got)
 	}
 
@@ -220,7 +220,7 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 	}
 	pktLB := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:7", Focus: r.quick.Focus, Build: qLB}, ExpiresAt: now.Add(time.Second)}.packet(2)
 	if pktLB == nil || pktLB.Rows["opponents"] != "push:7b" ||
-		pktLB.Rows["alt"] != "防魔法 · 可转 女妖面纱 · 换生存延后原装 · 复用省 1200 · 合成少花 500" || pktLB.Rows["gold"] != "持有 800 · 原路线差 1500 · 备选差 1000" {
+		pktLB.Rows["alt"] != "女妖面纱 · 补魔抗 · 沿用无用大棒 · 合成少花 500" || pktLB.Rows["gold"] != "持有 800 · 原路线差 1500 · 备选差 1000" {
 		t.Fatalf("unexpected magic alt row: %+v", pktLB)
 	}
 
@@ -232,7 +232,7 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 	r.quick.Focus[1] = ""
 	qRich := r.prepareBuild(zedRaw1, live, now)
 	pktRich := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: qRich}, ExpiresAt: now.Add(time.Second)}.packet(3)
-	if pktRich == nil || pktRich.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 换生存延后原装 · 复用省 1200 · 合成少花 250" || pktRich.Rows["gold"] != "持有 2400 · 原路线够买 · 备选够买" {
+	if pktRich == nil || pktRich.Rows["alt"] != "中娅沙漏 · 补护甲 · 沿用无用大棒 · 合成少花 250" || pktRich.Rows["gold"] != "持有 2400 · 原路线够买 · 备选够买" {
 		t.Fatalf("rich gold copy confused recipe delta with shortfall: %+v", pktRich)
 	}
 
@@ -241,7 +241,7 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 	live.Builds = bundledItems.advise(zedRaw1, live, r.gamePatch, r.baseline)
 	qNoGold := r.prepareBuild(zedRaw1, live, now)
 	pktNoGold := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: qNoGold}, ExpiresAt: now.Add(time.Second)}.packet(4)
-	if pktNoGold == nil || pktNoGold.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 换生存延后原装 · 复用省 1200 · 合成少花 250" {
+	if pktNoGold == nil || pktNoGold.Rows["alt"] != "中娅沙漏 · 补护甲 · 沿用无用大棒 · 合成需 2050，合成少花 250" {
 		t.Fatalf("unknown gold copy mismatch: %+v", pktNoGold)
 	}
 
@@ -254,7 +254,7 @@ func TestSituationalBuildPivotThreatAndWithdrawal(t *testing.T) {
 	live.Builds = bundledItems.advise(zedRaw2, live, r.gamePatch, r.baseline)
 	q2 := r.prepareBuild(zedRaw2, live, now)
 	pkt2 := HeldQuick{Facts: QuickFacts{Recent: QuickWindow{Start: 120, End: 241}, Feedback: "repeat:238", Build: q2}, ExpiresAt: now.Add(time.Second)}.packet(5)
-	if pkt2 == nil || pkt2.Rows["alt"] != "防物理 · 可转 中娅沙漏 · 闲置散件 1200 · 复用省 1200 · 合成多花 950" || pkt2.Rows["gold"] != "持有 800 · 原路线差 300 · 备选差 1250" {
+	if pkt2 == nil || pkt2.Rows["alt"] != "中娅沙漏 · 补护甲 · 沿用无用大棒，少抵 1200 · 合成多花 950" || pkt2.Rows["gold"] != "持有 800 · 原路线差 300 · 备选差 1250" {
 		t.Fatalf("unexpected 2-rod alt row: %+v", pkt2)
 	}
 
@@ -405,7 +405,7 @@ func TestSituationalBuildEnemyCoresAndPhaseTradeoff(t *testing.T) {
 		t.Fatalf("expected coreDeaths physical pivot, got %+v", qCore)
 	}
 	qCore.AltRole = "mid"
-	if got := formatQuickAlt(qCore); got != "防物理·敌核 · 可转 中娅沙漏 · 后期保活延后原装 · 复用省 1200 · 合成少花 250" {
+	if got := formatQuickAlt(qCore); got != "中娅沙漏 · 近期多次阵亡，防敌方核心 · 补护甲保命 · 沿用无用大棒 · 合成少花 250" {
 		t.Fatalf("unexpected late-phase coreDeaths copy: %s", got)
 	}
 

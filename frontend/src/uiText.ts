@@ -120,7 +120,7 @@ export const uiText = {
   },
   liveHUD: {
     countdown: (seconds:number) => [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, "0")).join(":"),
-    title: "局内动态", core: "下一件", reference: "排位参考", alive: "已刷新",
+    title: "局内动态", core: "下一件", alternative: "备选", reference: "排位参考", alive: "已刷新",
     complete: "核心装备已齐", mismatch: "装备版本不匹配", enough: "金币足够",
     time: "对局时间", balance: (n:number) => `持有 ${n} 金`,
     gap: (n:number) => `还差 ${n} 金`, cost: (n:number) => `合成需 ${n} 金`,

@@ -105,12 +105,14 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
           allies:'push:103sb,222',evidence:{levels:{...gap,movement:'overtook'},kills:{...gap,start:-5,end:-1,movement:'closing'},
           spread:{known:true,allies:4,opponents:2},resource:'BaronKill',resourceSide:'opponents',resourceAt:335,
           structure:'TurretKilled',structureAt:347}};
-        await emit('live',{...frame,seq:1,focus:{...focus,
+        await emit('live',{...frame,seq:1,buildAdvice:{...frame.buildAdvice,pivot:{
+          itemId:3157,name:'中娅沙漏',remainingGold:2050,context:'敌方核心新成装 · 补护甲保输出 · 沿用无用大棒，少抵 1200 · 合成多花 950'}},focus:{...focus,
           opponents:'push:238',spikes:'238:3031',impact:'103,238',situation:{phase:'early',state:'lead',meta:'allies',patchPairs:2,priorPatch:'16.24'},
           progress:{start:0,end:240,opponents:'238,7'},
           push:{...focus.push,routes:[{...focus.push.routes[0],afterEpic:1},focus.push.routes[1],{championId:238,structures:2,objectives:0}]},
           signals:{gearKnown:true,allyDelta:2,enemyDelta:1,allyRisk:0,enemyRisk:238}}});
         assert.match(await stage.locator('.build').innerText(),/灭世者的死亡之帽.*还差 350 金/s);
+        assert.match(await stage.locator('.build').innerText(),/中娅沙漏.*还差 1300 金.*沿用无用大棒.*多花 950/s);
         const panel=stage.locator('.ranked-evidence');
         assert.ok(await panel.evaluate(e=>e.open));
         assert.match(await panel.innerText(),/黑马候选/);
@@ -135,6 +137,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         await emit('live',{...frame,seq:2,focus:{...focus,role:'jungle',feedback:'objectiveClean',
           situation:{phase:'early',state:'lead',meta:'opponents',patchPairs:3,priorPatch:'16.24',shortfalls:'scaling'},
           evidence:{...focus.evidence,resourceSide:'self'}}});
+        assert.doesNotMatch(await stage.locator('.build').innerText(),/中娅沙漏/);
         assert.match(await panel.innerText(),/韩服翡翠\+ 单双排 · 基准 16\.24 · 对照 3 路 · 敌方略优/);
         assert.match(await panel.innerText(),/版本参考/);
         assert.doesNotMatch(await panel.innerText(),/新出无尽之刃|阵容成长|成装净变化|本段多次阵亡|拿资源后推进|连续参战突出|韩服同阶段|缺少版本依据/);

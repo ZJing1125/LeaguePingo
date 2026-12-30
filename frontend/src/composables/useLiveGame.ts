@@ -40,7 +40,7 @@ export interface LiveSnapshot extends Scope {
   timers:{key:string;label:string;state:string;remainingSec:number;urgent:boolean}[];
   buildAdvice:{status:string; reference:boolean; suggestions:{
     itemId:number; name:string; remainingGold:number; ownedCredit:number;
-  }[]};
+  }[]; pivot?:{itemId:number;name:string;remainingGold:number;context:string}};
 }
 
 // Host validates the wire payload before dispatch. Keep a single candidate so
