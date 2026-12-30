@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch, onBeforeUnmount } from "vue";
 import type { Match, Participant } from "../../bindings/leaguepingo/internal/core/models";
 import type { Augment } from "../../bindings/leaguepingo/internal/guides/models";
 import augmentCatalog from "../assets/game/match-augments.json";
@@ -7,13 +7,19 @@ import * as Service from "../apiClient";
 import { championName, championSplash } from "../gameAssets";
 import { matchAugmentName } from "../matchMode";
 import { augmentCooccurrence, augmentStats, formatHextechSource, hextechChampions, hextechMatches } from "../hextechStats";
-import { decimal, errorMessage, percent, sampleStats } from "../presentation";
+import { date, kda, decimal, errorMessage, percent, sampleStats } from "../presentation";
 import { uiText } from "../uiText";
 import { acceptGuide, useGuide } from "../useGuide";
 import AppIcon from "./AppIcon.vue";
+import AugmentIcon from "./AugmentIcon.vue";
+import HistoryGameDrawer from "./HistoryGameDrawer.vue";
 import GameIcon from "./GameIcon.vue";
 
-const props = defineProps<{ player?: Participant | null }>();
+const props = defineProps<{ player?: Participant | null; connected?: boolean }>();
+const emit = defineEmits<{ modal: [open: boolean] }>();
+const selectedMatch = ref<Match | null>(null);
+watch(selectedMatch, match => emit("modal", !!match));
+onBeforeUnmount(() => emit("modal", false));
 const copy = uiText.hextechView;
 const mayhemText = uiText.mayhemAugments;
 const scope = ref<"used" | "all" | "guide">("used");
@@ -27,15 +33,26 @@ const guideState = useGuide();
 
 const mayhemCatalog = (augmentCatalog as Record<string, Record<string, string>>)["aram-mayhem"] ?? {};
 
-const matches = computed<Match[]>(() =>
-  hextechMatches(props.player?.history ?? []),
-);
+const history = computed(() => props.player?.history ?? []);
+const matches = computed(() => hextechMatches(history.value, selectedHeroId.value));
 const stats = computed(() => sampleStats(matches.value));
 const usedAugments = computed(() => augmentStats(matches.value));
-const heroPool = computed(() => hextechChampions(matches.value));
+const heroPool = computed(() => hextechChampions(hextechMatches(history.value)));
 const cooccurrences = computed(() => augmentCooccurrence(matches.value, selectedAugmentId.value).slice(0, 6));
 
 const usedMap = computed(() => new Map(usedAugments.value.map((a) => [a.id, a])));
+
+watch([() => props.player?.key, () => props.player?.connectionId, () => props.connected], () => {
+  selectedMatch.value = null;
+  selectedHeroId.value = 0;
+  selectedAugmentId.value = null;
+});
+watch(heroPool, heroes => {
+  if (!heroes.some(h => h.championId === selectedHeroId.value)) selectedHeroId.value = 0;
+});
+watch(usedMap, used => {
+  if (selectedAugmentId.value != null && !used.has(selectedAugmentId.value)) selectedAugmentId.value = null;
+});
 
 const allCatalogEntries = computed(() =>
   Object.entries(mayhemCatalog)
@@ -126,6 +143,7 @@ async function refreshActiveGuide() {
 
 function selectHero(championId: number) {
   selectedHeroId.value = selectedHeroId.value === championId ? 0 : championId;
+  guideError.value = "";
 }
 
 function openGuideTab() {
@@ -143,9 +161,9 @@ function openGuideTab() {
         <p>{{ copy.subtitle }}</p>
         <div v-if="matches.length" class="hero-stats">
           <div><span>{{ copy.statGames }}</span><strong>{{ matches.length }}</strong></div>
-          <div><span>{{ copy.statWinRate }}</span><strong class="accent">{{ percent(stats.winRate) }}</strong></div>
+          <div><span>{{ copy.statWinRate }}</span><strong class="accent">{{ percent(stats.winRate) }}</strong><span>{{ copy.outcomes(stats.outcomeGames ?? 0) }}</span></div>
           <div><span>{{ copy.statKda }}</span><strong>{{ decimal(stats.kda) }}</strong></div>
-          <div v-if="topAugment"><span>{{ copy.statTopAug }}</span><strong class="accent">{{ topAugment.name }}</strong></div>
+          <div v-if="topAugment"><span>{{ copy.statTopAug }}</span><AugmentIcon :id="topAugment.id" :name="topAugment.name"/><strong class="accent">{{ topAugment.name }}</strong></div>
         </div>
         <div class="source-strip" :aria-label="copy.sourceLayers">
           <span>{{ copy.layerPersonal }}</span>
@@ -153,6 +171,24 @@ function openGuideTab() {
         </div>
       </div>
     </header>
+
+    <div v-if="heroPool.length" class="hero-picker" role="group" :aria-label="copy.heroFilter">
+      <div class="hero-chips">
+        <button type="button" class="hero-chip" :aria-pressed="!selectedHeroId" @click="selectHero(0)">{{ copy.allHeroes }}</button>
+        <button
+          v-for="h in heroPool"
+          :key="h.championId"
+          type="button"
+          class="hero-chip"
+          :aria-pressed="selectedHeroId === h.championId"
+          @click="selectHero(h.championId)"
+        >
+          <GameIcon :id="h.championId" :size="20" />
+          <span>{{ championName(h.championId).split('·')[0] }}</span>
+          <small>{{ copy.pickCount(h.games) }} · {{ percent(h.winRate) }}</small>
+        </button>
+      </div>
+    </div>
 
     <div class="hextech-body">
       <section class="aug-column">
@@ -185,6 +221,7 @@ function openGuideTab() {
               @click="toggleAugment(item.id)"
             >
               <div class="aug-card-top">
+                <AugmentIcon :id="item.id" :name="item.name" :size="28"/>
                 <strong>{{ item.name }}</strong>
                 <span class="pick-badge">{{ copy.pickCount(item.picks) }}</span>
               </div>
@@ -199,27 +236,11 @@ function openGuideTab() {
         </template>
 
         <template v-else-if="scope === 'guide'">
-          <div v-if="heroPool.length" class="hero-picker">
-            <p class="picker-hint">{{ copy.guidePickHero }}</p>
-            <div class="hero-chips">
-              <button
-                v-for="h in heroPool.slice(0, 10)"
-                :key="h.championId"
-                type="button"
-                class="hero-chip"
-                :class="{ selected: selectedHeroId === h.championId }"
-                @click="selectHero(h.championId)"
-              >
-                <GameIcon :id="h.championId" :size="20" />
-                <span>{{ championName(h.championId).split('·')[0] }}</span>
-                <small>{{ copy.pickCount(h.games) }} · {{ percent(h.winRate) }}</small>
-              </button>
-            </div>
-          </div>
-          <p v-else class="empty-hint">{{ copy.guideEmptyHeroes }}</p>
+          <p v-if="!heroPool.length && !activeGuide" class="empty-hint">{{ copy.guideEmptyHeroes }}</p>
 
           <div class="guide-panel">
             <div class="guide-meta">
+              <strong v-if="activeGuide">{{ copy.guideHero(championName(activeGuide.query.champion)) }}</strong>
               <span v-if="guideSource.available" class="source-pill">
                 {{ guideSource.regionKind === 'cn' ? copy.guideSourceCn(guideSource.provider, guideSource.version) : guideSource.regionKind === 'global' ? copy.guideSourceGlobal(guideSource.provider, guideSource.version) : copy.guideSourceUnknown }}
               </span>
@@ -239,6 +260,7 @@ function openGuideTab() {
             <div v-else-if="filteredGuideAugments.length" class="guide-aug-list">
               <article v-for="a in filteredGuideAugments.slice(0, 24)" :key="a.id" class="guide-aug-card">
                 <div class="guide-aug-head">
+                  <AugmentIcon :id="a.id" :name="a.name" :size="24"/>
                   <span class="tier-tag">{{ tierLabel(a) }}</span>
                   <strong>{{ a.name }}</strong>
                   <small class="rarity-tag">{{ qualityLabel(a) }}</small>
@@ -261,6 +283,7 @@ function openGuideTab() {
               :class="{ played: !!item.stat, selected: selectedAugmentId === item.id }"
               @click="toggleAugment(item.id)"
             >
+              <AugmentIcon :id="item.id" :name="item.name"/>
               <strong>{{ item.name }}</strong>
               <span v-if="item.stat" class="played-tag">{{ copy.pickCount(item.stat.picks) }}</span>
             </button>
@@ -283,7 +306,13 @@ function openGuideTab() {
               class="cooccur-row"
               @click="toggleAugment(pair.secondId)"
             >
-              <span class="cooccur-names">{{ selectedAugmentId != null ? pair.secondName : `${pair.firstName} + ${pair.secondName}` }}</span>
+              <span class="cooccur-names">
+                <AugmentIcon :id="pair.firstId" :name="pair.firstName"/>
+                <span v-if="selectedAugmentId == null">{{ pair.firstName }}</span>
+                {{ copy.pair }}
+                <AugmentIcon :id="pair.secondId" :name="pair.secondName"/>
+                <span>{{ pair.secondName }}</span>
+              </span>
               <span class="cooccur-meta">{{ copy.pickCount(pair.games) }}</span>
             </button>
           </div>
@@ -298,16 +327,17 @@ function openGuideTab() {
         </div>
         <div v-if="comboMatches.length" class="combo-list">
           <article v-for="m in comboMatches" :key="m.gameId" class="combo-card" :class="{ win: m.win, loss: m.win === false }">
-            <div class="combo-top">
+            <button type="button" class="combo-top" :aria-label="uiText.playerHistoryNavigation.matchDetails(championName(m.championId), date(m.playedAt))" @click="selectedMatch=m">
               <GameIcon :id="m.championId" :size="32" />
-              <div class="combo-meta">
+              <span class="combo-meta">
                 <strong>{{ championName(m.championId).split('·')[0] }}</strong>
-                <span>{{ m.kills ?? 0 }} / {{ m.deaths ?? 0 }} / {{ m.assists ?? 0 }}</span>
-              </div>
+                <span>{{ kda(m) }} · {{ date(m.playedAt) }}</span>
+              </span>
               <span v-if="m.win != null" class="result-pill" :class="{ win: m.win }">
                 {{ m.win ? uiText.workspace.reviewWin : uiText.workspace.reviewLoss }}
               </span>
-            </div>
+              <AppIcon name="chevron" :size="15"/>
+            </button>
             <div v-if="matchAugments(m).length" class="combo-pills">
               <button
                 v-for="aug in matchAugments(m)"
@@ -316,13 +346,15 @@ function openGuideTab() {
                 class="aug-pill"
                 :class="{ active: selectedAugmentId === aug.id }"
                 @click="toggleAugment(aug.id)"
-              >{{ aug.name }}</button>
+              ><AugmentIcon :id="aug.id" :name="aug.name" :size="16"/>{{ aug.name }}</button>
             </div>
           </article>
         </div>
-        <p v-else class="empty-hint">{{ copy.recentEmpty }}</p>
+        <p v-else class="empty-hint">{{ selectedAugmentId != null ? copy.noSelection : copy.recentEmpty }}</p>
       </aside>
     </div>
+    <HistoryGameDrawer v-if="selectedMatch && player" active :match="selectedMatch" :player="player"
+      :connected="connected" @close="selectedMatch=null"/>
   </section>
 </template>
 
@@ -386,17 +418,16 @@ function openGuideTab() {
   padding-top: 12px;
   border-top: 1px solid var(--lp-line);
 }
-.hero-stats > div { display: flex; align-items: baseline; gap: 7px; }
+.hero-stats > div { display: flex; align-items: center; gap: 7px; }
 .hero-stats span { font-size: 11.5px; color: var(--lp-ink-2); }
 .hero-stats strong { font-size: 15px; font-weight: 700; color: var(--lp-ink); }
 .hero-stats strong.accent { color: var(--hx); }
 .source-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .source-strip span { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: var(--lp-solid); border: 1px solid var(--lp-line); color: var(--lp-ink-2); }
-.hero-picker { margin-bottom: 14px; }
-.picker-hint { margin: 0 0 8px; font-size: 12px; color: var(--lp-ink-2); }
+.hero-picker { padding: 14px 30px 0; }
 .hero-chips { display: flex; flex-wrap: wrap; gap: 7px; }
 .hero-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 8px; border: 1px solid var(--lp-line); background: var(--lp-solid); color: var(--lp-ink); font-size: 12px; cursor: pointer; }
-.hero-chip.selected { border-color: var(--hx); background: var(--hx-soft); color: var(--hx); font-weight: 600; }
+.hero-chip[aria-pressed=true] { border-color: var(--hx); background: var(--hx-soft); color: var(--hx); font-weight: 600; }
 .hero-chip small { font-size: 11px; color: var(--lp-ink-2); }
 .guide-panel { display: flex; flex-direction: column; gap: 10px; }
 .guide-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
@@ -417,7 +448,8 @@ function openGuideTab() {
 .cooccur-list { display: flex; flex-direction: column; gap: 6px; }
 .cooccur-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--lp-line); background: var(--lp-solid); color: var(--lp-ink); font-size: 12px; cursor: pointer; text-align: left; }
 .cooccur-row:hover { border-color: var(--hx-border); }
-.cooccur-names { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cooccur-names { display:flex; align-items:center; gap:5px; min-width:0; font-weight:500; }
+.cooccur-names > span:not(.augment-icon) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .cooccur-meta { font-size: 11.5px; color: var(--hx); font-weight: 600; white-space: nowrap; }
 .hextech-body {
   display: grid;
@@ -497,11 +529,12 @@ function openGuideTab() {
   box-shadow: 0 0 0 1px var(--hx-border);
 }
 .aug-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.aug-card-top strong, .catalog-chip strong { flex:1; }
 .aug-card-top strong { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick-badge { font-size: 11px; font-weight: 600; color: var(--hx); white-space: nowrap; }
 .aug-card-mid { display: flex; align-items: center; gap: 8px; }
 .aug-card-mid small { font-size: 11px; color: var(--lp-ink-2); }
-.hero-strip { margin-left: auto; display: flex; align-items: center; gap: 3px; }
+.hero-strip { margin-left: 36px; display: flex; align-items: center; gap: 3px; }
 .catalog-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
@@ -550,6 +583,7 @@ function openGuideTab() {
 .clear-btn:hover { text-decoration: underline; }
 .combo-list { display: flex; flex-direction: column; gap: 10px; }
 .combo-card {
+  position: relative;
   padding: 11px 13px;
   border-radius: 10px;
   border: 1px solid var(--lp-line);
@@ -557,7 +591,11 @@ function openGuideTab() {
 }
 .combo-card.win { box-shadow: inset 2px 0 0 var(--lp-ally); }
 .combo-card.loss { box-shadow: inset 2px 0 0 var(--lp-enemy); }
-.combo-top { display: flex; align-items: center; gap: 10px; }
+.combo-top { width:100%; padding:0; background:none; border:0; color:inherit; text-align:left; cursor:pointer; display: flex; align-items: center; gap: 10px; }
+.combo-top::after { content:""; position:absolute; inset:0; border-radius:10px; }
+.combo-top:hover::after { box-shadow:inset 0 0 0 1px var(--hx-border); }
+.combo-meta + svg { margin-left:auto; }
+.combo-top:hover strong { color:var(--hx); }
 .combo-meta { display: flex; flex-direction: column; min-width: 0; }
 .combo-meta strong { font-size: 13px; font-weight: 600; }
 .combo-meta span { font-size: 11.5px; color: var(--lp-ink-2); }
@@ -573,6 +611,8 @@ function openGuideTab() {
 .result-pill.win { background: var(--lp-ally-soft); color: var(--lp-ally); }
 .combo-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
 .aug-pill {
+  position:relative;
+  display:inline-flex; align-items:center; gap:5px;
   padding: 3px 8px;
   border-radius: 999px;
   font-size: 11px;
@@ -588,5 +628,6 @@ function openGuideTab() {
 @media (max-width: 880px) {
   .hextech-body { grid-template-columns: 1fr; padding: 16px 20px; }
   .hextech-hero { padding: 20px; }
+  .hero-picker { padding-inline:20px; }
 }
 </style>

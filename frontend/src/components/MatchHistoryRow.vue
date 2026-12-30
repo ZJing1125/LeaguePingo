@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import iconIds from "../assets/game/match-augment-icons.json";
+import AugmentIcon from "./AugmentIcon.vue";
 import { matchAugmentName, matchMode } from "../matchMode";
 import { computed } from "vue";
 import type { Match } from "../../bindings/leaguepingo/internal/core/models";
@@ -18,14 +18,8 @@ import MatchHistoryRoster from "./MatchHistoryRoster.vue";
 const props = defineProps<{ match: Match; expanded: boolean; compact?: boolean; self?: boolean; connectionId?: number }>();
 defineEmits<{ toggle: [] }>();
 
-// Local 16 × 16 sprite, in iconIds order (CommunityDragon cdragon/augments/zh_cn.json).
-const augments = computed(() => !matchMode(props.match).augments ? [] :
-  (props.match.augmentIds ?? []).filter(id => id > 0).slice(0, 4).map(id => {
-    const name = matchAugmentName(props.match, id);
-    const index = iconIds.indexOf(id);
-    const position = index < 0 ? undefined : `${index % 16 * 100 / 15}% ${Math.floor(index / 16) * 100 / 15}%`;
-    return { label: name || uiText.matchMode.augment(id), position, fallback: name?.[0] || uiText.historyFilters.unknownMark };
-  }));
+const augments = computed(() => matchMode(props.match).augments
+  ? (props.match.augmentIds ?? []).filter(id => id > 0).slice(0, 4) : []);
 const teams = computed(() => matchMode(props.match).known ? historyRoster(props.match, props.connectionId) : []);
 const csRate = computed(() => perMinute(props.match.cs, props.match.duration));
 const role = computed(() => matchMode(props.match).roles && historyPosition(props.match));
@@ -51,8 +45,7 @@ const arena = computed(() => matchMode(props.match).arena);
               <GameIcon kind="spells" :id="match.spell1" :size="16"/>
               <GameIcon kind="spells" :id="match.spell2" :size="16"/>
               <span class="augment-grid">
-                <span v-for="(aug, i) in augments" :key="i" role="img" :aria-label="aug.label" :title="aug.label"
-                  :class="{ sprite: aug.position }" :style="{ backgroundPosition: aug.position }">{{ aug.position ? '' : aug.fallback }}</span>
+                <AugmentIcon v-for="(id, i) in augments" :key="i" :id="id" :name="matchAugmentName(match, id)" :size="15"/>
               </span>
             </span>
             <span v-else class="match-systems">
@@ -145,8 +138,6 @@ const arena = computed(() => matchMode(props.match).arena);
 .match-systems { display:grid; grid-template-columns:repeat(2,16px); align-items:center; gap:2px; flex:none; }
 .match-systems.augmented { grid-template-columns:16px auto; grid-auto-flow:column; grid-template-rows:repeat(2,16px); }
 .augment-grid { grid-row:1/3; grid-column:2; display:grid; grid-template-columns:repeat(2,15px); gap:1px; }
-.augment-grid span { height:15px; border-radius:3px; background-color:#292240; color:white; text-align:center; font:11px/15px sans-serif; }
-.augment-grid .sprite { background-image:url("../assets/game/match-augments.webp"); background-size:1600% 1600%; }
 .augmented + .match-identity { font-size:13px; }
 .match-identity { display:grid; gap:1px; min-width:0; font-size:15px; line-height:1.15; white-space:nowrap; }
 .match-kda-rate { color:var(--muted); font-size:11px; }

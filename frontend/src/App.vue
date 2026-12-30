@@ -77,7 +77,9 @@ const {
 } = workspace;
 const reviewModalOpen = ref(false);
 const homeModalOpen = ref(false);
-const matchModalOpen = computed(() => view.value === "match" && reviewModalOpen.value || view.value === "home" && homeModalOpen.value);
+const hextechModalOpen = ref(false);
+const historyModalOpen = computed(() => homeModalOpen.value || hextechModalOpen.value);
+const matchModalOpen = computed(() => view.value === "match" && reviewModalOpen.value || historyModalOpen.value);
 const workbench = workspaceEnabled();
 const rail = ref<InstanceType<typeof SessionRail>>();
 const railCollapsed = ref(false);
@@ -291,7 +293,7 @@ function onKey(event: KeyboardEvent) {
 let componentAlive = true;
 const pendingPlayers=new Map<string,import('../bindings/leaguepingo/internal/core/models').Participant>();
 function readingPlayer(key:string){
-  return homeModalOpen.value && key===snapshot.value?.selfKey || view.value==='players' && active.value?.key===key && workspace.stateFor(key).expanded.length>0;
+  return historyModalOpen.value && key===snapshot.value?.selfKey || view.value==='players' && active.value?.key===key && workspace.stateFor(key).expanded.length>0;
 }
 function playerUpdate(p:import('../bindings/leaguepingo/internal/core/models').Participant){
   if(!snapshot.value?.connected || p.connectionId!==snapshot.value.connectionId)return;
@@ -301,7 +303,7 @@ function playerUpdate(p:import('../bindings/leaguepingo/internal/core/models').P
   }
   workspace.acceptRecovery(p);home.accept(p);
 }
-watch(()=>[homeModalOpen.value,view.value,active.value?.key,active.value?workspace.stateFor(active.value.key).expanded.length:0,snapshot.value?.connected,snapshot.value?.connectionId],()=>{
+watch(()=>[historyModalOpen.value,view.value,active.value?.key,active.value?workspace.stateFor(active.value.key).expanded.length:0,snapshot.value?.connected,snapshot.value?.connectionId],()=>{
   for(const [key,p] of pendingPlayers){
     if(!snapshot.value?.connected || p.connectionId!==snapshot.value.connectionId){pendingPlayers.delete(key);continue;}
     if(!readingPlayer(key)){pendingPlayers.delete(key);playerUpdate(p);}
@@ -560,7 +562,8 @@ onUnmounted(() => {
         <AutomationView :overlay-state="overlay" @settings="settingsOpen = true" />
       </section>
       <section v-if="view === 'hextech'" class="automation-host">
-        <HextechView :player="homePlayer" />
+        <HextechView :key="snapshot?.connectionId" :player="homePlayer" :connected="snapshot?.connected"
+          @modal="hextechModalOpen = $event" />
       </section>
     </div>
     <SettingsPanel

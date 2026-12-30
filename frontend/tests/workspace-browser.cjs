@@ -288,6 +288,49 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     assert.ok(await page.locator('.query-context').isVisible());
     await page.evaluate(() => window.dispatchEvent(new MouseEvent('mouseup', { button: 3, bubbles: true, cancelable: true })));
     assert.ok(await page.locator('.query-context').isHidden(), 'mouse side button 3 must pop back stack to home');
+    // Use only the player's current snapshot until a match is explicitly opened.
+    const detail=require('./analysis-fixture.cjs').makeDetail(70001);
+    detail.connectionId=3;detail.mapId=12;
+    for(const p of detail.players) Object.assign(p.summary,{queueId:2400,mapId:12,augmentIds:[3049,1353]});
+    const game=detail.players[0].summary;
+    const history=[game,{...game,gameId:70002,championId:99,augmentIds:[1041,999999],win:null}];
+    await page.evaluate(result=>{
+      const call=window.leaguepingo.call;
+      window.hexReads=[];
+      window.leaguepingo.call=(method,...args)=>{
+        if(method!=='RecordUIResponse') window.hexReads.push(method);
+        return method==='MatchDetail'?Promise.resolve({ok:true,value:result}):call(method,...args);
+      };
+    },detail);
+    await push({stage:'party',phase:'Lobby',gameId:0,participants:[{...players[2],historyState:'ready',history}]});
+    const query={mode:'aram-mayhem',champion:game.championId};
+    await emit('guide',{revision:9999,status:'ready',query,base:{query,augments:[{id:3049,name:'装甲冲击',description:'测试效果',tier:1,rarity:1}]}});
+    await page.locator('.sessions button[title="海克斯大乱斗"]').click();
+    const hex=page.locator('.hextech-workspace');
+    await hex.locator('.combo-card').nth(1).waitFor({timeout:3000});
+    assert.equal(await hex.locator('.cooccur-row .sprite').count(),3);
+    assert.equal(await hex.locator('.aug-stat-card .augment-icon:not(.sprite)').innerText(),'?');
+    await hex.locator('.aug-stat-card:has([title="装甲冲击"])').click();
+    assert.equal(await hex.locator('.combo-card').count(),1);
+    await hex.getByRole('tab').nth(2).click();
+    assert(await hex.locator('.catalog-chip .sprite').count()>0);
+    await hex.locator('.hero-chip').filter({hasText:'光辉女郎'}).click();
+    assert.equal(await hex.locator('.catalog-chip.selected').count(),0);
+    assert.equal(await hex.locator('.combo-card .aug-pill .sprite').count(),1);
+    await hex.getByRole('tab').nth(1).click();
+    assert.equal(await hex.locator('.guide-aug-card').count(),0);
+    await hex.locator('.hero-chip').filter({hasText:'蛮族之王'}).click();
+    assert.equal(await hex.locator('.guide-aug-card .sprite').count(),1);
+    await hex.getByRole('tab').first().click();
+    assert.equal(await hex.locator('.aug-stat-card').count(),2);
+    await hex.locator('.hero-chip[aria-pressed=true]').click();
+    assert.equal(await hex.locator('.combo-card').count(),2);
+    assert.deepEqual(await page.evaluate(()=>window.hexReads),[]);
+    await hex.locator('.combo-top').first().click();
+    await page.locator('.player-drawer .match-scoreboard, .player-drawer tr.target').first().waitFor({timeout:3000});
+    assert.deepEqual(await page.evaluate(()=>window.hexReads),['MatchDetail']);
+    await push({connected:false,participants:[]});
+    await page.locator('.player-drawer').waitFor({state:'detached',timeout:3000});
     return;
   }
   await page.setViewportSize({width:324,height:640});

@@ -24,6 +24,23 @@ describe('R5.01 Hextech Mayhem independent data layers', () => {
     expect(first).not.toHaveProperty('winRate');
   });
 
+  it('filters personal picks and pairs by champion without changing the outcome denominator', () => {
+    const game = { queueId: 2400, championId: 103, augmentIds: [3049, 1353, 1353], win: true, duration: 840 };
+    const history = [game, { ...game, win: null }, { ...game, win: false, augmentIds: [1041] },
+      { ...game, championId: 222, augmentIds: [3049, 1041] },
+      { ...game, earlyEnd: true, duration: 90 }, { ...game, queueId: 450 }] as Match[];
+    expect(hextechMatches(history, 0)).toHaveLength(4);
+    const filtered = hextechMatches(history, 103);
+    expect(sampleStats(filtered)).toMatchObject({ games: 3, outcomeGames: 2, winRate: 50 });
+    const used = augmentStats(filtered);
+    expect(used.find(a => a.id === 1353)).toMatchObject({ picks: 2, champions: [103] });
+    const pairs = augmentCooccurrence(filtered, 3049);
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0]).toMatchObject({ firstId: 3049, secondId: 1353, games: 2 });
+    expect([...used, ...pairs].every(row => !('winRate' in row))).toBe(true);
+    expect(hextechMatches(history, 999)).toEqual([]);
+  });
+
   it('computes personal co-occurrence pairs with per-match dedup including undecided games', () => {
     const matches = hextechMatches([
       { queueId: 2400, championId: 103, augmentIds: [10, 10, 20, 30], win: true, duration: 900 },

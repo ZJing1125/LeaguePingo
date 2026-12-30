@@ -2,7 +2,7 @@
 import { uiText } from "../uiText";
 import { computed, reactive, ref, watch } from "vue";
 import type { Participant, Snapshot } from "../../bindings/leaguepingo/internal/core/models";
-import { date, duration, outcome, playerName, positionName, queueName, sampleStats, type PlayerViewState } from "../presentation";
+import { playerName, sampleStats, type PlayerViewState } from "../presentation";
 import { SAMPLE_SIZES, useHistoryBrowser } from "../historyBrowser";
 import AppIcon from "./AppIcon.vue";
 import ChampionSplash from "./ChampionSplash.vue";
@@ -20,11 +20,8 @@ import ConnectionGuide from './ConnectionGuide.vue';
 
 import RecentForm from "./RecentForm.vue";
 import HistoryNotice from "./HistoryNotice.vue";
-import PlayerDrawer from './PlayerDrawer.vue';
+import HistoryGameDrawer from './HistoryGameDrawer.vue';
 import MatchHistoryRow from './MatchHistoryRow.vue';
-import MatchDetails from './MatchDetails.vue';
-import { historyHeroName, historyPosition } from '../historyMatch';
-import GameIcon from './GameIcon.vue';
 import { hasCurrentMatch } from '../matchRoom';
 import HistoryServiceStatus from './HistoryServiceStatus.vue';
 
@@ -84,19 +81,8 @@ const historyMessage = computed(() => filtering.value ? uiText.historyFilters.em
       <div class="home-sample-note"><HistoryNotice v-if="player" :player="noticePlayer" :stats="stats" :filtered="state.queue !== 'all'"/></div>
       </div>
     </div>
-    <PlayerDrawer v-if="selectedMatch && player" :player-key="`home-game-${selectedMatch.gameId}`" :label="uiText.common.details" modal fit :active="active ?? true" @close="selectedGame=null">
-      <header class="home-game-heading">
-        <div class="home-game-identity">
-          <GameIcon :id="selectedMatch.championId" :size="32"/>
-          <div>
-            <h2>{{ historyHeroName(selectedMatch.championId) }} · {{ outcome(selectedMatch) }}</h2>
-            <p><span v-if="historyPosition(selectedMatch)">{{ positionName(selectedMatch.position) }}</span><span>{{ queueName(selectedMatch.queueId) }}</span><span>{{ date(selectedMatch.playedAt) }}</span><span>{{ duration(selectedMatch.duration) }}</span></p>
-          </div>
-        </div>
-        <button class="icon-button" :aria-label="uiText.common.closeDetails" @click="selectedGame=null"><AppIcon name="close"/></button>
-      </header>
-      <div class="home-game-content"><MatchDetails :player="player" :game-id="selectedMatch.gameId" :match="selectedMatch" :connected="snapshot?.connected" self/></div>
-    </PlayerDrawer>
+    <HistoryGameDrawer v-if="selectedMatch && player" :player="player" :match="selectedMatch"
+      :connected="snapshot?.connected" :active="active ?? true" @close="selectedGame=null"/>
   </section>
 </template>
 <style scoped>
@@ -186,12 +172,4 @@ const historyMessage = computed(() => filtering.value ? uiText.historyFilters.em
 @media(max-width:940px){
   :where(.home-session):is(.home-session){grid-row:3;}
 }
-</style>
-<style scoped>
-.home-game-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 14px; flex:none; }
-.home-game-identity { display:flex; align-items:center; gap:8px; min-width:0; }
-.home-game-heading h2 { margin:0; font-size:15px; }
-.home-game-heading p { display:flex; gap:4px 9px; flex-wrap:wrap; margin:2px 0 0; font-size:11px; color:var(--muted); }
-.home-game-content { min-height:0; overflow:auto; background:var(--panel); container-type:inline-size; }
-
 </style>

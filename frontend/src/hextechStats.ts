@@ -3,8 +3,8 @@ import type { Guide } from "../bindings/leaguepingo/internal/guides/models";
 import { isRemake } from "./matchStats";
 import { matchAugmentName } from "./matchMode";
 
-export function hextechMatches(history: Match[]) {
-  return history.filter((m) => m.queueId === 2400 && !isRemake(m));
+export function hextechMatches(history: Match[], championId = 0) {
+  return history.filter((m) => m.queueId === 2400 && !isRemake(m) && (!championId || m.championId === championId));
 }
 
 export type AugmentStat = {
