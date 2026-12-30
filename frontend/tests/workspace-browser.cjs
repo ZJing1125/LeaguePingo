@@ -379,6 +379,19 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     base:{query:last10Query,runes:[8229,8226,8210,8237,8444,8451,5008,5008,5001],runeNames:['奥术彗星'],skills:['E','Q','W']}});
   assert.equal(initial.height,76);
   assert.equal(await apply.innerText(),'应用符文');
+  const buttonBox=await apply.boundingBox();
+  const apTeam=players.map((p,i)=>p.team==='ally'
+    ? {...p,championId:[84,105,99,40,0][i],championState:i===3?'intent':'selected'} : p);
+  const gap=panel.locator('.composition');
+  await push({draftPhase:'last10',draftBans:[],participants:apTeam});
+  assert.match(await gap.innerText(),/偏全 AP · 缺前排/);
+  assert.match(await gap.getAttribute('title'),/4 名英雄 · 含未锁定预选/);
+  assert.ok(await gap.evaluate(e=>e.scrollWidth<=e.clientWidth));
+  assert.deepEqual(await panel.locator('footer').boundingBox(),initial);
+  assert.deepEqual(await apply.boundingBox(),buttonBox);
+  await push({draftPhase:'last10',draftBans:[40],participants:apTeam});
+  assert.equal(await gap.count(),0);
+  assert.deepEqual(await apply.boundingBox(),buttonBox);
   await apply.click();
   await panel.getByText('客户端符文页已满，请先手动删除一页后重试').waitFor({timeout:3000});
   assert.deepEqual(await panel.locator('footer').boundingBox(),initial);

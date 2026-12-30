@@ -41,6 +41,8 @@ export const uiText = {
     close:'关闭搜索', stage:'当前对局', rooms:'会话', find:'搜索玩家', back:'回到本局', backPlayer:'返回', previousPlayer:(name:string)=>`返回：${name}`, self:'我', open:'查看详情',
     hidden:'身份暂不可用', private:'生涯未公开', banned:'预选被禁', waiting:'待预选', bans:'已禁用',
     allyBans:'我方禁用', enemyBans:'敌方禁用', enemyPicks:'敌方已选',
+    composition:'己方阵容', compositionGaps:{physical:'偏全 AD', magic:'偏全 AP', frontline:'缺前排'},
+    compositionHint:(count:number,intent:boolean)=>`已识别己方 ${count} 名英雄 · ${intent ? '含未锁定预选' : '均已锁定'} · 按常规伤害类型和前排能力判断`,
     prepare:'本局备战', check:'手查符文、技能与召唤师技能', prepVerified:'已核验', prepManual:'手查',
     prepIntent:'预选', prepSkillOrder:(first:string,second:string)=>`主 ${first} 副 ${second}`,
     guide:'查看攻略', details:'队员详情',

@@ -3,6 +3,7 @@ import { useRuneApply } from '../composables/useRuneApply';
 import { computed } from 'vue';
 import type { Snapshot } from '../../bindings/leaguepingo/internal/core/models';
 import { allyRows, draftBansBySide, draftGuide, draftPhase, enemySelectedRows, heroInfo, prepSummary } from '../design/workspace';
+import { draftComp } from '../draftComp';
 import { championSplash } from '../gameAssets';
 import { playerName } from '../presentation';
 import { scoutStats } from '../scoutStats';
@@ -22,6 +23,10 @@ const rows = computed(() => allyRows(props.snapshot).map(p => ({
 })));
 const me = computed(() => rows.value.find(row => row.self));
 const bans = computed(() => draftBansBySide(props.snapshot));
+const composition = computed(() => {
+  const { combined, ally, enemy } = bans.value;
+  return draftComp(props.snapshot.participants ?? [], [...combined, ...ally, ...enemy]);
+});
 const enemyPicks = computed(() => enemySelectedRows(props.snapshot).map(p => ({
   key: p.key, id: p.championId || 0, label: heroInfo(p, props.snapshot).label,
 })));
@@ -49,6 +54,10 @@ const last10Line = computed(() => {
       </div>
     </header>
     <div class="slices">
+      <div v-if="composition" class="composition" :title="copy.compositionHint(composition.count, composition.includesIntent)">
+        <span>{{ copy.composition }}</span>
+        <strong>{{ composition.gaps.map(gap => copy.compositionGaps[gap]).join(' · ') }}</strong>
+      </div>
       <article v-for="{p,hero,stats,hidden,self,intent} in rows" :key="p.key" :class="{self}">
         <img v-if="championSplash(hero.id)" :src="championSplash(hero.id)" alt=""/>
         <GameIcon v-if="hero.id" :id="hero.id" :size="35"/><i v-else aria-hidden="true"></i>
@@ -98,10 +107,11 @@ header {padding:0 13px;justify-content:space-between;background:var(--lp-ally-so
 .ban-group.ally :deep(.game-icon) {box-shadow:0 0 0 1px rgb(116 235 198 / 55%);border-radius:3px}
 .ban-group.enemy :deep(.game-icon) {box-shadow:0 0 0 1px rgb(255 142 122 / 60%);border-radius:3px}
 .ban-sep {width:1px;height:14px;background:var(--lp-line-hi);margin:0 2px;flex:none}
-.enemy-picks {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 14px;border-bottom:1px solid var(--lp-line);background:rgb(255 142 122 / 6%);color:var(--lp-enemy);font-size:11px;font-weight:600}
+.composition,.enemy-picks {flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 14px;border-bottom:1px solid var(--lp-line);background:rgb(255 142 122 / 6%);color:var(--lp-enemy);font-size:11px;font-weight:600}
+.composition {background:var(--lp-gold-soft);color:var(--lp-gold);white-space:nowrap}
 .enemy-icons {display:flex;align-items:center;gap:4px}
-.slices {min-height:0;overflow:auto;overscroll-behavior:contain}
-article {isolation:isolate;position:relative;overflow:hidden;gap:10px;height:clamp(62px,20%,96px);padding:0 14px;border-bottom:1px solid var(--lp-line)}
+.slices {display:flex;flex-direction:column;min-height:0;overflow:auto;overscroll-behavior:contain}
+article {isolation:isolate;position:relative;overflow:hidden;gap:10px;flex:1;min-height:62px;max-height:96px;padding:0 14px;border-bottom:1px solid var(--lp-line)}
 article.self {box-shadow:inset 3px 0 var(--lp-ally)}
 article img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 32%;z-index:-1;opacity:.42;mask-image:linear-gradient(90deg,#0003,#0005 45%,black)}
 article i {width:35px;height:35px;border:1px dashed var(--lp-line-hi);border-radius:50%}
