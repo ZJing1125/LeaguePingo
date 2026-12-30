@@ -6,7 +6,7 @@
 
 服务 Windows amd64 国服玩家。赛前信息服务于局内判断，兼顾峡谷与娱乐模式。界面清晰、响应及时、资源占用低，尤其保护游戏焦点、走位与帧时间。性能结论须有测量依据。
 
-默认交付仍为 Go + Wails 3 + Vue 3。Electron + Vue 3 + TypeScript + Go Sidecar 渐进迁移中，候选只供内部验证。Tailwind 与新版 HUD 属于设计方向。版本看 [go.mod](go.mod)、锁文件与工作流，能力看代码、测试和对应提交的验收证据。参考[当前架构](docs/ARCHITECTURE.md)与[架构决策](docs/decisions/README.md)。
+默认交付仍为 Go + Wails 3 + Vue 3。Electron + Vue 3 + TypeScript + Go Sidecar 渐进迁移中，官网独立提供已授权的 Electron 体验版，常规开发不自动发布体验版。Tailwind 与新版 HUD 属于设计方向。版本看 [go.mod](go.mod)、锁文件与工作流，能力看代码、测试和对应提交的验收证据。参考[当前架构](docs/ARCHITECTURE.md)与[架构决策](docs/decisions/README.md)。
 
 ## 2. 接手任务
 

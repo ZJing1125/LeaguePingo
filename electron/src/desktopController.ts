@@ -304,7 +304,9 @@ export class DesktopController {
     if (!['sidebar','rail','hold'].includes(mode)) hud.setBounds(bounds ?? this.ports.panel());
     hud.setAlwaysOnTop(this.state.pinned || readonly, 'screen-saver');
     hud.setIgnoreMouseEvents(readonly);
-    hud.setFocusable(!readonly);
+    // A visible hold already rejects focus. Resetting it during the handoff
+    // can deactivate the foreground owner on Windows.
+    if (mode !== 'caption') hud.setFocusable(!readonly);
     // Queue the latest mode, cached data and wake signal before the native
     // show. IPC dispatch alone does not guarantee a Chromium paint.
     this.publish();

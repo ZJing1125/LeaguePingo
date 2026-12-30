@@ -13,7 +13,7 @@ node electron/scripts/smoke.cjs --packaged "artifacts/electron-candidate/$(git r
 
 构建拒绝非 Windows/amd64、额外参数、脏工作树、未通过当前提交受管 Windows 构建的程序、已有输出和并行打包。目录为 `artifacts/electron-candidate/<完整提交>/`；失败产物保留供调查，不自动覆盖、删除或晋升。此目录和现有 `bin/artifacts.json` 分开管理，不伪装成通过游戏验收的交付物。
 
-`electron-builder` 固定 26.18.0，只执行 `dir` 目标，运行时使用已安装的 Electron 45.5.0，不请求 NSIS、签名证书或系统工具。主EXE品牌资源由锁定builder内置JS编辑器写入，明确关闭签名（见BUG-0180）；仍为不公开交付的内部候选。锁文件对 tar 和 minimatch 指定已修复版本，保留旧版 minimatch 的调用约定；不运行 audit fix --force。后续更新须复核真实目录打包兼容性与依赖审计。
+`electron-builder` 固定 26.18.0，只执行 `dir` 目标，运行时使用已安装的 Electron 45.5.0，不请求 NSIS、签名证书或系统工具。主EXE品牌资源由锁定builder内置JS编辑器写入，明确关闭签名（见BUG-0180）；目录包供验证，官网独立体验版另经安装验收流程和明确发布授权。锁文件对 tar 和 minimatch 指定已修复版本，保留旧版 minimatch 的调用约定；不运行 audit fix --force。后续更新须复核真实目录打包兼容性与依赖审计。
 
 ASAR 输入通过新建暂存目录收窄为八个生产宿主模块、Vue 双入口及静态资源和锁定 `ws` 运行依赖。测试、smoke 辅助模块、源码、source map、协作文档和本机配置不进入暂存目录；资源树不允许符号链接。`leaguepingo-core.exe` 以 `windowsgui` 子系统编译，作为唯一自有外部资源直接放在安装资源目录，禁止向临时目录解压执行。
 
