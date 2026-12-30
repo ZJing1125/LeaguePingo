@@ -77,8 +77,48 @@ func TestPersonalContextAndRoleWithdrawal(t *testing.T) {
 	}
 	r := Runner{queue: 420, quick: QuickFacts{Recent: QuickWindow{End: 300}}}
 	r.prepareFocus(301)
-	r.personalDecision(301)
+	r.projectDecision(Snapshot{GameTime: 301})
 	if r.quick.Decision != (Decision{}) {
 		t.Fatal("stale advice")
+	}
+}
+
+func TestResourceWindowPrioritiesAndHistory(t *testing.T) {
+	raw := Raw{mapSides: map[int]string{1: "self", 2: "opponents", 3: "allies", 4: "allies", 5: "opponents", 6: "opponents", 7: "opponents"}}
+	raw.Events.Events = []Event{{0, "GameStart", 0}, {1, "DragonKill", 320}, {2, "HordeKill", 480}, {3, "DragonKill", 640}, {4, "TurretKilled", 700}, {5, "HeraldKill", 905}, {6, "InhibKilled", 966}, {7, "HordeKill", 967}, {8, "BaronKill", 1200}}
+	rules := DefaultRuleRegistry().Lookup("16.25", 11, "CLASSIC", 440)
+	raw.Game.MapNumber, raw.Game.Mode = 11, "CLASSIC"
+	read := func(now int, role string) Decision {
+		sec := float64(now)
+		raw.Game.Time = &sec
+		s := normalize(raw, 440, rules)
+		d := Decision{}
+		d.resourceWindow(s, role)
+		return d
+	}
+	if d := read(1250, "jungle"); !strings.Contains(d.Resources, "小龙×2") || !strings.Contains(d.Resources, "巢虫×2") || strings.Count(d.Resources, "推进") != 1 || strings.Contains(d.Resources, "大龙") {
+		t.Fatal(d)
+	}
+	raw.Events.Events = raw.Events.Events[:1]
+	for _, role := range []string{"mid", "support", "jungle"} {
+		if d := read(239, role); d.Headline != "" {
+			t.Fatal(d)
+		}
+		if d := read(240, role); d.Priority != "resource" || !strings.Contains(d.Headline, "准备") {
+			t.Fatal(d)
+		}
+		if d := read(255, role); !strings.Contains(d.Headline, "临近") {
+			t.Fatal(d)
+		}
+		if d := read(300, role); d.Headline != "" || d.Priority != "" {
+			t.Fatal(d)
+		}
+	}
+	if d := read(260, "adc"); d.Priority != "" || d.Headline != "" {
+		t.Fatal(d)
+	}
+	raw.Events.Events = nil
+	if d := read(260, "mid"); d != (Decision{}) {
+		t.Fatal("incomplete feed", d)
 	}
 }

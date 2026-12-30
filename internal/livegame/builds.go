@@ -230,7 +230,7 @@ func (r *Runner) SetGuide(state guides.State) {
 	// press keeps its original quote until release or expiry.
 	r.quick.Build = QuickBuild{}
 	if r.latest.Builds.Status == "ready" {
-		r.personalDecision(r.latest.GameTime)
+		r.projectDecision(r.latest)
 		if r.latest.Focus != nil {
 			f := *r.latest.Focus
 			f.Decision = r.quick.Decision

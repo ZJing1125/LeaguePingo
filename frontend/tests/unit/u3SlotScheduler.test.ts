@@ -249,3 +249,25 @@ it('uses current personal item priority but never replaces a frozen second slot'
   expect(refreshFrozenU3CaptionSlots(slots,live,ALL_ROWS,NOW)[0]?.kind).toBe('item');
   expect(scheduleU3CaptionSlots(live,ALL_ROWS,AUTO_PINS,NOW+16000)[0]?.kind).toBe('item');
 });
+
+it('prioritizes Go preparation windows without overriding ADC survival, pins or frozen slots',()=>{
+  const live=makeLive({gameTimeSec:600});
+  live.timers[0]!.urgent=false;
+  live.timers[0]!.remainingSec=60;
+  const first=()=>scheduleU3CaptionSlots(live,ALL_ROWS,AUTO_PINS,NOW);
+  const original=first();
+  expect(original[0]?.kind).toBe('threat');
+  for(const role of ['mid','support','jungle'] as const){
+    live.focus!.role=role;
+    live.focus!.decision={priority:'resource'};
+    expect(first()[0]?.kind).toBe('resource');
+  }
+  expect(refreshFrozenU3CaptionSlots(original,live,ALL_ROWS,NOW)[0]?.kind).toBe('threat');
+  expect(scheduleU3CaptionSlots(live,ALL_ROWS,{slot1:'item',slot2:'auto'},NOW)[0]?.kind).toBe('item');
+  live.focus!.role='adc';
+  live.focus!.decision={priority:'threat'};
+  live.timers[0]!.urgent=true;
+  expect(first()[0]?.kind).toBe('threat');
+  live.timers=[];
+  expect(first().some(s=>s?.kind==='resource')).toBe(false);
+});

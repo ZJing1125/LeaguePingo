@@ -11,7 +11,7 @@ import (
 // The new evaluation applies to the desktop and the next press.
 func (r *Runner) refreshFocus() {
 	r.prepareFocus(r.latest.GameTime)
-	r.personalDecision(r.latest.GameTime)
+	r.projectDecision(r.latest)
 	// An LCU correction is not a new live sample. Preserve its original expiry.
 	old := r.latest.Focus
 	next := r.focusSnapshot(r.latest)
@@ -343,7 +343,8 @@ func newFinishedItem(self SeatChanges) string {
 	return ""
 }
 
-func (r *Runner) personalDecision(second int) {
+func (r *Runner) projectDecision(s Snapshot) {
+	second := s.GameTime
 	q := &r.quick
 	if (r.queue != 420 && r.queue != 440) || q.Recent.End != second || q.Recent.End-q.Recent.Start < previewSeconds || len(r.history.frames) == 0 {
 		return
@@ -364,7 +365,9 @@ func (r *Runner) personalDecision(second int) {
 	if r.prepared.Recent.Start == q.Recent.Start && r.prepared.Recent.End == second {
 		change = r.prepared.Recent.Self
 	}
-	q.personal(&end.seats, before, change, r.opening.verifiedRole())
+	role := r.opening.verifiedRole()
+	q.personal(&end.seats, before, change, role)
+	q.Decision.resourceWindow(s, role)
 }
 
 func (q *QuickFacts) personal(live, before *roster, change SeatChanges, role string) {

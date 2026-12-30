@@ -276,7 +276,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 			s.Builds.Pivot = BuildPivot{ID: q.AltItemID, Name: q.AltName, Remaining: q.AltRemaining, Context: q.altContext(false)}
 		}
 	}
-	r.personalDecision(s.GameTime)
+	r.projectDecision(s)
 	before := r.hold.frame
 	if s.Status == "active" && s.GameTime < before.Facts.Recent.End {
 		r.hold.frame = HeldQuick{}
@@ -478,6 +478,7 @@ func liveAnalysisQueue(queue int) bool {
 }
 
 type Snapshot struct {
+	resources    string
 	Focus        *FocusSnapshot  `json:"focus,omitempty"`
 	ConnectionID uint64          `json:"connectionId"`
 	GameID       int64           `json:"gameId"`
@@ -507,6 +508,9 @@ func normalize(raw Raw, queue int, rules []ObjectiveRule) Snapshot {
 		}
 		s.Timers = timersAt(*raw.Game.Time, raw.Events.Events, rules)
 		s.RulesStatus = "configured"
+		if queue == 420 || queue == 440 {
+			s.resources = resourceHistory(raw)
+		}
 	}
 	return s
 }
