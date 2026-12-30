@@ -35,7 +35,7 @@ export interface CaptionRowFlags {
   threat?: boolean;
 }
 
-const MID_PHASE_SEC = 15 * 60;
+const MID_PHASE_SEC = 14 * 60;
 const LATE_PHASE_SEC = 25 * 60;
 
 function extractCandidates(

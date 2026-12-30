@@ -9,6 +9,7 @@ import (
 // Keep the source patch distinct from the observed state.
 // Strengths and Shortfalls are comma-separated axis keys so FocusSnapshot stays comparable.
 type SituationSummary struct {
+	Growth     string `json:"growth,omitempty"`
 	Phase      string `json:"phase,omitempty"`
 	PriorPatch string `json:"priorPatch,omitempty"`
 	PatchPairs int    `json:"patchPairs,omitempty"`
@@ -24,7 +25,7 @@ var liveRiftScale = RiftScale{Slight: 30, Strong: 80}
 
 func riftPhase(second int) (string, Dimensions[int]) {
 	switch {
-	case second < 900:
+	case second < 840:
 		return "early", Dimensions[int]{Development: 40, Combat: 30, Objectives: 30}
 	case second < 1500:
 		return "mid", Dimensions[int]{Development: 25, Combat: 35, Objectives: 40}
@@ -142,7 +143,8 @@ func summarizeSituation(prev, cur SituationWindow, phase string) SituationSummar
 		State:    assessmentState(comp.Current),
 		Reversal: comp.ReversalCandidate,
 	}
-	if c := cur.Evidence.Scaling; c.Known {
+	out.Growth = growthAdvice(cur, out.State)
+	if c := cur.prior; c.Known {
 		out.PatchPairs = cur.patchPairs
 		if cur.patchPairs > 0 {
 			out.PriorPatch = priorPatch
@@ -312,11 +314,119 @@ func (r *Runner) contextualize(w *SituationWindow, ev RankedEvidence, live *rost
 		w.Weights.Structure = 10
 		w.Weights.Objectives -= w.Weights.Structure
 	}
-	d.Scaling, w.patchPairs = patchPrior(r.gamePatch, r.queue, live)
+	w.prior, w.patchPairs = patchPrior(r.gamePatch, r.queue, live)
+	d.Scaling = w.prior
+	if (r.queue == 420 || r.queue == 440) && sameSeason(r.gamePatch, priorPatch) {
+		if now, remaining, ok := lineupPower(live, w.End); ok {
+			w.remaining = remaining
+			if signals.GearKnown {
+				w.itemTempo = signals.AllyDelta - signals.EnemyDelta
+			}
+			d.Scaling = Contrast{Known: true, Value: signOf(w.prior.Value + now)}
+		}
+	}
 	if d.Scaling.Value != 0 {
-		w.Weights.Scaling = w.patchPairs
+		w.Weights.Scaling = max(1, w.patchPairs)
 		w.Weights.Objectives -= w.Weights.Scaling
 	}
+}
+
+// 16.24 qualitative power windows, not measured win rates. Each champion
+// contributes at most one point per phase. Unlisted picks have no vote.
+type powerCurve struct{ early, mid, late int }
+
+var powerWindows = func() map[int]powerCurve {
+	m := map[int]powerCurve{}
+	add := func(c powerCurve, ids ...int) {
+		for _, id := range ids {
+			m[id] = c
+		}
+	}
+	// Early pressure / lane bullies
+	add(powerCurve{1, 0, -1}, 2, 5, 19, 58, 60, 64, 80, 119, 421)
+	add(powerCurve{1, 0, 0}, 21, 22, 43, 51, 53, 59, 76, 111, 126, 133, 555)
+	// Mid-game spikes
+	add(powerCurve{0, 1, -1}, 7, 56, 91, 121, 238, 246, 950)
+	add(powerCurve{0, 1, 0}, 1, 3, 4, 6, 28, 39, 50, 55, 61, 62, 68, 79, 81, 82, 84, 85, 89, 90, 99, 103, 105, 120, 122, 127, 131, 150, 163, 164, 234, 254, 266, 360, 517, 711, 799)
+	// Late carries and scaling utility
+	add(powerCurve{-1, 0, 1}, 8, 10, 11, 13, 16, 18, 23, 24, 26, 29, 30, 38, 41, 45, 67, 69, 75, 96, 112, 136, 145, 203, 221, 222, 235, 268, 516, 523, 777, 887, 901)
+	add(powerCurve{0, 0, 1}, 14, 15, 17, 31, 34, 36, 37, 40, 44, 57, 98, 101, 115, 117, 134, 147, 157, 161, 200, 202, 223, 245, 498)
+	// Relatively stable utility or flexible timing
+	add(powerCurve{}, 12, 20, 25, 32, 33, 48, 54, 63, 72, 78, 86, 113, 154, 201, 267, 412, 427, 432, 497, 526, 875, 888)
+	return m
+}()
+
+func lineupPower(live *roster, second int) (current, remaining int, ok bool) {
+	if live == nil {
+		return
+	}
+	var n [3]int
+	var self optionalTeam
+	var diff powerCurve
+	for _, p := range live {
+		if p.team != 1 && p.team != 2 {
+			return
+		}
+		if p.self {
+			self = p.team
+		}
+		c, known := powerWindows[p.champion]
+		if !known {
+			continue
+		}
+		n[p.team]++
+		side := 1
+		if p.team == 2 {
+			side = -1
+		}
+		diff.early += side * c.early
+		diff.mid += side * c.mid
+		diff.late += side * c.late
+	}
+	if self == 0 || n[1] < 4 || n[2] < 4 {
+		return
+	}
+	phase, _ := riftPhase(second)
+	now := diff.early
+	if phase == "mid" {
+		now = diff.mid
+	}
+	if phase == "late" {
+		now = diff.late
+	}
+	if self == 2 {
+		now, diff.late = -now, -diff.late
+	}
+	if now >= 2 || now <= -2 {
+		current = signOf(now)
+	}
+	// Both the late edge and the change must be material. Once late,
+	// there is no unplayed power window left to promise.
+	delta := diff.late - now
+	if diff.late >= 3 && delta >= 3 || diff.late <= -3 && delta <= -3 {
+		remaining = delta
+	}
+	return current, remaining, true
+}
+
+func growthAdvice(w SituationWindow, state string) string {
+	if w.remaining == 0 || state == "conflicting" || state == "unknown" {
+		return ""
+	}
+	d, c := w.Evidence.Development, w.Evidence.Combat
+	if !c.Known || c.Conflict || d.Conflict {
+		return ""
+	}
+	// Finished-item tempo corroborates development, not an inferred gold total.
+	gear := w.itemTempo
+	leading := state == "lead" || state == "strongLead" || state == "ahead"
+	if leading && w.remaining < 0 && c.Value >= 0 && d.Value >= 0 && (c.Value > 0 || gear > 0 && d.Value > 0) {
+		return "accelerate"
+	}
+	if w.remaining > 0 && (state == "deficit" || state == "behind") && c.Value >= -1 && c.Value <= 0 && d.Value >= -1 && d.Value <= 0 && (c.Value < 0 || gear < 0 && d.Value < 0) {
+		return "scale"
+	}
+	return ""
 }
 
 // KR Emerald+ ranked solo/duo. Derived lane coefficients, see docs/LIVEGAME.md.
@@ -445,13 +555,15 @@ type Assessment struct {
 }
 
 type SituationWindow struct {
-	Mode       string
-	Generation uint64 // continuous evidence segment, reset on loss of continuity
-	Start, End int
-	Evidence   Dimensions[Contrast]
-	Weights    Dimensions[int]
-	patchPairs int
-	partialMap bool // incomplete event coverage or uncertain ownership
+	Mode                 string
+	Generation           uint64 // continuous evidence segment, reset on loss of continuity
+	Start, End           int
+	Evidence             Dimensions[Contrast]
+	Weights              Dimensions[int]
+	patchPairs           int
+	remaining, itemTempo int
+	prior                Contrast
+	partialMap           bool // incomplete event coverage or uncertain ownership
 }
 
 func (s RiftScale) band(score int) int {
@@ -549,6 +661,12 @@ func (s RiftScale) Compare(before, now SituationWindow) RiftComparison {
 		return result
 	}
 	// Losing or gaining an input is not an observed change in play.
+	// A scheduled power window transition is not a witnessed comeback.
+	previousPhase, _ := riftPhase(before.End)
+	currentPhase, _ := riftPhase(now.End)
+	if previousPhase != currentPhase {
+		before.Evidence.Scaling = now.Evidence.Scaling
+	}
 	previous, present := before.Evidence.axes(), now.Evidence.axes()
 	pw, nw := before.Weights.axes(), now.Weights.axes()
 	for i, v := range previous {

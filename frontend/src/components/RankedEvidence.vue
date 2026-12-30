@@ -44,6 +44,7 @@ function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.
       <p v-if="focus.situation && focus.situation.state" class="situation-row" :class="focus.situation.state">
         <span v-if="focus.situation.phase" class="sit-phase">{{ copy.situation.phase[focus.situation.phase] }}</span>
         <strong class="sit-state">{{ copy.situation.state[focus.situation.state] }}</strong>
+        <span v-if="focus.situation.growth" :title="copy.situation.growthHint">{{ copy.situation.growth[focus.situation.growth] }}</span>
         <em v-if="focus.situation.trend" class="sit-trend" :class="focus.situation.trend">{{ copy.situation.trend[focus.situation.trend] }}</em>
         <em v-if="focus.situation.reversal" class="sit-reversal">{{ copy.situation.reversal }}</em>
         <span v-if="focus.situation.strengths" class="sit-edge">{{ copy.situation.strengths }}：{{ axisList(focus.situation.strengths) }}</span>

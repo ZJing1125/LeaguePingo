@@ -114,6 +114,8 @@ export const uiText = {
     trend:{up:'上升',down:'下降',flat:'持平'},
     activity:(a:string,d:string)=>'参战频率'+a+' · 阵亡频率'+d,
     situation:{
+      growth:{accelerate:'领先但偏前期，注意控资源提速',scale:'阵容偏后期，稳住发育等待发力'},
+      growthHint:'按英雄常规发力期与当前对局表现判断，不代表预测胜率',
       phase:{early:'前期',mid:'中期',late:'后期'},
       state:{
         strongLead:'我方明显优势',lead:'我方小优',ahead:'我方占优',even:'局势胶着',

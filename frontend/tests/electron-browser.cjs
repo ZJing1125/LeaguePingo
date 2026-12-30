@@ -304,7 +304,7 @@ async function run() {
           await page.setViewportSize({width,height});
           const emit=(rows,n)=>page.evaluate(({token,rows,press})=>window.testEmit('leaguepingo:quick',{token,anchored:true,frame:{press,start:120,end:240,expires:Date.now()+4000,rows,...(rows.allies?{pushStart:14,pushEnd:140}:{})}}),{token:n,rows,press:token});
           const callsBefore = await page.evaluate(() => window.testCalls.length);
-          await emit(token===8?{...focus,spikes:'1:3031,2:3036',impact:'103,1',allies:'push:103sb,99b,222b,22b,64',opponents:'push:1b,2b,3b,4b,5'}:focus,token);
+          await emit(token===8?{...focus,growth:'accelerate',spikes:'1:3031,2:3036',impact:'103,1',allies:'push:103sb,99b,222b,22b,64',opponents:'push:1b,2b,3b,4b,5'}:focus,token);
           await page.waitForFunction(t=>window.quickAcks.includes(t),token,{timeout:2000});
           assert.equal(await page.evaluate(() => window.testCalls.length), callsBefore);
           if (token===6) {
@@ -318,7 +318,7 @@ async function run() {
           if (token===7) assert.equal(await quick.locator('.game-icon').count(),3);
           const box=await quick.boundingBox();
           assert.ok(box.y>=0 && box.y+box.height<=height);
-          assert.match(await quick.locator('header').innerText(),/我方明显优势 · 态势走弱/);
+          assert.match(await quick.locator('header').innerText(),token===8?/领先但偏前期，注意控资源提速/:/我方明显优势 · 态势走弱/);
           assert.match(await quick.locator('footer').innerText(),/0:14–2:20/);
           if (token===8) {
             assert.match(await quick.locator('footer').innerText(),/连续参战突出/);

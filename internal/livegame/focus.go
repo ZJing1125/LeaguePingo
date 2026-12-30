@@ -30,7 +30,7 @@ func (r *Runner) prepareFocus(second int) {
 func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 	q := &r.quick
 	q.Focus = [2]string{}
-	q.Situation = ""
+	q.Situation, q.Growth = "", ""
 	q.Spikes = ""
 	r.situation = SituationSummary{}
 	q.PushStart, q.PushEnd = 0, 0
@@ -87,6 +87,7 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 		r.contextualize(&cur, evidence, live)
 		r.situation = r.situations.observe(cur, phase)
 		q.Situation = r.situation.quickStatus()
+		q.Growth = r.situation.Growth
 	}
 	// Do not wait for another death when a repeated direct threat has
 	// independently become a verified finisher. A core alone is insufficient.

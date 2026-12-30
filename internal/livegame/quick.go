@@ -13,7 +13,7 @@ import (
 // Scope, mode, revision and expiry belong to the enclosing PreparedFrame.
 type QuickFacts struct {
 	KillGap, LevelGap          string
-	Situation                  string
+	Situation, Growth          string
 	Spikes                     string
 	Impact                     string
 	Focus                      [2]string
@@ -177,6 +177,9 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 	}
 	if h.Facts.Situation != "" {
 		rows["situation"] = h.Facts.Situation
+		if h.Facts.Growth != "" {
+			rows["growth"] = h.Facts.Growth
+		}
 	}
 	if h.Facts.Feedback != "" {
 		rows["feedback"] = h.Facts.Feedback

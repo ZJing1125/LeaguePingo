@@ -18,6 +18,7 @@ interface RankedEvidence {
 }
 export interface CoreRoute { championId:number; structures:number; objectives:number; afterEpic?:number }
 interface SituationSummary {
+  growth?:'accelerate'|'scale';
   phase?:'early'|'mid'|'late';
   state?:'strongLead'|'lead'|'even'|'deficit'|'strongDeficit'|'ahead'|'behind'|'conflicting'|'unknown';
   trend?:'improving'|'flat'|'worsening';

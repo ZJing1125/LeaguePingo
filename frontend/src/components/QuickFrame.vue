@@ -41,6 +41,8 @@ const impact=computed(()=>{
   return a || b ? uiText.rankedEvidence.impact(a ? championName(a) : '',b ? championName(b) : '') : '';
 });
 const headline=computed(()=>{
+  const growth=props.view.frame.rows.growth;
+  if (growth==='accelerate' || growth==='scale') return situation.growth[growth];
   const [state,trend]=props.view.frame.rows.situation?.split(':') ?? [];
   if (!state || !Object.hasOwn(situation.state,state)) return copy.title;
   const label=situation.state[state as keyof typeof situation.state];
@@ -82,7 +84,7 @@ watch(()=>props.view, (view,_,cancel)=>{
 
 <template>
   <section ref="panel" :class="{anchored:view.anchored,dense,crowded}" class="quick-frame lp-surface lp-u3-surface" :aria-label="copy.title">
-    <header><strong>{{ headline }}</strong><time>{{ clock(view.frame.start) }} – {{ clock(view.frame.end) }}</time></header>
+    <header><strong :class="{growth:view.frame.rows.growth}">{{ headline }}</strong><time>{{ clock(view.frame.start) }} – {{ clock(view.frame.end) }}</time></header>
     <dl>
       <div v-for="key in present" :key="key" :data-fact="key" :class="{withdrawn: !view.frame.rows[key], caution:key==='feedback' && (initial.feedback==='deaths'||initial.feedback?.startsWith('repeat:'))}">
         <template v-if="key==='allies' || key==='opponents'">
@@ -132,6 +134,7 @@ watch(()=>props.view, (view,_,cancel)=>{
 header, dl div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 header { padding-bottom: .65em; border-bottom: 1px solid var(--lp-line-hi); }
 header strong { font-size: 1.12em; }
+header strong.growth {white-space:nowrap;font-size:min(1.12em,3.45vw)}
 time { color: var(--lp-ally); font-family: var(--lp-font-mono); }
 dl { margin: .35em 0 0; }
 dl div { padding: .37em 0; align-items: center; min-height: 2.2em; box-sizing: border-box; }
