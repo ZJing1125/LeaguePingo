@@ -5,6 +5,7 @@ import { errorMessage, queueName, type PlayerViewState } from "./presentation";
 import { recordVisibleResponse } from "./responseMetrics";
 import { codedError, retryTime } from './errors';
 import { hostSleeping } from './hostActivity';
+import { filterHistory, type HistoryResult } from "./historyInsights";
 
 export const HISTORY_PAGE_SIZE = 20;
 export const MAX_HISTORY_PAGES = 50;
@@ -127,8 +128,38 @@ export function useHistoryBrowser(
   const analysisMatches = computed(() =>
     matches.value.slice(0, props.state.sampleSize ?? 20),
   );
+  const heroFilter = ref(0);
+  const resultFilter = ref<HistoryResult>("all");
+  const filtering = computed(() => heroFilter.value !== 0 || resultFilter.value !== "all");
+  const listMatches = computed(() => filterHistory(matches.value, heroFilter.value, resultFilter.value));
+  watch([() => props.player.key, () => props.player.connectionId, () => props.state.queue], () => {
+    heroFilter.value = 0;
+    resultFilter.value = "all";
+  });
+  function filterList(hero: number, result: HistoryResult) {
+    if (hero === heroFilter.value && result === resultFilter.value) return;
+    if (props.state.pageBusy) {
+      props.state.stopRequested = true;
+      pendingPage?.cancel();
+    }
+    heroFilter.value = hero;
+    resultFilter.value = result;
+    props.state.page = props.state.browseTarget = 1;
+    props.state.expanded = [];
+    jumpDraft.value = "1";
+    jumpError.value = "";
+    void scrollTop();
+  }
+  function toggleHero(id: number) {
+    filterList(id === heroFilter.value ? 0 : id, resultFilter.value);
+  }
+  function selectMode(queue: string) {
+    if (queue === props.state.queue) return;
+    props.state.queue = queue;
+    changeCriteria();
+  }
   const pageMatches = computed(() =>
-    matches.value.slice(
+    listMatches.value.slice(
       ((props.state.page ?? 1) - 1) * HISTORY_PAGE_SIZE,
       (props.state.page ?? 1) * HISTORY_PAGE_SIZE,
     ),
@@ -146,11 +177,11 @@ export function useHistoryBrowser(
     recordVisibleResponse(null,performance.now(),() => workspaceActive() && props.player.responseId===id,id);
   }, { immediate:true, flush:"post" });
   const knownPages = computed(() =>
-    Math.max(1, Math.ceil(matches.value.length / HISTORY_PAGE_SIZE)),
+    Math.max(1, Math.ceil(listMatches.value.length / HISTORY_PAGE_SIZE)),
   );
   const canFetch = computed(
     () =>
-      !hostSleeping.value && props.connected &&
+      !filtering.value && !hostSleeping.value && props.connected &&
       props.player.identityState === "known",
   );
   const maxJumpPage = computed(() =>
@@ -276,7 +307,7 @@ export function useHistoryBrowser(
     }
     let pageShown = state.page === page;
     async function showAvailablePage() {
-      if (background || pageShown || queue !== props.state.queue || filtered().length <= (page - 1) * HISTORY_PAGE_SIZE) return;
+      if (filtering.value || background || pageShown || queue !== props.state.queue || filtered().length <= (page - 1) * HISTORY_PAGE_SIZE) return;
       state.page = page;
       pageShown = true;
       await scrollTop();
@@ -373,7 +404,7 @@ export function useHistoryBrowser(
       // Keep the existing page on failure/no new matches. A short last page is
       // valid; the known total is only final once the source is exhausted.
       const count = filtered().length;
-      if (!background && (page === 1 || count > (page - 1) * HISTORY_PAGE_SIZE)) {
+      if (!background && !filtering.value && (page === 1 || count > (page - 1) * HISTORY_PAGE_SIZE)) {
         state.page = page;
         if (props.state === state && !pageShown) await scrollTop();
       }
@@ -459,6 +490,7 @@ export function useHistoryBrowser(
     allMatches,
     matches,
     analysisMatches,
+    heroFilter, resultFilter, filtering, listMatches, filterList, toggleHero, selectMode,
     pageMatches,
     knownPages,
     canFetch,

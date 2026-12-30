@@ -4,6 +4,14 @@ import { toDisplayString } from "vue";
 // Native template formatters preserve JS interpolation; text formatters preserve Vue display semantics.
 // Compatibility fragments (lookup tokens, role keys, selectors) must change together with their consumers.
 export const uiText = {
+  historyFilters: {
+    clearMark: "×", unknownMark: "?", modes: "快捷模式", more: "更多模式", all: "全部", solo: "单双排", flex: "灵活组排", aram: "大乱斗", mayhem: "海克斯大乱斗",
+    result: "战绩胜负筛选", hero: "筛选英雄", clear: (name: string) => `清除英雄筛选 · ${name}`,
+    local: "仅筛选已加载的战绩", empty: "已加载的战绩中没有符合条件的对局",
+    teammates: "近期同队", shared: (games: number) => `同队 ${games} 场`,
+    streak: (games: number, win: boolean) => `${games} 连${win ? "胜" : "败"}`,
+    placeholders: ["姓名未提供", "身份未提供", "身份暂不可用", "玩家名称暂不可用", "未知玩家", "匿名玩家", "隐藏玩家", "隐藏身份", "玩家资料加载中", "神秘玩家"],
+  },
   runeApply: { apply: '应用符文', busy: '应用中…', done: '已应用符文', hint: '仅使用 LeaguePingo 专用符文页' },
   captionPreferences: {
     title:'松开快览后保留', resource:'地图资源', item:'下一件装备', threat:'个人威胁', personalRisk:'个人生存风险提醒',

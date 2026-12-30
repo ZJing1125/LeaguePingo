@@ -24,6 +24,8 @@ import PlayerAnalysisPanel from './PlayerAnalysisPanel.vue';
 import RankPanel from './RankPanel.vue';
 import ChampionAnalysis from './ChampionAnalysis.vue';
 import PlaystylePanel from './PlaystylePanel.vue';
+import HistoryFilters from "./HistoryFilters.vue";
+import TeammatePanel from "./TeammatePanel.vue";
 import MasteryPanel from './MasteryPanel.vue';
 
 import { scoutStats, roleNames } from "../scoutStats";
@@ -57,7 +59,7 @@ const scouting = computed(() => scoutStats(props.player, props.scoutQueue ?? 420
 const roleDistribution = computed(() => scouting.value.role.positions
   .map(p => uiText.playerCardData.roleCount(roleNames[p.position], p.games)).join('、') || uiText.playerView.noValidRecords);
 const {
-  allMatches,
+  allMatches, heroFilter, resultFilter, filtering, filterList, toggleHero, selectMode, listMatches,
   matches,
   analysisMatches,
   pageMatches,
@@ -94,7 +96,7 @@ function toggle(id: number) {
       :hide-ranks="!compact"
     >
       <template v-if="!compact" #summary>
-        <OverviewPerformance :matches="analysisMatches" :scope="sampleLabel" inline />
+        <OverviewPerformance :active-hero="heroFilter" @hero="toggleHero" :matches="analysisMatches" :scope="sampleLabel" inline />
       </template>
       <template v-if="$slots['header-actions']" #actions>
         <slot name="header-actions" />
@@ -106,37 +108,17 @@ function toggle(id: number) {
         <PlayerAnalysisPanel v-if="scouting.report" :response-id="scouting.report?.responseId" :analysis="scouting.analysis" :rating="scouting.rating?.queueId === scouting.mode?.queueId ? scouting.rating ?? undefined : undefined" :mode="scouting.queueLabel"/>
         <RankPanel :player="player"/>
         <RankPanel :player="player" queue="RANKED_FLEX_SR"/>
-        <ChampionAnalysis :matches="analysisMatches" :scope="sampleLabel" :fetched-at="player.historyMeta?.fetchedAt"/>
+        <ChampionAnalysis :active-hero="heroFilter" @hero="toggleHero" :matches="analysisMatches" :scope="sampleLabel" :fetched-at="player.historyMeta?.fetchedAt"/>
         <PlaystylePanel :matches="analysisMatches" :scope="sampleLabel"/>
         <MasteryPanel :player="player"/>
+        <TeammatePanel :matches="analysisMatches" :connection-id="player.connectionId"/>
       </aside>
       <div class="history-column">
         <PlayerAnalysisPanel v-if="compact && scouting.analysis && scouting.analysis.version>=2" :analysis="scouting.analysis" :rating="scouting.rating?.queueId === scouting.mode?.queueId ? scouting.rating ?? undefined : undefined" :mode="scouting.queueLabel"/>
         <div class="history-toolbar">
           <div class="history-filter">
             <strong class="history-count"
-              >{{ uiText.playerView.historyHeading }}<span>{{ matches.length }}</span></strong
-            ><label
-              ><span class="sr-only">{{ uiText.playerView.mode }}</span
-              ><select
-                v-model="state.queue"
-                :aria-label="uiText.playerView.modeFilter"
-                :disabled="busy"
-                @change="changeCriteria()"
-              >
-                <option value="all">{{ uiText.common.allModes }}</option>
-                <option
-                  v-if="
-                    state.queue !== 'all' &&
-                    !modes.includes(Number(state.queue))
-                  "
-                  :value="state.queue"
-                >
-                  {{ uiText.playerView.emptyMode(queueName(Number(state.queue))) }}</option>
-                <option v-for="mode in modes" :key="mode" :value="String(mode)">
-                  {{ queueName(mode) }}
-                </option>
-              </select></label
+              >{{ uiText.playerView.historyHeading }}<span>{{ listMatches.length }}</span></strong
             >
             <select
               v-model.number="state.sampleSize"
@@ -147,6 +129,8 @@ function toggle(id: number) {
               <option v-for="size in SAMPLE_SIZES" :key="size" :value="size">{{ uiText.playerView.recentGames(size) }}</option>
             </select>
           </div>
+          <HistoryFilters :modes="modes" :mode-label="uiText.playerView.modeFilter" :matches="matches" :queue="state.queue" :hero="heroFilter" :result="resultFilter"
+            :busy="busy" @mode="selectMode" @hero="toggleHero" @result="filterList(heroFilter, $event)"/>
           <div class="history-actions">
             <button v-if="!compact" class="text-button profile-toggle" :aria-expanded="!profileCollapsed" @click="profileCollapsed = !profileCollapsed">{{ profileCollapsed ? uiText.playerView.expandProfile : uiText.playerView.collapseProfile }}</button>
             <span
@@ -164,7 +148,7 @@ function toggle(id: number) {
             </button>
           </div>
         </div>
-        <HistoryServiceStatus :player="player" :connected="connected" :busy="busy || state.pageBusy || state.warmBusy" :readonly="compact || captured || prepared" :automatic="automaticHistory && active!==false && state.expanded.length===0 && (state.page??1)===1" @recovered="emit('recovered',$event)" @retry="emit('refresh',player)"/>
+        <HistoryServiceStatus :player="player" :connected="connected" :busy="busy || state.pageBusy || state.warmBusy" :readonly="compact || captured || prepared" :automatic="!filtering && automaticHistory && active!==false && state.expanded.length===0 && (state.page??1)===1" @recovered="emit('recovered',$event)" @retry="emit('refresh',player)"/>
         <details v-if="compact && player.scout" class="scout-explanation">
           <summary>{{ uiText.playerView.statistics(scouting.queueLabel) }}</summary>
           <p v-if="scouting.hero?.games != null && scouting.report?.season">{{ uiText.playerView.championRecords(scouting.report.season.name, scouting.report.complete ? uiText.common.allModes : uiText.playerView.allModes, scouting.hero.games) }}</p>
@@ -237,7 +221,8 @@ function toggle(id: number) {
         </div>
         <div class="history-panel">
           <div ref="historyScroll" class="history-scroll">
-            <div v-if="!matches.length" class="empty-state">
+            <div v-if="filtering && !listMatches.length" class="empty-state">{{ uiText.historyFilters.empty }}</div>
+            <div v-else-if="!matches.length" class="empty-state">
               <AppIcon name="history" :size="32" /><strong>{{
                 ["pending", "failed", "loading"].includes(player.historyState)
                   ? captured ? uiText.playerView.incompleteArchive : uiText.playerView.pendingProfile
@@ -297,7 +282,7 @@ function toggle(id: number) {
               >{{ uiText.playerView.previous }}</button>
               <span class="page-indicator"
                 >{{ uiText.common.page(state.page ?? 1) }}<small>{{
-                  state.hasMore || state.sourceLimit
+                  !filtering && (state.hasMore || state.sourceLimit)
                     ? uiText.playerView.foundPages(knownPages)
                     : uiText.playerView.totalPages(knownPages)
                 }}</small></span
@@ -806,6 +791,14 @@ function toggle(id: number) {
 :where(.player-view.analysis-layout:not(.compact)):is(.players-workspace>.player-view.analysis-layout:not(.compact)){padding-top:10px;padding-bottom:12px;}
 </style>
 <style scoped>
+.history-toolbar .history-choices { flex:1; min-width:0; }
+.history-toolbar .history-actions { gap:8px; }
+.compact .history-toolbar { flex-wrap:wrap; }
+.compact .history-choices { order:1; flex-basis:100%; }
+@container (max-width:910px) {
+  .history-column .history-toolbar { flex-wrap:wrap; gap:4px; padding:4px 0; }
+  .history-toolbar .history-choices { order:1; flex-basis:100%; }
+}
 .scout-explanation { padding: 7px 0; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); flex: none; }
 .scout-explanation summary { cursor: pointer; color: var(--text); }
 .scout-explanation p { margin: 8px 0; line-height: 1.6; }

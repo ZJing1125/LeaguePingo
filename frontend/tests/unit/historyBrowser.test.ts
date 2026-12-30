@@ -45,6 +45,30 @@ beforeEach(() => { vi.useFakeTimers(); vi.mocked(Service.HistoryPage).mockReset(
 afterEach(() => { dispose.splice(0).forEach(stop => stop()); vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe("history browser request and state boundaries", () => {
+  it("keeps hero and outcome paging local, resetting both filters on mode or player change", async () => {
+    const { props, browser } = setup(matches(1, 41).map(m => ({ ...m, win: m.gameId % 2 === 1 })));
+    props.state.hasMore = true;
+    browser.filterList(1, "win");
+    expect(browser.knownPages.value).toBe(2);
+    await browser.goPage(2);
+    expect(browser.pageMatches.value.map(m => m.gameId)).toEqual([41]);
+    await browser.goPage(3);
+    expect(browser.analysisMatches.value).toHaveLength(20);
+    browser.toggleHero(1);
+    expect(browser.heroFilter.value).toBe(0);
+    expect(props.state.page).toBe(1);
+    browser.filterList(1, "loss");
+    props.state.queue = "420";
+    await nextTick();
+    expect(browser.filtering.value).toBe(false);
+    browser.filterList(1, "win");
+    props.player.key = "new-player";
+    await nextTick();
+    expect(browser.filtering.value).toBe(false);
+    expect(Service.HistoryPage).not.toHaveBeenCalled();
+    expect(Service.HistoryPageForQueue).not.toHaveBeenCalled();
+  });
+
   it("deduplicates cached matches, pages locally and preserves the analysis sample", async () => {
     const { props, browser } = setup(matches(1), { sampleSize: 10 });
     props.state.extra = matches(20, 21);

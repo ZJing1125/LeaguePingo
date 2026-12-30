@@ -100,6 +100,11 @@ async function verifyPlayerHistoryJumps(page, lookups, calls) {
  assert.equal(await teammateTab.getAttribute('aria-selected'),'true');
  assert.equal(lookups.length,beforeLookups+2,'existing player tab was queried again');
  await nav.getByRole('button',{name:'首页',exact:true}).click();
+ await home.locator('.teammates').getByRole('button',{name:`查看 ${teammate} 的战绩`,exact:true}).click();
+ await teammateTab.waitFor();
+ assert.equal(await teammateTab.getAttribute('aria-selected'),'true');
+ assert.equal(lookups.length,beforeLookups+2,'teammate panel did not reuse the open history tab');
+ await nav.getByRole('button',{name:'首页',exact:true}).click();
 }
 
 async function main(){
@@ -270,6 +275,23 @@ async function main(){
   await home.getByLabel('查找常用英雄').fill('蛮族');
   assert.equal(await home.locator('.champion-table tbody tr').count(),1);
   assert.equal(await home.locator('.mastery-heroes>div').count(),4,'hero query changed all-mode mastery');
+  assert.equal(await home.locator('.streak').innerText(),'3 连胜');
+  assert.equal(await home.locator('.teammates .teammate').count(),4);
+  const hero = home.locator('.champion-table button[aria-pressed]');
+  await hero.click();
+  assert.equal(await hero.getAttribute('aria-pressed'),'true');
+  assert.equal(await home.locator('.home-match').count(),8);
+  const result = home.getByRole('group',{name:'战绩胜负筛选'});
+  await result.getByText('负',{exact:true}).click();
+  assert.equal(await home.locator('.home-match').count(),4);
+  await home.locator('.history-choices .chip').click();
+  assert.equal(await home.locator('.home-match').count(),8);
+  await result.getByText('全部',{exact:true}).click();
+  const topHero=home.locator('.performance-heroes button').first();
+  await topHero.click();
+  assert.equal(await topHero.getAttribute('aria-pressed'),'true');
+  await topHero.click();
+  assert.equal(await home.locator('.home-match').count(),20);
   assert.equal(calls.length,beforeLocalFilters,'local hero filters queried player APIs');
   await home.getByLabel('查找常用英雄').fill('');
   await home.getByRole('button',{name:'下一页',exact:true}).click();
@@ -303,13 +325,38 @@ async function main(){
   const cases = [[2400,12],[420,11],[450,12],[900,11],[1900,11],[1300,21],[9999,11],[2400,11],[2400,12]];
   for (const [index, [queue, map]] of cases.entries()) {
    testQueue = queue; testMap = map;
-   for (const match of player.history) Object.assign(match, {queueId:queue,mapId:map,gameVersion:'16.23.1',augmentIds:[999999],runeShards:[5007,5001,5011]});
+   for (const match of player.history) Object.assign(match, {queueId:queue,mapId:map,gameVersion:'16.23.1',augmentIds:[3049,1353,1041,999999],runeShards:[5007,5001,5011]});
    await page.getByLabel('玩家完整 ID',{exact:true}).fill(`模式样例${index}#DEMO`);
    await page.getByRole('button',{name:'查询战绩',exact:true}).click();
    const workspace=page.locator('.players-workspace');
    await workspace.getByRole('heading',{name:`模式样例${index}#DEMO`,exact:true}).waitFor();
    const known = queue !== 9999 && !(queue === 2400 && map === 11);
    const lanes = queue === 420;
+   const firstRow=workspace.locator('.match-card').first();
+   assert.equal(await firstRow.locator('.augment-grid .sprite').count(),known && queue===2400 ? 3 : 0);
+   if(index===0) {
+    assert.equal(await workspace.locator('.teammates .teammate').count(),4);
+    const dimensions=await firstRow.evaluate(row=>{
+     const layout=row.querySelector('.match-row-layout');
+     const grid=row.querySelector('.augment-grid');
+     const before=layout.offsetHeight;
+     const fits=grid.getBoundingClientRect().right <= row.querySelector('.match-identity').getBoundingClientRect().left;
+     grid.style.display='none';
+     const after=layout.offsetHeight;
+     grid.style.removeProperty('display');
+     return { before, after, fits };
+    });
+    assert.equal(dimensions.before,dimensions.after,'augment icons changed the row height');
+    assert(dimensions.fits,'augment icons overlapped KDA');
+    const filters=workspace.locator('.history-choices');
+    await filters.getByLabel('筛选英雄').selectOption('23');
+    await filters.getByText('胜',{exact:true}).click();
+    assert.equal(await workspace.locator('.match-card').count(),4);
+    await filters.getByRole('button',{name:'海克斯大乱斗',exact:true}).click();
+    assert.equal(await workspace.getByLabel('战绩模式筛选').inputValue(),'2400');
+    assert.equal(await filters.locator('.chip').count(),0);
+    assert.equal(await workspace.locator('.match-card').count(),20);
+   }
    assert.equal(await workspace.locator('.performance-roles').count(), lanes?1:0, 'overview retained inapplicable lane distribution');
    assert.equal(await workspace.locator('.style-roles').count(), lanes?1:0, 'playstyle retained inapplicable lanes');
    assert.match(await workspace.locator('.champion-table thead').innerText(), lanes?/补刀/:/每分钟伤害/);

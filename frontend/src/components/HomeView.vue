@@ -12,6 +12,9 @@ import OverviewPerformance from './OverviewPerformance.vue';
 import RankPanel from './RankPanel.vue';
 import ChampionAnalysis from './ChampionAnalysis.vue';
 import PlaystylePanel from './PlaystylePanel.vue';
+import { recentStreak } from "../historyInsights";
+import HistoryFilters from "./HistoryFilters.vue";
+import TeammatePanel from "./TeammatePanel.vue";
 import MasteryPanel from './MasteryPanel.vue';
 import ConnectionGuide from './ConnectionGuide.vue';
 
@@ -35,20 +38,21 @@ const historyTop = ref<HTMLElement | null>(null);
 const placeholder = { key: "home-empty", puuid: "", connectionId: 0, identityState: "unavailable", historyState: "pending", history: [], historyMeta: {} } as unknown as Participant;
 watch(() => `${props.player?.connectionId}:${props.player?.key}`, () => { state.value.stopRequested = true; state.value = { queue: "all", expanded: [], sampleSize: 20 }; });
 const browseProps = reactive({ get player() { return props.player ?? placeholder; }, get state() { return state.value; }, get connected() { return props.snapshot?.connected; }, get busy() { return props.busy || props.loading; }, get active() { return props.active; } });
-const { allMatches, analysisMatches: matches, pageMatches, knownPages, canFetch, sampleLabel, needsSamples, noticePlayer, changeCriteria, goPage, fill, jumpDraft, jumpError, jumpPage, maxJumpPage } = useHistoryBrowser(browseProps, historyScroll, () => historyTop.value?.scrollIntoView({ block: 'start' }));
+const { allMatches, heroFilter, resultFilter, filtering, filterList, toggleHero, selectMode, matches: loaded, analysisMatches: matches, pageMatches, knownPages, canFetch, sampleLabel, needsSamples, noticePlayer, changeCriteria, goPage, fill, jumpDraft, jumpError, jumpPage, maxJumpPage } = useHistoryBrowser(browseProps, historyScroll, () => historyTop.value?.scrollIntoView({ block: 'start' }));
 const selectedMatch=computed(()=>allMatches.value.find(m=>m.gameId===selectedGame.value));
 watch(selectedMatch,match=>{if(!match)selectedGame.value=null;emit('modal',!!match);});
 const stats = computed(() => sampleStats(matches.value));
 const modes = computed(() => [...new Set([420, 440, 450, 2400, ...allMatches.value.map(m => m.queueId)])]);
 const mains = computed(() => [...new Set(matches.value.map(m => m.championId).filter(Boolean))].map(id => ({ id, ...sampleStats(matches.value.filter(m => m.championId === id)) })).sort((a, b) => b.games - a.games).slice(0, 5));
-const historyMessage = computed(() => !props.snapshot?.connected ? uiText.homeView.offline : props.loading || props.player?.historyState === "loading" ? uiText.homeView.preparing : props.player?.historyState === "failed" ? uiText.homeView.unavailable : state.value.queue !== "all" ? uiText.homeView.noFilterMatch : uiText.homeView.empty);
+const streak = computed(() => recentStreak(matches.value));
+const historyMessage = computed(() => filtering.value ? uiText.historyFilters.empty : !props.snapshot?.connected ? uiText.homeView.offline : props.loading || props.player?.historyState === "loading" ? uiText.homeView.preparing : props.player?.historyState === "failed" ? uiText.homeView.unavailable : state.value.queue !== "all" ? uiText.homeView.noFilterMatch : uiText.homeView.empty);
 </script>
 <template>
   <section class="home-workspace" :aria-label="uiText.homeView.title">
     <div class="home-hero">
       <div v-if="mains.length" class="home-hero-art" aria-hidden="true"><ChampionSplash :id="mains[0]?.id" /></div>
       <div class="home-account"><ParticipantAvatar v-if="player" :player="player" account :size="64" /><span v-else class="home-avatar-empty"><AppIcon name="user" :size="30" /></span><div><span class="home-account-caption">{{ snapshot?.connected ? uiText.homeView.account : uiText.homeView.waitingClient }}</span><h2>{{ player ? playerName(player) : snapshot?.connected ? loading ? uiText.homeView.identifying : uiText.homeView.pendingProfile : uiText.homeView.login }}</h2><p><span v-if="player?.profile?.level != null">{{ uiText.homeView.level(player.profile.level) }}</span>{{ status.split(" · ")[0] }}<span v-if="player?.stale || !snapshot?.connected && player">{{ uiText.homeView.stale }}</span></p><span v-if="player?.privacyState === 'private'" class="home-privacy">{{ uiText.common.privateCareer }}</span></div></div>
-      <div class="home-form-summary"><div class="home-form-last"><span>{{ uiText.homeView.recent }}</span><RecentForm v-if="matches.length" :matches="matches"/><span v-else>{{ uiText.homeView.waitingHistory }}</span><small>{{sampleLabel}}</small></div></div>
+      <div class="home-form-summary"><div class="home-form-last"><span>{{ uiText.homeView.recent }}<b v-if="streak" class="streak" :class="{ loss: !streak.win }">{{ uiText.historyFilters.streak(streak.games, streak.win) }}</b></span><RecentForm v-if="matches.length" :matches="matches"/><span v-else>{{ uiText.homeView.waitingHistory }}</span><small>{{sampleLabel}}</small></div></div>
     </div>
     <ConnectionGuide v-if="!snapshot?.connected" />
     <p v-if="error" class="error-banner home-error" role="status">{{ error }}</p>
@@ -58,14 +62,17 @@ const historyMessage = computed(() => !props.snapshot?.connected ? uiText.homeVi
         <section v-if="!player" class="home-panel home-rank"><span>{{ uiText.homeView.rank }}</span><RankEmblem /><strong>{{ uiText.homeView.waitingAccount }}</strong><small>{{ uiText.homeView.connectedHint }}</small></section>
         <section class="home-panel home-session"><span class="home-panel-caption">{{ uiText.homeView.status }}</span><strong><i class="connection-light" :class="{ online: snapshot?.connected }" />{{ status.split(" · ")[0] }}</strong><p>{{ snapshot?.stage === 'in-game' ? uiText.homeView.holdHint : uiText.homeView.sidebarHint }}</p><button v-if="hasCurrentMatch(snapshot) || snapshot?.review" :class="hasCurrentMatch(snapshot) ? 'primary' : 'secondary'" @click="$emit('match')">{{ hasCurrentMatch(snapshot) ? uiText.homeView.currentMatch : uiText.homeView.review }} <AppIcon name="chevron" :size="14" /></button></section>
         <PlaystylePanel :matches="matches" :scope="sampleLabel"/>
-        <ChampionAnalysis :matches="matches" :scope="sampleLabel" :fetched-at="player?.historyMeta?.fetchedAt"/>
+        <ChampionAnalysis :active-hero="heroFilter" @hero="toggleHero" :matches="matches" :scope="sampleLabel" :fetched-at="player?.historyMeta?.fetchedAt"/>
         <MasteryPanel v-if="player" :player="player"/>
+        <TeammatePanel v-if="player" :matches="matches" :connection-id="player.connectionId"/>
       </aside>
-      <div class="home-analysis-main"><OverviewPerformance :matches="matches" :scope="sampleLabel"/>
+      <div class="home-analysis-main"><OverviewPerformance :active-hero="heroFilter" @hero="toggleHero" :matches="matches" :scope="sampleLabel"/>
       <section ref="historyTop" class="home-panel home-recent">
         <header><h2>{{ uiText.common.history }}</h2><HistoryServiceStatus v-if="player" inline readonly :player="player"/><div class="home-recent-actions"><button class="secondary home-refresh" :disabled="busy || loading || !snapshot?.connected || !snapshot?.selfKey" @click="$emit('refresh')"><AppIcon name="refresh" :size="14" />{{ loading ? uiText.common.preparingShort : uiText.common.refresh }}</button><button class="text-button" :disabled="!player || busy || loading" @click="player && $emit('open', player)">{{ uiText.homeView.fullHistory }}<AppIcon name="chevron" :size="13" /></button></div></header>
-        <HistoryServiceStatus v-if="player" :player="player" :connected="snapshot?.connected" :busy="busy || loading || state.pageBusy || state.warmBusy" :automatic="active!==false && selectedGame===null && snapshot?.stage==='idle' && (state.page??1)===1" @recovered="emit('recovered',$event)" @retry="emit('refresh')"/>
-        <div class="home-history-filters"><select v-model="state.queue" :aria-label="uiText.homeView.modeFilter" :disabled="!player || busy" @change="changeCriteria()"><option value="all">{{ uiText.common.allModes }}</option><option v-for="mode in modes" :key="mode" :value="String(mode)">{{ queueName(mode) }}</option></select><select v-model.number="state.sampleSize" :aria-label="uiText.homeView.sampleSize" :disabled="!player || busy" @change="changeCriteria('samples')"><option v-for="size in SAMPLE_SIZES" :key="size" :value="size">{{ uiText.common.recentGames(size) }}</option></select><span>{{ uiText.homeView.sampleCount(stats.games, state.sampleSize ?? 20) }}</span></div>
+        <HistoryServiceStatus v-if="player" :player="player" :connected="snapshot?.connected" :busy="busy || loading || state.pageBusy || state.warmBusy" :automatic="!filtering && active!==false && selectedGame===null && snapshot?.stage==='idle' && (state.page??1)===1" @recovered="emit('recovered',$event)" @retry="emit('refresh')"/>
+        <div class="home-history-filters"><select v-model.number="state.sampleSize" :aria-label="uiText.homeView.sampleSize" :disabled="!player || busy" @change="changeCriteria('samples')"><option v-for="size in SAMPLE_SIZES" :key="size" :value="size">{{ uiText.common.recentGames(size) }}</option></select><span>{{ uiText.homeView.sampleCount(stats.games, state.sampleSize ?? 20) }}</span></div>
+        <HistoryFilters class="home-choices" :modes="modes" :mode-label="uiText.homeView.modeFilter" :matches="loaded" :queue="state.queue" :hero="heroFilter" :result="resultFilter"
+          :busy="!player || busy" @mode="selectMode" @hero="toggleHero" @result="filterList(heroFilter, $event)"/>
         <div v-if="state.pageBusy || state.warmBusy || state.sourceLimit || state.pageError || state.browseNotice" class="home-browse-status" role="status"><span>{{ state.pageBusy ? uiText.homeView.loadingMore : state.warmBusy ? uiText.homeView.preparingRanked : state.pageError || state.sourceLimit || state.browseNotice }}</span><button v-if="state.pageBusy" class="text-button" @click="state.stopRequested = true">{{ uiText.homeView.stop }}</button><button v-else-if="!state.warmBusy && needsSamples && canFetch" class="text-button" :disabled="busy" @click="fill(state.browseTarget ?? state.page ?? 1, state.pageError || state.browseNotice ? state.browseKind : 'samples')">{{ uiText.homeView.continueSearch }}</button></div>
         <div ref="historyScroll" class="home-match-list">
           <div v-if="!pageMatches.length" class="home-no-history"><AppIcon name="history" :size="34" /><h3>{{ loading || player?.historyState === 'loading' ? uiText.homeView.preparingHistory : uiText.homeView.recentHistory }}</h3><p>{{ historyMessage }}</p></div>
@@ -93,6 +100,9 @@ const historyMessage = computed(() => !props.snapshot?.connected ? uiText.homeVi
   </section>
 </template>
 <style scoped>
+.home-choices { padding:6px 10px; border-bottom:1px solid var(--border); }
+.streak { margin-left:6px; padding:2px 5px; border-radius:4px; background:color-mix(in srgb,currentColor 10%,transparent); color:var(--win); font-size:11px; white-space:nowrap; }
+.streak.loss { color:var(--loss); }
 /* Scope inside :where and retain original specificity with :is; child boundaries use :deep. */
 :where(.home-workspace):is(.home-workspace) { flex: 1; min-height: 0; padding: 16px 22px 20px; overflow: auto; scrollbar-gutter: stable; }
 .home-recent-actions { display: inline-flex; align-items: center; gap: 10px; }

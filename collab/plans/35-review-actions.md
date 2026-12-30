@@ -29,7 +29,7 @@
 |P1|R2.05 对位教学|L3|BUG-0259 主动展开按阶段、偏好和对手重置，个人风险独立|待国服实机核对跨窗关闭与开局移动受限信号，语音按 14-voice 另推|
 |P1|R4.01 桌面设计评审|L4|2026-12-24 用户完成深浅/宽窄实渲染逐页评审：锁定 DESIGN.md 双主题、移除 Ctrl+K、移除主窗选人/载入大舞台、对局中改阵亡速览、赛后复盘扩容|按 R4.01 决议已推进 R4.02–R4.05 至 L3，待实机复核|
 |P1|R3.01 来源与版本台账|L3|internal/guides/ledger.go + BUG-0249 `GuidePanel.vue` 页脚透出 `actualRegion`（韩服/国服/全球/区域未知）与降级标记，Go `internal/guides` 竞态与前端回归通过|待后续接入国服版本统计源后补齐国服直连覆盖|
-|P1|R4.02 导航、查询与动效|L3|移除 Ctrl+K、窄窗侧栏可达、固定查询不丢舞台、BUG-0249 补齐 `Alt+←` 输入框防护与鼠标侧键 `button 3` 浏览器回归（`workspace-browser.cjs` 通过）|待 Windows 实机核对真机鼠标侧键与减弱动态观感|
+|P1|R4.02 导航、查询与动效|L3|移除 Ctrl+K、窄窗侧栏可达、固定查询不丢舞台、BUG-0249 补齐 `Alt+←` 输入框防护与鼠标侧键 `button 3` 浏览器回归（`workspace-browser.cjs` 通过）。主页与玩家战绩接入模式快切、胜负与英雄本地筛选、近期同队跳转、连胜败及强化预览|待 Windows 实机核对鼠标侧键、减弱动态观感与不同 DPI 下战绩栏密度|
 |P1|R4.04 副屏主窗|L3|BUG-0260 托盘本次运行显式开启，按同局窗口及显示器边界恢复，失败继续隐藏|待 Windows 双屏热插拔、跨 DPI、权限和不夺焦体验验收|
 |P2|R4.03 选人伴侣|L3|324 DIP 伴侣和攻略面板支持显式应用推荐符文。保留分阵营禁用、末秒手查、换英雄撤回与 76px 底栏稳高|待国服实机选人验收（含真实计时字段与 DPI）|
 |P2|R3.04 资源事件|L2|已核对 16.24 峡谷 9 次史诗野怪末击，默认计时已接通|待实机核对巢虫事件粒度、先锋退场及大龙二刷|
@@ -210,6 +210,7 @@ BUG-0251 对同一中途局按原始、+30、+60、+90 秒分别复算。十席�
 
 |编号|提交与范围|自动化与失败原因|玩家入口及验证方式|实机环境或评审记录|剩余问题及回退方式|
 |---|---|---|---|---|---|
+|R4.02 · 主页与玩家战绩|[本地统计](../../frontend/src/historyInsights.ts)、[分页](../../frontend/src/historyBrowser.ts)、[筛选栏](../../frontend/src/components/HistoryFilters.vue)、[同队卡片](../../frontend/src/components/TeammatePanel.vue)|Vitest 覆盖重开、同队去重、英雄与胜负组合、切换重置和本地翻页。浏览器回归发现 1280×800 含提示时只显示 4 场，合并宽屏工具栏后恢复 5 场|模式切换沿用原队列查询。点击英雄或胜负只筛已加载列表，近期分析样本独立。完整 Riot ID 同队至少 2 场才显示，最多 5 人，点击复用战绩入口|Chromium 合成数据，未做国服及 Windows 实机验收|强化预览使用 [CommunityDragon](https://raw.communitydragon.org/latest/cdragon/augments/zh_cn.json) 匹配现有目录的 256 个本地图标，缺图显示名称首字或问号，悬停查看名称或编号。无新增接口，可单独撤回前端改动|
 |R4.03 · 手动应用符文|[专用页](../../internal/lcu/runes.go)与[共享按钮逻辑](../../frontend/src/composables/useRuneApply.ts)|模拟 LCU、引擎守卫、Wails 与 Electron 编译页，修正模拟攻略版本倒序|点击应用、满页提示、换英雄撤回，底栏 76px|按用户要求暂停实机|国服客户端实际写入与选中待验，仍可手动配置|
 |R3.03 · 转装取舍|[配方](../../internal/livegame/recipes.go)与[阵亡速览](../../frontend/src/components/MatchStage.vue)|Go 竞态与编译页浏览器回归|快览和桌面比较两条报价，单棒转中娅少花 250，双棒时多花 950|按用户要求暂停实机|无合适备选时保留原路线，实机可读性待核对|
 |R5.03 · 独立体验版|[26cb1e9b](https://github.com/ZJing1125/LeaguePingo/commit/26cb1e9b54aad9cd7a0a3e9cd29f14cf7f4f431d) 仅在体验分支启用工作台与常驻字幕|首次打包测试失焦，移除松键时重复设置焦点属性后，[Windows 构建、安装与卸载](https://github.com/ZJing1125/LeaguePingo/actions/runs/52506506484)通过，匿名下载哈希一致|[官网体验版](https://lolpingo.top/#electron)，开始菜单打开 LeaguePingo Candidate|国服实机未执行|未签名、无自动更新。退出体验版再启动原助手，后续整合时保留焦点修复|
