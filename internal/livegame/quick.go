@@ -12,6 +12,7 @@ import (
 // QuickFacts contains eligible observations, not a ranking or an IPC contract.
 // Scope, mode, revision and expiry belong to the enclosing PreparedFrame.
 type QuickFacts struct {
+	Decision                   Decision
 	KillGap, LevelGap          string
 	Situation, Growth          string
 	Spikes                     string
@@ -175,6 +176,9 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 	if h.Facts.Impact != "" {
 		rows["impact"] = h.Facts.Impact
 	}
+	if h.Facts.Decision.Headline != "" {
+		rows["decision"] = h.Facts.Decision.Headline
+	}
 	if h.Facts.Situation != "" {
 		rows["situation"] = h.Facts.Situation
 		if h.Facts.Growth != "" {
@@ -240,7 +244,10 @@ func (f QuickFacts) hasAlternative() bool {
 	if q.AltReason == "completeNow" {
 		return q.GoldKnown && q.AltRemaining <= q.Gold && q.Gold < q.Remaining
 	}
-	if q.AltReason == "coreSpike" {
+	if q.AltReason == "stacked" {
+		return f.Decision.damage == q.AltDamageType && f.Decision.damage != ""
+	}
+	if q.AltReason == "coreSpike" || q.AltReason == "soloCore" || q.AltReason == "dualCore" {
 		return slices.Contains(parseLiveCoreIDs(f.Focus[1]), q.AltThreatChampion)
 	}
 	if q.AltReason == "coreDeaths" {
@@ -265,6 +272,16 @@ func (q QuickBuild) altContext(quick bool) string {
 		parts = append(parts, "可先成装")
 	case "coreDeaths":
 		parts = append(parts, "近期多次阵亡，防敌方核心")
+	case "soloCore":
+		parts = append(parts, "敌方单核"+core.ChampionName(q.AltThreatChampion))
+	case "dualCore":
+		parts = append(parts, "敌方双核同伤型")
+	case "stacked":
+		if q.AltDamageType == "physical" {
+			parts = append(parts, "敌方物理集中")
+		} else {
+			parts = append(parts, "敌方魔法集中")
+		}
 	case "coreSpike":
 		parts = append(parts, "敌方核心新成装")
 	}

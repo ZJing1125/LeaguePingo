@@ -416,12 +416,27 @@ func TestSituationalBuildEnemyCoresAndPhaseTradeoff(t *testing.T) {
 		t.Fatalf("expected mixed profile across physical+magic enemy cores, got %+v", qMixed)
 	}
 
-	// Counterexample 1: bare enemy core with clean personal feedback -> must NOT pivot.
+	// Conflicting damage types alone do not justify either resistance.
 	r.quick.Feedback = "clean"
 	if qClean := r.prepareBuild(raw, live, now); qClean.AltItemID != 0 {
 		t.Fatalf("bare enemy core without personal deaths must not pivot: %+v", qClean)
 	}
 
+	r.quick.Focus[1] = "push:238"
+	if q := r.prepareBuild(raw, live, now); q.AltReason != "soloCore" || q.AltItemID != 3157 {
+		t.Fatal(q)
+	}
+	raw.roster = decisionRoster()
+	r.quick.Decision.damage = enemyConcentration(raw.roster)
+	r.quick.Focus[1] = "push:238,119"
+	if q := r.prepareBuild(raw, live, now); q.AltReason != "dualCore" || q.AltItemID != 3157 {
+		t.Fatal(q)
+	}
+	r.quick.Focus[1] = ""
+	if q := r.prepareBuild(raw, live, now); q.AltReason != "stacked" || q.AltItemID != 3157 {
+		t.Fatal(q)
+	}
+	raw.roster = &dualRoster
 	// Counterexample 2: deaths + ONLY unverified opening expected core ("e") -> must NOT pivot.
 	r.quick.Feedback = "deaths"
 	r.quick.Focus[1] = "push:238e"

@@ -41,6 +41,7 @@ const impact=computed(()=>{
   return a || b ? uiText.rankedEvidence.impact(a ? championName(a) : '',b ? championName(b) : '') : '';
 });
 const headline=computed(()=>{
+  if (initial.decision) return initial.decision;
   const growth=props.view.frame.rows.growth;
   if (growth==='accelerate' || growth==='scale') return situation.growth[growth];
   const [state,trend]=props.view.frame.rows.situation?.split(':') ?? [];
@@ -84,7 +85,7 @@ watch(()=>props.view, (view,_,cancel)=>{
 
 <template>
   <section ref="panel" :class="{anchored:view.anchored,dense,crowded}" class="quick-frame lp-surface lp-u3-surface" :aria-label="copy.title">
-    <header><strong :class="{growth:view.frame.rows.growth}">{{ headline }}</strong><time>{{ clock(view.frame.start) }} – {{ clock(view.frame.end) }}</time></header>
+    <header><strong :class="{growth:initial.growth || initial.decision}">{{ headline }}</strong><time>{{ clock(view.frame.start) }} – {{ clock(view.frame.end) }}</time></header>
     <dl>
       <div v-for="key in present" :key="key" :data-fact="key" :class="{withdrawn: !view.frame.rows[key], caution:key==='feedback' && (initial.feedback==='deaths'||initial.feedback?.startsWith('repeat:'))}">
         <template v-if="key==='allies' || key==='opponents'">

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"leaguepingo/frontend/src/assets/game"
 	"leaguepingo/internal/core"
 	"leaguepingo/internal/guides"
 )
@@ -351,6 +352,8 @@ func combinedThreatDamageProfile(r *roster, champs []int) string {
 	var hasPhys, hasMagic bool
 	for _, c := range champs {
 		switch threatDamageProfile(r, c) {
+		case "unknown":
+			return "unknown"
 		case "physical":
 			hasPhys = true
 		case "magic":
@@ -395,20 +398,8 @@ func threatDamageProfile(r *roster, threatChamp int) string {
 
 // A starting tendency only. The opponent's observed build takes priority.
 func championDamage(id int) string {
-	switch id {
-	case 2, 5, 6, 11, 14, 15, 18, 21, 22, 23, 29, 39, 41, 42, 48, 51, 56, 58, 59, 62, 64, 67,
-		72, 75, 78, 80, 81, 83, 86, 91, 92, 104, 107, 114, 119, 120, 121, 122, 126, 133, 141,
-		150, 157, 164, 166, 200, 202, 203, 221, 222, 233, 234, 235, 236, 238, 240, 246, 254,
-		266, 360, 420, 421, 429, 498, 523, 555, 799, 804, 875, 895, 897, 901, 904, 950:
-		return "physical"
-	case 1, 3, 4, 7, 8, 9, 12, 13, 16, 17, 20, 25, 26, 27, 28, 30, 31, 32, 33, 34, 37, 38,
-		40, 43, 45, 50, 53, 54, 55, 57, 60, 61, 63, 68, 69, 74, 76, 79, 82, 84, 85, 89, 90,
-		99, 101, 103, 105, 111, 112, 113, 115, 117, 127, 131, 134, 136, 142, 143, 147, 154,
-		161, 163, 201, 223, 245, 267, 268, 350, 412, 427, 432, 497, 517, 518, 526, 711, 800,
-		876, 887, 888, 893, 902, 910:
-		return "magic"
-	case 10, 19, 24, 35, 36, 44, 77, 96, 98, 102, 106, 110, 145, 516, 777, 805:
-		return "mixed"
+	if d := game.Champion(id).Damage; d != "" {
+		return d
 	}
 	return "unknown"
 }
@@ -509,6 +500,21 @@ func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 			if cores, _ := r.recentCoreItems(); len(cores) != 0 {
 				threatChamp, reason = cores[0], "coreSpike"
 				dmgType = combinedThreatDamageProfile(raw.roster, cores)
+			}
+		}
+		if reason == "" && (r.queue == 420 || r.queue == 440) {
+			cores := parseLiveCoreIDs(r.quick.Focus[1])
+			if len(cores) == 1 || len(cores) == 2 {
+				dmgType = combinedThreatDamageProfile(raw.roster, cores)
+				if dmgType == "physical" || dmgType == "magic" {
+					threatChamp = cores[0]
+					reason = "soloCore"
+					if len(cores) == 2 {
+						reason = "dualCore"
+					}
+				}
+			} else if r.quick.Decision.damage != "" && len(cores) == 0 && enemyConcentration(raw.roster) == r.quick.Decision.damage {
+				reason, dmgType = "stacked", r.quick.Decision.damage
 			}
 		}
 		if reason != "" {

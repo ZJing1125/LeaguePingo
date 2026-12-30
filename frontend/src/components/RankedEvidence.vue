@@ -41,6 +41,9 @@ function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.
       <span v-if="focus.role || focus.feedback" class="self-pill">{{ focus.role ? copy.roles[focus.role] : '' }} {{ focus.feedback ? quick[focus.feedback] : '' }}</span>
     </summary>
     <div class="focus-rows">
+      <p v-if="focus.decision?.headline"><strong>{{ focus.decision.headline }}</strong></p>
+      <p v-if="focus.decision?.allies">{{ quick.allies }} · {{ focus.decision.allies }}</p>
+      <p v-if="focus.decision?.enemies">{{ quick.opponents }} · {{ focus.decision.enemies }}</p>
       <p v-if="focus.situation && focus.situation.state" class="situation-row" :class="focus.situation.state">
         <span v-if="focus.situation.phase" class="sit-phase">{{ copy.situation.phase[focus.situation.phase] }}</span>
         <strong class="sit-state">{{ copy.situation.state[focus.situation.state] }}</strong>

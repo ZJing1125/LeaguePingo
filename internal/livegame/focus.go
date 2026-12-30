@@ -30,6 +30,7 @@ func (r *Runner) prepareFocus(second int) {
 func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 	q := &r.quick
 	q.Focus = [2]string{}
+	q.Decision = Decision{}
 	q.Situation, q.Growth = "", ""
 	q.Spikes = ""
 	r.situation = SituationSummary{}
@@ -88,6 +89,7 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 		r.situation = r.situations.observe(cur, phase)
 		q.Situation = r.situation.quickStatus()
 		q.Growth = r.situation.Growth
+		q.Decision = teamDecision(live, team, *q, r.contributions.routes(), phase, r.opening.verifiedRole())
 	}
 	// Do not wait for another death when a repeated direct threat has
 	// independently become a verified finisher. A core alone is insufficient.
@@ -158,6 +160,7 @@ func (c *contributionWindows) focusSide(live *roster, team optionalTeam, allied 
 // The enclosing live snapshot supplies scope, sequence and observation time.
 // Absence on a newer frame withdraws all previous conclusions.
 type FocusSnapshot struct {
+	Decision       Decision         `json:"decision,omitzero"`
 	Progress       progressSummary  `json:"progress,omitzero"`
 	Signals        windowSignals    `json:"signals,omitzero"`
 	Push           PushWindow       `json:"push,omitzero"`
@@ -198,7 +201,7 @@ func (r *Runner) focusWithEvidence(s Snapshot, evidence RankedEvidence) *FocusSn
 		q.Recent.End != s.GameTime || (evidence == (RankedEvidence{}) && killer == 0 && q.Focus == [2]string{} && q.Feedback == "") {
 		return nil
 	}
-	out := &FocusSnapshot{Evidence: evidence, Situation: r.situation, Impact: q.Impact, Spikes: q.Spikes, ExpiresAt: r.history.last.Add(observationLifetime).UnixMilli(), RepeatedKiller: killer, ExposureStart: start, ExposureEnd: end, Generation: r.generation, Start: q.Recent.Start, End: q.Recent.End, Allies: q.Focus[0], Opponents: q.Focus[1], Feedback: q.Feedback}
+	out := &FocusSnapshot{Decision: q.Decision, Evidence: evidence, Situation: r.situation, Impact: q.Impact, Spikes: q.Spikes, ExpiresAt: r.history.last.Add(observationLifetime).UnixMilli(), RepeatedKiller: killer, ExposureStart: start, ExposureEnd: end, Generation: r.generation, Start: q.Recent.Start, End: q.Recent.End, Allies: q.Focus[0], Opponents: q.Focus[1], Feedback: q.Feedback}
 
 	if strings.HasPrefix(out.Allies, "push:") || strings.HasPrefix(out.Opponents, "push:") {
 		out.Push = r.contributions.rotation.window
