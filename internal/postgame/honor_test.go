@@ -309,24 +309,27 @@ func (f *honorFake) HonorVoteCompletion(context.Context) (int64, error) {
 func TestRetainedHonorBallotDoesNotBlockMayhemReturnAndQueue(t *testing.T) {
 	for _, start := range []string{"PreEndOfGame", "EndOfGame"} {
 		t.Run(start, func(t *testing.T) {
-			f := honorFixture()
-			f.phase = start
-			f.mode = "retained-ballot"
-			f.lobby.QueueID = 2400
-			c := prepare(t, f.fake, true, true)
-			c.ConfigureSkipHonor(true)
-			live := observed("InProgress")
-			live.QueueID = 2400
-			c.Observe(f, live)
-			o := observed(start)
-			o.QueueID = 2400
-			c.Observe(f, o)
-			waitStatus(t, c, "queued")
-			_, n := f.honorCounts()
-			r, q := counts(f.fake)
-			if n != 1 || r != 1 || q != 1 {
-				t.Fatal("retained Mayhem ballot interrupted chain", n, r, q)
-			}
+			// The next probe must run within the fixture's 30 ms verification window.
+			synctest.Test(t, func(t *testing.T) {
+				f := honorFixture()
+				f.phase = start
+				f.mode = "retained-ballot"
+				f.lobby.QueueID = 2400
+				c := prepare(t, f.fake, true, true)
+				c.ConfigureSkipHonor(true)
+				live := observed("InProgress")
+				live.QueueID = 2400
+				c.Observe(f, live)
+				o := observed(start)
+				o.QueueID = 2400
+				c.Observe(f, o)
+				waitStatus(t, c, "queued")
+				_, n := f.honorCounts()
+				r, q := counts(f.fake)
+				if n != 1 || r != 1 || q != 1 {
+					t.Fatal("retained Mayhem ballot interrupted chain", n, r, q)
+				}
+			})
 		})
 	}
 }
