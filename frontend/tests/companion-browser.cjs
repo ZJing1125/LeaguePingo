@@ -68,7 +68,7 @@ async function main(){
     else if(method==='ConfigureGuides'){info={...info,guidesEnabled:args[0]};result=info;}
     else if(method==='RefreshReview'){
      assert.equal(args[0],42);
-     const resultPlayers=players.map((p,i)=>({participantId:i+1,displayName:p.displayName,teamId:i<5?100:200,target:i===0,summary:{...p.history[0],gameId:42,kills:17+i,win:i<5}}));
+     const resultPlayers=players.map((p,i)=>({participantId:i+1,displayName:p.displayName,teamId:i<5?100:200,target:i===0,summary:{...p.history[0],championId:snapshot.review.participants[i].championId,position:["TOP","JUNGLE","MIDDLE","BOTTOM","UTILITY"][i%5],gameId:42,kills:17+i,win:i<5}}));
      for(const p of resultPlayers){
       const team=resultPlayers.filter(other=>other.teamId===p.teamId),sum=key=>team.reduce((n,other)=>n+other.summary[key],0);
       p.damageShare=p.summary.damage*100/sum('damage');p.goldShare=p.summary.gold*100/sum('gold');p.participation=(p.summary.kills+p.summary.assists)*100/sum('kills');
@@ -234,13 +234,27 @@ async function main(){
   assert.equal(await current.locator('.player-row').count(),10,'disconnect erased prepared live roster');
   snapshot={...snapshot,connected:true};await publish();
   const captured=structuredClone(players);
+  captured.forEach((p,i)=>{p.championId=[23,2,3,4,5][i%5];if(i<4)p.privacyState="public";});
   captured[9].scout=null;
-  snapshot={...snapshot,phase:'EndOfGame',stage:'review',review:{connectionId:1,gameId:42,region:'SYNTHETIC',selfKey:players[0].key,queueId:420,scoutQueue:420,capturedAt:time,state:'unavailable',participants:captured}};await publish();
+  snapshot={...snapshot,phase:'EndOfGame',stage:'review',review:{connectionId:1,gameId:42,region:'SYNTHETIC',selfKey:players[0].key,queueId:420,scoutQueue:420,capturedAt:time,state:'unavailable',participants:captured,liveJudgments:{allySurpriseChampions:[23],enemyPushChampions:[23]}}};await publish();
   await main.getByRole('heading',{name:'赛后分析',exact:true}).waitFor();
   await main.getByRole('button',{name:'同步结算',exact:true}).click();
   await main.locator('.review-result').getByText('本局结果已同步').waitFor();
   assert((await main.locator('.review-result tbody tr').first().innerText()).includes('17 / 3 / 10'),'actual result replaced by pregame average');
+  const comparison=review.locator('.comparison');
+  assert.equal(await comparison.locator('button.line').count(),10);
+  assert.match(await comparison.locator('.self').innerText(),/黑马/);
+  const beforeCompare=calls.length;
+  for(const width of [1280,1000,880]){
+   await main.setViewportSize({width,height:800});
+   assert(await comparison.locator('.line,.summary').evaluateAll(rows=>rows.every(el=>el.scrollWidth<=el.clientWidth+1)),'comparison overflow at '+width);
+  }
+  await main.setViewportSize({width:1280,height:800});
   await shot(main,'review-result');
+  await comparison.locator('button.line').nth(5).click();
+  await main.locator('.player-drawer').getByRole('heading',{name:players[5].displayName,exact:true}).waitFor();
+  await main.getByRole('button',{name:'关闭玩家详情',exact:true}).click();
+  assert.equal(calls.length,beforeCompare,'opening archived seat requested live data');
   await main.getByRole('button',{name:'赛前资料快照',exact:true}).click();
   await review.locator('.player-row').nth(9).waitFor();
   const missingReport=await review.locator('.player-row').nth(9).innerText();

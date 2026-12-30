@@ -24,12 +24,12 @@ export function recentStreak(matches: Match[]) {
   return games >= 2 ? { win, games } : null;
 }
 
-export function recentTeammates(matches: Match[]) {
+export function recentTeammates(matches: Match[], connectionId?: number) {
   const counts = new Map<string, { name: string; games: number; wins: number; outcomes: number }>();
   const seenGames = new Set<number>();
   for (const match of matches) {
     if (isRemake(match) || seenGames.has(match.gameId)) continue;
-    const team = historyRoster(match)[0];
+    const team = historyRoster(match, connectionId)[0];
     if (!team) continue;
     seenGames.add(match.gameId);
     const self = team.peers.find(p => p.target)!;

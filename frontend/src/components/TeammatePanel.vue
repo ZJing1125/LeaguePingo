@@ -8,7 +8,7 @@ import { uiText } from "../uiText";
 import PlayerHistoryAction from "./PlayerHistoryAction.vue";
 
 const props = defineProps<{ matches: Match[]; connectionId: number }>();
-const teammates = computed(() => recentTeammates(props.matches));
+const teammates = computed(() => recentTeammates(props.matches, props.connectionId));
 </script>
 
 <template>

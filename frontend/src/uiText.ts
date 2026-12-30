@@ -4,6 +4,19 @@ import { toDisplayString } from "vue";
 // Native template formatters preserve JS interpolation; text formatters preserve Vue display semantics.
 // Compatibility fragments (lookup tokens, role keys, selectors) must change together with their consumers.
 export const uiText = {
+  reviewInsights: {
+    personal: "我的本局表现", matchup: "我的对位复盘", comparison: "双方表现对照", self: "我",
+    ally: "我方", enemy: "敌方", pre: "赛前预期", live: "局内判定", final: "赛后实绩",
+    hidden: "隐藏", unrated: "未评级", missing: "—", core: "核心", surprise: "黑马",
+    participation: "参团", damageShare: "伤害占比", goldShare: "经济占比", kda: "KDA",
+    goldDiff: "经济差", damageDiff: "伤害差", csDiff: "补刀差", participationDiff: "参团率差",
+    points: (n: string) => `${n} 个百分点`, goldLead: "经济领先", damageLead: "伤害领先",
+    goldBehind: "经济落后", damageBehind: "伤害落后", participationBehind: "参团率较低",
+    participationLead: "参团率领先", moreDeaths: "阵亡次数更多", versus: (role: string, hero: string) => `${role} · 对位 ${hero}`,
+    sharePair: (a: string, b: string) => `伤害占比  我 ${a} / 对位 ${b}`,
+    hint: "点击英雄行查看赛前快照", open: (name: string) => `查看 ${name} 的赛前快照`,
+    join: " · ", gold: "经济",
+  },
   historyFilters: {
     clearMark: "×", unknownMark: "?", modes: "快捷模式", more: "更多模式", all: "全部", solo: "单双排", flex: "灵活组排", aram: "大乱斗", mayhem: "海克斯大乱斗",
     result: "战绩胜负筛选", hero: "筛选英雄", clear: (name: string) => `清除英雄筛选 · ${name}`,

@@ -7,6 +7,7 @@ import type { PlayerViewState } from '../presentation';
 import {date,errorMessage,queueName} from '../presentation';
 import MatchRoster from './MatchRoster.vue';
 import MatchupSummary from './MatchupSummary.vue';
+import ReviewComparison from "./ReviewComparison.vue";
 import MatchDetails from './MatchDetails.vue';
 import QueueSwitch from './QueueSwitch.vue';
 import PlayerDrawer from './PlayerDrawer.vue';
@@ -56,6 +57,7 @@ async function refresh() {
       <section v-show="scope==='result'" class="review-result" :aria-label="uiText.reviewRoom.settlement">
         <div class="review-status"><span>{{ review.state==='waiting'?uiText.reviewRoom.syncing:review.state==='ready'?uiText.reviewRoom.synced:review.state==='partial'?uiText.reviewRoom.partial:uiText.reviewRoom.notSynced }}</span><button class="secondary" :disabled="busy || !connected || inGame || review.state==='waiting'" @click="refresh">{{ busy?uiText.common.syncingShort:uiText.reviewRoom.sync }}</button></div>
         <p v-if="error" class="quality-warning" role="status">{{ error }}</p>
+        <ReviewComparison :review="review" @select="selectedKey=$event"/>
         <MatchDetails v-if="review.result && target" :player="target" :game-id="review.gameId" :provided="review.result" :connected="false"/>
         <p v-else class="review-note">{{ uiText.reviewRoom.settlementHelp }}</p>
       </section>
