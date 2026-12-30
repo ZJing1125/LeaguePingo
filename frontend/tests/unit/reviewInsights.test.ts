@@ -28,11 +28,23 @@ describe("review evidence by capture time", () => {
     participants.reverse();
     const data = reviewInsights(review)!;
     expect(data.matchup).toMatchObject({ gold: 500, damage: -1000, cs: 5, participation: 5, opponent: { damageShare: 25 } });
+    expect(data.matchup!.points).toHaveLength(3);
     expect(data.teams[0]!.rows[0]).toMatchObject({ key: "0", expected: "上等马", surprise: true, core: false });
     expect(data.teams[0]!.rows[1]!.core).toBe(true);
     expect(data.teams[1]!.rows[0]).toMatchObject({ key: "5", expected: "中等马", surprise: false, core: true });
     players[0]!.summary.win = false;
     expect(reviewInsights(review)!.teams[0]!.rows[0]!.expected).toBe("上等马");
+  });
+
+  it("keeps small matchup differences visible without lead or deficit labels", () => {
+    const { review, players } = sample();
+    const opponent = players[5]!;
+    opponent.summary.gold = 11900;
+    opponent.summary.damage = 18500;
+    opponent.participation = 63;
+    expect(reviewInsights(review)!.matchup).toMatchObject({
+      gold: 100, damage: -500, participation: 2, points: [],
+    });
   });
 
   it("does not guess when either roster has duplicate champions or keys", () => {

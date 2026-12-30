@@ -35,9 +35,9 @@ function matchup(self: MatchPlayer, players: MatchPlayer[]) {
   const participation = difference(self.participation ?? m.participation, opponent.participation ?? other.participation);
   const deaths = difference(m.deaths, other.deaths);
   const points = [
-    gold && (gold > 0 ? copy.goldLead : copy.goldBehind),
-    damage && (damage > 0 ? copy.damageLead : copy.damageBehind),
-    participation != null && Math.abs(participation) >= 0.05 && (participation > 0 ? copy.participationLead : copy.participationBehind),
+    gold != null && Math.abs(gold) >= 300 && (gold > 0 ? copy.goldLead : copy.goldBehind),
+    damage != null && Math.abs(damage) >= 1000 && (damage > 0 ? copy.damageLead : copy.damageBehind),
+    participation != null && Math.abs(participation) >= 5 && (participation > 0 ? copy.participationLead : copy.participationBehind),
     deaths != null && deaths > 0 && copy.moreDeaths,
   ].filter(Boolean);
   return { opponent, role, gold, damage, cs, participation, points };
