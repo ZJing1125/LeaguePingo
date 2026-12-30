@@ -182,7 +182,8 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte) 
 	defer response.Body.Close()
 	status = response.StatusCode
 	acceptedChat := method == http.MethodPost && chatMessagePath(path) && (response.StatusCode == http.StatusCreated || response.StatusCode == http.StatusNoContent)
-	if response.StatusCode != http.StatusOK && !acceptedChat && !(method == http.MethodPost && (path == readyCheckPath+"/accept" || path == playAgainPath || path == startSearchPath || path == submitHonorBallotPath || path == continuePostGamePath) && response.StatusCode == http.StatusNoContent) {
+	acceptedRunes := (status == http.StatusCreated || status == http.StatusNoContent) && runeEndpoint(method, path)
+	if response.StatusCode != http.StatusOK && !acceptedRunes && !acceptedChat && !(method == http.MethodPost && (path == readyCheckPath+"/accept" || path == playAgainPath || path == startSearchPath || path == submitHonorBallotPath || path == continuePostGamePath) && response.StatusCode == http.StatusNoContent) {
 		return nil, apperrors.HTTP(apperrors.LocalClient, response.StatusCode)
 	}
 	const limit = 8 << 20

@@ -104,6 +104,10 @@ func (s *Service) LoadRanks(ctx context.Context, key string, connectionID uint64
 	return s.engine.LoadRanks(ctx, key, connectionID)
 }
 
+func (s *Service) ApplyGuideRunes(ctx context.Context, championID int, runes []int) (serviceValue string, serviceErr error) {
+	return s.engine.ApplyGuideRunes(ctx, championID, runes)
+}
+
 func (s *Service) GuideStatus() guides.State {
 	if s.guides == nil {
 		return guides.State{Status: "idle"}

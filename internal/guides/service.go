@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -208,7 +209,9 @@ func (s *Service) update(force bool) {
 	if !s.enabled {
 		status = "disabled"
 		message = "英雄攻略已关闭"
-	} else if !enabled || self.ChampionID == 0 || self.ChampionState == "intent" && !core.SwiftLobby(s.snapshot.QueueID, s.snapshot.Phase) {
+	} else if !enabled || self.ChampionID == 0 || self.ChampionState == "intent" &&
+		!core.SwiftLobby(s.snapshot.QueueID, s.snapshot.Phase) &&
+		(s.snapshot.Phase != "ChampSelect" || modeName == "arena" || modeName == "aram-mayhem" || slices.Contains(s.snapshot.DraftBans, self.ChampionID)) {
 		status = "idle"
 		message = "确认英雄后准备攻略"
 	} else if modeName == "" {

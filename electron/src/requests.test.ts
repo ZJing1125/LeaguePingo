@@ -38,6 +38,8 @@ test('HUD can read and cancel but cannot configure, export or invoke unknown met
   for (const method of ['ConfigureAutoAccept','ExportDiagnostics','Info','InstallUpdate','constructor']) {
     assert.equal(allowedHUDCall(method,[]),false);
   }
+  assert.ok(allowedHUDCall('ApplyGuideRunes',[99,[8229,8226,8210,8237,8444,8451,5008,5008,5001]]));
+  assert.ok(!allowedHUDCall('ApplyGuideRunes',[99,[8229]]));
   assert.ok(allowedHUDCall('SelectGuide',['mid',0,false]));
   assert.ok(allowedHUDCall('AcknowledgeResponse',[1,0.5]));
   assert.ok(!allowedHUDCall('SetOverlayPinned',['false']));

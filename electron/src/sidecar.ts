@@ -14,7 +14,7 @@ export const methods = new Set([
   'LookupPlayer', 'RefreshRoster', 'RefreshLookup', 'RefreshPlayer', 'RefreshHistory',
   'RetryHistory', 'RefreshData', 'PrioritizePlayer', 'HistoryPage', 'MatchDetail',
   'MatchTimeline', 'LoadProfile', 'EnsureProfile', 'LoadRanks', 'GuideStatus',
-  'GuideCandidates', 'SelectGuide', 'WaitForQueryIdle', 'HistoryPageForQueue', 'VerifyHistoryQueue',
+  'GuideCandidates', 'SelectGuide', 'ApplyGuideRunes', 'WaitForQueryIdle', 'HistoryPageForQueue', 'VerifyHistoryQueue',
 ]);
 const settingsMethods = new Set([
   'Info', 'ConfigureGuides', 'ConfigureAutoAccept', 'AutoAcceptStatus', 'SkipAutoAccept',

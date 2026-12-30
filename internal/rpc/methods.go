@@ -28,6 +28,7 @@ func businessMethods(s *appcore.Service) map[string]Handler {
 		"/api/v1/rpc/business/LoadProfile":         handleLoadProfile(s),
 		"/api/v1/rpc/business/EnsureProfile":       handleEnsureProfile(s),
 		"/api/v1/rpc/business/LoadRanks":           handleLoadRanks(s),
+		"/api/v1/rpc/business/ApplyGuideRunes":     handleApplyGuideRunes(s),
 		"/api/v1/rpc/business/GuideStatus":         handleGuideStatus(s),
 		"/api/v1/rpc/business/GuideCandidates":     handleGuideCandidates(s),
 		"/api/v1/rpc/business/SelectGuide":         handleSelectGuide(s),
@@ -220,6 +221,17 @@ func handleLoadRanks(s *appcore.Service) Handler {
 		return s.LoadRanks(ctx, key, connectionID)
 	}
 }
+func handleApplyGuideRunes(s *appcore.Service) Handler {
+	return func(ctx context.Context, raw []json.RawMessage) (any, error) {
+		var championID int
+		var runes []int
+		if err := decodeArgs(raw, &championID, &runes); err != nil {
+			return nil, err
+		}
+		return s.ApplyGuideRunes(ctx, championID, runes)
+	}
+}
+
 func handleGuideStatus(s *appcore.Service) Handler {
 	return func(ctx context.Context, raw []json.RawMessage) (any, error) {
 

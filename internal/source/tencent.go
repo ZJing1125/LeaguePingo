@@ -102,6 +102,10 @@ func (s *TencentLCU) WatchSession(ctx context.Context, phase func(string), lobby
 func (s *TencentLCU) ReadyCheck(ctx context.Context) (core.ReadyCheck, error) {
 	return s.client.ReadyCheck(ctx)
 }
+func (s *TencentLCU) ApplyGuideRunes(ctx context.Context, hero string, ids []int, current func() bool) (string, error) {
+	return s.client.ApplyGuideRunes(ctx, hero, ids, current)
+}
+
 func (s *TencentLCU) AcceptReadyCheck(ctx context.Context) error {
 	return s.client.AcceptReadyCheck(ctx)
 }

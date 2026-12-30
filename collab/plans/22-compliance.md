@@ -33,10 +33,13 @@
 
 ### 当前 dev 的 LCU 动作清单
 
-以下均为 POST，依据以上源码静态核查。路径不带真实会话参数。未证明各发行版本或宿主都会调用。
+以下未标方法的路径为 POST。符文页动作见[固定接口实现](../../internal/lcu/runes.go)。路径不带真实会话参数。未证明各发行版本或宿主都会调用。
 
 | 路径 | 功能及核实点 |
 | --- | --- |
+| GET `/lol-perks/v1/pages`、GET `/lol-perks/v1/inventory` | 用户点击后读取页面和可用容量，不记录页面清单 |
+| POST `/lol-perks/v1/pages`、PUT `/lol-perks/v1/pages/{id}`、DELETE `/lol-perks/v1/pages/{id}` | 仅用户显式点击触发，非自动写入。新建或更新可编辑且可删除的 LeaguePingo 前缀专用页。仅 PUT 返回 404/405 且重新确认原页时才删除该专用页并重建，满页不替换个人页 |
+| PUT `/lol-perks/v1/currentpage` | 仅用户显式点击触发，非自动写入。使用已写入的数字页 ID 切换，未确认时提示手动选择，不重试 |
 | `/lol-matchmaking/v1/ready-check/accept` | 确认匹配，核实由程序代为接受的许可 |
 | `/lol-honor/v1/ballot` | 跳过点赞，核实无投票对象的提交流程 |
 | `/lol-pre-end-of-game/v1/complete/missions-celebration` | 继续赛后任务展示流程，需与返回大厅分开说明 |

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRuneApply } from '../composables/useRuneApply';
 import { recordVisibleResponse } from "../responseMetrics";
 import { uiText } from "../uiText";
 import { computed, ref, watch } from 'vue';
@@ -22,6 +23,8 @@ const swiftLobby=computed(()=>props.snapshot?.queueId===480 &&
 const relevant=computed(()=>(!swiftLobby.value || (state.value?.reference && state.value.query.position===self.value?.position)) && state.value?.query.champion===self.value?.championId&&state.value?.scope===`${props.snapshot?.connectionId}:${props.snapshot?.selfKey||''}:${props.snapshot?.gameId||0}`);
 const current=computed(()=>relevant.value?state.value:null);
 const guide=computed(()=>current.value?.matchup??current.value?.base);
+const { target: runeTarget, busy: runeBusy, label: runeLabel, failure: runeFailure, apply: applyRunes } =
+  useRuneApply(() => props.snapshot, () => guide.value);
 watch(() => guide.value?.responseId, id => {
  if (!id) return;
  recordVisibleResponse(null,performance.now(),() => shown.value && guide.value?.responseId===id,id);
@@ -99,7 +102,9 @@ function changeOpponent(event:Event){void select(current.value?.query.position||
    <p v-if="guide.referenceNote" class="guide-status">{{guide.referenceNote}}</p>
    <p v-if="guide.notice && current?.message!==guide.notice" class="guide-status">{{guide.notice}}</p>
    <div class="guide-builds"><section v-for="section in sections" :key="section.label"><h3>{{section.label}}</h3><div v-for="(build,n) in (section.options||[]).slice(0,expanded&&!condensed?3:1)" :key="n" class="guide-build-row"><span class="guide-build-choice"><span class="guide-item-icons"><GameIcon v-for="(id,i) in build.ids" :key="i" :id="id" :kind="section.label===uiText.common.spells?'spells':'items'" :size="compact||summary?26:32" :title="build.names?.[i]||''"/></span><small v-if="missingBuildIcon(build.ids,section.label)" class="guide-build-names">{{(build.ids||[]).map((id,i)=>build.names?.[i]||`#${id}`).join(' · ')}}</small></span><span v-if="!summary" class="guide-build-rate"><b>{{build.winRate==null?'—':`${build.winRate.toFixed(1)}%`}}</b><small>{{build.games?uiText.common.gamesNative(build.games.toLocaleString()):uiText.guidePanel.noSample}}</small></span></div></section></div>
-   <section v-if="guide.runes?.length" class="guide-runes"><h3>{{ uiText.common.runes }}</h3><div><RuneIcon v-for="(id,i) in guide.runes" :key="i" :id="id" :size="26" :title="guide.runeNames?.[i]||''"/></div><p v-if="!condensed">{{guide.runeNames?.join(' · ')}}</p></section>
+   <section v-if="guide.runes?.length" class="guide-runes"><h3>{{ uiText.common.runes }} <button v-if="runeTarget" type="button" class="apply-runes" :title="uiText.runeApply.hint" :disabled="runeBusy" aria-live="polite" @click="applyRunes">{{ runeLabel }}</button></h3>
+   <span v-if="runeFailure" role="status" class="rune-failure">{{ runeFailure }}</span>
+   <div><RuneIcon v-for="(id,i) in guide.runes" :key="i" :id="id" :size="26" :title="guide.runeNames?.[i]||''"/></div><p v-if="!condensed">{{guide.runeNames?.join(' · ')}}</p></section>
    <section v-if="guide.skills?.length&&!condensed"><h3>{{ uiText.guidePanel.skillOrder }}</h3><ol class="guide-skills"><li v-for="(skill,i) in guide.skills" :key="i"><small>{{i+1}}</small><b>{{skill}}</b></li></ol></section>
    <section v-if="tips.length" class="guide-tips" :class="{detailed:current?.query.mode!=='arena' && coachingMode==='detailed'}">
     <h3>{{current?.query.mode==='arena'?uiText.guidePanel.partners:uiText.guidePanel.matchup}} <small>{{current?.query.mode==='arena'?uiText.guidePanel.arenaSource:uiText.guidePanel.riftReference}}</small></h3>
@@ -119,6 +124,11 @@ function changeOpponent(event:Event){void select(current.value?.query.position||
  </section>
 </template>
 <style scoped>
+.guide-runes h3 { display:flex; align-items:center; gap:10px; }
+.apply-runes { padding:3px 9px; border:1px solid currentColor; border-radius:5px; background:transparent; color:var(--accent); cursor:pointer; font:inherit; font-size:12px; }
+.apply-runes:disabled { opacity:.65; cursor:wait; }
+.rune-failure { display:block; margin-bottom:6px; color:var(--text); font-size:12px; }
+
 /* Scope inside :where and retain original specificity with :is; child boundaries use :deep. */
 :where(.guide-panel):is(.overlay-shell .guide-panel) {
  --panel: #1a2427;

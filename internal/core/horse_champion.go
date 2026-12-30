@@ -5,6 +5,10 @@ import (
 	"strconv"
 )
 
+func ChampionName(id int) string {
+	return championNames[strconv.Itoa(id)]
+}
+
 func horseChampionTags(p Participant, _ int, a *PlayerAnalysis) ([]string, []string) {
 	tags := []string{}
 	extra := []string{}
@@ -12,7 +16,7 @@ func horseChampionTags(p Participant, _ int, a *PlayerAnalysis) ([]string, []str
 		return tags, extra
 	}
 	games, wins, known, totalHeroGames, totalRead, masteryPoints := heroAllModeStats(p, a)
-	name := championNames[strconv.Itoa(p.ChampionID)]
+	name := ChampionName(p.ChampionID)
 	if name == "" {
 		name = "本英雄"
 	}

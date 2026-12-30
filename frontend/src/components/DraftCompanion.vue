@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { useRuneApply } from '../composables/useRuneApply';
 import { computed } from 'vue';
 import type { Snapshot } from '../../bindings/leaguepingo/internal/core/models';
-import { allyRows, draftBansBySide, draftPhase, enemySelectedRows, heroInfo, prepSummary } from '../design/workspace';
+import { allyRows, draftBansBySide, draftGuide, draftPhase, enemySelectedRows, heroInfo, prepSummary } from '../design/workspace';
 import { championSplash } from '../gameAssets';
 import { playerName } from '../presentation';
 import { scoutStats } from '../scoutStats';
@@ -26,6 +27,8 @@ const enemyPicks = computed(() => enemySelectedRows(props.snapshot).map(p => ({
 })));
 const guide = useGuide();
 const prep = computed(() => prepSummary(props.snapshot, guide.value));
+const { target: runeTarget, busy: runeBusy, label: runeLabel, failure: runeFailure, apply: applyRunes } =
+  useRuneApply(() => props.snapshot, () => draftGuide(props.snapshot, guide.value));
 const items = computed(() => prep.value.items);
 const last10Line = computed(() => {
   const parts = [prep.value.keystoneName, prep.value.skillOrder].filter(Boolean);
@@ -73,10 +76,12 @@ const last10Line = computed(() => {
       <div class="foot-title">
         <strong>{{ me?.hero.id ? me.hero.label : copy.prepare }}<template v-if="items.length && prep.reference"> · {{ uiText.liveHUD.reference }}</template></strong>
         <span v-if="phase === 'last10'" class="prep-badge" :class="prep.verified ? 'verified' : 'manual'">{{ prep.verified ? copy.prepVerified : copy.prepManual }}</span>
+        <button v-if="runeTarget" type="button" class="apply-runes" :title="uiText.runeApply.hint" :disabled="runeBusy" aria-live="polite" @click="applyRunes">{{ runeLabel }}</button>
       </div>
       <button @click="$emit('details')">{{ copy.details }}</button>
       <div class="items">
-        <template v-if="items.length && phase !== 'last10'"><GameIcon v-for="(id,i) in items" :key="i" kind="items" :id="id" :size="23"/></template>
+        <span v-if="runeFailure" class="rune-failure" role="status">{{ runeFailure }}</span>
+        <template v-else-if="items.length && phase !== 'last10'"><GameIcon v-for="(id,i) in items" :key="i" kind="items" :id="id" :size="23"/></template>
         <span v-else class="prep-note">{{ phase === 'last10' ? last10Line : me?.hero.id ? me.hero.role || copy.check : copy.guidePending }}</span>
       </div>
       <button :disabled="!me?.hero.id" @click="$emit('guide')">{{ copy.guide }}</button>
@@ -106,7 +111,7 @@ article i {width:35px;height:35px;border:1px dashed var(--lp-line-hi);border-rad
 .who small {color:var(--lp-ally);margin-left:6px}
 .intent-tag {font-style:normal;font-size:10px;padding:0 5px;border-radius:4px;margin-left:5px;background:var(--lp-elev);color:var(--lp-ink-2);border:1px solid var(--lp-line)}
 .blocked {color:var(--lp-enemy)}
-footer {display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px;padding:6px 14px;border-top:1px solid var(--lp-line-hi);background:var(--lp-solid)}
+footer {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr 1fr;align-items:center;gap:2px 8px;padding:6px 14px;border-top:1px solid var(--lp-line-hi);background:var(--lp-solid)}
 .foot-title {display:flex;align-items:center;gap:6px;min-width:0}
 footer strong {color:var(--lp-ally);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .prep-badge {flex:none;font-size:10px;font-weight:600;padding:0 5px;border-radius:4px}
@@ -114,6 +119,8 @@ footer strong {color:var(--lp-ally);overflow:hidden;text-overflow:ellipsis;white
 .prep-badge.manual {background:var(--lp-gold-soft);color:var(--lp-gold)}
 .prep-note {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lp-ink-2)}
 footer button {border:0;background:transparent;color:var(--lp-ink-2);font:inherit;cursor:pointer}
+footer .apply-runes {flex:none;margin-left:auto;padding:4px 7px;border-radius:5px;background:var(--lp-brand-soft);color:var(--lp-brand);font-weight:650}
+.rune-failure {font-size:11px;line-height:1.3;color:var(--lp-ink)}
 footer button:hover {color:var(--lp-ally)}
 footer button:disabled {opacity:.45}
 [data-phase="last10"] article:not(.self) {opacity:.55}

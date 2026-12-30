@@ -46,6 +46,7 @@ func TestTransportRejectsUntrustedRequestsAndInvalidArguments(t *testing.T) {
 		{"host origin", s.Token, s.Host, "null", "/api/v1/host/status", "", 403},
 		{"host refuses post", s.Token, s.Host, "", "/api/v1/host/status", "[]", 404},
 		{"snapshot", s.Token, s.Host, "", "/api/v1/rpc/business/Snapshot", "[]", 200},
+		{"apply runes disconnected", s.Token, s.Host, "", "/api/v1/rpc/business/ApplyGuideRunes", "[99,[8229,8226,8210,8237,8444,8451,5008,5008,5001]]", 422},
 		{"argument count", s.Token, s.Host, "", "/api/v1/rpc/business/Snapshot", "[1]", 422},
 		{"argument type", s.Token, s.Host, "", "/api/v1/rpc/business/SetScoutQueue", "[\"420\"]", 422},
 		{"companion settings", s.Token, s.Host, "", "/api/v1/rpc/settings/ConfigureCompanion", "[true,false,360]", 200},

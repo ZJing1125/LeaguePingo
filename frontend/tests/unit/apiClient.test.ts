@@ -12,11 +12,14 @@ function bridge(call:HostBridge['call']) {
   vi.stubGlobal('window',{leaguepingo:host});return host;
 }
 
-it('all 53 API names use the same typed bridge without loading Wails',async()=>{
+it('all 54 API names use the same typed bridge without loading Wails',async()=>{
   const host=bridge(async()=>({ok:true,value:{connected:false}}));
-  expect(Object.keys(Client)).toHaveLength(53);
+  expect(Object.keys(Client)).toHaveLength(54);
   expect(await Client.Snapshot()).toEqual({connected:false});
   expect(host.call).toHaveBeenCalledWith('Snapshot',[],expect.any(String));
+  const runes=[8229,8226,8210,8237,8444,8451,5008,5008,5001];
+  await Client.ApplyGuideRunes(99,runes);
+  expect(host.call).toHaveBeenCalledWith('ApplyGuideRunes',[99,runes],expect.any(String));
   expect(legacy.Snapshot).not.toHaveBeenCalled();
 });
 

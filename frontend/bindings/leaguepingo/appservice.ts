@@ -34,6 +34,10 @@ export function AcknowledgeResponse(id: number, uiMS: number): $CancellablePromi
     return $Call.ByID(3184842309, id, uiMS);
 }
 
+export function ApplyGuideRunes(championID: number, runes: number[] | null): $CancellablePromise<string> {
+    return $Call.ByID(3464077027, championID, runes);
+}
+
 export function AutoAcceptStatus(): $CancellablePromise<readycheck$0.State> {
     return $Call.ByID(1282781515);
 }

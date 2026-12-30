@@ -4,6 +4,7 @@ import { toDisplayString } from "vue";
 // Native template formatters preserve JS interpolation; text formatters preserve Vue display semantics.
 // Compatibility fragments (lookup tokens, role keys, selectors) must change together with their consumers.
 export const uiText = {
+  runeApply: { apply: '应用符文', busy: '应用中…', done: '已应用符文', hint: '仅使用 LeaguePingo 专用符文页' },
   captionPreferences: {
     title:'松开快览后保留', resource:'地图资源', item:'下一件装备', threat:'个人威胁', personalRisk:'个人生存风险提醒',
     slot1:'智能槽位 1', slot2:'智能槽位 2',

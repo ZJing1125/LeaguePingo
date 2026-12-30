@@ -26,7 +26,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
     await push({draftPhase:'lock',draftBans:[],participants:selected});
     const query={mode:'ranked',champion:99,position:'mid',opponent:0,patch:'synthetic'};
     const base={query,builds:[{label:'核心装备',options:[{ids:[3089,3157],games:15}]}],skills:[],runes:[],tips:[]};
-    await emit('guide',{revision:99,scope:'3:slot2:42',query,base,status:'ready'});
+    await emit('guide',{revision:103,scope:'3:slot2:42',query,base,status:'ready'});
     const icons=page.locator(desktop?'.match-stage .build .game-icon':'.draft .items .game-icon');
     assert.equal(await icons.count(),2);
     if(shotPrefix && desktop){
@@ -330,6 +330,23 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
   assert.equal(await panel.locator('.prep-badge.verified').count(),1);
   assert.match(await panel.locator('footer').innerText(),/奥术彗星 · 主 E 副 Q/);
   assert.deepEqual(await panel.locator('footer').boundingBox(),initial);
+  const apply=panel.locator('footer .apply-runes');
+  assert.equal(await apply.count(),0,'incomplete rune page');
+  await emit('guide',{revision:102,scope:'3:slot2:42',query:last10Query,status:'ready',
+    base:{query:last10Query,runes:[8229,8226,8210,8237,8444,8451,5008,5008,5001],runeNames:['奥术彗星'],skills:['E','Q','W']}});
+  assert.equal(initial.height,76);
+  assert.equal(await apply.innerText(),'应用符文');
+  await apply.click();
+  await panel.getByText('客户端符文页已满，请先手动删除一页后重试').waitFor({timeout:3000});
+  assert.deepEqual(await panel.locator('footer').boundingBox(),initial);
+  assert.ok(await panel.locator('footer').evaluate(e=>e.scrollWidth<=e.clientWidth && e.scrollHeight<=e.clientHeight));
+  await apply.click();
+  await panel.getByText('已应用符文',{exact:true}).waitFor({timeout:3000});
+  assert.deepEqual(await panel.locator('footer').boundingBox(),initial);
+  await push({draftPhase:'last10',draftBans:[],participants:players.map(p=>p.key==='slot2'?{...p,championId:3}:p)});
+  assert.equal(await apply.count(),0);
+  await push({draftPhase:'last10',draftBans:[],participants:players.map(p=>p.key==='slot2'?{...p,championId:99}:p)});
+  assert.equal(await apply.innerText(),'应用符文');
   // Late-second role swap withdraws stale mid-lane rune/skill prep back to manual check
   await push({draftPhase:'last10',draftBans:[],participants:players.map(p=>p.key==='slot2'?{...p,championId:99,position:'top'}:p)});
   assert.equal(await panel.locator('.prep-badge.manual').count(),1);

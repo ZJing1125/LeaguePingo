@@ -10,7 +10,7 @@ const {makePlayer,now}=require('./analysis-fixture.cjs');
  const mate={...own,key:'mate',puuid:'mate'},enemy={...own,key:'enemy',puuid:'enemy',team:'enemy',championId:103,premadeGroup:'enemy-aabbcc'};
  const snapshot={connectionId:1,selfKey:'self',generation:1,gameId:42,queueId:420,scoutQueue:420,connected:true,phase:'ChampSelect',stage:'preparing',updatedAt:now,participants:[own,mate,enemy]};
  const query={mode:'ranked',champion:3,position:'mid',opponent:103,patch:'16.21'};
- const guide={query,version:'16.21',fetchedAt:now,sourceUrl:'https://op.gg/zh-cn/lol/champions/galio/build',builds:[{label:'核心装备',options:[{ids:[3152,3157,3089],names:['火箭腰带','中娅沙漏','灭世者的死亡之帽'],games:1200,winRate:52.5},{ids:[3152,3137],names:['火箭腰带','装备'],games:300,winRate:49}]}],runes:[8229,8226,8444],runeNames:['奥术彗星','法力流系带','复苏之风'],skills:['Q','W','E','Q','Q','R'],tips:[{label:'对手应对',text:'注意对手的控制技能，等待关键技能进入冷却。'},{label:'推荐打法',text:'先处理兵线，再选择支援时机。'}]};
+ const guide={query,version:'16.21',fetchedAt:now,sourceUrl:'https://op.gg/zh-cn/lol/champions/galio/build',builds:[{label:'核心装备',options:[{ids:[3152,3157,3089],names:['火箭腰带','中娅沙漏','灭世者的死亡之帽'],games:1200,winRate:52.5},{ids:[3152,3137],names:['火箭腰带','装备'],games:300,winRate:49}]}],runes:[8229,8226,8210,8237,8444,8451,5008,5008,5001],runeNames:['奥术彗星','法力流系带','复苏之风'],skills:['Q','W','E','Q','Q','R'],tips:[{label:'对手应对',text:'注意对手的控制技能，等待关键技能进入冷却。'},{label:'推荐打法',text:'先处理兵线，再选择支援时机。'}]};
  let state={revision:1,scope:'1:self:42',status:'ready',message:'',query,modeLabel:'单双排',reference:false,positionExplicit:true,base:guide,matchup:guide,stale:false,versionMismatch:false};
  const calls=[],errors=[],pages=[];
  async function open(view,width){const page=await context.newPage();pages.push(page);await page.setViewportSize({width,height:900});page.on('pageerror',e=>errors.push(e.message));const runtime=mockWindowRuntime(page);
@@ -19,6 +19,7 @@ const {makePlayer,now}=require('./analysis-fixture.cjs');
  if(url.pathname==='/wails/runtime'){const r=normalizeServiceRequest(route.request().postDataJSON());if(await runtime.handle(route,r))return;const name=methods[r.args?.methodID],args=r.args?.args||[];calls.push({name,args});let result=null;
  if(name==='Snapshot')result=snapshot;
  else if(name==='GuideStatus')result=state;
+ else if(name==='ApplyGuideRunes'){assert.deepEqual(args,[3,guide.runes]);result='LeaguePingo · 加里奥';}
  else if(name==='UpdateStatus')result={status:'idle',currentVersion:'0.2.0-dev',canSelfUpdate:false};
  else if(name==='GuideCandidates'){assert.equal(args[0],state.scope);assert.equal(args[1],state.query.champion);state={...state,revision:state.revision+1,candidates:args[2]};result=state;for(const p of pages)await p.evaluate(data=>window._wails.dispatchWailsEvent({name:'leaguepingo:guide',data}),state);}
  else if(name==='SelectGuide'){state={...state,revision:state.revision+1,status:'loading',query:{...state.query,position:args[0],opponent:args[1]}};result=state;}
@@ -36,6 +37,17 @@ const {makePlayer,now}=require('./analysis-fixture.cjs');
  await main.getByLabel('英雄攻略与模式适配：实验性',{exact:true}).waitFor();
  await main.getByLabel('双方同组标识：同组实验性',{exact:true}).first().waitFor();
  assert.equal(await main.locator('.premade-badge[data-group="ally-aabbcc"]').count(),2);await main.getByRole('button',{name:'展开完整攻略',exact:true}).click();assert.equal(await main.locator('.guide-panel').getByText('52.5%',{exact:true}).count(),1);
+ const apply=main.locator('.guide-runes .apply-runes');
+ assert.equal(await apply.innerText(),'应用符文');
+ assert.equal(calls.filter(c=>c.name==='ApplyGuideRunes').length,0);
+ await apply.click();
+ await main.getByText('已应用符文',{exact:true}).waitFor({timeout:3000});
+ const phase=async value=>main.evaluate(data=>window._wails.dispatchWailsEvent({name:'leaguepingo:snapshot',data}),{...snapshot,phase:value});
+ await phase('GameStart');
+ assert.equal(await apply.count(),0);
+ await phase('ChampSelect');
+ assert.equal(await apply.innerText(),'应用符文');
+ assert.equal(calls.filter(c=>c.name==='ApplyGuideRunes').length,1);
  const side=await open('?view=companion',280);await side.getByRole('button',{name:'本局攻略',exact:true}).click();await side.locator('.guide-panel .guide-build-row').first().waitFor();
  await side.getByLabel('双方同组标识：同组实验性',{exact:true}).waitFor();
  assert(await side.locator('.sidebar-heading').evaluate(e=>e.scrollWidth<=e.clientWidth),'group label overflow at 280px');

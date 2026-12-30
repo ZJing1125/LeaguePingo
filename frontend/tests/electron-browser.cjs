@@ -19,6 +19,11 @@ async function run() {
       page.on('pageerror',error=>errors.push(error.message));
       await page.exposeFunction('testCall',async(method,args)=>{
         calls.push({method,args});
+        if(method==='ApplyGuideRunes'){
+          assert.deepEqual(args,[99,[8229,8226,8210,8237,8444,8451,5008,5008,5001]]);
+          if(calls.filter(c=>c.method===method).length===1)return {ok:false,error:{code:'RunePagesFull'}};
+          return {ok:true,value:'LeaguePingo · 拉克丝'};
+        }
         const results={Snapshot:snapshot,OverlayStatus:overlay,Info:info,GuideStatus:{revision:0,status:'idle',query:{}},AutoAcceptStatus:{revision:0,status:'off'},PostGameStatus:{revision:0,status:'off'},UpdateStatus:{status:'unavailable',currentVersion:info.version},AuxiliaryReady:null};
         assert.ok(Object.hasOwn(results,method),'unexpected method '+method);
         return {ok:true,value:results[method]};

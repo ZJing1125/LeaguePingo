@@ -133,6 +133,11 @@ func (s *AppService) LoadRanks(ctx context.Context, key string, connectionID uin
 	return s.business().LoadRanks(ctx, key, connectionID)
 }
 
+func (s *AppService) ApplyGuideRunes(ctx context.Context, championID int, runes []int) (serviceValue string, serviceErr error) {
+	defer apperrors.Present(&serviceErr)
+	return s.business().ApplyGuideRunes(ctx, championID, runes)
+}
+
 func (s *AppService) GuideStatus() guides.State { return s.business().GuideStatus() }
 
 func (s *AppService) GuideCandidates(scope string, champion int, ids []int) (serviceValue guides.State, serviceErr error) {

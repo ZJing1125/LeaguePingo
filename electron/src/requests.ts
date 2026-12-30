@@ -46,6 +46,9 @@ export function allowedHUDCall(method: string, args: unknown[]): boolean {
       return args.length === 1 && typeof first === 'boolean';
     case 'SetScoutQueue':
       return args.length === 1 && Number.isSafeInteger(first);
+    case 'ApplyGuideRunes':
+      return args.length === 2 && Number.isSafeInteger(first) && Array.isArray(second) &&
+        second.length === 9 && second.every(Number.isSafeInteger);
     case 'SelectGuide':
       return args.length === 3 && typeof first === 'string' && Number.isSafeInteger(second) && typeof third === 'boolean';
     case 'RecordUIResponse':

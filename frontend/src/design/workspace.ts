@@ -62,26 +62,32 @@ function normalizePos(pos: string | null | undefined): string {
   return p;
 }
 
-// Strict checked prep summary for DraftCompanion (and last-10s): distinguishes
-// verified keystone/skill order from generic manual-check fallback, and withdraws
-// immediately on champion swap, late-second role swap, stale or degraded guides.
+// Both the prep summary and the explicit rune action follow the current hero and role.
+export function draftGuide(
+  s: Snapshot | null,
+  g: import('../../bindings/leaguepingo/internal/guides/models').State | null,
+) {
+  if (!s?.connected || !s.selfKey || !['ChampSelect', 'GameStart'].includes(s.phase) ||
+      !g || g.scope !== [s.connectionId, s.selfKey, s.gameId || 0].join(':')) return null;
+  const self = s.participants?.find(p => p.team === 'ally' && p.key === s.selfKey);
+  if (!self) return null;
+  const hero = heroInfo(self, s);
+  if (!hero.id || !g.query.champion || g.query.champion !== hero.id) return null;
+  const selfPos = normalizePos(self.position);
+  const queryPos = normalizePos(g.query.position);
+  if (selfPos && queryPos && selfPos !== queryPos) return null;
+  const guide = g.matchup ?? g.base;
+  if (!guide || guide.query.champion !== g.query.champion) return null;
+  return guide;
+}
+
 export function prepSummary(
   s: Snapshot | null,
   g: import('../../bindings/leaguepingo/internal/guides/models').State | null,
 ): DraftPrepSummary {
   const empty: DraftPrepSummary = { verified: false, keystoneName: '', skillOrder: '', items: [], reference: false };
-  if (!s?.connected || !s.selfKey || !['ChampSelect', 'GameStart'].includes(s.phase) ||
-      !g || g.status !== 'ready' || g.stale || g.versionMismatch ||
-      g.scope !== [s.connectionId, s.selfKey, s.gameId || 0].join(':')) return empty;
-  const self = s.participants?.find(p => p.team === 'ally' && p.key === s.selfKey);
-  if (!self) return empty;
-  const hero = heroInfo(self, s);
-  if (!hero.id || !g.query.champion || g.query.champion !== hero.id) return empty;
-  const selfPos = normalizePos(self.position);
-  const queryPos = normalizePos(g.query.position);
-  if (selfPos && queryPos && selfPos !== queryPos) return empty;
-  const guide = g.matchup ?? g.base;
-  if (!guide || guide.query.champion !== g.query.champion || guide.ledger?.degraded) return empty;
+  const guide = draftGuide(s, g);
+  if (!guide || !g || g.status !== 'ready' || g.stale || g.versionMismatch || guide.ledger?.degraded) return empty;
   const buildsReady = !guide.buildsStatus || guide.buildsStatus.state === 'ready';
   const items = buildsReady
     ? (guide.builds?.find(b => b.label === uiText.guidePanel.coreItems)?.options?.[0]?.ids?.slice(0, 4) ?? [])
@@ -89,7 +95,7 @@ export function prepSummary(
   const keystoneName = (guide.runeNames?.[0] ?? '').trim();
   const rawSkills = (guide.skills ?? []).map(k => k.trim().toUpperCase()).filter(k => ['Q', 'W', 'E'].includes(k));
   const skillOrder = rawSkills.length >= 2 ? uiText.workspace.prepSkillOrder(rawSkills[0]!, rawSkills[1]!) : '';
-  const verified = Boolean(keystoneName || skillOrder);
+  const verified = Boolean(keystoneName || skillOrder || guide.runes?.length === 9);
   return { verified, keystoneName, skillOrder, items, reference: !!g.reference };
 }
 

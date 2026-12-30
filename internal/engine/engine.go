@@ -23,6 +23,7 @@ type Discoverer func() (Client, error)
 const inGameRosterAttemptLimit = 3
 
 type Engine struct {
+	runeApply       sync.Mutex
 	brief           *teambrief.Controller
 	historyRecovery historyRecovery
 	readiness       diagnostics.Readiness

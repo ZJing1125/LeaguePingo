@@ -84,6 +84,20 @@ func waitGuide(t *testing.T, s *Service, status string) {
 	}
 	t.Fatalf("expected %s got %+v", status, s.Snapshot())
 }
+func TestRuneGuideDuringHover(t *testing.T) {
+	s := New(t.Context(), t.TempDir(), &fakeProvider{})
+	snap := guideSnapshot()
+	snap.Phase = "ChampSelect"
+	snap.Participants[0].ChampionState = "intent"
+	s.Observe(snap)
+	waitGuide(t, s, "ready")
+	snap.DraftBans = []int{3}
+	s.Observe(snap)
+	if g := s.Snapshot(); g.Base != nil || g.Matchup != nil {
+		t.Fatal("banned hover retained guide")
+	}
+}
+
 func TestGuidePreparationCachingModeAndFailure(t *testing.T) {
 	ctx, c := context.WithCancel(context.Background())
 	defer c()

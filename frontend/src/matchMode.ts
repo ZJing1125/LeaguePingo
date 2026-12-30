@@ -2,7 +2,7 @@ import type { Match } from '../bindings/leaguepingo/internal/core/models';
 import names from './assets/game/match-augments.json';
 import modes from '../../internal/core/scout_modes.json';
 
-export function matchMode(match?: Match | null) {
+export function matchMode(match?: Pick<Match, 'queueId'> & { mapId?: number | null } | null) {
   const mode = modes.find(mode => mode.queueId === match?.queueId);
   const known = !!mode && (!match?.mapId || match.mapId === mode.mapId);
   const map = known ? mode.mapId : 0;
