@@ -255,7 +255,7 @@ async function main(){
   await main.locator('.player-drawer').getByRole('heading',{name:players[5].displayName,exact:true}).waitFor();
   await main.getByRole('button',{name:'关闭玩家详情',exact:true}).click();
   assert.equal(calls.length,beforeCompare,'opening archived seat requested live data');
-  await main.getByRole('button',{name:'赛前资料快照',exact:true}).click();
+  await main.getByRole('button',{name:'开局资料快照',exact:true}).click();
   await review.locator('.player-row').nth(9).waitFor();
   const missingReport=await review.locator('.player-row').nth(9).innerText();
   assert(missingReport.includes('未保留') && !missingReport.includes('准备中') && !missingReport.includes('正在准备'),'completed review retained a running statistics state');

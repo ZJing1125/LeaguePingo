@@ -51,7 +51,7 @@ function delta(value: number | null) {
     <div class="teams" :class="{ live: data.hasLive }">
       <section v-for="team in data.teams" :key="team.side" :aria-label="copy[team.side]">
         <div class="line headings">
-          <b>{{ copy[team.side] }}</b><span>{{ copy.pre }}</span><span v-if="data.hasLive">{{ copy.live }}</span>
+          <b>{{ copy[team.side] }}</b><span :title="copy.preHint">{{ copy.pre }}</span><span v-if="data.hasLive">{{ copy.live }}</span>
           <span class="actual">
             <span>{{ copy.final }}{{ copy.join }}{{ copy.kda }}</span>
             <span>{{ copy.damageShare }}</span><span>{{ copy.participation }}</span><span>{{ copy.gold }}</span>

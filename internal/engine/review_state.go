@@ -58,8 +58,11 @@ func (r *reviewState) observe(snapshot core.Snapshot) *core.MatchReview {
 	}
 	phase := snapshotPhase(snapshot.Phase)
 	if snapshot.Connected && phase == PhaseInProgress && snapshot.GameID > 0 && len(snapshot.Participants) > 0 {
-		if r.candidate == nil || r.candidate.GameID != snapshot.GameID {
+		if r.candidate == nil || r.candidate.GameID != snapshot.GameID || r.candidate.ConnectionID != snapshot.ConnectionID {
 			r.stopLocked()
+		} else {
+			fillOpening(r.candidate, snapshot)
+			return nil
 		}
 		r.candidate = &core.MatchReview{ModelVersion: core.ScoutStatsVersion, ConnectionID: snapshot.ConnectionID, GameID: snapshot.GameID, Region: snapshot.Region, SelfKey: snapshot.SelfKey, QueueID: snapshot.QueueID, ScoutQueue: snapshot.ScoutQueue, CapturedAt: snapshot.UpdatedAt, Participants: clone(snapshot).Participants}
 		return nil
@@ -79,6 +82,96 @@ func (r *reviewState) observe(snapshot core.Snapshot) *core.MatchReview {
 	}
 	r.review, r.candidate = frozen, nil
 	return frozen
+}
+
+// Only fill holes in the first in-game roster. Snapshots can reorder players.
+func fillOpening(base *core.MatchReview, snapshot core.Snapshot) {
+	if base.ScoutQueue == 0 {
+		base.ScoutQueue = snapshot.ScoutQueue
+	}
+	if base.ScoutQueue != snapshot.ScoutQueue {
+		return
+	}
+	if base.SelfKey == "" {
+		base.SelfKey = snapshot.SelfKey
+	}
+	for _, next := range clone(snapshot).Participants {
+		index := -1
+		for i, p := range base.Participants {
+			if p.Team != next.Team {
+				continue
+			}
+			if next.Key != "" && p.Key == next.Key || core.IsKnownPUUID(next.PUUID) && next.PUUID == p.PUUID {
+				index = i
+				break
+			}
+		}
+		if index < 0 && next.ChampionID > 0 {
+			for i, p := range base.Participants {
+				if p.Team == next.Team && p.ChampionID == next.ChampionID {
+					if index >= 0 {
+						index = -2
+						break
+					}
+					index = i
+				}
+			}
+		}
+		if index == -1 && len(base.Participants) < len(snapshot.Participants) {
+			base.Participants = append(base.Participants, next)
+			continue
+		}
+		if index < 0 {
+			continue
+		}
+		old := &base.Participants[index]
+		if old.IdentityState != core.IdentityKnown {
+			if next.IdentityState == core.IdentityKnown {
+				*old = next
+			}
+			continue
+		}
+		if next.IdentityState != core.IdentityKnown || (next.Key != old.Key && (!core.IsKnownPUUID(next.PUUID) || next.PUUID != old.PUUID)) ||
+			(old.PUUID != "" && next.PUUID != "" && old.PUUID != next.PUUID) {
+			continue
+		}
+		if !core.IsKnownPUUID(old.PUUID) {
+			old.PUUID = next.PUUID
+		}
+		if old.DisplayName == "" {
+			old.DisplayName = next.DisplayName
+		}
+		if old.ChampionID == 0 {
+			old.ChampionID = next.ChampionID
+		}
+		if old.Profile == nil {
+			old.Profile = next.Profile
+		}
+		if old.HistoryState != core.HistoryReady && next.HistoryState == core.HistoryReady {
+			old.History, old.HistoryState, old.HistoryMeta, old.Stats, old.Error = next.History, next.HistoryState, next.HistoryMeta, next.Stats, next.Error
+		}
+		if openingRated(*old, base.ScoutQueue) {
+			continue
+		}
+		ready := next.Scout != nil && next.Scout.State == "ready"
+		if openingRated(next, base.ScoutQueue) || ready && (old.Scout == nil || old.Scout.State != "ready") {
+			old.Scout, old.TeamRating = next.Scout, next.TeamRating
+		}
+	}
+}
+
+func openingRated(p core.Participant, queue int) bool {
+	if p.TeamRating != nil {
+		return p.TeamRating.Label != "" && p.TeamRating.Label != "评分待齐" && p.TeamRating.Label != "样本少"
+	}
+	if p.Scout != nil {
+		for _, q := range p.Scout.Queues {
+			if q.QueueID == queue && q.Analysis != nil && q.Analysis.Score != nil && q.Analysis.ScoredGames >= 5 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func reviewCanFreeze(snapshot core.Snapshot, candidate *core.MatchReview) bool {

@@ -89,3 +89,24 @@ func TestReviewStateRequiresCompletionAndVerifiedNoneOwner(t *testing.T) {
 		t.Fatal("review leaked across account ownership")
 	}
 }
+
+func TestOpeningReviewFillsPendingWithoutReplacingKnownSeats(t *testing.T) {
+	var r reviewState
+	s := reviewSnapshot(42)
+	s.ScoutQueue = 420
+	a, b := s.Participants[0].Key, s.Participants[1].Key
+	s.Participants[0].TeamRating = &core.TeamRating{Label: "first"}
+	s.Participants[1].TeamRating = &core.TeamRating{Label: "评分待齐"}
+	r.observe(s)
+	s.Participants[0].DisplayName = "changed"
+	s.Participants[0].TeamRating = &core.TeamRating{Label: "later"}
+	s.Participants[1].TeamRating = &core.TeamRating{Label: "filled"}
+	s.Participants[1].HistoryState = core.HistoryReady
+	s.Participants[0], s.Participants[1] = s.Participants[1], s.Participants[0]
+	r.observe(s)
+	s.Phase = "EndOfGame"
+	got := r.observe(s).Participants
+	if len(got) != 10 || got[0].Key != a || got[0].DisplayName == "changed" || got[0].TeamRating.Label != "first" || got[1].Key != b || got[1].TeamRating.Label != "filled" || got[1].HistoryState != core.HistoryReady {
+		t.Fatal("opening seats replaced or missing")
+	}
+}
