@@ -234,3 +234,18 @@ describe('R2.02 U3 dual-slot scheduling', () => {
     expect(afterRetire[1]?.kind).toBe('threat');
   });
 });
+
+it('uses current personal item priority but never replaces a frozen second slot',()=>{
+  const live=makeLive({timers:[]});
+  live.focus!.role='mid';
+  live.focus!.repeatedKiller=undefined;
+  live.focus!.opponents='push:238';
+  live.focus!.decision={priority:'item'};
+  const slots=scheduleU3CaptionSlots(live,ALL_ROWS,AUTO_PINS,NOW);
+  expect(slots[0]?.kind).toBe('item');
+  live.focus!.feedback='deaths';
+  live.focus!.decision={priority:'threat'};
+  expect(scheduleU3CaptionSlots(live,ALL_ROWS,AUTO_PINS,NOW)[0]?.kind).toBe('threat');
+  expect(refreshFrozenU3CaptionSlots(slots,live,ALL_ROWS,NOW)[0]?.kind).toBe('item');
+  expect(scheduleU3CaptionSlots(live,ALL_ROWS,AUTO_PINS,NOW+16000)[0]?.kind).toBe('item');
+});

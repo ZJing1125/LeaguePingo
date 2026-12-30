@@ -40,3 +40,45 @@ func TestDecisionReplacesCoreAndDropsUnsupportedAdvice(t *testing.T) {
 		t.Fatal(d)
 	}
 }
+
+func TestPersonalContextAndRoleWithdrawal(t *testing.T) {
+	live := decisionRoster()
+	live[3].lane, live[8].lane = "adc", "adc"
+	live[3].level, live[8].level = 12, 12
+	prior := *live
+	prior[8].level = 10
+	assess := func(feedback string) Decision {
+		q := QuickFacts{Focus: [2]string{"push:222s", ""}, Feedback: feedback, Build: QuickBuild{ItemID: 3031, Name: "无尽之刃", GoldKnown: true, Gap: 200}}
+		q.personal(live, &prior, SeatChanges{}, "adc")
+		return q.Decision
+	}
+	if d := assess(""); !strings.Contains(d.Personal, "此前 +2") || !strings.Contains(d.Personal, "本局核心") || d.Priority != "item" {
+		t.Fatal(d)
+	}
+	if d := assess("repeat:238"); d.Priority != "threat" || !strings.Contains(d.Headline, "保命") {
+		t.Fatal(d)
+	}
+	if d := assess("steady"); !strings.Contains(d.Headline, "阵亡减少") {
+		t.Fatal(d)
+	}
+	live[9].lane = "adc"
+	if d := assess(""); strings.Contains(d.Personal, "等级") {
+		t.Fatal(d)
+	}
+	q := QuickFacts{Focus: [2]string{"push:222se", ""}}
+	change := SeatChanges{EquipmentKnown: true, Added: [7]int32{3031}}
+	q.personal(live, nil, change, "adc")
+	if strings.Contains(q.Decision.Personal, "本局核心") || !strings.Contains(q.Decision.Personal, "成装") {
+		t.Fatal(q.Decision)
+	}
+	change.Removed = change.Added
+	if newFinishedItem(change) != "" {
+		t.Fatal("sold item retained")
+	}
+	r := Runner{queue: 420, quick: QuickFacts{Recent: QuickWindow{End: 300}}}
+	r.prepareFocus(301)
+	r.personalDecision(301)
+	if r.quick.Decision != (Decision{}) {
+		t.Fatal("stale advice")
+	}
+}

@@ -111,6 +111,10 @@ function autoPriority(live: LiveSnapshot, nowMs: number, threat: ResolvedCaption
   const solo = team.own && team.count===1;
   const ready = live.playerGold != null && live.buildAdvice.status==='ready' &&
     live.playerGold >= (live.buildAdvice.suggestions[0]?.remainingGold ?? Infinity);
+  if (focus.decision?.priority==='threat' && personal && (focus.role==='adc' || !urgent))
+    return ['threat', 'item', 'resource'];
+  if (focus.decision?.priority==='item' && !personal && !urgent)
+    return ['item', 'threat', 'resource'];
   if (solo && personal && !urgent) return ['threat','item','resource'];
   switch (focus.role) {
     case 'adc':

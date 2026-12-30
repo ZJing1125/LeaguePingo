@@ -230,6 +230,12 @@ func (r *Runner) SetGuide(state guides.State) {
 	// press keeps its original quote until release or expiry.
 	r.quick.Build = QuickBuild{}
 	if r.latest.Builds.Status == "ready" {
+		r.personalDecision(r.latest.GameTime)
+		if r.latest.Focus != nil {
+			f := *r.latest.Focus
+			f.Decision = r.quick.Decision
+			r.latest.Focus = &f
+		}
 		r.latest.Builds = BuildAdvice{Status: "baseline-unavailable", Suggestions: []BuildItem{}}
 		r.seq++
 		r.latest.Seq = r.seq

@@ -1,6 +1,7 @@
 package livegame
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -10,6 +11,7 @@ import (
 // The new evaluation applies to the desktop and the next press.
 func (r *Runner) refreshFocus() {
 	r.prepareFocus(r.latest.GameTime)
+	r.personalDecision(r.latest.GameTime)
 	// An LCU correction is not a new live sample. Preserve its original expiry.
 	old := r.latest.Focus
 	next := r.focusSnapshot(r.latest)
@@ -292,4 +294,142 @@ func personalFeedback(q *QuickFacts, s *Summary, role string, killer int, eviden
 		return "deaths"
 	}
 	return ""
+}
+
+// The role is verified by the client. A duplicate or conflicting lane
+// cannot stand in for the opposing player, even when their level is known.
+func laneLevelGap(live *roster, role string) (int, bool) {
+	if role == "" {
+		return 0, false
+	}
+	var own, other *seat
+	for i := range live {
+		p := &live[i]
+		if p.lane != role {
+			continue
+		}
+		if p.level <= 1 {
+			return 0, false
+		}
+		if p.self {
+			if own != nil {
+				return 0, false
+			}
+			own = p
+		} else {
+			if other != nil {
+				return 0, false
+			}
+			other = p
+		}
+	}
+	if own == nil || other == nil || own.team == other.team || own.team == 0 || other.team == 0 {
+		return 0, false
+	}
+	return int(own.level) - int(other.level), true
+}
+
+func newFinishedItem(self SeatChanges) string {
+	if !self.EquipmentKnown {
+		return ""
+	}
+	for _, id := range self.Added {
+		it := bundledItems.Items[int(id)]
+		if it.Purchasable && len(it.From) > 0 && len(it.Into) == 0 && it.SpecialRecipe == 0 &&
+			slices.Contains(it.Maps, 11) && !bundledItems.isBoots(int(id)) && !slices.Contains(self.Removed[:], id) {
+			return it.Name
+		}
+	}
+	return ""
+}
+
+func (r *Runner) personalDecision(second int) {
+	q := &r.quick
+	if (r.queue != 420 && r.queue != 440) || q.Recent.End != second || q.Recent.End-q.Recent.Start < previewSeconds || len(r.history.frames) == 0 {
+		return
+	}
+	n := len(r.history.frames)
+	end := &r.history.frames[(r.history.next+n-1)%n]
+	if end.at != second {
+		return
+	}
+	var before *roster
+	for i := range r.history.frames {
+		if r.history.frames[i].at == q.Recent.Start {
+			before = &r.history.frames[i].seats
+			break
+		}
+	}
+	var change SeatChanges
+	if r.prepared.Recent.Start == q.Recent.Start && r.prepared.Recent.End == second {
+		change = r.prepared.Recent.Self
+	}
+	q.personal(&end.seats, before, change, r.opening.verifiedRole())
+}
+
+func (q *QuickFacts) personal(live, before *roster, change SeatChanges, role string) {
+	var parts []string
+	d := &q.Decision
+	d.Personal, d.Priority = "", ""
+	coreID := 0
+	for _, s := range live {
+		if s.self {
+			coreID = s.champion
+		}
+	}
+	if coreID <= 0 {
+		return
+	}
+	ownCore := slices.Contains(parseLiveCoreIDs(q.Focus[0]), coreID)
+	if ownCore {
+		parts = append(parts, "本局核心")
+	}
+	slipping := false
+	if gap, ok := laneLevelGap(live, role); ok {
+		parts = append(parts, fmt.Sprintf("同位置等级差 %+d", gap))
+		if before != nil {
+			prior, valid := laneLevelGap(before, role)
+			if valid && prior > 0 && gap < prior {
+				slipping = true
+				parts = append(parts, fmt.Sprintf("等级优势收窄（此前 +%d）", prior))
+			}
+		}
+	}
+	item := newFinishedItem(change)
+	if item != "" {
+		parts = append(parts, "近两分钟成装："+item)
+	}
+	if q.Build.ItemID > 0 && q.Build.GoldKnown {
+		if q.Build.Gap == 0 {
+			parts = append(parts, q.Build.Name+"金币已够")
+		} else {
+			parts = append(parts, fmt.Sprintf("%s还差 %d 金", q.Build.Name, q.Build.Gap))
+		}
+	}
+	risk := q.Feedback == "deaths" || strings.HasPrefix(q.Feedback, "repeat:")
+	if risk {
+		d.Priority = "threat"
+		if ownCore {
+			d.Headline = "你是核心，优先保命"
+		} else if role == "adc" {
+			d.Headline = "持续受压，拉开输出距离"
+		} else {
+			d.Headline = "近期阵亡风险高，留好退路"
+		}
+	} else if q.Growth == "" {
+		switch {
+		case q.Feedback == "steady":
+			d.Headline = "参战稳定，阵亡减少"
+		case slipping && (role == "top" || role == "adc"):
+			d.Headline = "等级优势收窄，留意兵线"
+		case item != "" && (role == "mid" || role == "adc"):
+			d.Headline = "近期成装，关注输出窗口"
+		case ownCore && role == "adc":
+			d.Headline = "你是核心，优先保证存活"
+		}
+	}
+	if !risk && (role == "adc" || role == "top" || role == "mid") && q.Build.ItemID > 0 && q.Build.GoldKnown && q.Build.Gap <= 300 {
+		d.Priority = "item"
+	}
+	d.Personal = strings.Join(parts, " · ")
 }

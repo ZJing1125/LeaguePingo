@@ -276,6 +276,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 			s.Builds.Pivot = BuildPivot{ID: q.AltItemID, Name: q.AltName, Remaining: q.AltRemaining, Context: q.altContext(false)}
 		}
 	}
+	r.personalDecision(s.GameTime)
 	before := r.hold.frame
 	if s.Status == "active" && s.GameTime < before.Facts.Recent.End {
 		r.hold.frame = HeldQuick{}

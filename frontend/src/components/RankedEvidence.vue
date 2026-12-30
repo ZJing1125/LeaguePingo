@@ -42,6 +42,7 @@ function event(name:keyof typeof copy.events,sec:number,side?:keyof typeof copy.
     </summary>
     <div class="focus-rows">
       <p v-if="focus.decision?.headline"><strong>{{ focus.decision.headline }}</strong></p>
+      <p v-if="focus.decision?.personal">{{ copy.side.self }} · {{ focus.decision.personal }}</p>
       <p v-if="focus.decision?.allies">{{ quick.allies }} · {{ focus.decision.allies }}</p>
       <p v-if="focus.decision?.enemies">{{ quick.opponents }} · {{ focus.decision.enemies }}</p>
       <p v-if="focus.situation && focus.situation.state" class="situation-row" :class="focus.situation.state">
