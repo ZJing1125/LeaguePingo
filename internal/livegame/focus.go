@@ -92,6 +92,7 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 		q.Situation = r.situation.quickStatus()
 		q.Growth = r.situation.Growth
 		q.Decision = teamDecision(live, team, *q, r.contributions.routes(), phase, r.opening.verifiedRole())
+		r.plays.project(q, live, r.opening.verifiedRole())
 	}
 	// Do not wait for another death when a repeated direct threat has
 	// independently become a verified finisher. A core alone is insufficient.

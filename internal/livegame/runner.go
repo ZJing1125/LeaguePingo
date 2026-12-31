@@ -40,6 +40,7 @@ type Runner struct {
 	gamePatch        string
 	champion         string
 	augments         mayhemGuide
+	plays            teamPlays
 	baseline         baseline
 	guideRevision    uint64
 	generation       uint64
@@ -141,6 +142,7 @@ func (r *Runner) Observe(s core.Snapshot) {
 	r.quick = QuickFacts{}
 	r.last = ""
 	r.augments = mayhemGuide{}
+	r.plays = teamPlays{}
 	r.baseline = baseline{}
 	r.guideRevision = 0
 	r.resetReviewLocked()
@@ -226,6 +228,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	}
 	r.compareRoles(raw.selfRole, s.GameTime, newRing)
 	checkImpact := len(raw.kills) >= 4 && (r.queue == 420 || r.queue == 440)
+	r.plays = teamPlays{}
 	var impact string
 	if changed || len(r.history.frames) == 0 {
 		if len(r.history.frames) == 0 {
@@ -243,6 +246,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 			if checkImpact && m.Recent.End == s.GameTime {
 				p := &m.Recent
 				impact = recentImpact(raw.kills, p, p.sampleStart, p.sampleEnd)
+				r.plays.anchors = anchorSeats(raw, p)
 			}
 		}
 		if next != r.prepared {
@@ -264,6 +268,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 			if w, ok := r.history.window(previewSeconds, now); ok {
 				p := w.measure()
 				r.quick.Impact = recentImpact(raw.kills, &p, w.start.sampled, w.end.sampled)
+				r.plays.anchors = anchorSeats(raw, &p)
 			}
 		}
 		// Rebuild from the measured window on a same-second event correction.
@@ -275,6 +280,9 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	}
 	r.quick.KillGap = evidence.Kills.quick()
 	r.quick.LevelGap = evidence.Levels.quick()
+	if (r.queue == 420 || r.queue == 440) && s.Mode == "rift" && s.Status == "active" && r.reviewMem.store != nil {
+		r.plays.soloBuildings(&r.reviewMem, raw, s.GameTime)
+	}
 	r.prepareFocusWith(s.GameTime, evidence)
 	r.reviewMem.observeSignals(raw, s, r.situation)
 	if r.quick.Recent.End > r.quick.Recent.Start {

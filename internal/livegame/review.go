@@ -31,6 +31,8 @@ type reviewSignal struct {
 	events []signalEvent
 }
 type liveReviewMemory struct {
+	solo                      []core.JudgmentNode
+	firstSeen                 int
 	exits                     []exitProof
 	signals                   map[string]reviewSignal
 	reversalSince, lastSecond int
@@ -49,7 +51,7 @@ func (r *Runner) recordReviewFocusLocked(live *roster, team optionalTeam, pair *
 	}
 	m := &r.reviewMem
 	if m.connection != r.connection || m.game != r.game {
-		*m = liveReviewMemory{store: &r.reviewStore, connection: r.connection, game: r.game, episodes: make(map[reviewEpisode]reviewProof)}
+		*m = liveReviewMemory{firstSeen: r.quick.Recent.Start, store: &r.reviewStore, connection: r.connection, game: r.game, episodes: make(map[reviewEpisode]reviewProof)}
 	}
 	changed := false
 	for i, v := range live {
@@ -345,7 +347,7 @@ func reviewSide(ally bool) string {
 }
 
 func (m *liveReviewMemory) nodes() []core.JudgmentNode {
-	var nodes []core.JudgmentNode
+	nodes := slices.Clone(m.solo)
 	for k, v := range m.episodes {
 		if v.second <= 0 || k.champion <= 0 || len(v.wins) < 2 {
 			continue

@@ -7,6 +7,7 @@ const t = uiText.judgmentTime;
 function label(n:JudgmentNode) {
   if (n.kind === 'accelerate' || n.kind === 'reversal') return t[n.kind];
   const who = (n.team === 'ally' ? t.ally : t.enemy) + championName(n.championId!);
+  if (n.kind === 'soloTower' || n.kind === 'soloInhibitor') return who + t[n.kind];
   if (n.kind === 'exit') return who + t.exit;
   return who + t.core(n.route === 'both' ? t.both : n.route === 'objective' ? t.objective : t.turret);
 }

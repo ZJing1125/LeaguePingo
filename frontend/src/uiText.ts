@@ -16,6 +16,7 @@ export const uiText = {
     streak:(n:number)=>`${n} 杀未阵亡`, completed:(name:string)=>`新成装 · ${name}`,
   },
   judgmentTime: {
+    soloTower:'单人拆塔推进（事件无助攻）', soloInhibitor:'单人摧毁水晶（事件无助攻）',
     title:'局内判断时间轴', ally:'我方', enemy:'敌方', both:'推进与控资源', turret:'推进', objective:'控资源',
     core:(path:string)=>`通过${path}成为核心`, exit:'连续三场团战未参与击杀，退出开局核心预期',
     reversal:'确认局势反转', accelerate:'领先但后段成长承压',
