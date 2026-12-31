@@ -22,7 +22,7 @@
     "test:update-download": "node scripts/download-probe.cjs"
   },
   "dependencies": {
-    "ws": "8.23.1"
+    "ws": "8.23.4"
   },
   "devDependencies": {
     "@electron/asar": "3.4.1",
@@ -35,6 +35,7 @@
     "typescript": "5.9.3"
   },
   "overrides": {
+    "semver@>=7 <7.8.6": "7.8.6",
     "minimatch@>=7 <11.0.25": "11.0.31",
     "tar@<8.2.3": "8.2.3"
   }
