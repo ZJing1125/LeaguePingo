@@ -16,6 +16,7 @@ import (
 func (r *desktopApplication) observeSnapshot(snapshot core.Snapshot) {
 	r.backend.resources.SetActive(snapshot.Connected && snapshot.Phase == "InProgress")
 	r.backend.guides.Observe(snapshot)
+	r.observeVoice(snapshot)
 	r.held.Allow(companion.InGame(snapshot))
 	r.app.Event.Emit("leaguepingo:snapshot", snapshot)
 	wakeDesktop(r.companionWake)
@@ -27,6 +28,7 @@ func (r *desktopApplication) forwardGuides() {
 		case <-r.ctx.Done():
 			return
 		case state := <-r.backend.guides.Changes():
+			r.live.SetGuide(state)
 			if state.Base != nil {
 				diagnostics.Responses.Published(state.Base.ResponseID)
 			}

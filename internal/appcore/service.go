@@ -5,14 +5,18 @@ import (
 	"context"
 	"time"
 
+	"leaguepingo/internal/apperrors"
 	"leaguepingo/internal/core"
 	"leaguepingo/internal/diagnostics"
 	"leaguepingo/internal/engine"
 	"leaguepingo/internal/guides"
 	"leaguepingo/internal/settings"
+	"leaguepingo/internal/voice"
 )
 
 type Service struct {
+	audio                                       *voice.Scheduler
+	voiceChanged                                func()
 	settings                                    *settings.Store
 	settingsWarning, version, commit, buildTime string
 	engine                                      *engine.Engine
@@ -180,4 +184,46 @@ func TracePlayer(ctx context.Context, read func(context.Context) (core.Participa
 	diagnostics.Responses.Ready(id)
 	diagnostics.Responses.Published(id)
 	return player, nil
+}
+
+func (s *Service) WithVoice(audio *voice.Scheduler, changed func()) *Service {
+	s.audio = audio
+	s.voiceChanged = changed
+	return s
+}
+func (s *Service) ConfigureVoice(cfg settings.Voice) (settings.Voice, error) {
+	settingsMu.Lock()
+	defer settingsMu.Unlock()
+	return s.saveVoice(cfg)
+}
+func (s *Service) MuteVoice(muted bool) (settings.Voice, error) {
+	settingsMu.Lock()
+	defer settingsMu.Unlock()
+	cfg := s.settings.Snapshot().Voice
+	cfg.Muted = muted
+	return s.saveVoice(cfg)
+}
+func (s *Service) saveVoice(cfg settings.Voice) (settings.Voice, error) {
+	old := s.settings.Snapshot().Voice
+	cfg.Volume = max(0, min(100, cfg.Volume))
+	if s.audio == nil {
+		return old, apperrors.New(apperrors.AppNotReady)
+	}
+	s.audio.Configure(cfg)
+	s.settings.SetVoice(cfg)
+	if err := s.settings.Save(); err != nil {
+		s.settings.SetVoice(old)
+		s.audio.Configure(old)
+		return old, err
+	}
+	if s.voiceChanged != nil && old.Enabled != cfg.Enabled {
+		s.voiceChanged()
+	}
+	return cfg, nil
+}
+func (s *Service) PreviewVoice() error {
+	if s.audio == nil {
+		return apperrors.New(apperrors.VoiceUnavailable)
+	}
+	return s.audio.Preview()
 }

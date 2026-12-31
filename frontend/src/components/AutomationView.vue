@@ -263,6 +263,7 @@ onMounted(() => { void load(); });
         <p class="muted">{{ uiText.automationView.introduction }}</p>
         <p class="automation-boundary">{{ uiText.automationView.boundaries }}</p>
       </div>
+      <button class="secondary" type="button" @click="emit('settings')">{{ uiText.voice.title }}</button>
       <span class="automation-state" :class="{ busy: activeCount > 0, warn: warning }">
         <span class="dot" />{{ activeCount ? uiText.automationView.enabledCount(activeCount) : uiText.automationView.allDisabled }}
       </span>

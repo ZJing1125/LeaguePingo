@@ -185,3 +185,22 @@ func TestBadScoresDoNotBreakInventory(t *testing.T) {
 		}
 	}
 }
+
+func TestAudioEvidenceExpiry(t *testing.T) {
+	var h timeline
+	a := seat{self: true, champion: 1, scores: scoreFields{Assists: 1}}
+	h.frames = []moment{{at: 1, seats: roster{a}}}
+	a.scores.Assists++
+	h.frames = append(h.frames, moment{at: 2, seats: roster{a}})
+	if joined, recent := h.audioEvidence(); !joined || !recent {
+		t.Fatal("participation")
+	}
+	h.frames = append(h.frames, moment{at: 4, seats: roster{a}})
+	if joined, recent := h.audioEvidence(); joined || !recent {
+		t.Fatal("duplicate")
+	}
+	h.frames = append(h.frames, moment{at: 13, seats: roster{a}})
+	if joined, recent := h.audioEvidence(); joined || recent {
+		t.Fatal("expired")
+	}
+}

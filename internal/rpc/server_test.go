@@ -153,3 +153,31 @@ func TestSlowConsumerMustResynchronize(t *testing.T) {
 		t.Fatalf("sequence lost: %d", event.Seq)
 	}
 }
+
+func TestVoiceControlsPersistThroughBusinessBridge(t *testing.T) {
+	_, s := fixture(t)
+	cfg := s.Runtime.Service.Info().Voice
+	if cfg.Enabled {
+		t.Fatal("unexpected automatic opt-in")
+	}
+	cfg.Enabled = true
+	cfg.Volume = 37
+	cfg.Item.Enabled = true
+	data, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.methods["/api/v1/rpc/business/ConfigureVoice"](t.Context(), []json.RawMessage{data}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.methods["/api/v1/rpc/business/MuteVoice"](t.Context(), []json.RawMessage{json.RawMessage("true")}); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Muted = true
+	if s.Runtime.Service.Info().Voice != cfg {
+		t.Fatal("settings lost")
+	}
+	if _, err = s.methods["/api/v1/rpc/business/PreviewVoice"](t.Context(), nil); err == nil {
+		t.Fatal("muted preview")
+	}
+}

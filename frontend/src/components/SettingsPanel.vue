@@ -8,6 +8,7 @@ import { errorMessage } from "../presentation";
 import { assetVersion } from "../gameAssets";
 import type { ThemePreference } from "../composables/useTheme";
 import AppIcon from "./AppIcon.vue";
+import VoiceSettings from "./VoiceSettings.vue";
 import HostDiagnostics from "./HostDiagnostics.vue";
 const props = defineProps<{ overlayState?: OverlayState | null; theme: ThemePreference; resolvedTheme: string; themeError: string; initialArea?: string; updateState?: UpdateState | null; updateError?: string }>();
 defineEmits<{ close: []; theme: [value: ThemePreference]; automation: []; checkUpdate: []; installUpdate: []; cancelUpdate: [] }>();
@@ -83,6 +84,7 @@ onUnmounted(() => { alive = false; queueCheck?.cancel(); void nextTick(() => { i
           <span v-if="updateStatusText" class="update-status" :class="{ 'is-error': updateState?.status === 'error' }" role="status">{{ updateStatusText }}</span>
         </div>
         <div v-if="updateState?.status === 'downloading' || updateState?.status === 'verifying'" class="update-progress" role="progressbar" :aria-valuenow="updateState.progress ?? 0" aria-valuemin="0" aria-valuemax="100"><span :style="{ width: `${updateState.progress ?? 0}%` }" /></div>
+        <VoiceSettings v-if="info?.voice" :config="info.voice" @saved="value => { if(info) info.voice = value }" />
         <section class="settings-validation" :aria-label="uiText.settingsPanel.validationLabel"><h2>{{ uiText.settingsPanel.validation }}</h2><p class="muted">{{ uiText.settingsPanel.validationHelp }}</p></section>
         <h2>{{ uiText.settingsPanel.diagnostics }}</h2><p class="muted">{{ uiText.settingsPanel.diagnosticsHelp }}</p>
         <HostDiagnostics ref="hostDiagnostics" :shortcut-available="overlayState?.shortcutAvailable" />

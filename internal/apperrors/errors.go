@@ -43,6 +43,8 @@ const (
 	InvalidQueue               Code = "InvalidQueue"
 	InvalidPosition            Code = "InvalidPosition"
 	InvalidCandidates          Code = "InvalidCandidates"
+	VoiceUnavailable           Code = "VoiceUnavailable"
+	VoiceMuted                 Code = "VoiceMuted"
 	InvalidRunes               Code = "InvalidRunes"
 	RunePagesFull              Code = "RunePagesFull"
 	RunePageNotSelected        Code = "RunePageNotSelected"

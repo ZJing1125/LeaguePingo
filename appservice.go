@@ -11,10 +11,13 @@ import (
 	"leaguepingo/internal/guides"
 	"leaguepingo/internal/settings"
 	"leaguepingo/internal/updatecheck"
+	"leaguepingo/internal/voice"
 )
 
 // AppService is the small UI boundary; all game data remains inside the Go engine.
 type AppService struct {
+	audio             *voice.Scheduler
+	voiceChanged      func()
 	resources         *diagnostics.Resources
 	guides            *guides.Service
 	engine            *engine.Engine
@@ -193,5 +196,18 @@ func (s *AppService) CancelUpdate() updatecheck.State {
 }
 
 func (s *AppService) business() *appcore.Service {
-	return appcore.NewService(s.engine, s.guides).WithEnvironment(s.settings, s.settingsWarning, Version, Commit, BuildTime)
+	return appcore.NewService(s.engine, s.guides).WithVoice(s.audio, s.voiceChanged).WithEnvironment(s.settings, s.settingsWarning, Version, Commit, BuildTime)
+}
+
+func (s *AppService) ConfigureVoice(cfg settings.Voice) (serviceValue settings.Voice, serviceErr error) {
+	defer apperrors.Present(&serviceErr)
+	return s.business().ConfigureVoice(cfg)
+}
+func (s *AppService) MuteVoice(muted bool) (serviceValue settings.Voice, serviceErr error) {
+	defer apperrors.Present(&serviceErr)
+	return s.business().MuteVoice(muted)
+}
+func (s *AppService) PreviewVoice() (serviceErr error) {
+	defer apperrors.Present(&serviceErr)
+	return s.business().PreviewVoice()
 }

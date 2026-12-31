@@ -86,6 +86,20 @@ func (r *Runner) lookupRules(gamePatch string, mapNumber int, gameMode string, q
 	return reg.Lookup(gamePatch, mapNumber, gameMode, queue)
 }
 
+// Suspend releases an opt-in host's reader even if the last LCU revision
+// has not changed. The same revision can resume on explicit enable.
+func (r *Runner) Suspend() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.cancel != nil {
+		r.cancel()
+		r.cancel = nil
+		r.generation++
+	}
+	r.observedRevision = 0
+	r.observedAt = time.Time{}
+}
+
 func (r *Runner) Observe(s core.Snapshot) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -289,11 +303,14 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 }
 
 func (r *Runner) publishLocked(s Snapshot) {
+	if s.Status == "active" {
+		s.Participation, s.RecentCombat = r.history.audioEvidence()
+	}
 	if s.Builds.Status == "" {
 		s.Builds = BuildAdvice{Status: s.Status, Suggestions: []BuildItem{}}
 	}
 	data, _ := json.Marshal(s)
-	if string(data) == r.last {
+	if string(data) == r.last && s.Participation == r.latest.Participation && s.RecentCombat == r.latest.RecentCombat {
 		return
 	}
 	r.last = string(data)
@@ -478,20 +495,23 @@ func liveAnalysisQueue(queue int) bool {
 }
 
 type Snapshot struct {
-	resources    string
-	Focus        *FocusSnapshot  `json:"focus,omitempty"`
-	ConnectionID uint64          `json:"connectionId"`
-	GameID       int64           `json:"gameId"`
-	QueueID      int             `json:"queueId"`
-	CapturedAt   int64           `json:"capturedAtMs"`
-	Seq          uint64          `json:"seq"`
-	Status       string          `json:"status"`
-	Mode         string          `json:"modeKind"`
-	GameTime     int             `json:"gameTimeSec"`
-	Gold         *int            `json:"playerGold,omitempty"`
-	Timers       []ObjectiveCard `json:"timers"`
-	RulesStatus  string          `json:"rulesStatus"`
-	Builds       BuildAdvice     `json:"buildAdvice"`
+	// Local audio evidence only; never forwarded to either renderer.
+	Participation bool `json:"-"`
+	RecentCombat  bool `json:"-"`
+	resources     string
+	Focus         *FocusSnapshot  `json:"focus,omitempty"`
+	ConnectionID  uint64          `json:"connectionId"`
+	GameID        int64           `json:"gameId"`
+	QueueID       int             `json:"queueId"`
+	CapturedAt    int64           `json:"capturedAtMs"`
+	Seq           uint64          `json:"seq"`
+	Status        string          `json:"status"`
+	Mode          string          `json:"modeKind"`
+	GameTime      int             `json:"gameTimeSec"`
+	Gold          *int            `json:"playerGold,omitempty"`
+	Timers        []ObjectiveCard `json:"timers"`
+	RulesStatus   string          `json:"rulesStatus"`
+	Builds        BuildAdvice     `json:"buildAdvice"`
 }
 
 func normalize(raw Raw, queue int, rules []ObjectiveRule) Snapshot {

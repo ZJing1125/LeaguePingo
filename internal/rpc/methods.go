@@ -3,12 +3,34 @@ package rpc
 import (
 	"context"
 	"encoding/json"
+
 	"leaguepingo/internal/appcore"
 	"leaguepingo/internal/core"
+	"leaguepingo/internal/settings"
 )
 
 func businessMethods(s *appcore.Service) map[string]Handler {
 	return map[string]Handler{
+		"/api/v1/rpc/business/ConfigureVoice": func(_ context.Context, raw []json.RawMessage) (any, error) {
+			var cfg settings.Voice
+			if err := decodeArgs(raw, &cfg); err != nil {
+				return nil, err
+			}
+			return s.ConfigureVoice(cfg)
+		},
+		"/api/v1/rpc/business/MuteVoice": func(_ context.Context, raw []json.RawMessage) (any, error) {
+			var muted bool
+			if err := decodeArgs(raw, &muted); err != nil {
+				return nil, err
+			}
+			return s.MuteVoice(muted)
+		},
+		"/api/v1/rpc/business/PreviewVoice": func(_ context.Context, raw []json.RawMessage) (any, error) {
+			if err := decodeArgs(raw); err != nil {
+				return nil, err
+			}
+			return nil, s.PreviewVoice()
+		},
 		"/api/v1/rpc/business/Snapshot":            handleSnapshot(s),
 		"/api/v1/rpc/business/RefreshReview":       handleRefreshReview(s),
 		"/api/v1/rpc/business/SetScoutQueue":       handleSetScoutQueue(s),

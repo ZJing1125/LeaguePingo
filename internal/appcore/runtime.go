@@ -14,6 +14,7 @@ import (
 	"leaguepingo/internal/livegame"
 	"leaguepingo/internal/settings"
 	"leaguepingo/internal/source"
+	"leaguepingo/internal/voice"
 	"leaguepingo/internal/windowstate"
 )
 
@@ -41,7 +42,13 @@ func Open(ctx context.Context, dir string, discover engine.Discoverer, emit func
 	r.native.held = hold.New(r.publishHold)
 	r.native.game = windowstate.NewGameBinding()
 	r.liveClient = livegame.NewClient()
-	r.live = livegame.NewRunner(ctx, r.liveClient, emit)
+	audio := voice.New(ctx, store.Snapshot().Voice, nil)
+	r.live = livegame.NewRunner(ctx, r.liveClient, func(name string, data any) {
+		if frame, ok := data.(livegame.Snapshot); ok {
+			audio.Observe(frame)
+		}
+		emit(name, data)
+	})
 	g := guides.New(ctx, filepath.Join(dir, "guide-cache"), nil)
 	cfg := store.Snapshot()
 	g.SetEnabled(cfg.GuidesEnabled)
@@ -67,7 +74,7 @@ func Open(ctx context.Context, dir string, discover engine.Discoverer, emit func
 	if settingsErr != nil {
 		warning = "本地设置读取失败，已使用默认设置"
 	}
-	r.Service = NewService(e, g).WithEnvironment(store, warning, "0.2.0-dev", "sidecar", "unrecorded")
+	r.Service = NewService(e, g).WithVoice(audio, nil).WithEnvironment(store, warning, "0.2.0-dev", "sidecar", "unrecorded")
 	return r
 }
 
@@ -110,6 +117,7 @@ func (r *Runtime) Close() error {
 		r.native.monitor.Stop()
 	}
 	r.live.Close()
+	r.Service.audio.Close()
 	r.liveClient.Close()
 	return r.Settings.Save()
 }

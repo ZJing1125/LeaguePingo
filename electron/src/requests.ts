@@ -38,6 +38,8 @@ const hudReads = new Set(['Snapshot','OverlayStatus','GuideStatus','AutoAcceptSt
 const hudActions = new Set(['AuxiliaryReady','HideOverlay','MuteAnalysisBrief','CancelPostGame','SkipAutoAccept']);
 
 export function allowedHUDCall(method: string, args: unknown[]): boolean {
+  // Speech settings and audition are explicit main-window actions only.
+  if (['ConfigureVoice','MuteVoice','PreviewVoice'].includes(method)) return false;
   if (hudReads.has(method) || hudActions.has(method)) return args.length === 0;
   const [first, second, third] = args;
   switch (method) {

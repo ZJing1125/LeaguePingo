@@ -4,6 +4,12 @@ import { toDisplayString } from "vue";
 // Native template formatters preserve JS interpolation; text formatters preserve Vue display semantics.
 // Compatibility fragments (lookup tokens, role keys, selectors) must change together with their consumers.
 export const uiText = {
+  voice: {
+    title:"局内语音", enabled:"启用", muted:"静音", volume:"音量", preview:"试听", playing:"试听中…",
+    category:"提醒类别", unknown:"状态未知", combat:"近期交战",
+    resource:"资源时间", personal:"自身状态", item:"装备成型", situation:"局势变化", positive:"正向反馈", mayhem:"娱乐模式",
+    help:"使用 Windows 本地中文语音。试听不会开启自动播报。近 8 秒本人参与击杀或阵亡时按近期交战处理，其余时间状态未知。两项都不允许时，该类全局静默。设置即时保存。",
+  },
   hexInsights: {
     join: " · ", link: (style: string) => "同机制：" + style, recap: "本局强化与装备",
     reason: { tank: "前排承伤，耐久收益可用", physical: "物理输出契合攻击或穿透", magic: "魔法输出契合法强或法穿" },

@@ -16,9 +16,16 @@ async function run() {
       let nativeStatus={state:'observed',stage:'game',clientAvailable:true,gameAvailable:true,holdAvailable:true,access:{self:'standard',client:'elevated',game:'unknown',elevationMismatch:true}};
       let controls=[],delayHost=false,finishHost;
       const info={version:'0.2.0-dev',commit:'synthetic',shortcut:'Ctrl+Shift+P',holdKey:'Backquote',holdEnabled:true,sidebarEnabled:true,previewEnabled:true,sidebarWidth:320,guidesEnabled:false,requests:{}};
+      info.voice={enabled:false,muted:false,volume:65,...Object.fromEntries(
+        ['resource','personal','item','situation','positive','mayhem'].map(k=>[k,{enabled:k==='resource',unknown:k==='resource',combat:false}]))};
       page.on('pageerror',error=>errors.push(error.message));
       await page.exposeFunction('testCall',async(method,args)=>{
         calls.push({method,args});
+        if(method==='PreviewVoice') return {ok:false,error:{code:'VoiceUnavailable'}};
+        if(method==='ConfigureVoice' || method==='MuteVoice'){
+          info.voice=method==='ConfigureVoice'?args[0]:{...info.voice,muted:args[0]};
+          return {ok:true,value:info.voice};
+        }
         if(method==='ApplyGuideRunes'){
           assert.deepEqual(args,[99,[8229,8226,8210,8237,8444,8451,5008,5008,5001]]);
           if(calls.filter(c=>c.method===method).length===1)return {ok:false,error:{code:'RunePagesFull'}};
@@ -70,6 +77,20 @@ async function run() {
         assert.ok(calls.some(value=>value.method==='Snapshot'));
         await page.getByRole('button',{name:'设置与诊断',exact:true}).click();
         await page.waitForSelector('.host-diagnostics');
+        const voice=page.locator('.voice');
+        await voice.waitFor();
+        assert.equal(await voice.locator('.rules input').count(),18);
+        assert.ok(!calls.some(c=>c.method==='PreviewVoice'));
+        await voice.getByRole('button',{name:'试听'}).click();
+        await voice.getByRole('status').waitFor();
+        assert.match(await voice.getByRole('status').innerText(),/本地中文语音/);
+        assert.equal(info.voice.enabled,false);
+        await voice.getByLabel('启用',{exact:true}).check();
+        await voice.getByLabel('资源时间近期交战').check();
+        await voice.getByLabel('静音',{exact:true}).check();
+        await voice.locator('button:disabled').waitFor();
+        assert.ok(info.voice.enabled && info.voice.resource.combat && info.voice.muted);
+        assert.equal(info.voice.personal.combat,false);
         await page.getByText('客户端或游戏以管理员权限运行。若快捷键异常，可手动以管理员方式重启助手。',{exact:true}).waitFor();
         assert.ok(controls.includes('HostStatus'));
         assert.equal(await page.locator('.host-diagnostics').getByText('已确认 · 权限未知',{exact:true}).count(),1);

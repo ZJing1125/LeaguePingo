@@ -19,7 +19,31 @@ type Rect struct {
 	Width  int `json:"width"`
 	Height int `json:"height"`
 }
+type VoiceRule struct {
+	Enabled bool `json:"enabled"`
+	Unknown bool `json:"unknown"`
+	Combat  bool `json:"combat"`
+}
+type Voice struct {
+	Enabled   bool      `json:"enabled"`
+	Muted     bool      `json:"muted"`
+	Volume    int       `json:"volume"`
+	Resource  VoiceRule `json:"resource"`
+	Personal  VoiceRule `json:"personal"`
+	Item      VoiceRule `json:"item"`
+	Situation VoiceRule `json:"situation"`
+	Positive  VoiceRule `json:"positive"`
+	Mayhem    VoiceRule `json:"mayhem"`
+}
+
+func (s *Store) SetVoice(v Voice) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.Voice = v
+}
+
 type Config struct {
+	Voice               Voice  `json:"voice"`
 	AutoAnalysisBrief   bool   `json:"autoAnalysisBrief"`
 	AnalysisAudience    string `json:"analysisAudience"`
 	AnalysisIncludeSelf bool   `json:"analysisIncludeSelf"`
@@ -48,7 +72,7 @@ type Store struct {
 }
 
 func Default() Config {
-	return Config{AnalysisAudience: "team", AnalysisIncludeSelf: true, Schema: 1, AutoQueueDelay: 10, AutoAcceptDelay: 1, Shortcut: "Ctrl+Shift+P", Pinned: true, HoldEnabled: true, HoldKey: "Backquote", SidebarEnabled: true, PreviewEnabled: true, SidebarWidth: 320, GuidesEnabled: true, Main: Rect{Width: 1280, Height: 800}, Overlay: Rect{Width: 1100, Height: 640}}
+	return Config{Voice: Voice{Volume: 65, Resource: VoiceRule{Enabled: true, Unknown: true}}, AnalysisAudience: "team", AnalysisIncludeSelf: true, Schema: 1, AutoQueueDelay: 10, AutoAcceptDelay: 1, Shortcut: "Ctrl+Shift+P", Pinned: true, HoldEnabled: true, HoldKey: "Backquote", SidebarEnabled: true, PreviewEnabled: true, SidebarWidth: 320, GuidesEnabled: true, Main: Rect{Width: 1280, Height: 800}, Overlay: Rect{Width: 1100, Height: 640}}
 }
 func Open(path string) (*Store, error) {
 	s := &Store{path: path, config: Default()}
@@ -74,6 +98,7 @@ func Open(path string) (*Store, error) {
 
 // Normalize applies the same validation to loaded and explicitly migrated v1 settings.
 func Normalize(c Config) (Config, error) {
+	c.Voice.Volume = max(0, min(c.Voice.Volume, 100))
 	if c.Schema != 1 {
 		return Config{}, apperrors.New(apperrors.SettingsReadFailed)
 	}

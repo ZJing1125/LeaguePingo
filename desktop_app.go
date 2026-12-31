@@ -14,18 +14,24 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"leaguepingo/internal/apperrors"
+	"leaguepingo/internal/core"
 	"leaguepingo/internal/diagnostics"
 	"leaguepingo/internal/engine"
 	"leaguepingo/internal/guides"
 	"leaguepingo/internal/hold"
+	"leaguepingo/internal/livegame"
 	"leaguepingo/internal/settings"
 	"leaguepingo/internal/source"
 	"leaguepingo/internal/updatecheck"
+	"leaguepingo/internal/voice"
 )
 
 // One owner makes startup/shutdown dependencies explicit. Window mutation stays
 // on Wails' dispatcher; background services use the shared lifetime context.
 type desktopApplication struct {
+	voiceMu                  sync.Mutex
+	live                     *livegame.Runner
+	liveClient               *livegame.Client
 	ctx                      context.Context
 	cancel                   context.CancelFunc
 	app                      *application.App
@@ -107,6 +113,14 @@ func (r *desktopApplication) connectServices() {
 	store := r.backend.settings
 	r.backend.guides = guides.New(r.ctx, filepath.Join(r.backend.configDir, "guide-cache"), nil)
 	r.backend.guides.SetEnabled(store.Snapshot().GuidesEnabled)
+	r.backend.audio = voice.New(r.ctx, store.Snapshot().Voice, nil)
+	r.liveClient = livegame.NewClient()
+	r.live = livegame.NewRunner(r.ctx, r.liveClient, func(_ string, data any) {
+		if f, ok := data.(livegame.Snapshot); ok {
+			r.backend.audio.Observe(f)
+		}
+	})
+	r.backend.voiceChanged = func() { r.observeVoice(r.backend.engine.Snapshot()) }
 	go r.forwardGuides()
 	var err error
 	r.backend.engine, err = engine.NewWithHistoryCache(discover, r.observeSnapshot, filepath.Join(r.backend.configDir, "history-cache.json"))
@@ -152,6 +166,9 @@ func (r *desktopApplication) showMain() {
 
 func (r *desktopApplication) shutdown() {
 	r.cancel()
+	r.live.Close()
+	r.liveClient.Close()
+	r.backend.audio.Close()
 	if r.monitor != nil {
 		r.monitor.Stop()
 	}
@@ -167,5 +184,19 @@ func wakeDesktop(ch chan<- struct{}) {
 	select {
 	case ch <- struct{}{}:
 	default:
+	}
+}
+
+// The default host needs no 2999 polling with speech disabled.
+func (r *desktopApplication) observeVoice(s core.Snapshot) {
+	r.voiceMu.Lock()
+	defer r.voiceMu.Unlock()
+	if !r.backend.settings.Snapshot().Voice.Enabled {
+		r.live.Suspend()
+		return
+	}
+	r.live.Observe(s)
+	if s.Connected {
+		r.live.SetGuide(r.backend.guides.Snapshot())
 	}
 }

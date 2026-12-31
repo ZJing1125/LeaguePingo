@@ -533,3 +533,37 @@ func gapOver(end, gain TeamPair) TeamGap {
 	}
 	return g
 }
+
+// Positive evidence only. No activity never implies out of combat.
+func (h *timeline) audioEvidence() (bool, bool) {
+	n := len(h.frames)
+	if n < 2 {
+		return false, false
+	}
+	last := h.frames[(h.next+n-1)%n]
+	for i, cur := range last.seats {
+		if !cur.self {
+			continue
+		}
+		joined := false
+		for j := 2; j <= n; j++ {
+			prev := h.frames[(h.next+n-j)%n]
+			if last.at-prev.at > 8 {
+				break
+			}
+			p := prev.seats[i]
+			if !p.self || cur.champion != p.champion {
+				break
+			}
+			a, b := p.scores, cur.scores
+			gained := a.Kills > 0 && b.Kills > a.Kills || a.Assists > 0 && b.Assists > a.Assists
+			if j == 2 {
+				joined = gained
+			}
+			if gained || a.Deaths > 0 && b.Deaths > a.Deaths {
+				return joined, true
+			}
+		}
+	}
+	return false, false
+}

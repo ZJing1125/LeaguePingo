@@ -17,6 +17,7 @@ var Commit = "source-build"
 var BuildTime = "unrecorded"
 
 type AppInfo struct {
+	Voice               settings.Voice                `json:"voice"`
 	AutoAnalysisBrief   bool                          `json:"autoAnalysisBrief"`
 	AnalysisAudience    string                        `json:"analysisAudience"`
 	AnalysisIncludeSelf bool                          `json:"analysisIncludeSelf"`

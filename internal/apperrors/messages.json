@@ -1,4 +1,6 @@
 {
+  "VoiceUnavailable": "本地中文语音不可用，请检查 Windows 中文语音和音频设备。",
+  "VoiceMuted": "请先解除静音并调高音量后试听。",
   "Unexpected": "操作未完成，请重试；若持续出现，可在设置中导出诊断。",
   "ClientNotRunning": "尚未连接游戏客户端，请先启动客户端并完成登录。",
   "ClientUnavailable": "客户端连接失败，请确认客户端仍在运行并完成登录后重试。",

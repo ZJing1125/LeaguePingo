@@ -24,6 +24,9 @@ import * as postgame$0 from "./internal/postgame/models.js";
 import * as readycheck$0 from "./internal/readycheck/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as settings$0 from "./internal/settings/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as updatecheck$0 from "./internal/updatecheck/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -84,6 +87,10 @@ export function ConfigurePostGame(ret: boolean, queue: boolean, delay: number, s
 
 export function ConfigureShortcut(key: string): $CancellablePromise<$models.AppInfo> {
     return $Call.ByID(4027411068, key);
+}
+
+export function ConfigureVoice(cfg: settings$0.Voice): $CancellablePromise<settings$0.Voice> {
+    return $Call.ByID(3104887044, cfg);
 }
 
 export function CurrentPlayer(connectionID: number): $CancellablePromise<core$0.Participant> {
@@ -157,6 +164,10 @@ export function MuteAnalysisBrief(): $CancellablePromise<core$0.AnalysisBriefSta
     return $Call.ByID(1215950439);
 }
 
+export function MuteVoice(muted: boolean): $CancellablePromise<settings$0.Voice> {
+    return $Call.ByID(4246134015, muted);
+}
+
 export function OverlayStatus(): $CancellablePromise<$models.OverlayState> {
     return $Call.ByID(2104693908);
 }
@@ -171,6 +182,10 @@ export function PreviewAnalysisBrief(): $CancellablePromise<string> {
 
 export function PreviewAnalysisBriefWithOptions(includeSelf: boolean): $CancellablePromise<string> {
     return $Call.ByID(3180397250, includeSelf);
+}
+
+export function PreviewVoice(): $CancellablePromise<void> {
+    return $Call.ByID(3866318856);
 }
 
 export function PrioritizePlayer(key: string): $CancellablePromise<void> {

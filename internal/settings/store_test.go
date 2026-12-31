@@ -199,3 +199,21 @@ func TestSkipHonorIndependentPreferenceAndOldConfigs(t *testing.T) {
 		t.Fatal("old configuration unexpectedly enabled skip", err)
 	}
 }
+
+func TestVoiceSettingsPersist(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	s, _ := Open(path)
+	v := s.Snapshot().Voice
+	v.Enabled = true
+	v.Muted = true
+	v.Volume = 0
+	v.Item = VoiceRule{Enabled: true, Combat: true}
+	s.SetVoice(v)
+	if err := s.Save(); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := Open(path)
+	if err != nil || loaded.Snapshot().Voice != v {
+		t.Fatal("voice preferences lost", err)
+	}
+}

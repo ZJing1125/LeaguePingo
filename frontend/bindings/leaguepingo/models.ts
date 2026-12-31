@@ -4,8 +4,12 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as diagnostics$0 from "./internal/diagnostics/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as settings$0 from "./internal/settings/models.js";
 
 export interface AppInfo {
+    "voice": settings$0.Voice;
     "autoAnalysisBrief": boolean;
     "analysisAudience": string;
     "analysisIncludeSelf": boolean;
