@@ -4,6 +4,16 @@ import { toDisplayString } from "vue";
 // Native template formatters preserve JS interpolation; text formatters preserve Vue display semantics.
 // Compatibility fragments (lookup tokens, role keys, selectors) must change together with their consumers.
 export const uiText = {
+  hexInsights: {
+    join: " · ", link: (style: string) => "同机制：" + style, recap: "本局强化与装备",
+    reason: { tank: "前排承伤，耐久收益可用", physical: "物理输出契合攻击或穿透", magic: "魔法输出契合法强或法穿" },
+    styles: {
+      hit: ["普攻特效", "参考攻速特效装"], crit: ["暴击", "参考暴击装备"],
+      haste: ["技能循环", "参考急速装"], heal: ["治疗护盾", "参考治疗护盾增幅装"],
+      tank: ["耐久承伤", "参考生命与抗性装"], speed: ["移速拉扯", "参考移速装"],
+      physical: ["物理输出", "参考攻击与穿甲装"], magic: ["魔法输出", "参考法强与法穿装"],
+    },
+  },
   reviewInsights: {
     personal: "我的本局表现", matchup: "我的对位复盘", comparison: "双方表现对照", self: "我",
     ally: "我方", enemy: "敌方", pre: "开局评估", preHint: "进入对局后首次取得的评估，缺失席位随后补齐", live: "局内判定", final: "赛后实绩",

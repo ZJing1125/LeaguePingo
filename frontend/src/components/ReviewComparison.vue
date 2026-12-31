@@ -5,12 +5,15 @@ import { historyHeroName } from "../historyMatch";
 import { kda, number, percent, positionName } from "../presentation";
 import { reviewInsights } from "../reviewInsights";
 import { uiText } from "../uiText";
+import AugmentIcon from "./AugmentIcon.vue";
+import { mayhemReview } from "../hextechInsights";
 import GameIcon from "./GameIcon.vue";
 
 const props = defineProps<{ review: MatchReview }>();
 defineEmits<{ select: [key: string] }>();
 const copy = uiText.reviewInsights;
 const data = computed(() => reviewInsights(props.review));
+const recap = computed(() => mayhemReview(data.value?.self.summary));
 const duel = computed(() => data.value?.matchup);
 function delta(value: number | null) {
   if (value == null) return copy.missing;
@@ -29,6 +32,12 @@ function delta(value: number | null) {
           <strong v-if="duel.points.length">{{ duel.points.join(copy.join) }}</strong>
         </template>
         <span v-else>{{ historyHeroName(data.self.summary.championId) }}</span>
+        <template v-if="recap">
+          <span>{{ uiText.hexInsights.recap }}
+            <AugmentIcon v-for="a in recap.choices" :key="a.id" :id="a.id" :name="a.name"/>
+          </span>
+          <span v-for="line in recap.lines" :key="line">{{ line }}</span>
+        </template>
       </div>
       <div v-if="duel" class="metrics">
         <span>{{ copy.goldDiff }}<b>{{ delta(duel.gold) }}</b></span>

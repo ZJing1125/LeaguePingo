@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AugmentIcon from "./AugmentIcon.vue";
+import { explain } from "../hextechInsights";
 import { watch } from "vue";
 import { recordVisibleResponse } from "../responseMetrics";
 import { uiText } from "../uiText";
@@ -13,6 +15,11 @@ const search = ref(''), rarity = ref(0), expanded = ref(false), busy = ref(false
 const augments = computed(() => props.state.base?.augments || []);
 const selected = computed(() => props.state.candidates || []);
 const compared = computed(() => selected.value.map(id => augments.value.find(a => a.id === id)).filter((a): a is Augment => !!a));
+function hint(a: Augment) {
+ const {base,query} = props.state;
+ return query.mode === "aram-mayhem" && base?.query.champion === query.champion
+   ? explain(a, query.champion, compared.value) : "";
+}
 const matches = computed(() => augments.value.filter(a => (!rarity.value || a.rarity === rarity.value) && (!search.value.trim() || a.name.includes(search.value.trim()) || a.description.includes(search.value.trim()))));
 const visible = computed(() => expanded.value || search.value.trim() ? matches.value : matches.value.slice(0, 6));
 function quality(a: Augment) { return ({ 1: uiText.mayhemAugments.silver, 4: uiText.mayhemAugments.gold, 8: uiText.mayhemAugments.prismatic } as Record<number, string>)[a.rarity] || uiText.mayhemAugments.unknownQuality; }
@@ -44,7 +51,8 @@ watch(augments, rows => {
   <div v-if="compared.length" class="augment-comparison" :aria-label="uiText.mayhemAugments.comparison">
    <div class="compare-heading"><strong>{{ uiText.mayhemAugments.candidates(compared.length) }}</strong><button class="secondary" :disabled="busy" @click="choose()">{{ uiText.common.clear }}</button></div>
    <div class="compare-grid"><article v-for="a in compared" :key="a.id" class="compare-augment">
-    <div><b>{{ a.name }}</b><span>{{ tier(a) }} · {{ quality(a) }}</span></div>
+    <div><b><AugmentIcon v-if="!arena" :id="a.id" :name="a.name"/> {{ a.name }}</b><span>{{ tier(a) }} · {{ quality(a) }}</span></div>
+    <small v-if="hint(a)" class="insight">{{ hint(a) }}</small>
     <p>{{ a.description }}</p>
     <small v-if="arena">{{ uiText.mayhemAugments.rates(a.winRate == null ? '—' : `${a.winRate.toFixed(2)}%`, a.games ? uiText.common.gamesNative(a.games.toLocaleString()) : uiText.guidePanel.noSample) }}</small>
     <small v-else>{{ uiText.mayhemAugments.scores(a.performance == null ? '—' : a.performance.toFixed(1), a.popularity == null ? '—' : a.popularity.toFixed(2)) }}</small>
@@ -56,7 +64,7 @@ watch(augments, rows => {
    <label v-for="a in visible" :key="a.id" class="augment-row" :class="{ chosen: selected.includes(a.id) }">
     <input type="checkbox" :aria-label="uiText.mayhemAugments.compare(a.name)" :checked="selected.includes(a.id)" :disabled="busy || (!selected.includes(a.id) && selected.length >= 3)" @change="choose(a.id)" />
     <span class="augment-tier">{{ tier(a) }}</span>
-    <span class="augment-body"><span><b>{{ a.name }}</b><small>{{ quality(a) }}</small></span><span class="augment-desc">{{ a.description }}</span><small v-if="arena">{{ uiText.mayhemAugments.rates(a.winRate == null ? '—' : `${a.winRate.toFixed(2)}%`, a.games ? uiText.common.gamesNative(a.games.toLocaleString()) : uiText.guidePanel.noSample) }}</small></span>
+    <span class="augment-body"><span><b><AugmentIcon v-if="!arena" :id="a.id" :name="a.name"/> {{ a.name }}</b><small>{{ quality(a) }}</small></span><span v-if="hint(a)" class="insight">{{ hint(a) }}</span><span class="augment-desc">{{ a.description }}</span><small v-if="arena">{{ uiText.mayhemAugments.rates(a.winRate == null ? '—' : `${a.winRate.toFixed(2)}%`, a.games ? uiText.common.gamesNative(a.games.toLocaleString()) : uiText.guidePanel.noSample) }}</small></span>
    </label>
   </div>
   <p v-if="!matches.length" class="augment-help">{{ uiText.mayhemAugments.empty }}</p>
@@ -66,6 +74,7 @@ watch(augments, rows => {
  </section>
 </template>
 <style scoped>
+.mayhem-augments .insight{display:block;color:var(--accent);font-size:12px;margin-top:5px;line-height:1.5}
 .mayhem-augments{width:100%;min-width:0;font-size:13px;color:var(--text)}
 .augment-heading,.compare-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .augment-heading h3{margin:0;font-size:14px}.augment-heading small,.augment-heading>span{font-size:11px;color:var(--muted);font-weight:400}

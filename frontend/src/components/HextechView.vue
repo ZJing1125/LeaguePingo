@@ -11,6 +11,7 @@ import { date, kda, decimal, errorMessage, percent, sampleStats } from "../prese
 import { uiText } from "../uiText";
 import { acceptGuide, useGuide } from "../useGuide";
 import AppIcon from "./AppIcon.vue";
+import { explain } from "../hextechInsights";
 import AugmentIcon from "./AugmentIcon.vue";
 import HistoryGameDrawer from "./HistoryGameDrawer.vue";
 import GameIcon from "./GameIcon.vue";
@@ -81,6 +82,11 @@ const activeGuide = computed(() => {
   return g;
 });
 
+function insight(id: number, name: string, peer?: number) {
+  const resolve = (key: number, fallback: string) =>
+    activeGuide.value?.augments?.find(a => a.id === key) ?? { id: key, name: fallback };
+  return explain(resolve(id, name), selectedHeroId.value, peer ? [resolve(peer, mayhemCatalog[peer])] : []);
+}
 const guideSource = computed(() => formatHextechSource(activeGuide.value));
 
 const filteredGuideAugments = computed(() => {
@@ -225,6 +231,7 @@ function openGuideTab() {
                 <strong>{{ item.name }}</strong>
                 <span class="pick-badge">{{ copy.pickCount(item.picks) }}</span>
               </div>
+              <small v-if="insight(item.id,item.name)" class="insight">{{ insight(item.id,item.name) }}</small>
               <div class="aug-card-mid">
                 <div class="hero-strip">
                   <GameIcon v-for="cid in item.champions" :key="cid" :id="cid" :size="20" />
@@ -265,6 +272,7 @@ function openGuideTab() {
                   <strong>{{ a.name }}</strong>
                   <small class="rarity-tag">{{ qualityLabel(a) }}</small>
                 </div>
+                <small class="insight">{{ explain(a, activeGuide?.query.champion ?? 0) }}</small>
                 <p class="guide-aug-desc">{{ a.description }}</p>
                 <small class="guide-aug-scores">{{ mayhemText.scores(a.performance == null ? '—' : a.performance.toFixed(1), a.popularity == null ? '—' : a.popularity.toFixed(2)) }}</small>
               </article>
@@ -313,6 +321,7 @@ function openGuideTab() {
                 <AugmentIcon :id="pair.secondId" :name="pair.secondName"/>
                 <span>{{ pair.secondName }}</span>
               </span>
+              <small class="insight">{{ insight(pair.secondId,pair.secondName,pair.firstId) }}</small>
               <span class="cooccur-meta">{{ copy.pickCount(pair.games) }}</span>
             </button>
           </div>
@@ -359,6 +368,7 @@ function openGuideTab() {
 </template>
 
 <style scoped>
+.insight{display:block;color:var(--accent);line-height:1.5;white-space:normal;overflow-wrap:anywhere}.insight:empty{display:none}
 .hextech-workspace {
   --hx: #b69cff;
   --hx-soft: rgba(182, 156, 255, 0.14);
@@ -446,7 +456,8 @@ function openGuideTab() {
 .cooccur-block { margin-bottom: 18px; }
 .cooccur-note { margin: -6px 0 10px; font-size: 11px; color: var(--lp-ink-2); }
 .cooccur-list { display: flex; flex-direction: column; gap: 6px; }
-.cooccur-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--lp-line); background: var(--lp-solid); color: var(--lp-ink); font-size: 12px; cursor: pointer; text-align: left; }
+.cooccur-row .insight{order:3;flex-basis:100%}
+.cooccur-row { display: flex; flex-wrap:wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--lp-line); background: var(--lp-solid); color: var(--lp-ink); font-size: 12px; cursor: pointer; text-align: left; }
 .cooccur-row:hover { border-color: var(--hx-border); }
 .cooccur-names { display:flex; align-items:center; gap:5px; min-width:0; font-weight:500; }
 .cooccur-names > span:not(.augment-icon) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
