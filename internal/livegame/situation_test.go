@@ -1,6 +1,11 @@
 package livegame
 
-import "testing"
+import (
+	"encoding/json"
+	"os"
+	"slices"
+	"testing"
+)
 
 // Fixture weights/cutoffs from the offline sensitivity study, never defaults.
 func trialWindow(start int, values ...int) SituationWindow {
@@ -203,5 +208,47 @@ func TestExplainIndependentDeficitsAndCorrections(t *testing.T) {
 	b.Mode = "hextech_aram"
 	if _, axes = scale.Explain(a, b); axes != (Dimensions[AxisEvidence]{}) {
 		t.Fatal("rift assessment outside rift")
+	}
+}
+
+func TestRiftPriorCoverage(t *testing.T) {
+	var catalog struct{ Champions map[int]json.RawMessage }
+	b, err := os.ReadFile("../../frontend/src/assets/game/catalog.json")
+	if err != nil || json.Unmarshal(b, &catalog) != nil || len(catalog.Champions) != 173 || len(riftPriors.Champions) != 173 || priorPatch != "16.24" || riftPriors.Source == "" || riftPriors.Qualitative == "" {
+		t.Fatal("missing versioned roster", err)
+	}
+	var raw struct{ Champions map[int]map[string]any }
+	if err := json.Unmarshal(priorJSON, &raw); err != nil {
+		t.Fatal(err)
+	}
+	for id := range catalog.Champions {
+		v := riftPriors.Champions[id]
+		if !slices.Contains([]string{"top", "mid", "jungle", "adc", "support"}, v.Lane) || v.Prior < -2 || v.Prior > 2 {
+			t.Fatal(id, v)
+		}
+		for _, field := range []string{"early", "mid", "late", "prior"} {
+			val, ok := raw.Champions[id][field].(float64)
+			if !ok || field != "prior" && (val < -1 || val > 1) {
+				t.Fatal(id, field)
+			}
+		}
+	}
+}
+
+func TestRiftPriorWindows(t *testing.T) {
+	var r roster
+	for i, id := range []int{106, 64, 80, 236, 429, 114, 141, 38, 895, 350} {
+		r[i] = seat{champion: id, team: optionalTeam(i/5 + 1), self: i == 0}
+	}
+	for second, want := range map[int]int{480: 1, 1080: 0, 1680: -1} {
+		got, _, ok := lineupPower(&r, second)
+		if !ok || got != want {
+			t.Fatal(second, got)
+		}
+	}
+	r[0].champion = 99999
+	r[1].champion = 99998
+	if _, _, ok := lineupPower(&r, 480); ok {
+		t.Fatal("unknown picks counted")
 	}
 }

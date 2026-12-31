@@ -60,11 +60,11 @@ func readSide(live *roster, side optionalTeam, focus string, routes CoreRoutes) 
 		case "magic":
 			f.magic++
 		}
-		curve := powerWindows[p.champion]
-		if curve.late > curve.early {
+		curve := riftPriors.Champions[p.champion]
+		if curve.Late > curve.Early {
 			f.late++
 		}
-		if curve.early > curve.late {
+		if curve.Early > curve.Late {
 			f.early++
 		}
 		if !slices.Contains(ids, p.champion) {

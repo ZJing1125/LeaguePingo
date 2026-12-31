@@ -22,7 +22,7 @@ const teams=computed(()=>({
 }));
 const time=(sec:number)=>clock(sec*1000);
 const axisList=(raw?:string)=>(raw??'').split(',').filter(Boolean).map(k=>
-  k==='scaling' && props.focus.situation?.patchPairs ? copy.patchLabel : copy.situation.axes[k]??k).join(' · ');
+  copy.situation.axes[k]??k).join(' · ');
 function participants(ids:string) {
   return ids.split(',').map(id=>championName(Number(id))).join('、');
 }

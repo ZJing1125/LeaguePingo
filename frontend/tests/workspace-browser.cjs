@@ -138,9 +138,10 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
           situation:{phase:'early',state:'lead',meta:'opponents',patchPairs:3,priorPatch:'16.24',shortfalls:'scaling'},
           evidence:{...focus.evidence,resourceSide:'self'}}});
         assert.doesNotMatch(await stage.locator('.build').innerText(),/中娅沙漏/);
-        assert.match(await panel.innerText(),/韩服翡翠\+ 单双排 · 基准 16\.24 · 对照 3 路 · 敌方略优/);
-        assert.match(await panel.innerText(),/版本参考/);
-        assert.doesNotMatch(await panel.innerText(),/新出无尽之刃|阵容成长|成装净变化|本段多次阵亡|拿资源后推进|连续参战突出|韩服同阶段|缺少版本依据/);
+        assert.match(await panel.innerText(),/韩服翡翠\+ 单双排为主 · 基准 16\.24 · 对照 3 路 · 敌方略优/);
+        assert.match(await panel.innerText(),/版本分路参考/);
+        assert.match(await panel.innerText(),/阵容发力期（定性）/);
+        assert.doesNotMatch(await panel.innerText(),/新出无尽之刃|成装净变化|本段多次阵亡|拿资源后推进|连续参战突出|韩服同阶段|缺少版本依据/);
         assert.deepEqual(await panel.locator('.conversion').allTextContents(),['建筑 ×1 · 史诗资源 ×1','史诗资源 ×2']);
         assert.match(await panel.innerText(),/打野.*拿下史诗野怪，保持零阵亡/);
         assert.match(await panel.innerText(),/本人 · 大龙/);
