@@ -59,3 +59,7 @@
 
 - 复用 `GET /lol-champ-select/v1/session`，按本人席位读取两个召唤师技能和分配位置。
 - 仅选人时读取 `GET /lol-perks/v1/currentpage`，核对当前主系与基石，手动应用后重读。失败显示手查，不修改符文或技能。
+
+### F9 局内速览和复盘
+
+Wails 与 Electron 复用本地 2999 的 `GET /liveclientdata/allgamedata`，420、440 记录匿名判断，2400 仅用公开攻略与已观测的装备、击杀参与变化。上述模式的局内读取独立于语音开关。LiveSnapshot 只读进程内缓存，无额外 LCU 访问，无截图、注入或实际三卡识别。

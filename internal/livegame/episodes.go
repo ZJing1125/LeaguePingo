@@ -259,7 +259,7 @@ func (c *contributionWindows) withdrawFinishers(mask uint16) {
 func (c *contributionWindows) checkProofs(raw Raw, review *liveReviewMemory) {
 	c.progress.recheck(raw)
 	var index evidenceIndex
-	if c.ledger.hasEvidence() || review != nil && len(review.episodes) > 0 {
+	if c.ledger.hasEvidence() || review != nil && (len(review.episodes) > 0 || len(review.exits) > 0) {
 		index = indexEvidence(raw)
 	}
 	if review != nil {

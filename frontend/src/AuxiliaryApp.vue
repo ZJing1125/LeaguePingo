@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shallowRef, computed, nextTick, onMounted, onUnmounted } from 'vue';
+import { shallowRef, watch, computed, nextTick, onMounted, onUnmounted } from 'vue';
 import { Events } from "./desktop";
 import * as Service from "./apiClient";
 import type { Snapshot } from '../bindings/leaguepingo/internal/core/models';
@@ -21,6 +21,14 @@ const { snapshot,acceptSnapshot,status }=useLeagueSnapshot();
 const {overlay,overlayBusy,overlayError,acceptOverlay,hideOverlay,pinOverlay}=useOverlayControls();
 const quick = shallowRef<QuickView|null>(null);
 const live = useLiveGame(snapshot);
+if (!hostBridge()) {
+  watch(quick,(frame,_,cleanup) => {
+    if (!frame) return;
+    const timer=setTimeout(() => {quick.value=null;},Math.max(0,frame.frame.expires-Date.now()));
+    cleanup(() => clearTimeout(timer));
+  });
+  watch(() => [snapshot.value?.connectionId,snapshot.value?.gameId,snapshot.value?.phase].join('/'), () => {quick.value=null;});
+}
 const captionPreview = !!hostBridge() && new URLSearchParams(location.search).get('caption') === '1';
 const sidebar=computed(()=>['sidebar','rail'].includes(overlay.value?.mode || ''));
 let alive=true; const stops:(()=>void)[]=[];

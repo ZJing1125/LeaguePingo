@@ -10,11 +10,13 @@ import (
 	"leaguepingo/internal/diagnostics"
 	"leaguepingo/internal/engine"
 	"leaguepingo/internal/guides"
+	"leaguepingo/internal/livegame"
 	"leaguepingo/internal/settings"
 	"leaguepingo/internal/voice"
 )
 
 type Service struct {
+	live                                        *livegame.Runner
 	audio                                       *voice.Scheduler
 	voiceChanged                                func()
 	settings                                    *settings.Store
@@ -23,8 +25,20 @@ type Service struct {
 	guides                                      *guides.Service
 }
 
-func NewService(e *engine.Engine, g *guides.Service) *Service { return &Service{engine: e, guides: g} }
-func (s *Service) Snapshot() core.Snapshot                    { return s.engine.Snapshot() }
+func NewService(e *engine.Engine, g *guides.Service, runners ...*livegame.Runner) *Service {
+	s := &Service{engine: e, guides: g}
+	if len(runners) > 0 {
+		s.live = runners[0]
+	}
+	return s
+}
+func (s *Service) LiveSnapshot() livegame.Snapshot {
+	if s.live == nil {
+		return livegame.Snapshot{Status: "idle"}
+	}
+	return s.live.SnapshotFor(s.engine.Snapshot())
+}
+func (s *Service) Snapshot() core.Snapshot { return s.engine.Snapshot() }
 
 func (s *Service) RefreshReview(ctx context.Context, gameID int64) (serviceValue core.Snapshot, serviceErr error) {
 	return s.engine.RefreshReview(ctx, gameID)

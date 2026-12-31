@@ -18,6 +18,9 @@ import * as core$0 from "./internal/core/models.js";
 import * as guides$0 from "./internal/guides/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as livegame$0 from "./internal/livegame/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as postgame$0 from "./internal/postgame/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -131,6 +134,10 @@ export function Info(): $CancellablePromise<$models.AppInfo> {
 
 export function InstallUpdate(): $CancellablePromise<updatecheck$0.State> {
     return $Call.ByID(3729456840);
+}
+
+export function LiveSnapshot(): $CancellablePromise<livegame$0.Snapshot> {
+    return $Call.ByID(1611185188);
 }
 
 export function LoadProfile(key: string, connectionID: number): $CancellablePromise<core$0.Participant> {

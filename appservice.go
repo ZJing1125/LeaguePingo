@@ -9,6 +9,7 @@ import (
 	"leaguepingo/internal/diagnostics"
 	"leaguepingo/internal/engine"
 	"leaguepingo/internal/guides"
+	"leaguepingo/internal/livegame"
 	"leaguepingo/internal/settings"
 	"leaguepingo/internal/updatecheck"
 	"leaguepingo/internal/voice"
@@ -16,6 +17,7 @@ import (
 
 // AppService is the small UI boundary; all game data remains inside the Go engine.
 type AppService struct {
+	live              *livegame.Runner
 	audio             *voice.Scheduler
 	voiceChanged      func()
 	resources         *diagnostics.Resources
@@ -196,7 +198,7 @@ func (s *AppService) CancelUpdate() updatecheck.State {
 }
 
 func (s *AppService) business() *appcore.Service {
-	return appcore.NewService(s.engine, s.guides).WithVoice(s.audio, s.voiceChanged).WithEnvironment(s.settings, s.settingsWarning, Version, Commit, BuildTime)
+	return appcore.NewService(s.engine, s.guides, s.live).WithVoice(s.audio, s.voiceChanged).WithEnvironment(s.settings, s.settingsWarning, Version, Commit, BuildTime)
 }
 
 func (s *AppService) ConfigureVoice(cfg settings.Voice) (serviceValue settings.Voice, serviceErr error) {
@@ -215,4 +217,9 @@ func (s *AppService) PreviewVoice() (serviceErr error) {
 func (s *AppService) RefreshCurrentRunes(ctx context.Context) (serviceErr error) {
 	defer apperrors.Present(&serviceErr)
 	return s.business().RefreshCurrentRunes(ctx)
+}
+
+func (s *AppService) LiveSnapshot() (serviceValue livegame.Snapshot, serviceErr error) {
+	defer apperrors.Present(&serviceErr)
+	return s.business().LiveSnapshot(), nil
 }

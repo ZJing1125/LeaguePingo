@@ -13,6 +13,8 @@ import { sampleStats } from '../matchStats';
 import { rankPresentation } from '../rankPresentation';
 import { scoutStats } from '../scoutStats';
 import { uiText } from '../uiText';
+import JudgmentTimeline from './JudgmentTimeline.vue';
+import MayhemBrief from './MayhemBrief.vue';
 import RankedEvidence from './RankedEvidence.vue';
 import { useLiveGame } from '../composables/useLiveGame';
 import AppIcon from './AppIcon.vue';
@@ -293,6 +295,7 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
       </ol>
     </nav>
 
+    <MayhemBrief v-if="desktopStage === 'live' && live?.queueId===2400 && live.mayhem" :payload="live.mayhem" />
     <RankedEvidence v-if="desktopStage === 'live' && live?.focus" :key="live.focus.generation" :focus="live.focus" />
     <div v-if="builds?.suggestions.length" class="build">
       <div v-for="sug in builds.suggestions" :key="sug.itemId" class="live-build-item">
@@ -315,6 +318,7 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
     <section v-if="stage === 'review' && snapshot?.connected && review" class="review-summary">
       <div v-if="review.outcome === 'pending'" class="review-pending">{{ copy.reviewWaiting }}</div>
       <template v-else>
+        <JudgmentTimeline :nodes="liveJudgments?.nodes" />
         <div class="review-head">
           <span class="outcome" :data-outcome="review.outcome">{{ outcomeLabel }}</span>
           <strong v-if="review.selfKda">{{ copy.reviewSelf }} · {{ review.selfKda }}</strong>

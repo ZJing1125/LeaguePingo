@@ -5,6 +5,7 @@ import { championName, quickIconReady } from '../gameAssets';
 import { quickGap } from '../design/gapText';
 import { completedItems, entries } from '../design/focusEntries';
 import { uiText } from '../uiText';
+import MayhemBrief from './MayhemBrief.vue';
 import GameIcon from './GameIcon.vue';
 
 export interface QuickView {
@@ -41,6 +42,7 @@ const impact=computed(()=>{
   return a || b ? uiText.rankedEvidence.impact(a ? championName(a) : '',b ? championName(b) : '') : '';
 });
 const headline=computed(()=>{
+  if (initial.mayhem) return uiText.mayhemLive.title;
   if (initial.decision) return initial.decision;
   const growth=props.view.frame.rows.growth;
   if (growth==='accelerate' || growth==='scale') return situation.growth[growth];
@@ -86,6 +88,7 @@ watch(()=>props.view, (view,_,cancel)=>{
 <template>
   <section ref="panel" :class="{anchored:view.anchored,dense,crowded}" class="quick-frame lp-surface lp-u3-surface" :aria-label="copy.title">
     <header><strong :class="{growth:initial.growth || initial.decision}">{{ headline }}</strong><time>{{ clock(view.frame.start) }} – {{ clock(view.frame.end) }}</time></header>
+    <MayhemBrief v-if="initial.mayhem" :payload="initial.mayhem" compact />
     <dl>
       <div v-for="key in present" :key="key" :data-fact="key" :class="{withdrawn: !view.frame.rows[key], caution:key==='feedback' && (initial.feedback==='deaths'||initial.feedback?.startsWith('repeat:'))}">
         <template v-if="key==='allies' || key==='opponents'">

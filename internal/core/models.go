@@ -267,9 +267,18 @@ type Snapshot struct {
 // observed by Go livegame during the same (connectionId, gameId) match.
 // Frontend displays these judgments without inventing a separate algorithm.
 type LiveReviewSummary struct {
-	AllyPushChampions     []int `json:"allyPushChampions,omitempty"`
-	EnemyPushChampions    []int `json:"enemyPushChampions,omitempty"`
-	AllySurpriseChampions []int `json:"allySurpriseChampions,omitempty"`
+	Nodes                 []JudgmentNode `json:"nodes,omitempty"`
+	AllyPushChampions     []int          `json:"allyPushChampions,omitempty"`
+	EnemyPushChampions    []int          `json:"enemyPushChampions,omitempty"`
+	AllySurpriseChampions []int          `json:"allySurpriseChampions,omitempty"`
+}
+
+type JudgmentNode struct {
+	Second     int    `json:"second"`
+	Kind       string `json:"kind"`
+	Team       string `json:"team,omitempty"`
+	ChampionID int    `json:"championId,omitempty"`
+	Route      string `json:"route,omitempty"`
 }
 
 // MatchReview is the latest finished match in memory. Participants contain the

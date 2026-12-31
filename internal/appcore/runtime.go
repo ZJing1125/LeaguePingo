@@ -74,7 +74,7 @@ func Open(ctx context.Context, dir string, discover engine.Discoverer, emit func
 	if settingsErr != nil {
 		warning = "本地设置读取失败，已使用默认设置"
 	}
-	r.Service = NewService(e, g).WithVoice(audio, nil).WithEnvironment(store, warning, "0.2.0-dev", "sidecar", "unrecorded")
+	r.Service = NewService(e, g, r.live).WithVoice(audio, nil).WithEnvironment(store, warning, "0.2.0-dev", "sidecar", "unrecorded")
 	return r
 }
 

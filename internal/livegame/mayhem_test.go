@@ -1,0 +1,70 @@
+package livegame
+
+import (
+	"encoding/json"
+	"leaguepingo/internal/guides"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestMayhemGuideAndWindow(t *testing.T) {
+	now := time.Now()
+	r := Runner{queue: 2400, champion: "Ahri", gamePatch: "16.24"}
+	query := guides.Query{Mode: "aram-mayhem", Champion: 103, Patch: "16.24"}
+	state := guides.State{Query: query, Status: "ready", Base: &guides.Guide{Query: query, Version: "16.24", FetchedAt: now, Augments: []guides.Augment{{ID: 2, Tier: 2, Name: "B"}, {ID: 1, Tier: 0, Name: "A"}}}}
+	r.augments = r.publicAugments(state)
+	if r.augments.top[0].ID != 1 {
+		t.Fatal(r.augments)
+	}
+	state.Query.Champion = 99
+	if r.publicAugments(state).top[0].ID != 0 {
+		t.Fatal("cross-hero guide")
+	}
+	state.Query = query
+	state.Stale = true
+	if r.publicAugments(state).top[0].ID != 0 {
+		t.Fatal("stale guide")
+	}
+	raw := readTen(t, tenRows(false))
+	raw.Game.MapNumber, raw.Game.Mode = 12, "ARAM_MAYHEM"
+	gold := 500.0
+	raw.Active.Gold = &gold
+	s := normalize(raw, 2400, nil)
+	r.baseline = baseline{mayhem: true, champion: "Ahri", version: "16.24", patch: "16.24", ids: []int{3089}, expires: now.Add(time.Hour)}
+	s.Builds = bundledItems.advise(raw, s, "16.24", r.baseline)
+	build := r.prepareBuild(raw, s, now)
+	if build.ItemID != 3089 || build.Gap != build.Remaining-500 || build.AltItemID != 0 {
+		t.Fatalf("%+v %+v", s.Builds, build)
+	}
+	s.GameTime = 150
+	w := &r.prepared.Recent
+	w.Start, w.End, w.Samples = 30, 150, 121
+	w.Self = SeatChanges{KDAKnown: true, Takedowns: 4}
+	w.Opponents.Gear[0] = GearObservation{ChampionID: 103, Known: true, Added: [7]int32{3089}}
+	w.Opponents.members[0] = member{known: true, kills: 3}
+	data := r.mayhemProjection(s, now)
+	var b mayhemBrief
+	if json.Unmarshal([]byte(data), &b) != nil || b.Self == nil || *b.Self != 4 || b.Streak != 3 || b.Item != 3089 || b.Enemy != 103 {
+		t.Fatal(data)
+	}
+	held := HeldQuick{ExpiresAt: now.Add(time.Second), Facts: QuickFacts{Mayhem: data, LevelGap: "gap", Build: build}}
+	packet := held.packet(1)
+	if packet.Rows["levels"] != "" || packet.Rows["mayhem"] != data || packet.Rows["gold"] == "" {
+		t.Fatal(packet.Rows)
+	}
+	w.Opponents.members[0].deaths = 1
+	w.Opponents.Gear[0].Known = false
+	if strings.Contains(r.mayhemProjection(s, now), "enemy") {
+		t.Fatal("invalid threat")
+	}
+	w.Start++
+	s.Builds = BuildAdvice{}
+	if r.mayhemProjection(s, now.Add(7*time.Hour)) != "" {
+		t.Fatal("expired and short")
+	}
+	r.queue = 450
+	if r.mayhemProjection(s, now) != "" {
+		t.Fatal("wrong queue")
+	}
+}

@@ -115,11 +115,18 @@ func (r *desktopApplication) connectServices() {
 	r.backend.guides.SetEnabled(store.Snapshot().GuidesEnabled)
 	r.backend.audio = voice.New(r.ctx, store.Snapshot().Voice, nil, filepath.Join(r.backend.configDir, "voice"))
 	r.liveClient = livegame.NewClient()
-	r.live = livegame.NewRunner(r.ctx, r.liveClient, func(_ string, data any) {
+	r.live = livegame.NewRunner(r.ctx, r.liveClient, func(topic string, data any) {
+		if topic == "hold.trim" {
+			r.app.Event.Emit("leaguepingo:quick", nil)
+		}
 		if f, ok := data.(livegame.Snapshot); ok {
 			r.backend.audio.Observe(f)
+			if f.QueueID == 2400 {
+				r.app.Event.Emit("leaguepingo:live", f)
+			}
 		}
 	})
+	r.backend.live = r.live
 	r.backend.voiceChanged = func() { r.observeVoice(r.backend.engine.Snapshot()) }
 	go r.forwardGuides()
 	var err error
@@ -127,6 +134,7 @@ func (r *desktopApplication) connectServices() {
 	if err != nil {
 		log.Print("本地战绩缓存不可用或已重建，将按需重新获取战绩")
 	}
+	r.backend.engine.SetLiveReviewStore(r.live.ReviewStore())
 	cfg := store.Snapshot()
 	_ = r.backend.engine.ConfigurePostGame(cfg.AutoReturnEnabled, cfg.AutoQueueEnabled, cfg.AutoQueueDelay, cfg.AutoSkipHonor)
 	_ = r.backend.engine.ConfigureAutoAccept(cfg.AutoAcceptEnabled, cfg.AutoAcceptDelay)
@@ -198,11 +206,11 @@ func wakeDesktop(ch chan<- struct{}) {
 	}
 }
 
-// The default host needs no 2999 polling with speech disabled.
+// Ranked review and Mayhem live facts are independent of the voice switch.
 func (r *desktopApplication) observeVoice(s core.Snapshot) {
 	r.voiceMu.Lock()
 	defer r.voiceMu.Unlock()
-	if !r.backend.settings.Snapshot().Voice.Enabled {
+	if s.QueueID != 2400 && s.QueueID != 420 && s.QueueID != 440 && !r.backend.settings.Snapshot().Voice.Enabled {
 		r.live.Suspend()
 		return
 	}

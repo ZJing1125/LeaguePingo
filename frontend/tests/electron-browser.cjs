@@ -31,7 +31,7 @@ async function run() {
           if(calls.filter(c=>c.method===method).length===1)return {ok:false,error:{code:'RunePagesFull'}};
           return {ok:true,value:'LeaguePingo · 拉克丝'};
         }
-        const results={Snapshot:snapshot,OverlayStatus:overlay,Info:info,GuideStatus:{revision:0,status:'idle',query:{}},AutoAcceptStatus:{revision:0,status:'off'},PostGameStatus:{revision:0,status:'off'},UpdateStatus:{status:'unavailable',currentVersion:info.version},AuxiliaryReady:null};
+        const results={LiveSnapshot:{seq:0,status:"idle"},RefreshCurrentRunes:null,Snapshot:snapshot,OverlayStatus:overlay,Info:info,GuideStatus:{revision:0,status:'idle',query:{}},AutoAcceptStatus:{revision:0,status:'off'},PostGameStatus:{revision:0,status:'off'},UpdateStatus:{status:'unavailable',currentVersion:info.version},AuxiliaryReady:null};
         assert.ok(Object.hasOwn(results,method),'unexpected method '+method);
         return {ok:true,value:results[method]};
       });
@@ -318,6 +318,17 @@ async function run() {
         await push({...live,seq:++heldSeq,playerGold:752});
         assert.deepEqual(await quick.boundingBox(),original);
         assert.match(await quick.textContent(),/装备名称/);
+        await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
+        await page.evaluate(()=>window.testEmit('leaguepingo:quick',{token:5,anchored:true,frame:{
+          press:3,start:180,end:300,expires:Date.now()+4000,rows:{
+            mayhem:JSON.stringify({top:[{id:1,name:'珠光护手'},{id:2,name:'虚幻武器'},{id:3,name:'坦克引擎'}],kills:[6,4],takedowns:4,enemy:103,streak:3,item:3089}),
+            reference:'灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2400',gold:'持有 750 · 还差 1650'}
+        }}));
+        await page.waitForFunction(()=>window.quickAcks.includes(5));
+        assert.equal(await quick.locator('.augment-icon').count(),3);
+        assert.match(await quick.innerText(),/3 杀未阵亡/);
+        assert.match(await quick.innerText(),/还差 1650/);
+        assert.ok(await quick.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().bottom<=innerHeight));
         await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
         await page.setViewportSize({width:1280,height:800});
         const focus={situation:'strongLead:worsening',allies:'push:103sb,99',opponents:'push:22',spikes:'22:3031',self:'4 / 0',feedback:'objectiveClean',share:'75%',kills:'gap:closing:-5:-1',levels:'gap:overtook:-2:1',build:'灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2400',gold:'持有 750 · 还差 1650'};

@@ -49,3 +49,21 @@ export function mayhemReview(m?: Match) {
   });
   return { choices, lines };
 }
+
+interface Brief {
+  top?: Choice[];
+  kills?: [number,number];
+  takedowns?: number;
+  enemy?: number;
+  streak?: number;
+  item?: number;
+}
+
+// Native quick rows carry strings. Keep only the frozen public-guide choices.
+export function mayhemBrief(payload: string) {
+  const b = JSON.parse(payload) as Brief;
+  return { ...b, top: b.top?.map(a => {
+    const tag = mechanisms(a)[0];
+    return { ...a, style: tag ? copy.styles[tag.key][0] : '' };
+  }) };
+}

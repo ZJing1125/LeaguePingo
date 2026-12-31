@@ -12,6 +12,7 @@ import (
 // QuickFacts contains eligible observations, not a ranking or an IPC contract.
 // Scope, mode, revision and expiry belong to the enclosing PreparedFrame.
 type QuickFacts struct {
+	Mayhem                     string
 	Decision                   Decision
 	KillGap, LevelGap          string
 	Situation, Growth          string
@@ -206,6 +207,10 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 		rows["levels"] = h.Facts.LevelGap
 	} else if v := w.LevelsGained; v.Known {
 		rows["levels"] = fmt.Sprintf("+%d : +%d", v.Allies, v.Opponents)
+	}
+	if h.Facts.Mayhem != "" {
+		clear(rows)
+		rows["mayhem"] = h.Facts.Mayhem
 	}
 	if q := h.Facts.Build; q.ItemID != 0 {
 		p.BuildUntil = q.ExpiresAt.UnixMilli()
@@ -420,13 +425,16 @@ func (r *Runner) PreparedFor(current core.Snapshot) (PreparedFrame, bool) {
 }
 
 func (r *Runner) quickLocked(current core.Snapshot, now time.Time) (QuickFacts, time.Time, bool) {
-	if !r.activeLocked(current) || r.prepared.Recent.Samples == 0 {
+	if !r.activeLocked(current) || (r.prepared.Recent.Samples == 0 && r.quick.Mayhem == "") {
 		return QuickFacts{}, time.Time{}, false
 	}
 	return r.preparedQuickLocked(now)
 }
 
 func (r *Runner) preparedQuickLocked(now time.Time) (QuickFacts, time.Time, bool) {
+	if r.queue == 2400 && r.quick.Mayhem == "" {
+		return QuickFacts{}, time.Time{}, false
+	}
 	if r.quick.Recent.End <= r.quick.Recent.Start || !r.history.fresh(now) ||
 		r.latest.Status != "active" || r.latest.Mode != r.history.mode || r.latest.GameTime != r.quick.Recent.End {
 		return QuickFacts{}, time.Time{}, false

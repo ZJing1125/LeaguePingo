@@ -10,6 +10,16 @@ export const uiText = {
     resource:"资源时间", personal:"自身状态", item:"装备成型", situation:"局势变化", positive:"正向反馈", mayhem:"娱乐模式",
     help:"使用 Windows 本地中文语音。试听不会开启自动播报。近 8 秒本人参与击杀或阵亡时按近期交战处理，其余时间状态未知。两项都不允许时，该类全局静默。设置即时保存。",
   },
+  mayhemLive: {
+    title:'海克斯速览', guide:'攻略参考', recent:'近两分钟', threat:'近期威胁',
+    participated:(n:number)=>`参与击杀 ${n} 次`, kills:(a:number,b:number)=>`双方击杀 ${a} : ${b}`,
+    streak:(n:number)=>`${n} 杀未阵亡`, completed:(name:string)=>`新成装 · ${name}`,
+  },
+  judgmentTime: {
+    title:'局内判断时间轴', ally:'我方', enemy:'敌方', both:'推进与控资源', turret:'推进', objective:'控资源',
+    core:(path:string)=>`通过${path}成为核心`, exit:'连续三场团战未参与击杀，退出开局核心预期',
+    reversal:'确认局势反转', accelerate:'领先但后段成长承压',
+  },
   hexInsights: {
     join: " · ", link: (style: string) => "同机制：" + style, recap: "本局强化与装备",
     reason: { tank: "前排承伤，耐久收益可用", physical: "物理输出契合攻击或穿透", magic: "魔法输出契合法强或法穿" },

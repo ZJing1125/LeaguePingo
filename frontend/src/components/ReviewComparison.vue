@@ -7,6 +7,7 @@ import { reviewInsights } from "../reviewInsights";
 import { uiText } from "../uiText";
 import AugmentIcon from "./AugmentIcon.vue";
 import { mayhemReview } from "../hextechInsights";
+import JudgmentTimeline from './JudgmentTimeline.vue';
 import GameIcon from "./GameIcon.vue";
 
 const props = defineProps<{ review: MatchReview }>();
@@ -24,6 +25,7 @@ function delta(value: number | null) {
 
 <template>
   <section v-if="data" class="comparison" :aria-label="copy.comparison">
+    <JudgmentTimeline :nodes="review.liveJudgments?.nodes" />
     <div class="summary">
       <div class="intro">
         <h2>{{ duel ? copy.matchup : copy.personal }}</h2>

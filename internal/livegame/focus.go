@@ -107,8 +107,8 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 		if w := r.contributions.rotation.window; w.End > w.Start {
 			q.PushStart, q.PushEnd = w.Start, w.End
 		}
-		r.recordReviewFocusLocked(live, team, pair)
 	}
+	r.recordReviewFocusLocked(live, team, pair)
 }
 
 // Only public champion IDs and fixed markers leave the backend. Opening

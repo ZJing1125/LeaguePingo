@@ -157,12 +157,21 @@ export enum IdentityState {
     IdentityUnavailable = "unavailable",
 };
 
+export interface JudgmentNode {
+    "second": number;
+    "kind": string;
+    "team"?: string;
+    "championId"?: number;
+    "route"?: string;
+}
+
 /**
  * LiveReviewSummary records verified in-game carry/darkhorse champion IDs
  * observed by Go livegame during the same (connectionId, gameId) match.
  * Frontend displays these judgments without inventing a separate algorithm.
  */
 export interface LiveReviewSummary {
+    "nodes"?: JudgmentNode[] | null;
     "allyPushChampions"?: number[] | null;
     "enemyPushChampions"?: number[] | null;
     "allySurpriseChampions"?: number[] | null;

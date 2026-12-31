@@ -229,6 +229,12 @@ func (r *Runner) SetGuide(state guides.State) {
 		return
 	}
 	r.guideRevision = state.Revision
+	if top := r.publicAugments(state); top != r.augments {
+		r.augments = top
+		r.quick.Mayhem = ""
+		r.latest.Mayhem = ""
+		r.last = ""
+	}
 	next := baselineFrom(state, r.queue, r.gamePatch, r.champion)
 	changed := next.version != r.baseline.version || next.reference != r.baseline.reference ||
 		!next.expires.Equal(r.baseline.expires) || !sameRoutes(next.routes, r.baseline.routes)
@@ -484,7 +490,7 @@ func selectSituationalAlt(alts []BuildAlternative, damageType string, nowMatters
 // a published quote after a guide change, even for the same item.
 func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 	a := s.Builds
-	if s.Mode != "rift" || s.Status != "active" || a.Status != "ready" || len(a.Suggestions) != 1 ||
+	if (s.Mode != "rift" && !(r.queue == 2400 && s.Mode == "hextech_aram")) || s.Status != "active" || a.Status != "ready" || len(a.Suggestions) != 1 ||
 		!now.Before(r.baseline.expires) || a.GuideVersion != r.baseline.version ||
 		!sameSeason(r.gamePatch, a.CatalogVersion) || !sameSeason(a.GuideVersion, r.gamePatch) {
 		return QuickBuild{}
@@ -499,6 +505,9 @@ func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 	if s.Gold != nil {
 		q.GoldKnown, q.Gold = true, *s.Gold
 		q.Gap = max(0, q.Remaining-q.Gold)
+	}
+	if s.Mode == "hextech_aram" {
+		return q
 	}
 	if !bundledItems.isDefensiveItem(item.ID) {
 		var threatChamp int

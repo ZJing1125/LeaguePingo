@@ -7,6 +7,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"leaguepingo/internal/apperrors"
 	"leaguepingo/internal/hold"
+	"leaguepingo/internal/livegame"
 	"leaguepingo/internal/settings"
 )
 
@@ -19,7 +20,20 @@ func (r *desktopApplication) connectOverlay() {
 		currentSnapshot: r.backend.engine.Snapshot, clock: time.Now,
 		wake:        func() { wakeDesktop(r.companionWake) },
 		holdDesired: func() bool { return r.held.Desired() && hold.GameForeground() },
-		emit:        func(state OverlayState) { r.app.Event.Emit("leaguepingo:overlay", state) },
+		emit: func(state OverlayState) {
+			s := r.backend.engine.Snapshot()
+			down := state.Visible && state.Mode == "hold" && s.QueueID == 2400
+			if r.live != nil {
+				r.live.PublishNativeHold(s.ConnectionID, s.GameID, down, func(p *livegame.NativeQuick) {
+					if p != nil && p.Rows["mayhem"] != "" {
+						r.app.Event.Emit("leaguepingo:quick", map[string]any{"token": p.Press, "frame": p})
+					} else if !down {
+						r.app.Event.Emit("leaguepingo:quick", nil)
+					}
+				})
+			}
+			r.app.Event.Emit("leaguepingo:overlay", state)
+		},
 	}
 	r.backend.overlay = r.controller
 	r.controller.focusClient = func() {

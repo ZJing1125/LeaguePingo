@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, shallowRef, watch, type Ref } from 'vue';
 import { Events } from '../desktop';
-import { hostBridge } from '../hostBridge';
+import { LiveSnapshot as readLive } from '../apiClient';
 import { hostSleeping } from '../hostActivity';
 
 import type { uiText } from '../uiText';
@@ -33,6 +33,7 @@ type Trend = "up" | "down" | "flat";
 interface Scope { connectionId:number; gameId:number; queueId:number }
 interface Session extends Scope { connected:boolean; phase:string }
 export interface LiveSnapshot extends Scope {
+  mayhem?:string;
   seq:number; capturedAtMs:number; status:string; modeKind:string; gameTimeSec:number;
   focus?:{impact?:string;spikes?:string;decision?:{resources?:string;personal?:string;priority?:'threat'|'item'|'resource';allies?:string;enemies?:string;headline?:string};signals?:{gearKnown:boolean;allyDelta:number;enemyDelta:number;allyRisk:number;enemyRisk:number};
     progress?:{start:number;end:number;allies?:string;opponents?:string};
@@ -52,13 +53,13 @@ export function useLiveGame(session: Ref<Session|null>) {
   let highest = -1;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   let focusExpiry: ReturnType<typeof setTimeout> | undefined;
-  const stop = hostBridge() ? Events.On('leaguepingo:live', event => {
-    const next = event.data as LiveSnapshot|null;
+  function accept(next: LiveSnapshot|null) {
     if (!next) { latest.value = null; return; }
     if (!Number.isSafeInteger(next.seq) || next.seq <= highest) return;
     highest = next.seq;
     latest.value = next.status === 'active' ? next : null;
-  }) : undefined;
+  }
+  const stop = Events.On('leaguepingo:live', event => accept(event.data as LiveSnapshot|null));
 
   const scope = computed(() => {
     const s = session.value;
@@ -67,10 +68,15 @@ export function useLiveGame(session: Ref<Session|null>) {
   });
   // Retire the prior session even if the same game resumes after reconnect.
   // A newer frame may already have arrived before its engine snapshot.
-  watch(scope, (_,previous) => {
+  watch(scope, (key,previous,onCleanup) => {
+    if (key && session.value?.queueId === 2400) {
+      const request = readLive();
+      onCleanup(() => request.cancel());
+      void request.then(value => { if (scope.value === key) accept(value as LiveSnapshot); }).catch(() => {});
+    }
     const frame = latest.value;
     if (frame && previous === [frame.connectionId,frame.gameId,frame.queueId].join('/')) latest.value = null;
-  }, {flush:'sync'});
+  }, {flush:'sync',immediate:true});
   watch([scope,latest,hostSleeping], ([key,frame,sleep]) => {
     clearTimeout(expiry); clearTimeout(focusExpiry);
     visible.value = null;

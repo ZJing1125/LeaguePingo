@@ -9,7 +9,7 @@ it('isolates hidden, delayed, disconnected and expired frames without polling',(
   vi.useFakeTimers();
   let receive!:(e:HostEvent)=>void;
   const stop=vi.fn();
-  vi.stubGlobal('window',{leaguepingo:{subscribe:(fn:typeof receive)=>{receive=fn;return stop;}}});
+  vi.stubGlobal('window',{leaguepingo:{cancel:vi.fn(),call:async()=>({ok:true,value:{status:"idle",seq:0}}),subscribe:(fn:typeof receive)=>{receive=fn;return stop;}}});
   const session=ref({connectionId:1,gameId:7,queueId:420,connected:true,phase:'InProgress'});
   const scope=effectScope();
   const view=scope.run(()=>useLiveGame(session))!;
@@ -52,7 +52,7 @@ it('isolates hidden, delayed, disconnected and expired frames without polling',(
 it('withdraws corrected focus without renewing or resurrecting the original frame',()=>{
   vi.useFakeTimers();
   let receive!:(e:HostEvent)=>void;
-  vi.stubGlobal('window',{leaguepingo:{subscribe:(fn:typeof receive)=>{receive=fn;return ()=>{};}}});
+  vi.stubGlobal('window',{leaguepingo:{cancel:vi.fn(),call:async()=>({ok:true,value:{status:"idle",seq:0}}),subscribe:(fn:typeof receive)=>{receive=fn;return ()=>{};}}});
   const session=ref({connectionId:1,gameId:7,queueId:420,connected:true,phase:'InProgress'});
   const scope=effectScope();
   const view=scope.run(()=>useLiveGame(session))!;
@@ -74,7 +74,7 @@ it('withdraws corrected focus without renewing or resurrecting the original fram
 it('expires focus separately across a paused clock, a refreshed frame and wake',()=>{
   vi.useFakeTimers();
   let receive!:(e:HostEvent)=>void;
-  vi.stubGlobal('window',{leaguepingo:{subscribe:(fn:typeof receive)=>{receive=fn;return ()=>{};}}});
+  vi.stubGlobal('window',{leaguepingo:{cancel:vi.fn(),call:async()=>({ok:true,value:{status:"idle",seq:0}}),subscribe:(fn:typeof receive)=>{receive=fn;return ()=>{};}}});
   const session=ref({connectionId:1,gameId:7,queueId:420,connected:true,phase:'InProgress'});
   const scope=effectScope();
   const view=scope.run(()=>useLiveGame(session))!;

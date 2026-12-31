@@ -18,6 +18,7 @@ type liveReviewEntry struct {
 }
 
 func cloneJudgments(s LiveReviewSummary) LiveReviewSummary {
+	s.Nodes = slices.Clone(s.Nodes)
 	s.AllyPushChampions = slices.Clone(s.AllyPushChampions)
 	s.EnemyPushChampions = slices.Clone(s.EnemyPushChampions)
 	s.AllySurpriseChampions = slices.Clone(s.AllySurpriseChampions)

@@ -13,15 +13,32 @@ type reviewEpisode struct {
 }
 
 type reviewProof struct {
+	second   int
 	wins     []coreEvidence
 	surprise bool
 }
 
+type exitProof struct {
+	node   core.JudgmentNode
+	groups [coreMissLimit][]killRecord
+}
+type signalEvent struct {
+	Event
+	side string
+}
+type reviewSignal struct {
+	second int
+	events []signalEvent
+}
 type liveReviewMemory struct {
-	store      *core.LiveReviewStore
-	connection uint64
-	game       int64
-	episodes   map[reviewEpisode]reviewProof
+	exits                     []exitProof
+	signals                   map[string]reviewSignal
+	reversalSince, lastSecond int
+	direction                 string
+	store                     *core.LiveReviewStore
+	connection                uint64
+	game                      int64
+	episodes                  map[reviewEpisode]reviewProof
 }
 
 // Remember verified episodes, not strings formatted for a particular UI.
@@ -36,18 +53,36 @@ func (r *Runner) recordReviewFocusLocked(live *roster, team optionalTeam, pair *
 	}
 	changed := false
 	for i, v := range live {
-		wins := r.contributions.ledger.wins[i]
+		ledger := &r.contributions.ledger
+		if proof := ledger.retireProof[i]; len(proof[0]) > 0 {
+			ledger.retireProof[i] = [coreMissLimit][]killRecord{}
+			if v.champion > 0 && r.quick.Recent.End > 0 && pair != nil {
+				h := pair.allies
+				if v.team != team {
+					h = pair.enemies
+				}
+				if h != nil && h.hasOpening && h.seats[v.champion].seeded {
+					m.exits = append(m.exits, exitProof{core.JudgmentNode{Second: r.quick.Recent.End, Kind: "exit", Team: reviewSide(v.team == team), ChampionID: v.champion}, proof})
+					changed = true
+				}
+			}
+		}
+		wins := ledger.wins[i]
 		if len(wins) < 2 || r.contributions.rotation.visible&(1<<i) == 0 {
 			continue
 		}
 		key := reviewEpisode{v.champion, wins[0].fight, v.team == team}
 		entry, known := m.episodes[key]
+		if !known {
+			entry.second = r.quick.Recent.End
+		}
 		oldSurprise := entry.surprise
 		// A second verified route can arrive without another fight.
 		if !slices.EqualFunc(entry.wins, wins, func(a, b coreEvidence) bool {
 			return a.fight == b.fight && a.target == b.target && a.fallback == b.fallback
 		}) {
 			entry.wins = slices.Clone(wins)
+			changed = true
 		}
 		entry.surprise = key.allied && pair != nil && pair.allies.isSurprise(v.champion)
 		m.episodes[key] = entry
@@ -69,15 +104,25 @@ func (h *handoff) isSurprise(id int) bool {
 }
 
 func (m *liveReviewMemory) revalidate(index evidenceIndex) {
-	if len(m.episodes) == 0 || index.fights == nil {
+	if index.fights == nil {
 		return
 	}
 
-	changed := false
+	before := len(m.exits)
+	m.exits = slices.DeleteFunc(m.exits, func(exit exitProof) bool {
+		for _, g := range exit.groups {
+			if len(g) == 0 || !slices.Equal(index.fights[g[0].id].group, g) {
+				return true
+			}
+		}
+		return false
+	})
+	changed := before != len(m.exits)
 	for k, v := range m.episodes {
 		kept := v.wins[:0]
 		for _, e := range v.wins {
 			if updated, ok := index.reconcile(e); ok {
+				changed = changed || updated.target != e.target
 				kept = append(kept, updated)
 			}
 		}
@@ -145,7 +190,8 @@ func (m *liveReviewMemory) publish() {
 		}
 	}
 	out := &core.LiveReviewSummary{AllyPushChampions: sortedIDs(ally), EnemyPushChampions: sortedIDs(enemy), AllySurpriseChampions: sortedIDs(surprise)}
-	if len(out.AllyPushChampions) == 0 && len(out.EnemyPushChampions) == 0 && len(out.AllySurpriseChampions) == 0 {
+	out.Nodes = m.nodes()
+	if len(out.Nodes) == 0 && len(out.AllyPushChampions) == 0 && len(out.EnemyPushChampions) == 0 && len(out.AllySurpriseChampions) == 0 {
 		out = nil
 	}
 	m.store.Publish(m.connection, m.game, out)
@@ -289,4 +335,99 @@ func (w *reversalWatch) observe(before, now SituationWindow, revision uint64) in
 		w.leader, w.since = leader, now.End
 	}
 	return w.confirmed()
+}
+
+func reviewSide(ally bool) string {
+	if ally {
+		return "ally"
+	}
+	return "enemy"
+}
+
+func (m *liveReviewMemory) nodes() []core.JudgmentNode {
+	var nodes []core.JudgmentNode
+	for k, v := range m.episodes {
+		if v.second <= 0 || k.champion <= 0 || len(v.wins) < 2 {
+			continue
+		}
+		second := v.second
+		tower, objective := false, false
+		for _, w := range v.wins[:2] {
+			second = max(second, int(w.target.at))
+			tower = tower || mapCategory(w.target.kind) == "structure"
+			objective = objective || isCoreObjective(w.target.kind)
+		}
+		route := ""
+		switch {
+		case tower && objective:
+			route = "both"
+		case tower:
+			route = "turret"
+		case objective:
+			route = "objective"
+		default:
+			continue
+		}
+		nodes = append(nodes, core.JudgmentNode{Second: second, Kind: "core", ChampionID: k.champion, Team: reviewSide(k.allied), Route: route})
+	}
+	for _, v := range m.exits {
+		nodes = append(nodes, v.node)
+	}
+	for kind, s := range m.signals {
+		nodes = append(nodes, core.JudgmentNode{Second: s.second, Kind: kind})
+	}
+	slices.SortFunc(nodes, func(a, b core.JudgmentNode) int {
+		return cmp.Or(cmp.Compare(a.Second, b.Second), cmp.Compare(a.Team, b.Team), cmp.Compare(a.ChampionID, b.ChampionID), cmp.Compare(a.Kind, b.Kind))
+	})
+	return nodes
+}
+
+// Compare only the anonymous event history used by this pair of windows.
+func signalEvents(raw Raw, end int) []signalEvent {
+	var events []signalEvent
+	for _, e := range raw.Events.Events {
+		if e.Time > float64(end-2*previewSeconds) && e.Time <= float64(end) && (e.Name == "ChampionKill" || mapCategory(e.Name) != "") {
+			events = append(events, signalEvent{e, raw.mapSides[e.ID]})
+		}
+	}
+	return events
+}
+
+func (m *liveReviewMemory) observeSignals(raw Raw, s Snapshot, cur SituationSummary) {
+	if m.store == nil || s.Status != "active" || s.Mode != "rift" {
+		return
+	}
+	sec := s.GameTime
+	changed := false
+	for kind, node := range m.signals {
+		if sec < node.second || (raw.Events.Events != nil && !slices.Equal(node.events, signalEvents(raw, node.second))) ||
+			(sec == node.second && ((kind == "accelerate" && cur.Growth != kind) || (kind == "reversal" && !cur.Reversal))) {
+			delete(m.signals, kind)
+			changed = true
+		}
+	}
+	if !cur.Reversal || cur.State != m.direction || sec < m.lastSecond || sec > m.lastSecond+1 {
+		m.reversalSince = sec
+	}
+	m.lastSecond, m.direction = sec, cur.State
+	if !cur.Reversal {
+		m.direction = ""
+	}
+	if sec >= previewSeconds && eventsComplete(sec, raw.Events.Events) {
+		if m.signals == nil {
+			m.signals = make(map[string]reviewSignal)
+		}
+		for _, kind := range []string{"accelerate", "reversal"} {
+			if _, ok := m.signals[kind]; ok {
+				continue
+			}
+			if kind == "accelerate" && cur.Growth == "accelerate" || kind == "reversal" && cur.Reversal && sec-m.reversalSince >= 3 {
+				m.signals[kind] = reviewSignal{sec, signalEvents(raw, sec)}
+				changed = true
+			}
+		}
+	}
+	if changed {
+		m.publish()
+	}
 }

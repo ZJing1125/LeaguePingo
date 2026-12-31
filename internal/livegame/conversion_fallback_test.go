@@ -37,9 +37,15 @@ func TestConversionFallbackAcrossLiveHeldAndReview(t *testing.T) {
 			}
 		}
 		check(2, 0, 140)
+		if got := r.ReviewStore().Load(3, 42).Nodes; len(got) != 1 || got[0].Route != "turret" || got[0].Second < 140 {
+			t.Fatal(got)
+		}
 		raw.pushes = raw.pushes[:1]
 		r.recordLocked(raw, live, time.Now())
 		check(1, 1, 175)
+		if got := r.ReviewStore().Load(3, 42).Nodes; len(got) != 1 || got[0].Route != "both" || got[0].Second < 175 {
+			t.Fatal(got)
+		}
 		if r.hold.frame.Facts.PushEnd != 140 {
 			t.Fatal("held time range was replaced")
 		}

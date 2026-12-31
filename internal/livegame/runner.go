@@ -39,6 +39,7 @@ type Runner struct {
 	owner            string
 	gamePatch        string
 	champion         string
+	augments         mayhemGuide
 	baseline         baseline
 	guideRevision    uint64
 	generation       uint64
@@ -139,6 +140,7 @@ func (r *Runner) Observe(s core.Snapshot) {
 	r.prepared = Summary{}
 	r.quick = QuickFacts{}
 	r.last = ""
+	r.augments = mayhemGuide{}
 	r.baseline = baseline{}
 	r.guideRevision = 0
 	r.resetReviewLocked()
@@ -202,17 +204,7 @@ func (r *Runner) run(ctx context.Context, generation uint64, queue int, gamePatc
 }
 
 func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
-	priorFinishers := r.contributions.objectives.paired
-	priorPushes := r.contributions.latest.objectivePushes
-	priorCore := r.contributions.ledger.core
-	if r.reviewMem.game != 0 && (r.reviewMem.game != r.game || r.reviewMem.connection != r.connection) {
-		r.resetReviewLocked()
-	}
-	r.contributions.checkProofs(raw, &r.reviewMem)
-	if priorFinishers != r.contributions.objectives.paired || priorPushes != r.contributions.latest.objectivePushes || priorCore != r.contributions.ledger.core {
-		// Publish a withdrawal even when the game clock has not moved.
-		r.contributions.latest.Revision = r.frameRevision + 1
-	}
+	r.recheckReview(raw)
 	// The fixed-capacity ring keeps its backing array for corrections and
 	// wraps. A reset allocates a new ring, even at the same game second.
 	var prior *moment
@@ -284,6 +276,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	r.quick.KillGap = evidence.Kills.quick()
 	r.quick.LevelGap = evidence.Levels.quick()
 	r.prepareFocusWith(s.GameTime, evidence)
+	r.reviewMem.observeSignals(raw, s, r.situation)
 	if r.quick.Recent.End > r.quick.Recent.Start {
 		r.quick.Build = r.prepareBuild(raw, s, now)
 		if q := r.quick.Build; r.quick.hasAlternative() {
@@ -291,6 +284,8 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 		}
 	}
 	r.projectDecision(s)
+	s.Mayhem = r.mayhemProjection(s, now)
+	r.quick.Mayhem = s.Mayhem
 	before := r.hold.frame
 	if s.Status == "active" && s.GameTime < before.Facts.Recent.End {
 		r.hold.frame = HeldQuick{}
@@ -498,6 +493,7 @@ func liveAnalysisQueue(queue int) bool {
 }
 
 type Snapshot struct {
+	Mayhem string `json:"mayhem,omitempty"`
 	// Local audio evidence only; never forwarded to either renderer.
 	Participation bool `json:"-"`
 	RecentCombat  bool `json:"-"`
@@ -536,4 +532,19 @@ func normalize(raw Raw, queue int, rules []ObjectiveRule) Snapshot {
 		}
 	}
 	return s
+}
+
+func (r *Runner) recheckReview(raw Raw) {
+	priorFinishers := r.contributions.objectives.paired
+	priorPushes := r.contributions.latest.objectivePushes
+	priorCore := r.contributions.ledger.core
+	if r.reviewMem.game != 0 && (r.reviewMem.game != r.game || r.reviewMem.connection != r.connection) {
+		r.resetReviewLocked()
+	}
+	r.contributions.checkProofs(raw, &r.reviewMem)
+	if priorFinishers != r.contributions.objectives.paired || priorPushes != r.contributions.latest.objectivePushes || priorCore != r.contributions.ledger.core {
+		// Publish a withdrawal even when the game clock has not moved.
+		r.contributions.latest.Revision = r.frameRevision + 1
+	}
+
 }

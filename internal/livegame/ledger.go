@@ -27,6 +27,7 @@ type coreEvidence struct {
 type coreLedger struct {
 	wins           [10][]coreEvidence
 	misses         [10]uint8
+	retireProof    [10][coreMissLimit][]killRecord
 	missProofs     [10][coreMissLimit - 1][]killRecord
 	core           uint16
 	expected       uint16
@@ -166,6 +167,10 @@ func (l *coreLedger) observeFight(group []killRecord, uncertainAssists uint16) {
 			}
 			l.misses[seat]++
 			if l.misses[seat] >= coreMissLimit {
+				if l.expected&bit != 0 {
+					copy(l.retireProof[seat][:], l.missProofs[seat][:])
+					l.retireProof[seat][coreMissLimit-1] = slices.Clone(group)
+				}
 				l.core &^= bit
 				l.expected &^= bit
 				l.retiredOpening |= bit

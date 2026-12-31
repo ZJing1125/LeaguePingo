@@ -75,3 +75,52 @@ func TestReviewKeepsNaturalExitButRetractsMergedFight(t *testing.T) {
 		t.Fatal("late bridging event left a false two-fight badge")
 	}
 }
+
+func TestReviewSignalConfirmationAndCorrection(t *testing.T) {
+	r := Runner{connection: 1, game: 2}
+	r.recordReviewFocusLocked(&roster{}, 1, nil)
+	raw := Raw{}
+	raw.Events.Events = []Event{{0, "GameStart", 1}, {1, "DragonKill", 350}}
+	raw.mapSides = map[int]string{1: "allies"}
+	s := Snapshot{Status: "active", Mode: "rift", GameTime: 400}
+	cur := SituationSummary{Reversal: true, State: "lead", Growth: "accelerate"}
+	for i := range 4 {
+		s.GameTime = 400 + i
+		r.reviewMem.observeSignals(raw, s, cur)
+		got := r.reviewStore.Load(1, 2)
+		if got == nil || len(got.Nodes) != 1+i/3 || got.Nodes[0].Second != 400 {
+			t.Fatal(got)
+		}
+		got.Nodes[0].Second = 0
+	}
+	raw.mapSides[1] = "opponents"
+	s.GameTime++
+	r.reviewMem.observeSignals(raw, s, SituationSummary{})
+	if r.reviewStore.Load(1, 2) != nil {
+		t.Fatal("corrected signal survived")
+	}
+}
+
+func TestExpectedExitNeedsThreeProvenFights(t *testing.T) {
+	r := Runner{connection: 1, game: 2}
+	r.quick.Recent.End = 370
+	l := &r.contributions.ledger
+	l.expected = 1
+	live := roster{{champion: 103, team: 1}}
+	pair := &openingPair{allies: &handoff{hasOpening: true, seats: map[int]coreSeat{103: {seeded: true}}}}
+	for i := range 3 {
+		l.observeFight([]killRecord{{id: 10 + 2*i, killer: 2, participants: 14, victim: 32}, {id: 11 + 2*i, killer: 4, participants: 14, victim: 64}}, 0)
+		r.recordReviewFocusLocked(&live, 1, pair)
+		if i < 2 && r.reviewStore.Load(1, 2) != nil {
+			t.Fatal("early exit")
+		}
+	}
+	got := r.reviewStore.Load(1, 2)
+	if got == nil || len(got.Nodes) != 1 || got.Nodes[0].Kind != "exit" {
+		t.Fatal(got)
+	}
+	r.contributions.checkProofs(Raw{kills: []killRecord{}}, &r.reviewMem)
+	if r.reviewStore.Load(1, 2) != nil {
+		t.Fatal("exit survived withdrawal")
+	}
+}
