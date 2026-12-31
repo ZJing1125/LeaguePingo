@@ -54,6 +54,7 @@ async function main(){
     else if (method === 'PostGameStatus') result={revision:0,returnEnabled:false,queueEnabled:false,delaySeconds:10,status:'off',dueAt:'0001-01-01T00:00:00Z'};
     else if(method==='AutoAcceptStatus')result={revision:0,enabled:false,delaySeconds:1,status:'off',dueAt:'0001-01-01T00:00:00Z'};
     else if(method==='Snapshot')result=snapshot;
+    else if(method==='LiveSnapshot')result={seq:0,status:'idle'};
     else if(method==='MuteAnalysisBrief'){snapshot={...snapshot,analysisBrief:{...snapshot.analysisBrief,status:'muted'}};result=snapshot.analysisBrief;await publish();}
     else if(method==='OverlayStatus')result=state;
     else if(method==='CurrentPlayer')result=players[0];
