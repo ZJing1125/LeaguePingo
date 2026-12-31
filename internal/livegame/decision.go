@@ -37,7 +37,7 @@ func (f formation) concentrated() string {
 
 func readSide(live *roster, side optionalTeam, focus string, routes CoreRoutes) formation {
 	var f formation
-	ids := parseLiveCoreIDs(focus)
+	ids := ConfirmedCoreIDs(focus)
 	for _, p := range live {
 		if p.team != side {
 			continue

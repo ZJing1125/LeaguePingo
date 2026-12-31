@@ -198,3 +198,51 @@ func TestUnavailablePlaybackDoesNotRetry(t *testing.T) {
 		}
 	})
 }
+
+func TestResourceAndMayhemCues(t *testing.T) {
+	f := frame()
+	f.Timers[0].RemainingSec = 30
+	f.Timers[0].Label = "小龙（敌方魂点）"
+	if got := cues(f, time.Now())[0]; got.key != "soul30" || !strings.Contains(got.text, "三十") {
+		t.Fatal(got)
+	}
+	f.Timers[0].Key = "elder"
+	if cues(f, time.Now())[0].key != "elder30" {
+		t.Fatal("elder")
+	}
+	f.QueueID = 2400
+	f.Mode = "hextech_aram"
+	yes := true
+	f.Builds = livegame.BuildAdvice{Status: "ready", Suggestions: []livegame.BuildItem{{ID: 3031, Affordable: &yes}}}
+	if out := cues(f, time.Now()); len(out) != 1 || out[0].category != "item" || !strings.Contains(out[0].text, "够啦") {
+		t.Fatal(out)
+	}
+}
+
+func TestPromotionFromEvidence(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cfg := settings.Default().Voice
+		cfg.Enabled = true
+		cfg.Resource.Enabled = false
+		cfg.Situation = settings.VoiceRule{Enabled: true, Unknown: true}
+		var spoken []string
+		s := New(t.Context(), cfg, func(_ context.Context, line string, _ int) error { spoken = append(spoken, line); return nil })
+		f := frame()
+		f.Focus = &livegame.FocusSnapshot{End: f.GameTime, ExpiresAt: f.CapturedAt + 4000, Opponents: "push:23e"}
+		s.Observe(f)
+		synctest.Wait()
+		f.Focus.Opponents = "push:23"
+		s.Observe(f)
+		synctest.Wait()
+		if len(spoken) != 1 || !strings.Contains(spoken[0], "新") {
+			t.Fatal(spoken)
+		}
+		f.GameID++
+		f.Focus.Spikes = "23:3031"
+		s.Observe(f)
+		synctest.Wait()
+		if len(spoken) != 2 || !strings.Contains(spoken[1], "装备") {
+			t.Fatal(spoken)
+		}
+	})
+}

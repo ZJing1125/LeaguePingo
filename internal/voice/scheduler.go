@@ -4,7 +4,9 @@ package voice
 
 import (
 	"context"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,6 +23,9 @@ type session struct {
 	queue      int
 }
 type Scheduler struct {
+	pack     audioPack
+	cores    []int
+	hasFocus bool
 	mu       sync.Mutex
 	root     context.Context
 	speak    Speaker
@@ -36,11 +41,15 @@ type Scheduler struct {
 	category string
 }
 
-func New(ctx context.Context, c settings.Voice, speaker Speaker) *Scheduler {
+func New(ctx context.Context, c settings.Voice, speaker Speaker, directory ...string) *Scheduler {
 	if speaker == nil {
 		speaker = systemSpeak
 	}
-	return &Scheduler{root: ctx, cfg: c, speak: speaker}
+	s := &Scheduler{root: ctx, cfg: c, speak: speaker}
+	if len(directory) > 0 {
+		s.pack = audioPack{directory[0], playClip}
+	}
+	return s
 }
 
 func (s *Scheduler) stop() {
@@ -96,10 +105,24 @@ func (s *Scheduler) allowed(category string) bool {
 
 type cue struct{ category, key, text string }
 
+func readyCue(f livegame.Snapshot) cue {
+	if f.Builds.Status == "ready" && len(f.Builds.Suggestions) > 0 {
+		item := f.Builds.Suggestions[0]
+		if item.ID > 0 && item.Affordable != nil && *item.Affordable {
+			return cue{"item", "ready:" + strconv.Itoa(item.ID), "目标装备金币已够。"}
+		}
+	}
+	return cue{}
+}
+
 func cues(f livegame.Snapshot, now time.Time) []cue {
 	if f.QueueID == 2400 && f.Mode == "hextech_aram" {
+		if ready := readyCue(f); ready.key != "" {
+			ready.text = "金币够啦，目标装备可以合成了！"
+			return []cue{ready}
+		}
 		if f.Participation {
-			return []cue{{"mayhem", "join" + strconv.Itoa(f.GameTime), "这波有你参与，漂亮！"}}
+			return []cue{{"mayhem", "join:" + strconv.Itoa(f.GameTime), "这波有你参与，漂亮！"}}
 		}
 		return nil
 	}
@@ -119,23 +142,27 @@ func cues(f livegame.Snapshot, now time.Time) []cue {
 			if t.State != "upcoming" && t.State != "respawning" {
 				continue
 			}
-			name := map[string]string{"dragon": "小龙", "baron": "大龙", "grubs": "虚空巢虫", "herald": "峡谷先锋"}[t.Key]
+			key := t.Key
+			name := map[string]string{"elder": "远古巨龙", "dragon": "小龙", "baron": "大龙", "grubs": "虚空巢虫", "herald": "峡谷先锋"}[t.Key]
 			if name == "" {
 				continue
 			}
+			if key == "dragon" && strings.Contains(t.Label, "魂点") {
+				key = "soul"
+				name = "龙魂点小龙"
+			}
 			switch t.RemainingSec {
+			case 28, 29, 30:
+				out = append(out, cue{"resource", key + "30", name + "还有约三十秒刷新。"})
 			case 58, 59, 60:
-				out = append(out, cue{"resource", t.Key + "60", name + "还有约一分钟刷新。"})
+				out = append(out, cue{"resource", key + "60", name + "还有约一分钟刷新。"})
 			case 43, 44, 45:
-				out = append(out, cue{"resource", t.Key + "45", name + "还有约四十五秒刷新。"})
+				out = append(out, cue{"resource", key + "45", name + "还有约四十五秒刷新。"})
 			}
 		}
 	}
-	if f.Builds.Status == "ready" && len(f.Builds.Suggestions) > 0 {
-		item := f.Builds.Suggestions[0]
-		if item.ID > 0 && item.Affordable != nil && *item.Affordable {
-			out = append(out, cue{"item", "ready" + strconv.Itoa(item.ID), "目标装备金币已够。"})
-		}
+	if ready := readyCue(f); ready.key != "" {
+		out = append(out, ready)
 	}
 	if focus != nil {
 		switch focus.Situation.Growth {
@@ -163,6 +190,8 @@ func (s *Scheduler) Observe(f livegame.Snapshot) {
 	if id != s.session || (f.Status == "active" && f.GameTime < s.second) {
 		s.cooldown = make(map[string]time.Time)
 		s.seen = nil
+		s.hasFocus = false
+		s.cores = nil
 		s.stop()
 		s.session = id
 	}
@@ -181,7 +210,25 @@ func (s *Scheduler) Observe(f livegame.Snapshot) {
 	}
 	expiry := time.UnixMilli(f.CapturedAt).Add(4 * time.Second)
 	next := make(map[string]bool)
-	for _, c := range cues(f, now) {
+	options := cues(f, now)
+	if ranked && f.Focus != nil && f.Focus.End == f.GameTime && f.Focus.ExpiresAt > now.UnixMilli() {
+		cores := livegame.ConfirmedCoreIDs(f.Focus.Opponents)
+		if s.hasFocus {
+			for _, id := range cores {
+				if !slices.Contains(s.cores, id) {
+					options = append(options, cue{"situation", "promotion:" + strconv.Itoa(id), "敌方出现新的推进核心。"})
+					break
+				}
+			}
+		}
+		s.cores, s.hasFocus = cores, true
+		if len(cores) > 0 && f.Focus.Spikes != "" {
+			options = append(options, cue{"situation", "spike:" + f.Focus.Spikes, "敌方核心近期完成关键装备。"})
+		}
+	} else {
+		s.hasFocus = false
+	}
+	for _, c := range options {
 		next[c.key] = true
 		if s.seen[c.key] || s.cancel != nil || !s.allowed(c.category) || now.Before(s.cooldown[c.category]) || !now.Before(expiry) {
 			continue
@@ -196,15 +243,22 @@ func (s *Scheduler) Observe(f livegame.Snapshot) {
 				expiry = until
 			}
 		}
-		go s.play(s.begin(c.category, expiry), c.text)
+		p := s.begin(c.category, expiry)
+		p.style = "ranked"
+		if mayhem {
+			p.style = "mayhem"
+		}
+		p.key, _, _ = strings.Cut(c.key, ":")
+		go s.play(p, c.text)
 	}
 	s.seen = next
 }
 
 type playback struct {
-	ctx    context.Context
-	token  uint64
-	volume int
+	style, key string
+	ctx        context.Context
+	token      uint64
+	volume     int
 }
 
 func (s *Scheduler) begin(category string, expiry time.Time) playback {
@@ -212,11 +266,17 @@ func (s *Scheduler) begin(category string, expiry time.Time) playback {
 	s.cancel = cancel
 	s.category = category
 	s.token++
-	return playback{ctx, s.token, s.cfg.Volume}
+	return playback{ctx: ctx, token: s.token, volume: s.cfg.Volume}
 }
 func (s *Scheduler) play(p playback, text string) error {
 	err := p.ctx.Err()
-	if err == nil {
+	started := false
+	if err == nil && p.key != "" && s.pack.dir != "" {
+		if data, d := s.pack.clip(p.style, p.key, p.volume); len(data) > 0 && p.ctx.Err() == nil {
+			started, err = s.pack.play(p.ctx, data, d)
+		}
+	}
+	if !started && p.ctx.Err() == nil {
 		err = s.speak(p.ctx, text, p.volume)
 	}
 	s.mu.Lock()

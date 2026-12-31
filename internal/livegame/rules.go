@@ -53,7 +53,7 @@ func NewRuleRegistry(sets ...RuleSet) RuleRegistry {
 // override may replace all clocks for a particular patch.
 func DefaultRuleRegistry() RuleRegistry {
 	rules := []ObjectiveRule{
-		{Key: "dragon", Label: "小龙", KillEventNames: []string{"DragonKill"}, FirstSpawnSec: 300, RespawnSec: 300, StopAfterKills: 4},
+		{Key: "dragon", Label: "小龙", KillEventNames: []string{"DragonKill"}, FirstSpawnSec: 300, RespawnSec: 300},
 		{Key: "baron", Label: "大龙", KillEventNames: []string{"BaronKill"}, FirstSpawnSec: 1200, RespawnSec: 360},
 		{Key: "herald", Label: "峡谷先锋", KillEventNames: []string{"HeraldKill"}, FirstSpawnSec: 900, RetireAtSec: 1185, StopAfterKills: 1},
 		{Key: "grubs", Label: "虚空巢虫", KillEventNames: []string{"HordeKill", "VoidGrubKill"}, FirstSpawnSec: 480, RetireAtSec: 885, StopAfterKills: 1},

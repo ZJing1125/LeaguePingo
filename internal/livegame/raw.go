@@ -9,6 +9,7 @@ import (
 // Identity is used only during decoding to match inventory and event participants, then
 // discarded. It is never retained in Raw or in a HUD snapshot.
 type Raw struct {
+	dragonTypes        map[int]string
 	selfRole           string
 	mapSides           map[int]string // Local-team perspective for ranked map events only.
 	pushes, objectives []conversionEvent
@@ -53,9 +54,9 @@ type wireItem struct {
 
 type wirePlayer struct {
 	Position json.RawMessage `json:"position"`
-	Team     optionalTeam `json:"team"`
-	Level    counter      `json:"level"`
-	Scores   scoreFields  `json:"scores"`
+	Team     optionalTeam    `json:"team"`
+	Level    counter         `json:"level"`
+	Scores   scoreFields     `json:"scores"`
 
 	RiotID   string          `json:"riotId"`
 	Name     string          `json:"summonerName"`
@@ -113,7 +114,7 @@ func (r *Raw) decodeContribution(data []byte) error {
 		}
 	}
 	for _, e := range events {
-		r.projectMapEvent(wireMapEvent{ID: e.ID, Name: e.Name, Time: e.Time, Killer: e.Killer}, aliases)
+		r.projectMapEvent(wireMapEvent{DragonType: e.DragonType, ID: e.ID, Name: e.Name, Time: e.Time, Killer: e.Killer}, aliases)
 	}
 	return nil
 }
@@ -169,20 +170,22 @@ func parseInventory(p wirePlayer) *inventory {
 // Optional participant fields are deliberately tolerant: malformed metadata
 // must not break the clock, inventory or unrelated event timers.
 type wireMapEvent struct {
-	ID     *int            `json:"EventID"`
-	Name   string          `json:"EventName"`
-	Time   float64         `json:"EventTime"`
-	Killer json.RawMessage `json:"KillerName"`
+	DragonType string          `json:"DragonType"`
+	ID         *int            `json:"EventID"`
+	Name       string          `json:"EventName"`
+	Time       float64         `json:"EventTime"`
+	Killer     json.RawMessage `json:"KillerName"`
 }
 
 // Keep the fields directly addressable in AuditEvent literals in liveprobe.
 type wireEvent struct {
-	ID      *int            `json:"EventID"`
-	Name    string          `json:"EventName"`
-	Time    float64         `json:"EventTime"`
-	Killer  json.RawMessage `json:"KillerName"`
-	Victim  json.RawMessage `json:"VictimName"`
-	Assists json.RawMessage `json:"Assisters"`
+	DragonType string          `json:"DragonType"`
+	ID         *int            `json:"EventID"`
+	Name       string          `json:"EventName"`
+	Time       float64         `json:"EventTime"`
+	Killer     json.RawMessage `json:"KillerName"`
+	Victim     json.RawMessage `json:"VictimName"`
+	Assists    json.RawMessage `json:"Assisters"`
 }
 
 type killRecord struct {
@@ -323,6 +326,12 @@ func (r *Raw) projectMapEvent(e wireMapEvent, aliases map[string]uint16) {
 		id = *e.ID
 	}
 	r.Events.Events = append(r.Events.Events, Event{ID: id, Name: e.Name, Time: e.Time})
+	if e.Name == "DragonKill" && e.DragonType != "" {
+		if r.dragonTypes == nil {
+			r.dragonTypes = map[int]string{}
+		}
+		r.dragonTypes[id] = e.DragonType
+	}
 	if aliases == nil || id < 0 || mapCategory(e.Name) == "" {
 		return
 	}

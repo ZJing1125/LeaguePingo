@@ -167,7 +167,7 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 			rows[key] = v
 		}
 	}
-	if (len(parseLiveCoreIDs(rows["allies"])) > 0 || len(parseLiveCoreIDs(rows["opponents"])) > 0) && h.Facts.PushEnd > h.Facts.PushStart {
+	if (len(ConfirmedCoreIDs(rows["allies"])) > 0 || len(ConfirmedCoreIDs(rows["opponents"])) > 0) && h.Facts.PushEnd > h.Facts.PushStart {
 		p.PushStart, p.PushEnd = new(h.Facts.PushStart), h.Facts.PushEnd
 	}
 	if h.Facts.Spikes != "" {
@@ -248,10 +248,10 @@ func (f QuickFacts) hasAlternative() bool {
 		return f.Decision.damage == q.AltDamageType && f.Decision.damage != ""
 	}
 	if q.AltReason == "coreSpike" || q.AltReason == "soloCore" || q.AltReason == "dualCore" {
-		return slices.Contains(parseLiveCoreIDs(f.Focus[1]), q.AltThreatChampion)
+		return slices.Contains(ConfirmedCoreIDs(f.Focus[1]), q.AltThreatChampion)
 	}
 	if q.AltReason == "coreDeaths" {
-		return f.Feedback == "deaths" && slices.Contains(parseLiveCoreIDs(f.Focus[1]), q.AltThreatChampion)
+		return f.Feedback == "deaths" && slices.Contains(ConfirmedCoreIDs(f.Focus[1]), q.AltThreatChampion)
 	}
 	return parseRepeatThreat(f.Feedback) == q.AltThreatChampion
 }

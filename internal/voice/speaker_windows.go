@@ -2,7 +2,10 @@ package voice
 
 import (
 	"context"
+	"golang.org/x/sys/windows"
 	"runtime"
+	"time"
+	"unsafe"
 
 	"github.com/go-ole/go-ole"
 	"github.com/go-ole/go-ole/oleutil"
@@ -73,4 +76,29 @@ func systemSpeak(ctx context.Context, text string, volume int) error {
 	}
 	_, _ = oleutil.CallMethod(v, "Speak", "", 1|2)
 	return ctx.Err()
+}
+
+// The pinned buffer must outlive asynchronous WinMM playback, including purge.
+func playClip(ctx context.Context, b []byte, d time.Duration) (bool, error) {
+	var pin runtime.Pinner
+	pin.Pin(&b[0])
+	defer pin.Unpin()
+	play := windows.NewLazySystemDLL("winmm.dll").NewProc("PlaySoundW")
+	if err := play.Find(); err != nil {
+		return false, err
+	}
+	if ctx.Err() != nil {
+		return false, ctx.Err()
+	}
+	ok, _, err := play.Call(uintptr(unsafe.Pointer(&b[0])), 0, 1|2|4)
+	if ok == 0 {
+		return false, err
+	}
+	defer play.Call(0, 0, 0)
+	select {
+	case <-ctx.Done():
+		return true, ctx.Err()
+	case <-time.After(d + 60*time.Millisecond):
+		return true, nil
+	}
 }

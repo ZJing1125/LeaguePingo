@@ -228,7 +228,7 @@ func (r *Runner) focusWithEvidence(s Snapshot, evidence RankedEvidence) *FocusSn
 }
 
 func confirmedCoreThreat(killer, start, end int, focus string) bool {
-	return killer > 0 && end > start && slices.Contains(parseLiveCoreIDs(focus), killer)
+	return killer > 0 && end > start && slices.Contains(ConfirmedCoreIDs(focus), killer)
 }
 
 func focusDirection(change int) string {
@@ -383,7 +383,7 @@ func (q *QuickFacts) personal(live, before *roster, change SeatChanges, role str
 	if coreID <= 0 {
 		return
 	}
-	ownCore := slices.Contains(parseLiveCoreIDs(q.Focus[0]), coreID)
+	ownCore := slices.Contains(ConfirmedCoreIDs(q.Focus[0]), coreID)
 	if ownCore {
 		parts = append(parts, "本局核心")
 	}

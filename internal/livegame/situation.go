@@ -308,7 +308,7 @@ func (r *Runner) contextualize(w *SituationWindow, ev RankedEvidence, live *rost
 	}
 	// Count independent finishers, not participants or expected cores.
 	// Prefer breadth only when both teams have demonstrated a route.
-	a, b := len(parseLiveCoreIDs(r.quick.Focus[0])), len(parseLiveCoreIDs(r.quick.Focus[1]))
+	a, b := len(ConfirmedCoreIDs(r.quick.Focus[0])), len(ConfirmedCoreIDs(r.quick.Focus[1]))
 	if a > 0 && b > 0 {
 		d.Structure = Contrast{Known: true, Value: cmp.Compare(a, b)}
 		w.Weights.Structure = 10

@@ -42,7 +42,7 @@ func Open(ctx context.Context, dir string, discover engine.Discoverer, emit func
 	r.native.held = hold.New(r.publishHold)
 	r.native.game = windowstate.NewGameBinding()
 	r.liveClient = livegame.NewClient()
-	audio := voice.New(ctx, store.Snapshot().Voice, nil)
+	audio := voice.New(ctx, store.Snapshot().Voice, nil, filepath.Join(dir, "voice"))
 	r.live = livegame.NewRunner(ctx, r.liveClient, func(name string, data any) {
 		if frame, ok := data.(livegame.Snapshot); ok {
 			audio.Observe(frame)

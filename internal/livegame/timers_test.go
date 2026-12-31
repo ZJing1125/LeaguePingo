@@ -259,3 +259,40 @@ func TestSameSecondKillAndFutureEvent(t *testing.T) {
 		t.Fatal("ambiguous timer accepted")
 	}
 }
+
+func TestDragonOwnershipAndElder(t *testing.T) {
+	rules := DefaultRuleRegistry().Lookup("16.25", 11, "CLASSIC", 420)
+	r := Raw{mapSides: map[int]string{}, dragonTypes: map[int]string{}}
+	for i, side := range []string{"self", "opponents", "allies", "opponents", "allies", "opponents", "self", "opponents"} {
+		now := float64(320 * (i + 1))
+		if i == 7 {
+			now += 60
+			r.dragonTypes[i] = "Elder"
+		}
+		r.Events.Events = append(r.Events.Events, Event{i, "DragonKill", now})
+		r.mapSides[i] = side
+		got := timersAt(now, r, rules)[0]
+		if i < 6 && (got.Key != "dragon" || got.RemainingSec != 300) {
+			t.Fatal(i, got)
+		}
+		if i == 4 && got.Label != "小龙（我方魂点）" || i == 5 && got.Label != "小龙（双方魂点）" {
+			t.Fatal(got)
+		}
+		if i >= 6 && (got.Key != "elder" || got.RemainingSec != 360) {
+			t.Fatal(i, got)
+		}
+		if i == 3 {
+			delete(r.mapSides, i)
+			if timersAt(now, r, rules)[0].Key != "baron" {
+				t.Fatal("ambiguous dragon")
+			}
+			r.mapSides[i] = side
+		}
+	}
+	var decoded Raw
+	for _, read := range []func([]byte) error{decoded.decodeRanked, decoded.decodeContribution} {
+		if err := read([]byte(`{"events":{"Events":[{"EventID":9,"EventName":"DragonKill","EventTime":2100,"DragonType":"Elder"}]}}`)); err != nil || decoded.dragonPhase() != "elder" {
+			t.Fatal(err)
+		}
+	}
+}

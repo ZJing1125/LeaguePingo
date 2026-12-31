@@ -113,7 +113,7 @@ func (r *desktopApplication) connectServices() {
 	store := r.backend.settings
 	r.backend.guides = guides.New(r.ctx, filepath.Join(r.backend.configDir, "guide-cache"), nil)
 	r.backend.guides.SetEnabled(store.Snapshot().GuidesEnabled)
-	r.backend.audio = voice.New(r.ctx, store.Snapshot().Voice, nil)
+	r.backend.audio = voice.New(r.ctx, store.Snapshot().Voice, nil, filepath.Join(r.backend.configDir, "voice"))
 	r.liveClient = livegame.NewClient()
 	r.live = livegame.NewRunner(r.ctx, r.liveClient, func(_ string, data any) {
 		if f, ok := data.(livegame.Snapshot); ok {

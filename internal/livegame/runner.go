@@ -161,7 +161,7 @@ func (r *Runner) run(ctx context.Context, generation uint64, queue int, gamePatc
 	defer r.workers.Done()
 	detail, canReadEvents := r.reader.(contributionReader)
 	ordinary := r.reader.Read
-	if ranked, ok := r.reader.(rankedReader); ok && liveAnalysisQueue(queue) {
+	if ranked, ok := r.reader.(rankedReader); ok && (liveAnalysisQueue(queue) || queue == 400 || queue == 430) {
 		ordinary = ranked.readRanked
 	}
 	read := ordinary
@@ -529,7 +529,7 @@ func normalize(raw Raw, queue int, rules []ObjectiveRule) Snapshot {
 				return s
 			}
 		}
-		s.Timers = timersAt(*raw.Game.Time, raw.Events.Events, rules)
+		s.Timers = timersAt(*raw.Game.Time, raw, rules)
 		s.RulesStatus = "configured"
 		if queue == 420 || queue == 440 {
 			s.resources = resourceHistory(raw)

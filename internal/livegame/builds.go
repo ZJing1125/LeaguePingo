@@ -65,6 +65,7 @@ type buildRoute struct {
 }
 
 type baseline struct {
+	mayhem    bool
 	champion  string
 	patch     string
 	version   string
@@ -75,6 +76,9 @@ type baseline struct {
 }
 
 func (c itemCatalog) evaluateRouteNext(route []int, inv *inventory, champion string, gold *int) (BuildItem, string) {
+	return c.routeOnMap(route, inv, champion, gold, 11)
+}
+func (c itemCatalog) routeOnMap(route []int, inv *inventory, champion string, gold *int, mapID int) (BuildItem, string) {
 	held := inv.items
 	fullBag := c.regularSlotCount(inv) >= 6
 	status := "complete"
@@ -84,7 +88,7 @@ func (c itemCatalog) evaluateRouteNext(route []int, inv *inventory, champion str
 			status = "item-unavailable"
 			continue
 		}
-		if !i.Purchasable || i.Total <= 0 || !slices.Contains(i.Maps, 11) || i.RequiredAlly != "" || (i.RequiredChampion != "" && !strings.EqualFold(i.RequiredChampion, champion)) {
+		if !i.Purchasable || i.Total <= 0 || !slices.Contains(i.Maps, mapID) || i.RequiredAlly != "" || (i.RequiredChampion != "" && !strings.EqualFold(i.RequiredChampion, champion)) {
 			return BuildItem{}, "item-unavailable"
 		}
 		owned := false
@@ -114,8 +118,11 @@ func (c itemCatalog) evaluateRouteNext(route []int, inv *inventory, champion str
 
 func (c itemCatalog) advise(raw Raw, s Snapshot, gamePatch string, b baseline) BuildAdvice {
 	a := BuildAdvice{Status: "unsupported", Suggestions: []BuildItem{}}
-	// Entertainment mode item variants/prices need their own verified model.
-	if s.Mode != "rift" {
+	mapID := 11
+	if b.mayhem {
+		mapID = 12
+	}
+	if (b.mayhem && s.Mode != "hextech_aram") || (!b.mayhem && s.Mode != "rift") {
 		return a
 	}
 	a.CatalogVersion, a.GuideVersion, a.Reference = c.Version, b.version, b.reference
@@ -123,7 +130,7 @@ func (c itemCatalog) advise(raw Raw, s Snapshot, gamePatch string, b baseline) B
 		a.Status = "version-mismatch"
 		return a
 	}
-	a.Reference = a.Reference || gamePatch != patch(c.Version) || gamePatch != patch(b.version)
+	a.Reference = b.mayhem || a.Reference || gamePatch != patch(c.Version) || gamePatch != patch(b.version)
 	routes := b.routes
 	if len(routes) == 0 && len(b.ids) > 0 {
 		routes = []buildRoute{{ids: b.ids}}
@@ -136,12 +143,15 @@ func (c itemCatalog) advise(raw Raw, s Snapshot, gamePatch string, b baseline) B
 		a.Status = "inventory-unavailable"
 		return a
 	}
-	primary, status := c.evaluateRouteNext(routes[0].ids, raw.inventory, b.champion, s.Gold)
+	primary, status := c.routeOnMap(routes[0].ids, raw.inventory, b.champion, s.Gold, mapID)
 	a.Status = status
 	if status != "ready" {
 		return a
 	}
 	a.Suggestions = append(a.Suggestions, primary)
+	if b.mayhem {
+		return a
+	}
 	seenAlt := map[int]bool{primary.ID: true}
 	for _, altRoute := range routes[1:] {
 		alt, altStatus := c.evaluateRouteNext(altRoute.ids, raw.inventory, b.champion, s.Gold)
@@ -289,7 +299,7 @@ func baselineFrom(s guides.State, queue int, gamePatch, champion string) baselin
 			}
 		}
 		return baseline{
-			champion:  champion,
+			mayhem: queue == 2400, champion: champion,
 			patch:     gamePatch,
 			version:   g.Version,
 			ids:       routes[0].ids,
@@ -335,9 +345,9 @@ func parseRepeatThreat(feedback string) int {
 	return id
 }
 
-// parseLiveCoreIDs extracts only live-verified core champion IDs from a push:
+// ConfirmedCoreIDs extracts only live-verified core champion IDs from a push:
 // focus row, explicitly skipping unverified opening expected ("e") tokens.
-func parseLiveCoreIDs(focus string) []int {
+func ConfirmedCoreIDs(focus string) []int {
 	if !strings.HasPrefix(focus, "push:") {
 		return nil
 	}
@@ -497,7 +507,7 @@ func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 			threatChamp, reason = repeatChamp, "repeat"
 			dmgType = threatDamageProfile(raw.roster, repeatChamp)
 		} else if r.quick.Feedback == "deaths" {
-			if cores := parseLiveCoreIDs(r.quick.Focus[1]); len(cores) > 0 {
+			if cores := ConfirmedCoreIDs(r.quick.Focus[1]); len(cores) > 0 {
 				threatChamp, reason = cores[0], "coreDeaths"
 				dmgType = combinedThreatDamageProfile(raw.roster, cores)
 			}
@@ -509,7 +519,7 @@ func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 			}
 		}
 		if reason == "" && (r.queue == 420 || r.queue == 440) {
-			cores := parseLiveCoreIDs(r.quick.Focus[1])
+			cores := ConfirmedCoreIDs(r.quick.Focus[1])
 			if len(cores) == 1 || len(cores) == 2 {
 				dmgType = combinedThreatDamageProfile(raw.roster, cores)
 				if dmgType == "physical" || dmgType == "magic" {
@@ -618,7 +628,7 @@ func (r *Runner) recentCoreItems() ([]int, string) {
 		w.Start != r.quick.Recent.Start || w.End != r.quick.Recent.End || w.End-w.Start < previewSeconds {
 		return nil, ""
 	}
-	cores := parseLiveCoreIDs(r.quick.Focus[1])
+	cores := ConfirmedCoreIDs(r.quick.Focus[1])
 	var ids []int
 	var pairs []string
 	for _, g := range w.Opponents.Gear {
