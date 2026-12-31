@@ -102,3 +102,11 @@ func TestSelectionWatchRejectsRedirects(t *testing.T) {
 		t.Fatal("selection redirect or error handling unsafe")
 	}
 }
+
+func TestSpellChangeRefreshesDraft(t *testing.T) {
+	a := strings.Replace(selectionFrame(23, 10), `"cellId":0`, `"cellId":0,"spell1Id":4,"spell2Id":11`, 1)
+	b := strings.Replace(a, `"spell2Id":11`, `"spell2Id":14`, 1)
+	if champSelectSignature([]byte(a)) == champSelectSignature([]byte(b)) {
+		t.Fatal("spell change ignored")
+	}
+}

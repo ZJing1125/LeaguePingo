@@ -9,6 +9,7 @@ import (
 
 	"leaguepingo/frontend/src/assets/game/analysis"
 	"leaguepingo/internal/apperrors"
+	"leaguepingo/internal/core"
 )
 
 const (
@@ -25,7 +26,7 @@ func runeEndpoint(method, path string) bool {
 	case inventoryPath:
 		return method == http.MethodGet
 	case currentPagePath:
-		return method == http.MethodPut
+		return method == http.MethodGet || method == http.MethodPut
 	}
 	tail, ok := strings.CutPrefix(path, pagesPath+"/")
 	id, err := strconv.ParseInt(tail, 10, 64)
@@ -242,4 +243,24 @@ func (c *Client) createRunePage(ctx context.Context, name string, body []byte) (
 		}
 	}
 	return 0, apperrors.New(apperrors.RunePageNotSelected)
+}
+
+func (c *Client) CurrentRunes(ctx context.Context) (*core.RuneCheck, error) {
+	data, err := c.Get(ctx, currentPagePath)
+	if err != nil {
+		return nil, err
+	}
+	var page RunePageSpec
+	if json.Unmarshal(data, &page) != nil {
+		return nil, apperrors.New(apperrors.InvalidRunes)
+	}
+	key := page.SelectedPerkIDs[0]
+	if page.PrimaryStyleID <= 0 || runeSlots[key] != (runeSlot{page.PrimaryStyleID, 0}) || page.SubStyleID == page.PrimaryStyleID {
+		return nil, apperrors.New(apperrors.InvalidRunes)
+	}
+	switch page.SubStyleID {
+	case 8000, 8100, 8200, 8300, 8400:
+		return &core.RuneCheck{PrimaryStyleID: page.PrimaryStyleID, SubStyleID: page.SubStyleID, KeystoneID: key}, nil
+	}
+	return nil, apperrors.New(apperrors.InvalidRunes)
 }

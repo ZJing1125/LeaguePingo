@@ -211,3 +211,8 @@ func (s *AppService) PreviewVoice() (serviceErr error) {
 	defer apperrors.Present(&serviceErr)
 	return s.business().PreviewVoice()
 }
+
+func (s *AppService) RefreshCurrentRunes(ctx context.Context) (serviceErr error) {
+	defer apperrors.Present(&serviceErr)
+	return s.business().RefreshCurrentRunes(ctx)
+}

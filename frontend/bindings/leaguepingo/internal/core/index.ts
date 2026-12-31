@@ -34,6 +34,7 @@ export type {
     PlayerAnalysis,
     Profile,
     Rank,
+    RuneCheck,
     ScoutChampion,
     ScoutCoverage,
     ScoutHeroQueue,

@@ -14,6 +14,8 @@ type rosterMember struct {
 	PUUID              string `json:"puuid"`
 	ChampionID         *int   `json:"championId"`
 	ChampionPickIntent *int   `json:"championPickIntent"`
+	Spell1ID           int    `json:"spell1Id,omitempty"`
+	Spell2ID           int    `json:"spell2Id,omitempty"`
 	CellID             *int   `json:"cellId"`
 }
 
@@ -26,10 +28,11 @@ type gameflowSession struct {
 }
 
 type champSelectSession struct {
-	GameID    int64          `json:"gameId"`
-	MyTeam    []rosterMember `json:"myTeam"`
-	TheirTeam []rosterMember `json:"theirTeam"`
-	Actions   [][]struct {
+	GameID            int64          `json:"gameId"`
+	LocalPlayerCellID *int           `json:"localPlayerCellId"`
+	MyTeam            []rosterMember `json:"myTeam"`
+	TheirTeam         []rosterMember `json:"theirTeam"`
+	Actions           [][]struct {
 		ActorCellID *int   `json:"actorCellId"`
 		ChampionID  int    `json:"championId"`
 		Type        string `json:"type"`
@@ -112,7 +115,19 @@ func ParseChampSelectSession(data []byte) (int64, []Participant, error) {
 			}
 		}
 	}
-	return session.GameID, mergeRoster(session.MyTeam, session.TheirTeam), nil
+	players := mergeRoster(session.MyTeam, session.TheirTeam)
+	for _, m := range session.MyTeam {
+		if session.LocalPlayerCellID == nil || m.CellID == nil || *m.CellID != *session.LocalPlayerCellID {
+			continue
+		}
+		for i, p := range players {
+			if p.Team == "ally" && p.CellID != nil && *p.CellID == *m.CellID {
+				players[i].Spell1ID, players[i].Spell2ID = m.Spell1ID, m.Spell2ID
+				players[i].Position = rosterPosition(m.AssignedPosition, m.SelectedPosition)
+			}
+		}
+	}
+	return session.GameID, players, nil
 }
 
 func ParseLobbyRoster(data []byte) ([]Participant, error) {
@@ -128,9 +143,9 @@ func ParseLobbyForSelf(data []byte, self string) ([]Participant, error) {
 		Members     []struct {
 			NameFields
 			Slots     json.RawMessage `json:"playerSlots"`
-			PUUID     string `json:"puuid"`
-			Bot       bool   `json:"isBot"`
-			Spectator bool   `json:"isSpectator"`
+			PUUID     string          `json:"puuid"`
+			Bot       bool            `json:"isBot"`
+			Spectator bool            `json:"isSpectator"`
 		} `json:"members"`
 	}
 	if json.Unmarshal(data, &lobby) != nil || lobby.Members == nil {

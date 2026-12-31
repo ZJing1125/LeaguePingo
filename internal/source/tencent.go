@@ -430,3 +430,7 @@ func (s *TencentLCU) ContinuePostGameProgress(ctx context.Context) error {
 	return s.client.ContinuePostGameProgress(ctx)
 }
 func (s *TencentLCU) StartSearch(ctx context.Context) error { return s.client.StartSearch(ctx) }
+
+func (s *TencentLCU) CurrentRunes(ctx context.Context) (*core.RuneCheck, error) {
+	return s.client.CurrentRunes(ctx)
+}

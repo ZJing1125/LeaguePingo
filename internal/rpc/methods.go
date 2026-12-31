@@ -25,6 +25,12 @@ func businessMethods(s *appcore.Service) map[string]Handler {
 			}
 			return s.MuteVoice(muted)
 		},
+		"/api/v1/rpc/business/RefreshCurrentRunes": func(ctx context.Context, raw []json.RawMessage) (any, error) {
+			if err := decodeArgs(raw); err != nil {
+				return nil, err
+			}
+			return nil, s.RefreshCurrentRunes(ctx)
+		},
 		"/api/v1/rpc/business/PreviewVoice": func(_ context.Context, raw []json.RawMessage) (any, error) {
 			if err := decodeArgs(raw); err != nil {
 				return nil, err

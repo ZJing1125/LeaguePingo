@@ -359,7 +359,7 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
   assert.ok(await panel.locator('header').evaluate(e=>e.scrollWidth<=e.clientWidth));
   const initial=await panel.locator('footer').boundingBox();
   for(const draftPhase of ['hover','pick','lock','last10']) {
-    await push({draftPhase,draftBans:[],participants:players.map(p=>p.key==='slot2'?{...p,championId:99}:p)});
+    await push({draftPhase,currentRunes:{primaryStyleId:8200,subStyleId:8100,keystoneId:8229},draftBans:[],participants:players.map(p=>p.key==='slot2'?{...p,championId:99}:p)});
     assert.equal(await panel.getAttribute('data-phase'),draftPhase);
     assert.deepEqual(await panel.locator('footer').boundingBox(),initial);
     assert.doesNotMatch(await panel.innerText(),/预选被禁/);

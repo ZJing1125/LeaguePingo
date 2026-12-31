@@ -227,3 +227,7 @@ func (s *Service) PreviewVoice() error {
 	}
 	return s.audio.Preview()
 }
+
+func (s *Service) RefreshCurrentRunes(ctx context.Context) error {
+	return s.engine.RefreshCurrentRunes(ctx)
+}

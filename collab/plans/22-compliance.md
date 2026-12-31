@@ -54,3 +54,8 @@
 - [Riot 项目登记](https://developer.riotgames.com/app-type)需登录。先核对是否已有项目，再新建或更新，附端点用途表。建议询问 “Which of the attached features are permitted for a Windows companion targeting mainland China? Please review lobby automation, team chat, visible live facts, live carry assessments, and post-game analysis separately. Which regional approvals are also required?”
 
 记录答复日期、回复主体及权限、适用地区、产品版本、功能和分发渠道。普通客服指路、未回复、登记回执均不作为许可。当前登记状态、腾讯书面许可和区域适用范围未知。后续无需账户即可继续整理匿名端点清单和离线回放。
+
+### F8 选人自检（只读）
+
+- 复用 `GET /lol-champ-select/v1/session`，按本人席位读取两个召唤师技能和分配位置。
+- 仅选人时读取 `GET /lol-perks/v1/currentpage`，核对当前主系与基石，手动应用后重读。失败显示手查，不修改符文或技能。

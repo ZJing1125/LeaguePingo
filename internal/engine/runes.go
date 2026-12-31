@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"slices"
+	"time"
 
 	"leaguepingo/internal/apperrors"
 	"leaguepingo/internal/core"
@@ -55,8 +56,43 @@ func (e *Engine) ApplyGuideRunes(ctx context.Context, championID int, runes []in
 			e.snapshot.GameID == game && e.snapshot.SelfKey == self && e.snapshot.QueueID == queue && e.runeSelectionLocked(championID) == nil
 	}
 	name, err := writer.ApplyGuideRunes(ctx, core.ChampionName(championID), runes, current)
+	if err == nil && current() {
+		e.RefreshCurrentRunes(ctx)
+	}
 	if !current() {
 		return name, apperrors.New(apperrors.RuneSelectionChanged)
 	}
 	return name, err
+}
+
+func (e *Engine) RefreshCurrentRunes(ctx context.Context) error {
+	e.mu.Lock()
+	reader, ok := e.client.(interface {
+		CurrentRunes(context.Context) (*core.RuneCheck, error)
+	})
+	s := &e.snapshot
+	if !ok || !s.Connected || s.Phase != string(PhaseChampSelect) || (e.phaseHint != PhaseUnknown && e.phaseHint != PhaseChampSelect) || s.QueueID == 2400 || s.QueueID == 1700 || s.QueueID == 1710 {
+		e.mu.Unlock()
+		return nil
+	}
+	e.runeRead++
+	token, version, epoch, generation := e.runeRead, e.clientVersion, e.phaseEpoch, s.Generation
+	e.mu.Unlock()
+	read, cancel := context.WithTimeout(ctx, 750*time.Millisecond)
+	defer cancel()
+	page, err := reader.CurrentRunes(read)
+	if err != nil {
+		page = nil
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if token != e.runeRead || version != e.clientVersion || epoch != e.phaseEpoch || generation != s.Generation || s.Phase != string(PhaseChampSelect) || !s.Connected {
+		return nil
+	}
+	if page != s.CurrentRunes && (page == nil || s.CurrentRunes == nil || *page != *s.CurrentRunes) {
+		s.CurrentRunes = page
+		s.UpdatedAt = time.Now()
+		e.publishLocked()
+	}
+	return err
 }

@@ -23,6 +23,7 @@ type Discoverer func() (Client, error)
 const inGameRosterAttemptLimit = 3
 
 type Engine struct {
+	runeRead        uint64
 	runeApply       sync.Mutex
 	brief           *teambrief.Controller
 	historyRecovery historyRecovery
@@ -247,9 +248,7 @@ func (e *Engine) poll(ctx context.Context) {
 		return
 	}
 	e.phaseHint = PhaseUnknown // This phase response postdates the last observed notification.
-	// None is also the normal postgame home screen. It is not a new
-	// connection: invalidating here cancels settlement before it is available.
-	// The current-account response above still isolates actual account changes.
+	// None also occurs after games. Only invalidate on an actual account change.
 	if account != "" {
 		if e.accountIdentity != "" && account != e.accountIdentity {
 			e.invalidateConnectionLocked()
@@ -285,6 +284,9 @@ func (e *Engine) poll(ctx context.Context) {
 		phase: phase, stage: stage, account: account, gameID: gameID,
 		roster: roster, mode: mode, rosterErr: rosterErr, refresh: refresh,
 	})
+	if phase == PhaseChampSelect {
+		go e.RefreshCurrentRunes(ctx)
+	}
 }
 
 type pollRosterResult struct {
@@ -978,7 +980,7 @@ func rosterChanged(old, current []core.Participant) bool {
 		return true
 	}
 	for i := range old {
-		if !sameCellID(old[i].CellID, current[i].CellID) {
+		if old[i].Spell1ID != current[i].Spell1ID || old[i].Spell2ID != current[i].Spell2ID || !sameCellID(old[i].CellID, current[i].CellID) {
 			return true
 		}
 		if old[i].ConnectionID != current[i].ConnectionID || old[i].Key != current[i].Key || old[i].ChampionID != current[i].ChampionID || old[i].ChampionState != current[i].ChampionState || old[i].Team != current[i].Team || old[i].GroupToken != current[i].GroupToken || old[i].Position != current[i].Position {

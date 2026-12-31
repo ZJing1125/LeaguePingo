@@ -131,3 +131,18 @@ func TestRuneRequestTimeoutAndEndpoints(t *testing.T) {
 		}
 	}
 }
+
+func TestReadActiveRunePage(t *testing.T) {
+	for _, key := range []int{8229, 8226} {
+		c := briefClient(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != "GET" || r.URL.Path != currentPagePath {
+				t.Error(r.URL.Path)
+			}
+			fmt.Fprintf(w, `{"primaryStyleId":8200,"subStyleId":8400,"selectedPerkIds":[%d]}`, key)
+		})
+		page, err := c.CurrentRunes(t.Context())
+		if key == 8229 && (err != nil || page.KeystoneID != key) || key == 8226 && page != nil {
+			t.Fatal(page, err)
+		}
+	}
+}

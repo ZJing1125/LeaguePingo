@@ -34,7 +34,7 @@ export class Requests {
 }
 
 // Only actions used by the auxiliary page, including opt-out controls.
-const hudReads = new Set(['Snapshot','OverlayStatus','GuideStatus','AutoAcceptStatus','PostGameStatus']);
+const hudReads = new Set(['RefreshCurrentRunes','Snapshot','OverlayStatus','GuideStatus','AutoAcceptStatus','PostGameStatus']);
 const hudActions = new Set(['AuxiliaryReady','HideOverlay','MuteAnalysisBrief','CancelPostGame','SkipAutoAccept']);
 
 export function allowedHUDCall(method: string, args: unknown[]): boolean {

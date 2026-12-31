@@ -65,7 +65,7 @@ function makeGuide(overrides: Partial<GuideState> = {}, baseOverrides: Record<st
 
 describe('prepSummary (R4.03)', () => {
   it('returns verified keystone, skill order, and core items for matching draft scope', () => {
-    const res = prepSummary(makeSnap(), makeGuide());
+    const res = prepSummary(makeSnap({currentRunes:{primaryStyleId:8100,subStyleId:8200,keystoneId:8112}}), makeGuide());
     expect(res).toEqual({
       verified: true,
       keystoneName: '电刑',
@@ -94,4 +94,9 @@ describe('prepSummary (R4.03)', () => {
     // Degraded provenance ledger
     expect(prepSummary(makeSnap(), makeGuide({}, { ledger: { degraded: true } })).verified).toBe(false);
   });
+});
+
+it('distinguishes an unread page from a different active keystone', () => {
+  expect(prepSummary(makeSnap(), makeGuide()).verified).toBe(false);
+  expect(prepSummary(makeSnap({currentRunes:{primaryStyleId:8200,subStyleId:8100,keystoneId:8229}}), makeGuide()).mismatch).toBe(true);
 });

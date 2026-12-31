@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useRuneApply } from '../composables/useRuneApply';
-import { computed } from 'vue';
+import { matchMode } from '../matchMode';
+import { RefreshCurrentRunes } from '../apiClient';
+import { computed, watch } from 'vue';
 import type { Snapshot } from '../../bindings/leaguepingo/internal/core/models';
 import { allyRows, draftBansBySide, draftGuide, draftPhase, enemySelectedRows, heroInfo, prepSummary } from '../design/workspace';
-import { draftComp } from '../draftComp';
+import { draftComp, fillPool, smiteCheck } from '../draftComp';
 import { championSplash } from '../gameAssets';
 import { playerName } from '../presentation';
 import { scoutStats } from '../scoutStats';
@@ -27,6 +29,16 @@ const composition = computed(() => {
   const { combined, ally, enemy } = bans.value;
   return draftComp(props.snapshot.participants ?? [], [...combined, ...ally, ...enemy]);
 });
+const pool = computed(() => props.snapshot.phase === 'ChampSelect' ? fillPool(me.value?.p, props.snapshot.participants ?? [],
+  [...bans.value.combined, ...bans.value.ally, ...bans.value.enemy]) : []);
+const smite = computed(() => matchMode(props.snapshot).roles && smiteCheck(me.value?.p));
+const resistance = computed(() => {
+  const gaps = draftComp(enemySelectedRows(props.snapshot).map(p => ({...p, team:'ally'})))?.gaps;
+  return gaps?.includes('physical') ? copy.armorHint : gaps?.includes('magic') ? copy.resistHint : '';
+});
+watch(phase, value => {
+  if (value === 'last10') void RefreshCurrentRunes().catch(() => {});
+}, { immediate:true });
 const enemyPicks = computed(() => enemySelectedRows(props.snapshot).map(p => ({
   key: p.key, id: p.championId || 0, label: heroInfo(p, props.snapshot).label,
 })));
@@ -36,6 +48,8 @@ const { target: runeTarget, busy: runeBusy, label: runeLabel, failure: runeFailu
   useRuneApply(() => props.snapshot, () => draftGuide(props.snapshot, guide.value));
 const items = computed(() => prep.value.items);
 const last10Line = computed(() => {
+  if (smite.value) return [copy.smite[smite.value], resistance.value].filter(Boolean).join(' · ');
+  if (resistance.value) return [resistance.value, prep.value.keystoneName].filter(Boolean).join(' · ');
   const parts = [prep.value.keystoneName, prep.value.skillOrder].filter(Boolean);
   return parts.length ? parts.join(' · ') : copy.check;
 });
@@ -57,6 +71,10 @@ const last10Line = computed(() => {
       <div v-if="composition" class="composition" :title="copy.compositionHint(composition.count, composition.includesIntent)">
         <span>{{ copy.composition }}</span>
         <strong>{{ composition.gaps.map(gap => copy.compositionGaps[gap]).join(' · ') }}</strong>
+      </div>
+      <div v-if="pool.length" class="enemy-picks fill">
+        <span>{{ copy.fillPool }}</span>
+        <div class="enemy-icons"><GameIcon v-for="id in pool" :key="id" :id="id" :size="22"/></div>
       </div>
       <article v-for="{p,hero,stats,hidden,self,intent} in rows" :key="p.key" :class="{self}">
         <img v-if="championSplash(hero.id)" :src="championSplash(hero.id)" alt=""/>
@@ -84,12 +102,13 @@ const last10Line = computed(() => {
     <footer>
       <div class="foot-title">
         <strong>{{ me?.hero.id ? me.hero.label : copy.prepare }}<template v-if="items.length && prep.reference"> · {{ uiText.liveHUD.reference }}</template></strong>
-        <span v-if="phase === 'last10'" class="prep-badge" :class="prep.verified ? 'verified' : 'manual'">{{ prep.verified ? copy.prepVerified : copy.prepManual }}</span>
+        <span v-if="phase === 'last10'" class="prep-badge" :class="prep.verified ? 'verified' : 'manual'">{{ prep.verified ? copy.prepVerified : prep.mismatch ? copy.prepMismatch : copy.prepManual }}</span>
         <button v-if="runeTarget" type="button" class="apply-runes" :title="uiText.runeApply.hint" :disabled="runeBusy" aria-live="polite" @click="applyRunes">{{ runeLabel }}</button>
       </div>
       <button @click="$emit('details')">{{ copy.details }}</button>
       <div class="items">
-        <span v-if="runeFailure" class="rune-failure" role="status">{{ runeFailure }}</span>
+        <strong v-if="phase === 'last10' && smite" class="rune-failure" :title="runeFailure || last10Line">{{ last10Line }}</strong>
+        <span v-else-if="runeFailure" class="rune-failure" role="status">{{ runeFailure }}</span>
         <template v-else-if="items.length && phase !== 'last10'"><GameIcon v-for="(id,i) in items" :key="i" kind="items" :id="id" :size="23"/></template>
         <span v-else class="prep-note">{{ phase === 'last10' ? last10Line : me?.hero.id ? me.hero.role || copy.check : copy.guidePending }}</span>
       </div>
@@ -110,6 +129,7 @@ header {padding:0 13px;justify-content:space-between;background:var(--lp-ally-so
 .composition,.enemy-picks {flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 14px;border-bottom:1px solid var(--lp-line);background:rgb(255 142 122 / 6%);color:var(--lp-enemy);font-size:11px;font-weight:600}
 .composition {background:var(--lp-gold-soft);color:var(--lp-gold);white-space:nowrap}
 .enemy-icons {display:flex;align-items:center;gap:4px}
+.enemy-picks.fill {color:var(--lp-ally);background:var(--lp-ally-soft)}
 .slices {display:flex;flex-direction:column;min-height:0;overflow:auto;overscroll-behavior:contain}
 article {isolation:isolate;position:relative;overflow:hidden;gap:10px;flex:1;min-height:62px;max-height:96px;padding:0 14px;border-bottom:1px solid var(--lp-line)}
 article.self {box-shadow:inset 3px 0 var(--lp-ally)}

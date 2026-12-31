@@ -20,6 +20,9 @@ const (
 )
 
 type Participant struct {
+	Spell1ID int `json:"spell1Id,omitempty"`
+	Spell2ID int `json:"spell2Id,omitempty"`
+
 	CellID        *int          `json:"cellId,omitempty"`
 	ResponseID    uint64        `json:"responseId,omitempty"`
 	GroupToken    string        `json:"-"` // transient opaque source ID; never persisted
@@ -222,7 +225,13 @@ type Stats struct {
 	KDA          *float64    `json:"kda"`
 }
 
+type RuneCheck struct {
+	PrimaryStyleID int `json:"primaryStyleId"`
+	SubStyleID     int `json:"subStyleId"`
+	KeystoneID     int `json:"keystoneId"`
+}
 type Snapshot struct {
+	CurrentRunes     *RuneCheck          `json:"currentRunes,omitempty"`
 	DraftPhase       string              `json:"draftPhase,omitempty"`
 	DraftBans        []int               `json:"draftBans,omitempty"`
 	DraftAllyBans    []int               `json:"draftAllyBans,omitempty"`

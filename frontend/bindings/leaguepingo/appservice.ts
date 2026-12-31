@@ -199,6 +199,10 @@ export function RecordUIResponse(category: string, elapsedMS: number): $Cancella
     return $Call.ByID(2970786350, category, elapsedMS);
 }
 
+export function RefreshCurrentRunes(): $CancellablePromise<void> {
+    return $Call.ByID(43205567);
+}
+
 export function RefreshData(key: string, connectionID: number): $CancellablePromise<core$0.Participant> {
     return $Call.ByID(983148913, key, connectionID);
 }

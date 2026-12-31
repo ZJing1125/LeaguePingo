@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { draftComp } from '../../src/draftComp';
+import type { Participant } from "../../bindings/leaguepingo/internal/core/models";
+import { draftComp, fillPool, smiteCheck } from '../../src/draftComp';
 import profiles from '../../src/assets/game/champion-profiles.json';
 import catalog from '../../src/assets/game/catalog.json';
 
@@ -45,4 +46,21 @@ describe('draft composition', () => {
       count: 4, includesIntent: false, gaps: ['physical'],
     });
   });
+});
+
+it('only suggests familiar available role picks and withdraws on lock', () => {
+  const self = {key:'self',position:'mid',history:[{queueId:420,position:'MIDDLE',championId:103},{queueId:420,position:'TOP',championId:1}]} as Participant;
+  const team = picks(51,119,222,67) as Participant[];
+  expect(fillPool(self, team, [])).toEqual([103]);
+  expect(fillPool(self, team, [103])).toEqual([]);
+  expect(fillPool(self, [...team,{...team[0]!,team:'enemy',championId:103}], [])).toEqual([]);
+  expect(fillPool({...self,championState:'selected'}, team, [])).toEqual([]);
+});
+
+it('needs two known spells and a real assignment for smite', () => {
+  const p = {position:'jungle',spell1Id:4,spell2Id:14} as Participant;
+  expect(smiteCheck(p)).toBe('missing');
+  expect(smiteCheck({...p,spell2Id:11})).toBe('');
+  expect(smiteCheck({...p,position:'middle',spell2Id:11})).toBe('extra');
+  expect(smiteCheck({...p,spell1Id:0})).toBe('');
 });

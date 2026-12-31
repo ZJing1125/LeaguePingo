@@ -39,6 +39,8 @@ func champSelectSignature(raw []byte) string {
 		return ""
 	}
 	type member struct {
+		Spell1ID           int    `json:"spell1Id,omitempty"`
+		Spell2ID           int    `json:"spell2Id,omitempty"`
 		CellID             *int   `json:"cellId"`
 		AssignedPosition   string `json:"assignedPosition"`
 		SelectedPosition   string `json:"selectedPosition"`
@@ -52,8 +54,9 @@ func champSelectSignature(raw []byte) string {
 		Chat    struct {
 			ID json.RawMessage `json:"multiUserChatId"`
 		} `json:"chatDetails"`
-		MyTeam    []member `json:"myTeam"`
-		TheirTeam []member `json:"theirTeam"`
+		LocalPlayerCellID *int     `json:"localPlayerCellId"`
+		MyTeam            []member `json:"myTeam"`
+		TheirTeam         []member `json:"theirTeam"`
 	}
 	if json.Unmarshal(event.Data, &data) != nil || data.MyTeam == nil || data.TheirTeam == nil {
 		return ""

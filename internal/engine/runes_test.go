@@ -60,3 +60,16 @@ func TestApplyGuideRunesSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestLocalSpellSwapChangesRoster(t *testing.T) {
+	read := func(spell string) []core.Participant {
+		_, p, err := core.ParseChampSelectSession([]byte(`{"localPlayerCellId":0,"myTeam":[{"cellId":0,"spell1Id":4,"spell2Id":` + spell + `,"assignedPosition":"jungle"},{"cellId":1,"spell1Id":11}],"theirTeam":[]}`))
+		if err != nil || len(p) != 2 || p[0].Spell1ID != 4 || p[1].Spell1ID != 0 || p[0].Position != "jungle" {
+			t.Fatal(p, err)
+		}
+		return p
+	}
+	if !rosterChanged(read("11"), read("14")) {
+		t.Fatal("swap lost")
+	}
+}

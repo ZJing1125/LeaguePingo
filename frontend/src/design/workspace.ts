@@ -1,3 +1,4 @@
+import runeTrees from '../assets/game/analysis/runes.json';
 import type { Snapshot, Participant, MatchDetail, MatchPlayer, MatchTimeline } from '../../bindings/leaguepingo/internal/core/models';
 import { isRemake } from '../matchStats';
 import { teamGold } from '../analysisData';
@@ -47,6 +48,7 @@ export function heroInfo(p: Participant, snapshot: Snapshot) {
 }
 
 export interface DraftPrepSummary {
+  mismatch?: boolean;
   verified: boolean;
   keystoneName: string;
   skillOrder: string;
@@ -95,8 +97,12 @@ export function prepSummary(
   const keystoneName = (guide.runeNames?.[0] ?? '').trim();
   const rawSkills = (guide.skills ?? []).map(k => k.trim().toUpperCase()).filter(k => ['Q', 'W', 'E'].includes(k));
   const skillOrder = rawSkills.length >= 2 ? uiText.workspace.prepSkillOrder(rawSkills[0]!, rawSkills[1]!) : '';
-  const verified = Boolean(keystoneName || skillOrder || guide.runes?.length === 9);
-  return { verified, keystoneName, skillOrder, items, reference: !!g.reference };
+  const key = guide.runes?.[0];
+  const tree = runeTrees.find(t => t.slots[0]?.runes.some(r => r.id === key));
+  const active = s?.phase === 'ChampSelect' && s.currentRunes;
+  const comparable = !!(tree && active && active.primaryStyleId && active.keystoneId);
+  const verified = !!(comparable && active && active.primaryStyleId === tree?.id && active.keystoneId === key);
+  return { verified, ...(comparable && !verified ? { mismatch: true } : {}), keystoneName, skillOrder, items, reference: !!g.reference };
 }
 
 // Both windows use the same checked build. Never carry advice across a swap,

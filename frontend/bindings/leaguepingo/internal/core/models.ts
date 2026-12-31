@@ -296,6 +296,8 @@ export interface MatchTimeline {
 }
 
 export interface Participant {
+    "spell1Id"?: number;
+    "spell2Id"?: number;
     "cellId"?: number | null;
     "responseId"?: number;
     "premadeLabel"?: string;
@@ -384,6 +386,12 @@ export interface Rank {
     "previousDivision"?: string;
 }
 
+export interface RuneCheck {
+    "primaryStyleId": number;
+    "subStyleId": number;
+    "keystoneId": number;
+}
+
 export interface ScoutChampion {
     "championId": number;
     "games": number | null;
@@ -453,6 +461,7 @@ export interface ScoutSeason {
 }
 
 export interface Snapshot {
+    "currentRunes"?: RuneCheck | null;
     "draftPhase"?: string;
     "draftBans"?: number[] | null;
     "draftAllyBans"?: number[] | null;
