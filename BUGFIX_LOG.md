@@ -4,6 +4,10 @@
 
 历史条目描述当时行为；如后续需求调整，以较新条目为准。当前局内请求边界见 BUG-0043；BUG-0045 仅为临时按住快览恢复鼠标穿透，手动模式保持可交互。
 
+## BUG-0269 / 桌面退出时跳过未初始化的局内与语音服务
+
+[Windows CI 52930324689](https://github.com/ZJing1125/LeaguePingo/actions/runs/52930324689) 的退出测试只初始化取消函数与设置存储，关闭空的局内 Runner 时发生 panic，导致未保存设置。退出时独立检查各组件，缺少后端或存储仅跳过保存。Runner 与语音 Scheduler 的 Close 也接受空接收者。Linux 下根包、livegame、voice 的竞态测试通过，原退出测试确认取消生效且重开后保留设置。
+
 ## BUG-0268 / Windows 竞态测试偶发错过荣誉确认窗口
 
 [运行 52788721752](https://github.com/ZJing1125/LeaguePingo/actions/runs/52788721752/job/163398972003) 的 PreEndOfGame 分支在等待 queued 两秒后仍为 honor-unconfirmed。模拟提交已同步切到 EndOfGame 并写入完成标识，但下一轮需先等 5ms，verifyHonor 在读取完成证据前先判断测试的 30ms 时限。超过时限就以未确认终止，延长外层等待无效。用临时测试副本在模拟提交更新阶段后延迟 35ms，复现同一 Revision 10、honor-unconfirmed 和 2s 失败。日志未记录调度耗时，也没有数据竞争报告。

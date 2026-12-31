@@ -376,6 +376,9 @@ func (r *Runner) snapshotLocked() Snapshot {
 }
 
 func (r *Runner) Close() {
+	if r == nil {
+		return
+	}
 	r.mu.Lock()
 	r.closed = true
 	r.resetReviewLocked()

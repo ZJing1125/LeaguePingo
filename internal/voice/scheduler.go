@@ -59,7 +59,15 @@ func (s *Scheduler) Configure(c settings.Voice) {
 		s.cfg = c
 	}
 }
-func (s *Scheduler) Close() { s.mu.Lock(); defer s.mu.Unlock(); s.stop(); s.cfg.Enabled = false }
+func (s *Scheduler) Close() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.stop()
+	s.cfg.Enabled = false
+}
 
 func (s *Scheduler) allowed(category string) bool {
 	c := s.cfg

@@ -165,15 +165,26 @@ func (r *desktopApplication) showMain() {
 }
 
 func (r *desktopApplication) shutdown() {
-	r.cancel()
-	r.live.Close()
-	r.liveClient.Close()
-	r.backend.audio.Close()
+	if r.cancel != nil {
+		r.cancel()
+	}
+	if r.live != nil {
+		r.live.Close()
+	}
+	if r.liveClient != nil {
+		r.liveClient.Close()
+	}
+	if r.backend != nil && r.backend.audio != nil {
+		r.backend.audio.Close()
+	}
 	if r.monitor != nil {
 		r.monitor.Stop()
 	}
 	if r.clientMonitor != nil {
 		r.clientMonitor.Stop()
+	}
+	if r.backend == nil || r.backend.settings == nil {
+		return
 	}
 	if err := r.backend.settings.Save(); err != nil {
 		log.Print("无法保存窗口设置")
