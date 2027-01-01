@@ -164,6 +164,22 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         await emit('live',{...frame,seq:5,queueId:2400,modeKind:'hextech_aram',capturedAtMs:Date.now(),mayhem:JSON.stringify({hero:84,region:'global',top:[1056,1112,1329].map(id=>({id,name:'终极不可阻挡'})),enemy:136,item:3089,streak:12,kills:[20,10]})});
         await page.locator('.mayhem-brief').waitFor({timeout:2000});
         await checkLayouts(page,'.mayhem-brief','.choices span,.choices b,.threat span');
+        await page.setViewportSize({width:880,height:680});
+        const query={mode:'aram-mayhem',champion:players[2].championId,position:'mid'};
+        const augments=[{id:1329,name:'史上最大雪球',rarity:8,tier:2,description:'长描述'.repeat(100)}];
+        const cards={revision:106,scope:'3:slot2:42',query,status:'ready',base:{query,augments,builds:[],skills:[],runes:[]}};
+        await page.evaluate(s=>window.testCards=s,cards);
+        await emit('guide',cards);
+        const tools=page.locator('.compare-tools');
+        await tools.locator('summary').click({timeout:2500});
+        await tools.locator('input[type=search]').fill('xq');
+        await tools.locator('.augment-row input').first().check();
+        const confirm=tools.locator('.confirm');
+        await confirm.waitFor({timeout:2500});
+        assert.ok(await confirm.evaluate(el=>{const b=el.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===el}));
+        await confirm.click();
+        await tools.locator('.recorded button').waitFor({timeout:2500});
+        assert.equal(await tools.locator('.compare-augment').count(),0);
       }
       if (phase === 'EndOfGame') {
         previous=reviewPayload;

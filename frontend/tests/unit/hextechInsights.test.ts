@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Match } from "../../bindings/leaguepingo/internal/core/models";
-import { explain, mayhemReview, mayhemBrief, matchesCard } from "../../src/hextechInsights";
+import { explain, mayhemReview, mayhemBrief, matchesCard, localRarity } from "../../src/hextechInsights";
 import knowledge from "../../src/assets/game/mayhem-mechanics.json";
 import names from "../../src/assets/game/match-augments.json";
 import catalog from "../../src/assets/game/catalog.json";
@@ -108,4 +108,12 @@ it("uses only confirmed flow in live and only actual choices and items at settle
  expect(mayhemReview({...actual,augmentIds:[]})).toBeNull();
  expect(mayhemReview({...actual,queueId:450})).toBeNull();
  expect(knowledge.patterns.map(([k])=>k).sort()).toEqual(Object.keys(uiText.hexInsights.titles).sort());
+});
+
+it("finds local cards by initials and keeps their quality outside the hero guide",()=>{
+  for(const id of Object.keys(names["aram-mayhem"])) expect([1,4,8]).toContain(localRarity(+id));
+  expect(localRarity(1056)).toBe(1);
+  expect(localRarity(999999)).toBe(0);
+  expect(matchesCard(pick(3131),"ylbd")).toBe(true);
+  expect(matchesCard(pick(1113),"LLJS")).toBe(true);
 });

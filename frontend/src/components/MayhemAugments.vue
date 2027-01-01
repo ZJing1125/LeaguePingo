@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import index from "../assets/game/mayhem-initials.json";
+import index from "../assets/game/mayhem-search.json";
 import AugmentIcon from "./AugmentIcon.vue";
-import { explain, guideOrigin, matchesCard, localChoice, mayhemBrief } from "../hextechInsights";
-import { watch } from "vue";
+import { explain, guideOrigin, matchesCard, localRarity, localChoice, mayhemBrief } from "../hextechInsights";
+import { nextTick, watch } from "vue";
 import { recordVisibleResponse } from "../responseMetrics";
 import { uiText } from "../uiText";
 import { computed, ref } from 'vue';
@@ -18,8 +18,8 @@ const directory=computed<Augment[]>(()=>{
  if(arena.value)return augments.value;
  const ids=new Set(augments.value.map(a=>a.id));
  const extras=Object.keys(index).map(Number).filter(id=>!ids.has(id))
-   .map(id=>({...localChoice(id),tier:-1,description:"",rarity:0,performance:null,popularity:null}));
- return [...augments.value,...extras];
+   .map(id=>({...localChoice(id),tier:-1,description:"",rarity:localRarity(id),performance:null,popularity:null}));
+ return [...augments.value.map(a=>a.rarity ? a : {...a,rarity:localRarity(a.id)}),...extras];
 });
 const selected = computed(() => props.state.candidates || []);
 const compared = computed(() => selected.value.map(id => directory.value.find(a => a.id === id)).filter((a): a is Augment => !!a));
@@ -46,12 +46,21 @@ const matches = computed(() => directory.value.filter(a => (a.tier>=0||search.va
 const visible = computed(() => expanded.value || search.value.trim() ? matches.value : matches.value.slice(0, 6));
 function quality(a: Augment) { return ({ 1: uiText.mayhemAugments.silver, 4: uiText.mayhemAugments.gold, 8: uiText.mayhemAugments.prismatic } as Record<number, string>)[a.rarity] || uiText.mayhemAugments.unknownQuality; }
 function tier(a: Augment) { return a.tier<0?t.local:arena.value ? uiText.mayhemAugments.recommended : a.tier === 0 ? uiText.mayhemAugments.overpowered : uiText.mayhemAugments.tier(a.tier); }
+const comparison = ref<HTMLElement>();
 async function choose(id?: number) {
  if (busy.value) return;
  const ids = id == null ? [] : selected.value.includes(id) ? selected.value.filter(a => a !== id) : [...selected.value, id];
  if (ids.length > 3) return;
  busy.value = true; error.value = '';
- try { acceptGuide(await Service.GuideCandidates(props.state.scope, props.state.query.champion, ids)); }
+ const adding = ids.length > selected.value.length;
+ try {
+   acceptGuide(await Service.GuideCandidates(props.state.scope, props.state.query.champion, ids));
+   if (adding && !arena.value) {
+     await nextTick();
+     comparison.value?.querySelector<HTMLElement>(".compare-augment:last-child .confirm")
+       ?.scrollIntoView({block:"nearest", behavior:"instant"});
+   }
+ }
  catch (e) { error.value = errorMessage(e); }
  finally { busy.value = false; }
 }
@@ -79,16 +88,19 @@ watch(augments, rows => {
    </div>
   </div>
   <p v-if="error" class="augment-error" role="status">{{ error }}</p>
-  <div v-if="compared.length" class="augment-comparison" :aria-label="uiText.mayhemAugments.comparison">
+  <div ref="comparison" v-if="compared.length" class="augment-comparison" :aria-label="uiText.mayhemAugments.comparison">
    <div class="compare-heading"><strong>{{ uiText.mayhemAugments.candidates(compared.length) }}</strong><button class="secondary" :disabled="busy" @click="choose()">{{ uiText.common.clear }}</button></div>
    <div class="compare-grid"><article v-for="a in compared" :key="a.id" class="compare-augment">
     <div><b><AugmentIcon v-if="!arena" :id="a.id" :name="a.name"/> {{ a.name }}</b><span>{{ tier(a) }} · {{ quality(a) }}</span></div>
-    <small v-if="hint(a)" class="insight">{{ hint(a) }}</small>
-    <p>{{ a.description }}</p>
-    <small v-if="arena">{{ uiText.mayhemAugments.rates(a.winRate == null ? '—' : `${a.winRate.toFixed(2)}%`, a.games ? uiText.common.gamesNative(a.games.toLocaleString()) : uiText.guidePanel.noSample) }}</small>
-    <small v-else-if="a.tier>=0">{{ uiText.mayhemAugments.scores(a.performance == null ? '—' : a.performance.toFixed(1), a.popularity == null ? '—' : a.popularity.toFixed(2)) }}</small>
+    <div class="actions">
     <button v-if="!arena" class="secondary confirm" :disabled="busy||picked.length>=4" @click="pick(a.id,true)">{{ t.confirm }}</button>
     <button class="secondary" :disabled="busy" :aria-label="uiText.mayhemAugments.remove(a.name)" @click="choose(a.id)">{{ uiText.matchBuild.removed }}</button>
+    </div>
+    <small v-if="hint(a)" class="insight">{{ hint(a) }}</small>
+    <p v-if="arena">{{ a.description }}</p>
+    <details v-else-if="a.description"><summary>{{ t.effect }}</summary><p>{{ a.description }}</p></details>
+    <small v-if="arena">{{ uiText.mayhemAugments.rates(a.winRate == null ? '—' : `${a.winRate.toFixed(2)}%`, a.games ? uiText.common.gamesNative(a.games.toLocaleString()) : uiText.guidePanel.noSample) }}</small>
+    <small v-else-if="a.tier>=0">{{ uiText.mayhemAugments.scores(a.performance == null ? '—' : a.performance.toFixed(1), a.popularity == null ? '—' : a.popularity.toFixed(2)) }}</small>
    </article></div>
   </div>
   <p v-if="state.base?.augmentsOmitted" class="augment-footnote">{{ uiText.mayhemAugments.unavailableItems(state.base.augmentsOmitted) }}</p>
@@ -116,7 +128,10 @@ watch(augments, rows => {
 .record{flex:none}
 .augment-filters input[type=search]{min-width:145px}
 .augment-list .augment-row{cursor:default}
-.compare-augment button.confirm{color:var(--accent);margin-right:6px}
+.compare-augment .actions{display:flex;flex-wrap:wrap;gap:6px}
+.compare-augment .confirm{color:var(--accent);border-color:currentColor;scroll-margin-block:64px}
+.compare-augment summary{color:var(--muted);font-size:12px;cursor:pointer;margin:5px 0}
+.compare-augment b{overflow-wrap:anywhere}
 
 .mayhem-augments .insight{display:block;color:var(--accent);font-size:12px;margin-top:5px;line-height:1.5}
 .mayhem-augments{width:100%;min-width:0;font-size:13px;color:var(--text)}
@@ -132,7 +147,7 @@ watch(augments, rows => {
 .augment-desc{display:block;margin-top:5px;font-size:12px;line-height:1.65;color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}
 .chosen .augment-body b{color:var(--accent)}.augment-comparison{padding:12px;border:1px solid var(--border);margin:14px 0;border-radius:4px;background:var(--surface-2)}
 .compare-heading{font-size:12px}.compare-heading button,.compare-augment button,.augment-more{font-size:12px;min-height:28px;border:1px solid var(--border);border-radius:5px;padding:4px 9px;color:var(--button-text);background:var(--button-bg);cursor:pointer}.mayhem-augments button:disabled{cursor:default;opacity:.7}.mayhem-augments :is(button,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.compare-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:12px}.compare-augment{min-width:0}.compare-augment>div{display:grid;gap:5px}.compare-augment>div span{color:var(--accent);font-size:12px}.compare-augment p{line-height:1.75;white-space:pre-line;overflow-wrap:anywhere;font-size:12px}.compare-augment small{display:block;color:var(--muted);font-size:11px;line-height:1.7;font-variant-numeric:tabular-nums}.compare-augment button{margin-top:8px}
+.compare-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:12px}.compare-augment{min-width:0}.compare-augment>div:first-child{display:grid;gap:5px}.compare-augment>div:first-child>span{color:var(--accent);font-size:12px}.compare-augment p{line-height:1.75;white-space:pre-line;overflow-wrap:anywhere;font-size:12px}.compare-augment small{display:block;color:var(--muted);font-size:11px;line-height:1.7;font-variant-numeric:tabular-nums}.compare-augment button{margin-top:8px}
 .augment-more{margin-top:8px}.augment-footnote{margin:12px 0 0;font-size:11px}.augment-error{color:var(--enemy);font-size:12px}.compact .compare-grid{grid-template-columns:1fr}.compact .compare-augment+.compare-augment{border-top:1px solid var(--border);padding-top:10px}
 @media(max-width:600px){.augment-list{grid-template-columns:1fr}.compare-grid{grid-template-columns:1fr}}
 </style>

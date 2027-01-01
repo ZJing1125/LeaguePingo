@@ -511,3 +511,35 @@ func TestSetGuideInvalidatesQuoteWhenOnlyAlternativeChanges(t *testing.T) {
 		t.Fatalf("expected updated alternative route, got %+v", r.baseline.routes)
 	}
 }
+
+func TestMayhemShopFormAndRouteFallback(t *testing.T) {
+	b := baseline{mayhem: true, version: fixturePatch, patch: fixturePatch, expires: time.Now().Add(time.Minute), champion: "Galio", routes: []buildRoute{{ids: []int{3121, 2502, 3152}}, {ids: []int{3152}}}}
+	inv := &inventory{champion: "Galio", items: []int{3070, 1011}}
+	quote := func() BuildItem {
+		a := bundledItems.advise(Raw{inventory: inv}, Snapshot{Mode: "hextech_aram"}, fixturePatch, b)
+		if a.Status != "ready" || len(a.Suggestions) != 1 {
+			t.Fatal(a)
+		}
+		return a.Suggestions[0]
+	}
+	if it := quote(); it.ID != 3119 || it.Remaining != it.TotalGold-bundledItems.Items[3070].Total-bundledItems.Items[1011].Total {
+		t.Fatal(it)
+	}
+	for _, owned := range []int{3119, 3121} {
+		inv.items = []int{owned}
+		if it := quote(); it.ID != 2502 {
+			t.Fatal(it)
+		}
+	}
+	inv.items = nil
+	b.routes[0].ids = []int{999999}
+	if it := quote(); it.ID != 3152 {
+		t.Fatal(it)
+	}
+	inv.items = []int{3152}
+	b.routes[0].ids = []int{3152}
+	b.routes[1].ids = []int{3119}
+	if a := bundledItems.advise(Raw{inventory: inv}, Snapshot{Mode: "hextech_aram"}, fixturePatch, b); a.Status != "complete" {
+		t.Fatal(a)
+	}
+}

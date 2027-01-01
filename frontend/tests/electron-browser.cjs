@@ -525,25 +525,33 @@ async function run() {
         await page.evaluate(({s,o})=>{
           window.testEmit('leaguepingo:snapshot',{...s,queueId:2400,connected:true,gameId:5,connectionId:3,selfKey:'self',phase:'ChampSelect',stage:'champ-select',participants:[{key:'self',team:'ally',championId:67,history:[]}]});
           const query={mode:'aram-mayhem',champion:67,position:'mid'};
-          const augments=[1022,1225].map((id,i)=>({id,rarity:4,tier:1,name:['灵巧','双刀流'][i],description:''}));
+          const augments=[1022,1225].map((id,i)=>({id,rarity:4,tier:1,name:['灵巧','双刀流'][i],description:'长描述'.repeat(100)}));
           window.testCards={scope:'3:self:5',revision:90000,status:'ready',query,base:{query,augments,skills:[],builds:[],runes:[],fetchedAt:new Date().toISOString()}};
           window.testEmit('leaguepingo:guide',window.testCards);
           window.testEmit('leaguepingo:overlay',o);
         },{s:{...snapshot,generation:last.generation+2},o:{...overlay,revision:last.revision+2,mode:'sidebar'}});
         await page.locator('.guide-tab').click({timeout:3000});
         const search=page.locator('.augment-filters input');
-        for(const [q,name] of [['xq','史上最大雪球'],['yxjw','由心及物']]){
+        for(const [q,name] of [['xq','史上最大雪球'],['ylbd','屹立不倒'],['lljs','老练狙神'],['yxjw','由心及物']]){
           const start=await page.evaluate(()=>performance.now());
           await search.fill(q,{timeout:3000});
           assert.ok((await page.locator('.augment-list').innerText()).includes(name));
           const elapsed=await page.evaluate(t=>performance.now()-t,start);
           console.log(`Offline search ${q} to rendered match: ${Math.round(elapsed)}ms`);
         }
+        const qualities=page.locator('.rarities button');
+        await qualities.nth(1).click();
+        assert.match(await page.locator('.augment-list').innerText(),/由心及物/);
+        await qualities.nth(2).click();
+        assert.equal(await page.locator('.augment-row').count(),0);
+        await qualities.first().click();
         await search.fill('');
         await page.locator('.augment-row input').first().check();
         await page.locator('.augment-row input').nth(1).check();
         await page.locator('.compare-augment').nth(1).waitFor();
         assert.doesNotMatch(await page.locator('.augment-comparison').innerText(),/攻速特效流/);
+        const confirm=page.locator('.confirm').last();
+        assert.ok(await confirm.evaluate(el=>{const b=el.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===el}));
         await page.locator('.confirm').first().click();
         await page.locator('.recorded button').waitFor();
         assert.equal(await page.locator('.compare-augment').count(),0);

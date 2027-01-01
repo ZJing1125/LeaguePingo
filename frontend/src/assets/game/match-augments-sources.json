@@ -1,8 +1,35 @@
 {
   "aram-mayhem": {
-    "url": "https://op.gg/zh-cn/lol/modes/aram-mayhem/thresh/augments",
-    "pageSha256": "655652be821e50509e22dd972581994355ec8470c2089629e8c6b4995f04fee3",
-    "count": 216
+    "count": 258,
+    "source": "OP.GG 16.24 global aram-mayhem public augment lists, zh_CN. Union by augment ID. Includes Thresh directory metadata for 2100 and 2116.",
+    "champions": [
+      3,
+      12,
+      13,
+      14,
+      16,
+      17,
+      22,
+      23,
+      25,
+      30,
+      51,
+      53,
+      55,
+      67,
+      84,
+      86,
+      89,
+      99,
+      111,
+      117,
+      157,
+      201,
+      222,
+      350,
+      412
+    ],
+    "url": "https://op.gg/zh-cn/lol/modes/aram-mayhem/thresh/augments"
   },
   "arena": {
     "url": "https://op.gg/zh-cn/lol/modes/arena/thresh/augments",

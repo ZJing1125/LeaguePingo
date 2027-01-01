@@ -88,6 +88,11 @@ func (c itemCatalog) routeOnMap(route []int, inv *inventory, champion string, go
 			status = "item-unavailable"
 			continue
 		}
+		// Public routes can name the evolved tear item instead of its shop form.
+		if mapID == 12 && !i.Purchasable && i.SpecialRecipe > 0 && slices.Contains(i.Maps, mapID) {
+			id = i.SpecialRecipe
+			i = c.Items[id]
+		}
 		if !i.Purchasable || i.Total <= 0 || !slices.Contains(i.Maps, mapID) || i.RequiredAlly != "" || (i.RequiredChampion != "" && !strings.EqualFold(i.RequiredChampion, champion)) {
 			return BuildItem{}, "item-unavailable"
 		}
@@ -144,6 +149,15 @@ func (c itemCatalog) advise(raw Raw, s Snapshot, gamePatch string, b baseline) B
 		return a
 	}
 	primary, status := c.routeOnMap(routes[0].ids, raw.inventory, b.champion, s.Gold, mapID)
+	if b.mayhem && (status == "item-unavailable" || status == "recipe-unavailable") {
+		for _, route := range routes[1:] {
+			next, result := c.routeOnMap(route.ids, raw.inventory, b.champion, s.Gold, mapID)
+			if result == "ready" {
+				primary, status = next, result
+				break
+			}
+		}
+	}
 	a.Status = status
 	if status != "ready" {
 		return a

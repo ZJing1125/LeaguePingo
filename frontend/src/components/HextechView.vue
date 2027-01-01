@@ -11,7 +11,7 @@ import { date, kda, decimal, errorMessage, percent, sampleStats } from "../prese
 import { uiText } from "../uiText";
 import { acceptGuide, useGuide } from "../useGuide";
 import AppIcon from "./AppIcon.vue";
-import { explain, guideOrigin, mayhemReview } from "../hextechInsights";
+import { explain, guideOrigin, localRarity, matchesCard, mayhemReview } from "../hextechInsights";
 import AugmentIcon from "./AugmentIcon.vue";
 import HistoryGameDrawer from "./HistoryGameDrawer.vue";
 import GameIcon from "./GameIcon.vue";
@@ -64,13 +64,13 @@ const allCatalogEntries = computed(() =>
 const filteredUsed = computed(() => {
   const q = query.value.trim().toLowerCase();
   if (!q) return usedAugments.value;
-  return usedAugments.value.filter((item) => item.name.toLowerCase().includes(q) || String(item.id).includes(q));
+  return usedAugments.value.filter((item) => matchesCard(item,q) || String(item.id).includes(q));
 });
 
 const filteredAll = computed(() => {
   const q = query.value.trim().toLowerCase();
   if (!q) return allCatalogEntries.value;
-  return allCatalogEntries.value.filter((item) => item.name.toLowerCase().includes(q) || String(item.id).includes(q));
+  return allCatalogEntries.value.filter((item) => matchesCard(item,q) || String(item.id).includes(q));
 });
 
 const activeGuide = computed(() => {
@@ -93,9 +93,9 @@ const filteredGuideAugments = computed(() => {
   const list = activeGuide.value?.augments ?? [];
   const q = query.value.trim().toLowerCase();
   return list.filter((a) => {
-    if (rarityFilter.value && a.rarity !== rarityFilter.value) return false;
+    if (rarityFilter.value && (a.rarity || localRarity(a.id)) !== rarityFilter.value) return false;
     if (!q) return true;
-    return a.name.toLowerCase().includes(q) || a.description.toLowerCase().includes(q);
+    return matchesCard(a,q);
   });
 });
 

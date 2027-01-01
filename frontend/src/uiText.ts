@@ -744,7 +744,7 @@ export const uiText = {
     time: "对局时间",
   },
   mayhemAugments: {
-    local:"图鉴", picked:"本局已选",record:"补记已选", confirm:"确认已选", undo:(name:string)=>"移除已选 "+name,
+    effect:"查看效果", local:"图鉴", picked:"本局已选",record:"补记已选", confirm:"确认已选", undo:(name:string)=>"移除已选 "+name,
     all:"全部", avoid:"留意",linked:"联动", searchFast:"名称、效果或拼音首字母",manual:"强化对比与补记",
     gear:(name:string)=>"契合已购"+name,
     silver: "白银",
@@ -1282,7 +1282,7 @@ export const uiText = {
     clearFilter: "查看全部",
     playedBadge: "用过",
     recentEmpty: "当前账号近期暂无海克斯大乱斗已读记录；在个人主页同步战绩后会自动汇总。",
-    searchPlaceholder: "搜索强化名称…",
+    searchPlaceholder: "搜索强化名称或拼音首字母…",
     searchEmpty: "没有匹配的强化词条。",
     sourceLayers: "数据分层",
     layerPersonal: "个人记录：仅 2400 有效局",

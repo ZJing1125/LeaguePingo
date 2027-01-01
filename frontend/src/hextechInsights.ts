@@ -1,5 +1,5 @@
 import type { Match } from "../bindings/leaguepingo/internal/core/models";
-import initials from "./assets/game/mayhem-initials.json";
+import searchIndex from "./assets/game/mayhem-search.json";
 import names from "./assets/game/match-augments.json";
 import profiles from "./assets/game/champion-profiles.json";
 import catalog from "./assets/game/catalog.json";
@@ -7,10 +7,13 @@ import knowledge from "./assets/game/mayhem-mechanics.json";
 import { matchAugmentName } from "./matchMode";
 import { uiText } from "./uiText";
 
+const index: Record<number, {initials:string;rarity:number}> = searchIndex;
+export function localRarity(id: number) { return index[id]?.rarity ?? 0; }
+
 export function matchesCard(a:Choice, input:string) {
   const q=input.trim().toLowerCase();
   return a.name.toLowerCase().includes(q) || !!a.description?.toLowerCase().includes(q) ||
-    !!(initials as Record<number,string>)[a.id]?.includes(q);
+    !!index[a.id]?.initials.includes(q);
 }
 export function localChoice(id:number) {
   return {id,name:(names["aram-mayhem"] as Record<number,string>)[id] || uiText.matchMode.augment(id)};
