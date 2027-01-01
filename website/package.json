@@ -15,11 +15,11 @@
     "node": ">=22.23.4"
   },
   "dependencies": {
-    "astro": "7.4.13"
+    "astro": "7.5.4"
   },
   "devDependencies": {
     "cos-nodejs-sdk-v5": "3.0.0",
-    "playwright": "1.65.1"
+    "playwright": "1.66.1"
   },
   "overrides": {
     "svgo": {
