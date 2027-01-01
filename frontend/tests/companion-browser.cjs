@@ -1,3 +1,4 @@
+const {checkLayouts}=require('./ui-artifacts.cjs');
 // Synthetic bridge only: phase-dependent companion UI and isolated postgame review.
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
@@ -237,7 +238,8 @@ async function main(){
   const captured=structuredClone(players);
   captured.forEach((p,i)=>{p.championId=[23,2,3,4,5][i%5];if(i<4)p.privacyState="public";});
   captured[9].scout=null;
-  snapshot={...snapshot,phase:'EndOfGame',stage:'review',review:{connectionId:1,gameId:42,region:'SYNTHETIC',selfKey:players[0].key,queueId:420,scoutQueue:420,capturedAt:time,state:'unavailable',participants:captured,liveJudgments:{allySurpriseChampions:[23],enemyPushChampions:[23]}}};await publish();
+  captured[9].championId=0;
+  snapshot={...snapshot,phase:'EndOfGame',stage:'review',review:{connectionId:1,gameId:42,region:'SYNTHETIC',selfKey:players[0].key,queueId:420,scoutQueue:420,capturedAt:time,state:'unavailable',participants:captured,liveJudgments:{allySurpriseChampions:[23],enemyPushChampions:[23],nodes:Array.from({length:10},(_,i)=>({kind:'core',second:900+i*40,championId:136,team:'ally',route:'both'}))}}};await publish();
   await main.getByRole('heading',{name:'赛后分析',exact:true}).waitFor();
   await main.getByRole('button',{name:'同步结算',exact:true}).click();
   await main.locator('.review-result').getByText('本局结果已同步').waitFor();
@@ -245,6 +247,13 @@ async function main(){
   const comparison=review.locator('.comparison');
   assert.equal(await comparison.locator('button.line').count(),10);
   assert.match(await comparison.locator('.self').innerText(),/黑马/);
+  assert.equal(await comparison.locator('.judgments li').count(),10);
+  await checkLayouts(main,'.comparison','.line,.actual,.actual span,.judgments li,.summary');
+  assert.equal(await comparison.locator("button.line:disabled").first().evaluate(el=>getComputedStyle(el).cursor),"default");
+  await main.keyboard.press("Tab");
+  const link=comparison.locator("button.line:enabled").first();
+  await link.focus();
+  assert.ok(await link.evaluate(el=>el.matches(":focus-visible") && getComputedStyle(el).outlineStyle!=="none"));
   const beforeCompare=calls.length;
   for(const width of [1280,1000,880]){
    await main.setViewportSize({width,height:800});

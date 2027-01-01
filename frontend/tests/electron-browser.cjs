@@ -1,3 +1,4 @@
+const {checkLayouts}=require('./ui-artifacts.cjs');
 // Real compiled Vue entries with the sandbox bridge contract, no Wails runtime
 // and no network/API calls. Native window behaviour has a separate smoke test.
 const assert=require('node:assert/strict');
@@ -79,6 +80,7 @@ async function run() {
         await page.waitForSelector('.host-diagnostics');
         const voice=page.locator('.voice');
         await voice.waitFor();
+        await checkLayouts(page,'.voice','.rules,.tools,.rules > *');
         assert.equal(await voice.locator('.rules input').count(),18);
         assert.ok(!calls.some(c=>c.method==='PreviewVoice'));
         await voice.getByRole('button',{name:'试听'}).click();
@@ -423,6 +425,13 @@ async function run() {
             expectSpans: true,
           },
         ];
+        for(const [width,height,token] of [[400,320,24],[780,480,26]]) {
+          const mayhem=JSON.stringify({region:'global',version:'16.24',hero:84,
+            top:['由心及物','终极不可阻挡','史上最大雪球'].map((name,i)=>({name,id:[1056,1112,1329][i]})),
+            kills:[25,22],takedowns:19,enemy:136,streak:12,item:3089});
+          r204Cases.push({token,width,height,rows:{mayhem,build:'灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2300',gold:'持有 1234 · 还差 1066 金'}},
+            {token:token+1,width,height,rows:{...r204Cases[1].rows,allies:'push:136sb,888',opponents:'push:238b,164',growth:'accelerate',decision:width===400?'连续参战控图，节奏稳定':undefined,spikes:'238:3089',impact:'136,238'}});
+        }
         for (const tc of r204Cases) {
           await page.setViewportSize({ width: tc.width, height: tc.height });
           await page.evaluate(({ token, rows, start, end, pushStart, pushEnd, exposureStart, exposureEnd }) => window.testEmit('leaguepingo:quick', {
@@ -432,6 +441,13 @@ async function run() {
           const box = await quick.boundingBox();
           assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= tc.width && box.y + box.height <= tc.height, `R2.04 overflow at ${tc.width}x${tc.height}: ${JSON.stringify(box)}`);
           assert.ok(await quick.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `R2.04 horizontal clip at ${tc.width}x${tc.height}`);
+          if(tc.token>=24){
+            if(process.env.LAYOUT_SHOTS) await page.screenshot({path:process.env.LAYOUT_SHOTS+"-quick"+tc.token+".png"});
+            if(tc.rows.mayhem) assert.match(await quick.innerText(),/收益受限[\s\S]+1066/);
+            else assert.match(await quick.innerText(),tc.width===400?/连续参战控图/:/领先但偏前期/);
+            const clipped=await quick.locator('time,strong,dd,.choices span,.choices b,.choices em,.threat span,.candidate').evaluateAll(els=>els.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent));
+            assert.deepEqual(clipped,[],String(tc.token)+JSON.stringify(clipped));
+          }
           if (tc.token===19) {
             const enemy=quick.locator('[data-fact="opponents"]');
             assert.match(await enemy.innerText(),/单核.*劫.*新出无尽之刃.*预期/s);

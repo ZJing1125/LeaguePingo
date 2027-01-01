@@ -3,6 +3,7 @@
  * Palette: Hextech Midnight Ice-Cyan (Dark) & Ivory Deep-Teal (Light)
  * ========================================================================== */
 
+:root,
 .lp-surface,
 :root[data-theme="dark"],
 :root[data-lp-theme="dark"] {
@@ -11,6 +12,7 @@
   --lp-rail: #0b111c;
   --lp-panel: rgba(16, 24, 39, 0.88);
   --lp-solid: #101827;
+  --lp-sprite: #27364a;
   --lp-elev: rgba(255, 255, 255, 0.055);
   --lp-line: rgba(255, 255, 255, 0.08);
   --lp-line-hi: rgba(255, 255, 255, 0.16);
@@ -18,8 +20,9 @@
 
   /* Ink & Hierarchy */
   --lp-ink: #f3f7fb;
+  --lp-ink-3: var(--lp-muted);
   --lp-ink-2: #b3c1ce;
-  --lp-muted: #6f8091;
+  --lp-muted: #96a7b9;
 
   /* Semantic Camp & Signal Colors (Strictly Stable) */
   --lp-brand: #54d2e8;
@@ -72,14 +75,16 @@
   --lp-rail: #edebe4;
   --lp-panel: rgba(255, 255, 255, 0.90);
   --lp-solid: #ffffff;
+  --lp-sprite: #445463;
   --lp-elev: rgba(17, 25, 23, 0.045);
-  --lp-line: rgba(17, 25, 23, 0.085);
+  --lp-line: rgba(17, 25, 23, 0.13);
   --lp-line-hi: rgba(17, 25, 23, 0.16);
   --lp-rim: inset 0 1px 0 rgba(255, 255, 255, 0.92);
 
   --lp-ink: #111917;
+  --lp-ink-3: var(--lp-muted);
   --lp-ink-2: #46554f;
-  --lp-muted: #7a8882;
+  --lp-muted: #566660;
 
   --lp-brand: #117087;
   --lp-brand-soft: rgba(17, 112, 135, 0.10);
@@ -89,9 +94,9 @@
   --lp-ally: #117087;
   --lp-ally-soft: rgba(17, 112, 135, 0.10);
   --lp-ally-ink: #ffffff;
-  --lp-enemy: #c74630;
+  --lp-enemy: #ac3625;
   --lp-enemy-soft: rgba(199, 70, 48, 0.10);
-  --lp-gold: #8e7438;
+  --lp-gold: #73591f;
   --lp-gold-soft: rgba(142, 116, 56, 0.11);
   --lp-prism: #6b4ce6;
   --lp-prism-soft: rgba(107, 76, 230, 0.11);
@@ -133,4 +138,9 @@
   .lp-pressable:active {
     transform: none;
   }
+}
+
+:is(.desktop-app,.draft) :is(button,select,input,summary):focus-visible {
+  outline:2px solid var(--lp-brand,var(--accent));
+  outline-offset:-2px;
 }

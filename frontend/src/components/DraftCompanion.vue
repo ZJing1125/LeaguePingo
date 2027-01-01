@@ -118,7 +118,7 @@ const last10Line = computed(() => {
 </template>
 
 <style scoped>
-.draft {display:grid;grid-template-rows:44px minmax(0,1fr) 76px;flex:1;min-height:0;overflow:auto;background:var(--lp-bg);color:var(--lp-ink);font:12px/1.45 var(--lp-font-sans)}
+.draft {display:grid;grid-template-rows:44px minmax(0,1fr) 76px;flex:1;min-height:0;overflow:hidden;background:var(--lp-bg);color:var(--lp-ink);font:12px/1.45 var(--lp-font-sans)}
 header,article,.bans,.items {display:flex;align-items:center}
 header {padding:0 13px;justify-content:space-between;background:var(--lp-ally-soft);color:var(--lp-ally)}
 .bans,.items {gap:3px;min-width:0}
@@ -141,7 +141,7 @@ article i {width:35px;height:35px;border:1px dashed var(--lp-line-hi);border-rad
 .who small {color:var(--lp-ally);margin-left:6px}
 .intent-tag {font-style:normal;font-size:10px;padding:0 5px;border-radius:4px;margin-left:5px;background:var(--lp-elev);color:var(--lp-ink-2);border:1px solid var(--lp-line)}
 .blocked {color:var(--lp-enemy)}
-footer {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr 1fr;align-items:center;gap:2px 8px;padding:6px 14px;border-top:1px solid var(--lp-line-hi);background:var(--lp-solid)}
+footer {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr 1fr;align-items:center;gap:2px 4px;padding:6px 10px;border-top:1px solid var(--lp-line-hi);background:var(--lp-solid)}
 .foot-title {display:flex;align-items:center;gap:6px;min-width:0}
 footer strong {color:var(--lp-ally);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .prep-badge {flex:none;font-size:10px;font-weight:600;padding:0 5px;border-radius:4px}
@@ -155,5 +155,11 @@ footer button:hover {color:var(--lp-ally)}
 footer button:disabled {opacity:.45}
 [data-phase="last10"] article:not(.self) {opacity:.55}
 [data-phase="last10"] footer {background:var(--lp-ally-soft)}
-@media(max-height:380px){.draft{grid-template-rows:44px 130px 76px}}
+header strong, footer button {white-space:nowrap}
+footer .rune-failure {white-space:normal;overflow-wrap:anywhere}
+@media(max-height:540px){
+  article {min-height:48px;padding-inline:10px}
+  .composition,.enemy-picks {padding:4px 10px}
+  .who span {margin-top:0}
+}
 </style>

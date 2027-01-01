@@ -137,4 +137,6 @@ small,dt{color:var(--lp-ink-2);font-size:11.5px}
 dd{margin:3px 0 0;font-weight:650;font-size:12.5px;color:var(--lp-ink)}
 .footnote{display:block;font-size:11px;color:var(--lp-muted)}
 @media (max-width: 820px){.ranked-evidence{margin:12px 16px 8px;padding:12px 14px}}
+.ranked-evidence {overflow-wrap:anywhere}
+.camp-row {row-gap:5px}
 </style>

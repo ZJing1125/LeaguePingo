@@ -20,6 +20,6 @@ const position = computed(() => {
 </template>
 
 <style scoped>
-.augment-icon { display:inline-grid; place-items:center; flex:none; vertical-align:middle; border-radius:20%; background-color:#292240; color:white; line-height:1; }
-.sprite { background-image:url("../assets/game/match-augments.webp"); background-size:1600% 1600%; }
+.augment-icon { display:inline-grid; place-items:center; flex:none; vertical-align:middle; border-radius:20%; background-color:var(--lp-brand-soft,var(--panel)); color:var(--lp-brand,var(--accent)); box-shadow:inset 0 0 0 1px var(--lp-line-hi,var(--border)); line-height:1; }
+.sprite { background-color:var(--lp-sprite,var(--muted)); background-image:url("../assets/game/match-augments.webp"); background-size:1600% 1600%; }
 </style>

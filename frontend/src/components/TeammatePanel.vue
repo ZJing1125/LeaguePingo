@@ -25,12 +25,15 @@ const teammates = computed(() => recentTeammates(props.matches, props.connection
 </template>
 
 <style scoped>
-.teammates { border:1px solid var(--border); background:var(--panel); border-radius:8px; padding:0 12px 6px; min-width:0; }
-h2 { font-size:13px; margin:0; line-height:40px; border-bottom:1px solid var(--border); }
+.teammates { grid-column:1/-1; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); column-gap:20px; border:1px solid var(--border); background:var(--panel); border-radius:8px; padding:0 12px 6px; min-width:0; }
+h2 { grid-column:1/-1; font-size:13px; margin:0; line-height:40px; border-bottom:1px solid var(--border); }
 .teammates .teammate { display:grid; grid-template-columns:minmax(0,1fr) auto 38px; width:100%; padding:8px 0; gap:5px; align-items:center; font-size:12px; text-align:left; }
 strong { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
 span, b { font-size:11px; color:var(--muted); }
 b { text-align:right; font-variant-numeric:tabular-nums; }
 i { grid-column:1/-1; display:block; height:3px; border-radius:2px; background:color-mix(in srgb,var(--loss) 60%,transparent); }
 i i { background:var(--win); }
+.teammates button.teammate:enabled:hover {background:var(--hover);text-decoration:none}
+.teammates button.teammate:enabled:hover strong {color:var(--accent)}
+.teammate b {white-space:nowrap}
 </style>

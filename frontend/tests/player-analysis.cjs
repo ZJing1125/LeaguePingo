@@ -1,3 +1,4 @@
+const {checkLayouts}=require('./ui-artifacts.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
 const path=require('node:path');
@@ -65,6 +66,8 @@ async function verifyPlayerHistoryJumps(page, lookups, calls) {
   return request.method()==='POST' && request.url().endsWith('/wails/runtime') && request.postDataJSON()?.args?.args?.[0]===id;
  });
 
+ await checkLayouts(page,'.home-workspace .history-choices','[role=group],.local');
+ await checkLayouts(page,'.home-workspace .teammates','.teammate');
  const firstCard = cards.first();
  assert.equal(await firstCard.locator('.match-mini-roster button[tabindex="0"]').count(),1);
  await firstCard.locator('.match-main').press('Tab');

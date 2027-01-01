@@ -1,3 +1,4 @@
+const {checkLayouts}=require('./ui-artifacts.cjs');
 const assert = require('node:assert/strict');
 
 const roster = JSON.parse(require('node:child_process').execFileSync('go', ['run', './frontend/tests/testdata/roster.go'], {
@@ -41,6 +42,11 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
   if (desktop) {
     const stage=page.locator('.match-stage');
     await stage.waitFor({timeout:3000});
+    await page.locator('.sessions>button').nth(4).click();
+    await page.locator('.hextech-workspace').waitFor({timeout:2000});
+    await page.locator('.scope-tabs button').nth(2).click();
+    await checkLayouts(page,'.hextech-workspace','.hextech-body,.catalog-grid,.scope-tabs');
+    await page.locator('.sessions>button').nth(1).click();
     await page.locator('.sessions>button').nth(3).click();
     await push();
     await stage.waitFor({timeout:3000});
@@ -146,11 +152,16 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         assert.match(await panel.innerText(),/打野.*拿下史诗野怪，保持零阵亡/);
         assert.match(await panel.innerText(),/本人 · 大龙/);
         assert.ok(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth));
+        await checkLayouts(page,'.ranked-evidence','.camp-row,dl');
         await emit('live',{...frame,seq:3,focus:{...focus,allies:undefined,push:undefined,evidence:{levels:gap,kills:gap}}});
         assert.ok(await panel.evaluate(e=>e.open));
         assert.doesNotMatch(await panel.innerText(),/打野|拿下史诗野怪|黑马候选|大龙|连续入选|团战转化|史诗资源 ×|正在追回|我方反超|我方 4 人/);
         await emit('live',{...frame,seq:4});
         assert.equal(await panel.count(),0);
+        await push({phase,stage:'in-game',queueId:2400});
+        await emit('live',{...frame,seq:5,queueId:2400,modeKind:'hextech_aram',capturedAtMs:Date.now(),mayhem:JSON.stringify({hero:84,region:'global',top:[1056,1112,1329].map(id=>({id,name:'终极不可阻挡'})),enemy:136,item:3089,streak:12,kills:[20,10]})});
+        await page.locator('.mayhem-brief').waitFor({timeout:2000});
+        await checkLayouts(page,'.mayhem-brief','.choices span,.choices b,.threat span');
       }
       if (phase === 'EndOfGame') {
         previous=reviewPayload;
@@ -381,6 +392,22 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
   assert.equal(initial.height,76);
   assert.equal(await apply.innerText(),'应用符文');
   const buttonBox=await apply.boundingBox();
+  const stress=players.map((p,i)=>({...p,championId:[84,105,99,40,1,51,119,222,236,67][i],championState:i===2?'intent':'selected',
+    ...(i===2?{spell1Id:11,spell2Id:4,position:'mid',history:[14,54,12].map(championId=>({championId,queueId:420,position:'mid',duration:1600}))}:{})}));
+  for(const height of [540,380]){
+    await page.setViewportSize({width:324,height});
+    await push({draftPhase:'last10',draftAllyBans:[103,55,22,21,7],draftEnemyBans:[16,17,18,19,20],
+      currentRunes:{primaryStyleId:8000,keystoneId:8005},participants:stress});
+    assert.equal(await panel.locator('.fill .game-icon').count(),3);
+    if(process.env.LAYOUT_SHOTS) await page.screenshot({path:process.env.LAYOUT_SHOTS+"-draft"+height+".png"});
+    assert.ok(await panel.evaluate(el=>Math.abs(el.querySelector("footer").getBoundingClientRect().bottom-el.getBoundingClientRect().bottom)<=2));
+    assert.equal(await panel.locator('.bans .game-icon').count(),10);
+    assert.match(await panel.innerText(),/偏全 AP[\s\S]*符文未匹配[\s\S]*应用符文[\s\S]*非打野带了惩戒/);
+    assert.equal((await panel.locator('footer').boundingBox()).height,76);
+    assert.equal((await panel.locator('header').boundingBox()).height,44);
+    assert.ok(await panel.locator('footer button,.rune-failure,.prep-badge,.foot-title,header').evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1 && e.scrollHeight<=e.clientHeight+1)));
+  }
+  await page.setViewportSize({width:324,height:640});
   const apTeam=players.map((p,i)=>p.team==='ally'
     ? {...p,championId:[84,105,99,40,0][i],championState:i===3?'intent':'selected'} : p);
   const gap=panel.locator('.composition');

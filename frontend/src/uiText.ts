@@ -8,7 +8,7 @@ export const uiText = {
     title:"局内语音", enabled:"启用", muted:"静音", volume:"音量", preview:"试听", playing:"试听中…",
     category:"提醒类别", unknown:"状态未知", combat:"近期交战",
     resource:"资源时间", personal:"自身状态", item:"装备成型", situation:"局势变化", positive:"正向反馈", mayhem:"娱乐模式",
-    help:"使用 Windows 本地中文语音。试听不会开启自动播报。近 8 秒本人参与击杀或阵亡时按近期交战处理，其余时间状态未知。两项都不允许时，该类全局静默。设置即时保存。",
+    help:"使用 Windows 本地中文语音，试听不启用播报。近 8 秒内参杀或阵亡算近期交战，其余时间为状态未知。两项均关闭时该类静音。设置自动保存。",
   },
   mayhemLive: {
     cn:'国服', global:'全球参考', unknown:'区域未明', noVersion:'版本未明',

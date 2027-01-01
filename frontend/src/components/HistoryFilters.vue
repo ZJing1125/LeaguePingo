@@ -58,4 +58,10 @@ button[aria-pressed=true], .chip { color:var(--accent); background:color-mix(in 
 .history-choices select:not(.more) { max-width:112px; padding:3px 22px 3px 6px; }
 .chip { justify-content:space-between; }
 .chip span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.history-choices {container-type:inline-size}
+.history-choices button {white-space:nowrap}
+@container(max-width:525px) {
+  .local {margin-left:0;flex:1 0 100%;justify-content:space-between}
+  .history-choices > [role=group] {flex:1 0 100%;justify-content:space-between}
+}
 </style>

@@ -27,6 +27,7 @@ function label(n:JudgmentNode) {
 
 <style scoped>
 .judgments {display:grid;gap:6px;padding:10px 0;font-size:13px;color:var(--lp-ink)}
-ol {display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:0;list-style:none;color:var(--lp-ink-2)}
+ol {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,276px),1fr));gap:0 18px;margin:0;padding:0;list-style:none;color:var(--lp-ink-2)}
+li {display:grid;grid-template-columns:46px 1fr;line-height:1.55;padding:6px 0;border-top:1px solid var(--lp-line,var(--border))}
 time {color:var(--lp-brand);font-variant-numeric:tabular-nums;margin-right:5px;font-weight:650}
 </style>

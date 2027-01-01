@@ -383,7 +383,7 @@ function openGuideTab() {
   font-variant-numeric: tabular-nums;
 }
 :root[data-theme="light"] .hextech-workspace {
-  --hx: #6b4ce6;
+  --hx: #593ac2;
   --hx-soft: rgba(107, 76, 230, 0.10);
   --hx-border: rgba(107, 76, 230, 0.28);
 }
@@ -644,5 +644,13 @@ function openGuideTab() {
   .hextech-body { grid-template-columns: 1fr; padding: 16px 20px; }
   .hextech-hero { padding: 20px; }
   .hero-picker { padding-inline:20px; }
+}
+@media(max-width:1000px) {
+  .hero-copy {min-width:0}
+  .hextech-body {padding-inline:18px}
+  .scope-tabs {flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce) {
+  .hextech-workspace button {transition:none;transform:none}
 }
 </style>

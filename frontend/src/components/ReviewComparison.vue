@@ -108,24 +108,27 @@ strong,.hero b,.tags b { color:var(--accent); }
 header { margin:14px 0 8px; }
 .teams { display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); }
 .teams section { border:1px solid var(--border); border-radius:7px; }
-.line { display:grid; align-items:center; grid-template-columns:minmax(98px,1fr) 64px minmax(215px,2fr); gap:6px; padding:6px 9px; }
-.live .line { grid-template-columns:minmax(98px,1fr) 64px 66px minmax(215px,2fr); }
+.line { display:grid; align-items:center; grid-template-columns:minmax(98px,1fr) 64px minmax(236px,2fr); gap:6px; padding:6px 9px; }
+.live .line { grid-template-columns:minmax(98px,1fr) 64px 66px minmax(236px,2fr); }
 .headings { background:var(--raised); color:var(--muted); font-size:11px; }
 .headings b { font-size:12px; color:var(--text); }
 button.line { width:100%; background:none; border:0; border-radius:0; border-top:1px solid var(--border); text-align:left; font:inherit; color:inherit; }
-button.line:disabled { opacity:1; cursor:default; }
+button.line:enabled {cursor:pointer}
+button.line:disabled { opacity:1; cursor:default; color:inherit; }
+button.line:disabled:not(.self):hover {background:transparent}
+button.line:enabled .hero span {text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--lp-brand-border,var(--border))}
 button.line.self { background:color-mix(in srgb,var(--accent) 7%,transparent); }
 button.line:enabled:hover,button.line:focus-visible { background:color-mix(in srgb,var(--accent) 13%,transparent); }
 .hero span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
 .hero b { flex:none; }
-.actual { display:grid; grid-template-columns:1.7fr 1fr 1fr 1fr; gap:3px; text-align:right; white-space:nowrap; }
+.actual { display:grid; grid-template-columns:minmax(88px,1.7fr) minmax(48px,1fr) minmax(44px,1fr) minmax(42px,1fr); gap:3px; text-align:right; white-space:nowrap; }
 
 @container (max-width:1050px) { .teams { grid-template-columns:1fr; } }
 @container (max-width:740px) {
   .summary { align-items:stretch; flex-direction:column; gap:10px; }
   .metrics { max-width:none; }
 }
-@container (max-width:500px) {
+@container (max-width:535px) {
   .line,.live .line { grid-template-columns:1fr auto auto; }
   .actual { grid-column:1/-1; }
   .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }

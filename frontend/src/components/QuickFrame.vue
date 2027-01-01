@@ -5,6 +5,7 @@ import { championName, quickIconReady } from '../gameAssets';
 import { quickGap } from '../design/gapText';
 import { completedItems, entries } from '../design/focusEntries';
 import { uiText } from '../uiText';
+import { mayhemBrief } from '../hextechInsights';
 import MayhemBrief from './MayhemBrief.vue';
 import GameIcon from './GameIcon.vue';
 
@@ -23,6 +24,7 @@ const copy=uiText.quick;
 const order=['allies','opponents','kills','levels','feedback','self','share','build','reference','gold','alt'] as const;
 // Derive density and portrait availability once per press.
 const initial={...props.view.frame.rows};
+const brief = initial.mayhem ? mayhemBrief(initial.mayhem) : undefined;
 const present=order.filter(key=>initial[key]!==undefined);
 const dense=present.length>6;
 const crowded=[initial.allies,initial.opponents].some(v=>v && v.split(',').length>2);
@@ -87,8 +89,8 @@ watch(()=>props.view, (view,_,cancel)=>{
 
 <template>
   <section ref="panel" :class="{anchored:view.anchored,dense,crowded}" class="quick-frame lp-surface lp-u3-surface" :aria-label="copy.title">
-    <header><strong :class="{growth:initial.growth || initial.decision}">{{ headline }}</strong><time>{{ clock(view.frame.start) }} – {{ clock(view.frame.end) }}</time></header>
-    <MayhemBrief v-if="initial.mayhem" :payload="initial.mayhem" compact />
+    <header><strong :class="{growth:initial.growth || initial.decision}">{{ headline }}</strong><small v-if="brief?.top?.length">{{ brief.origin }}</small><time>{{ clock(view.frame.start) }} – {{ clock(view.frame.end) }}</time></header>
+    <MayhemBrief v-if="brief" :frozen="brief" compact />
     <dl>
       <div v-for="key in present" :key="key" :data-fact="key" :class="{withdrawn: !view.frame.rows[key], caution:key==='feedback' && (initial.feedback==='deaths'||initial.feedback?.startsWith('repeat:'))}">
         <template v-if="key==='allies' || key==='opponents'">
@@ -139,7 +141,8 @@ header, dl div { display: flex; align-items: baseline; justify-content: space-be
 header { padding-bottom: .65em; border-bottom: 1px solid var(--lp-line-hi); }
 header strong { font-size: 1.12em; }
 header strong.growth {white-space:nowrap;font-size:min(1.12em,3.45vw)}
-time { color: var(--lp-ally); font-family: var(--lp-font-mono); }
+header small {color:var(--lp-ink-2);font-size:.84em}
+time { white-space:nowrap; color: var(--lp-ally); font-family: var(--lp-font-mono); }
 dl { margin: .35em 0 0; }
 dl div { padding: .37em 0; align-items: center; min-height: 2.2em; box-sizing: border-box; }
 .withdrawn { visibility: hidden; }
@@ -174,6 +177,11 @@ footer {color:var(--lp-ink-2);font-size:.85em;text-align:right}
 }
 @media(max-width:440px) {
   dl div {gap:8px}
+  header {gap:4px}
+  header time {font-size:11px}
+  header strong.growth {font-size:12px}
+  .quick-frame:has(.mayhem-brief) {padding:9px 10px;font-size:12px}
+  .candidates {font-size:12px;gap:3px}
 }
 [data-fact="feedback"].caution dd {color:var(--lp-ink)}
 @media(max-width:540px) {

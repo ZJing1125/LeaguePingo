@@ -64,8 +64,15 @@ async function preview() {
 .tools { gap:12px; }
 .voice input { accent-color:var(--accent); margin:0; }
 .voice input[type=range] { width:90px; }
-.rules { display:grid; grid-template-columns:1.2fr .7fr 1fr 1fr; align-items:center; text-align:center; font-size:12px; }
+.rules { display:grid; align-items:center; text-align:center; font-size:12px; }
 .rules span:first-child,.rules label + span { text-align:left; }
 .rules label { display:grid; place-items:center; min-height:30px; }
 .voice p { font-size:12px; line-height:1.6; }
+.rules {grid-template-columns:minmax(76px,1.2fr) minmax(44px,.7fr) repeat(2,minmax(58px,1fr));border:1px solid var(--border);border-radius:8px}
+.rules > * {padding:5px;min-width:0;box-sizing:border-box}
+.rules > :nth-child(-n+4) {background:var(--raised);color:var(--text);font-weight:600}
+.rules > :nth-child(n+5) {border-top:1px solid var(--border);height:100%;align-content:center}
+.rules label:has(input:enabled) {cursor:pointer}
+.rules label:has(input:enabled):hover {background:var(--hover)}
+.tools label {flex-wrap:nowrap;white-space:nowrap}
 </style>

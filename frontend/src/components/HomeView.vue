@@ -87,8 +87,8 @@ const historyMessage = computed(() => filtering.value ? uiText.historyFilters.em
 </template>
 <style scoped>
 .home-choices { padding:6px 10px; border-bottom:1px solid var(--border); }
-.streak { margin-left:6px; padding:2px 5px; border-radius:4px; background:color-mix(in srgb,currentColor 10%,transparent); color:var(--win); font-size:11px; white-space:nowrap; }
-.streak.loss { color:var(--loss); }
+.streak { margin-left:6px; padding:2px 5px; border-radius:4px; background:color-mix(in srgb,currentColor 10%,transparent); color:var(--lp-ally,var(--win)); box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 24%,transparent); font-size:11px; white-space:nowrap; }
+.streak.loss { color:var(--lp-enemy,var(--loss)); }
 /* Scope inside :where and retain original specificity with :is; child boundaries use :deep. */
 :where(.home-workspace):is(.home-workspace) { flex: 1; min-height: 0; padding: 16px 22px 20px; overflow: auto; scrollbar-gutter: stable; }
 .home-recent-actions { display: inline-flex; align-items: center; gap: 10px; }
