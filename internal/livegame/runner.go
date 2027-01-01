@@ -285,6 +285,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	}
 	r.prepareFocusWith(s.GameTime, evidence)
 	r.reviewMem.observeSignals(raw, s, r.situation)
+	r.projectMayhem(&s, raw.inventory, now)
 	if r.quick.Recent.End > r.quick.Recent.Start {
 		r.quick.Build = r.prepareBuild(raw, s, now)
 		if q := r.quick.Build; r.quick.hasAlternative() {
@@ -293,8 +294,6 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	}
 	r.projectDecision(s)
 	r.quick.Decision.resourceWindow(s, r.opening.verifiedRole())
-	s.Mayhem = r.mayhemProjection(s, now, raw.inventory)
-	r.quick.Mayhem = s.Mayhem
 	before := r.hold.frame
 	if s.Status == "active" && s.GameTime < before.Facts.Recent.End {
 		r.hold.frame = HeldQuick{}
@@ -504,8 +503,9 @@ func liveAnalysisQueue(queue int) bool {
 type Snapshot struct {
 	Mayhem string `json:"mayhem,omitempty"`
 	// Local audio evidence only; never forwarded to either renderer.
-	Participation bool `json:"-"`
-	RecentCombat  bool `json:"-"`
+	MayhemStyle   string `json:"-"`
+	Participation bool   `json:"-"`
+	RecentCombat  bool   `json:"-"`
 	resources     string
 	resourceBrief string
 	Focus         *FocusSnapshot  `json:"focus,omitempty"`

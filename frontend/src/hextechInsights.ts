@@ -57,9 +57,9 @@ const patterns = knowledge.patterns as [Build, ...Tag[]][];
 
 // Match each mechanism to a different augment. The card being explained
 // must participate, even when two other candidates already form a pair.
-function combo(groups:Tag[][]) {
+function combo(groups:Tag[][], options=patterns) {
   if (groups.length < 2) return "";
-  for (const [name,...keys] of patterns) {
+  for (const [name,...keys] of options) {
     if (keys.length > groups.length) continue;
     for (const key of keys) {
       if (!groups[0].includes(key)) continue;
@@ -92,6 +92,12 @@ export function explain(a: Choice, hero: number, picked: Choice[] = [], owned:nu
 
 const equipment: Partial<Record<Tag,number[]>> = knowledge.equipment;
 
+// Review the final choices in pattern priority order, not selection order.
+function formation(groups:Tag[][], hero:number) {
+  const viable=groups.filter(g=>!caution(g,hero,groups.flat()));
+  return patterns.find(p=>viable.some((g,i)=>combo([g,...viable.filter((_,j)=>j!==i)],[p])))?.[0];
+}
+
 export function mayhemReview(m?: Match) {
   if (m?.queueId !== 2400) return null;
   const choices = [...new Set(m.augmentIds)].filter(id => id > 0)
@@ -103,10 +109,10 @@ export function mayhemReview(m?: Match) {
       .map(id => (catalog.items as Record<string, {name:string}>)[id]?.name).filter(Boolean);
     return [copy.styles[key][0], ...new Set(items)].join(copy.join);
   });
-  const viable = groups.filter(g => !caution(g,m.championId,groups.flat()));
-  const flow = viable.map((g,i) => combo([g,...viable.filter((_,j) => i!==j)])).find(Boolean);
-  if (flow) lines.unshift(flow.split(copy.join)[0]);
-  return { choices, lines: [...new Set(lines)] };
+  const flow=formation(groups,m.championId);
+  if (flow) lines.unshift(copy.builds[flow].split(copy.join)[0]);
+  const synced=[...new Set(m.items?.filter((id):id is number=>!!id && groups.flat().some(k=>equipment[k]?.includes(id))))];
+  return { choices, title:flow && copy.titles[flow], synced, lines: [...new Set(lines)] };
 }
 interface Brief {
   region?: string;
@@ -114,6 +120,7 @@ interface Brief {
   hero?: number;
   top?: Choice[];
   picked?:number[];
+  flow?:Build;
   risks?:Choice[];
   items?:number[];
   kills?: [number,number];
@@ -132,8 +139,7 @@ export function guideOrigin(region?: string, version?: string) {
 export function mayhemBrief(payload: string) {
   const b = JSON.parse(payload) as Brief;
   const picked=b.picked?.map(localChoice) ?? [];
-  const groups=picked.map(mechanisms);
-  const flow=groups.map((g,i)=>combo([g,...groups.filter((_,j)=>j!==i)])).find(Boolean)?.split(copy.join)[0];
+  const flow=picked.length>=2 && b.flow ? copy.titles[b.flow] : undefined;
   return { ...b, picked, flow, origin: guideOrigin(b.region,b.version), top: b.top?.map(a => {
     const keys = mechanisms(a);
     const risk = caution(keys,b.hero || 0);

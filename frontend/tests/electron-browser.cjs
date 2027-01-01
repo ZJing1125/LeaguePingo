@@ -438,18 +438,19 @@ async function run() {
         ];
         for(const [width,height,token] of [[400,320,24],[780,480,26]]) {
           const mayhem=JSON.stringify({region:'global',version:'16.24',hero:84,
-            top:[8,4,1].flatMap(rarity=>['珠光护手','终极不可阻挡','史上最大雪球'].map((name,i)=>({name,id:rarity*100+i,rarity,linked:i===0}))),
-            picked:[1022,1225,1047,1068],risks:[{id:1056,name:'由心及物'},{id:1060,name:'史上最大雪球'}],
+            top:[[1029,1112,1329],[1079,1181,1211],[1051,1388,1406]].flatMap((ids,j)=>ids.map((id,i)=>({
+              name:require('../src/assets/game/match-augments.json')['aram-mayhem'][id],id,rarity:[8,4,1][j],linked:i===0}))),
+            flow:'barrage',picked:[1022,1225,1047,1068],risks:[{id:1056,name:'由心及物'},{id:1060,name:'海洋龙魂'}],
             kills:[25,22],takedowns:19,enemy:136,streak:12,item:3089});
-          r204Cases.push({token,width,height,rows:{mayhem,build:'灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2300',gold:'持有 1234 · 还差 1066 金'}},
+          r204Cases.push({token,width,height,rows:{mayhem,alt:'鬼索的狂暴之刃',build:'灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2300',gold:'持有 1234 · 还差 1066 金'}},
             {token:token+1,width,height,rows:{...r204Cases[1].rows,situation:'lead',allies:'push:136sb,888',opponents:'push:238b,164',growth:'accelerate',decision:width===400?'连续参战控图，节奏稳定':undefined,spikes:'238:3089',impact:'136,238'}});
         }
         for (const tc of r204Cases) {
           await page.setViewportSize({ width: tc.width, height: tc.height });
           await page.evaluate(({ token, rows, start, end, pushStart, pushEnd, exposureStart, exposureEnd }) => window.testEmit('leaguepingo:quick', {
             token, anchored: true, frame: { press: token,
-              ...(rows.mayhem ? {buildItemId:3089,buildGap:1066}:{}),
-              ...(rows.alt ? {phase:'early',buildItemId:3089,buildGap:1550,altItemId:3157,altGap:0,altReason:'补护甲 · 沿用无用大棒',altSaving:250,resource:'小龙（龙魂点）',resourceSeconds:29}:{}),
+              ...(rows.mayhem ? {buildItemId:3089,buildGap:1066,altItemId:3124,altReason:'契合特效流 · 沿用散件',altGap:1999}:{}),
+              ...(rows.alt && !rows.mayhem ? {phase:'early',buildItemId:3089,buildGap:1550,altItemId:3157,altGap:0,altReason:'补护甲 · 沿用无用大棒',altSaving:250,resource:'小龙（龙魂点）',resourceSeconds:29}:{}),
               start: start ?? 120, end: end ?? 240, pushStart, pushEnd, exposureStart, exposureEnd, expires: Date.now() + 4000, rows },
           }), tc);
           await page.waitForFunction((t) => window.quickAcks.includes(t), tc.token, { timeout: 2000 });
@@ -460,6 +461,8 @@ async function run() {
             if(process.env.LAYOUT_SHOTS) await page.screenshot({path:process.env.LAYOUT_SHOTS+"-quick"+tc.token+".png"});
             if(tc.rows.mayhem) {
               assert.match(await quick.innerText(),/棱彩[\s\S]+金[\s\S]+银[\s\S]+收益受限[\s\S]+1066/);
+              assert.equal(await quick.locator('.flow-badge').innerText(),'暴击风暴');
+              assert.match(await quick.locator('[data-fact="alt"]').innerText(),/联动备选[\s\S]+1999[\s\S]+契合特效流/);
               assert.equal(await quick.locator('.choices .augment-icon').count(),9);
               assert.equal(await quick.locator('.linked').count(),3);
               assert.equal(await quick.locator('.picked .augment-icon').count(),4);
@@ -522,7 +525,7 @@ async function run() {
         await page.evaluate(({s,o})=>{
           window.testEmit('leaguepingo:snapshot',{...s,queueId:2400,connected:true,gameId:5,connectionId:3,selfKey:'self',phase:'ChampSelect',stage:'champ-select',participants:[{key:'self',team:'ally',championId:67,history:[]}]});
           const query={mode:'aram-mayhem',champion:67,position:'mid'};
-          const augments=[1022,1225].map((id,i)=>({id,rarity:4,tier:1,name:['灵巧','虚幻武器','史上最大雪球','由心及物'][i],description:''}));
+          const augments=[1022,1225].map((id,i)=>({id,rarity:4,tier:1,name:['灵巧','双刀流'][i],description:''}));
           window.testCards={scope:'3:self:5',revision:90000,status:'ready',query,base:{query,augments,skills:[],builds:[],runes:[],fetchedAt:new Date().toISOString()}};
           window.testEmit('leaguepingo:guide',window.testCards);
           window.testEmit('leaguepingo:overlay',o);
@@ -530,8 +533,11 @@ async function run() {
         await page.locator('.guide-tab').click({timeout:3000});
         const search=page.locator('.augment-filters input');
         for(const [q,name] of [['xq','史上最大雪球'],['yxjw','由心及物']]){
+          const start=await page.evaluate(()=>performance.now());
           await search.fill(q,{timeout:3000});
           assert.ok((await page.locator('.augment-list').innerText()).includes(name));
+          const elapsed=await page.evaluate(t=>performance.now()-t,start);
+          console.log(`Offline search ${q} to rendered match: ${Math.round(elapsed)}ms`);
         }
         await search.fill('');
         await page.locator('.augment-row input').first().check();

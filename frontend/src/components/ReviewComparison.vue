@@ -35,8 +35,11 @@ function delta(value: number | null) {
         </template>
         <span v-else>{{ historyHeroName(data.self.summary.championId) }}</span>
         <template v-if="recap">
-          <span>{{ uiText.hexInsights.recap }}
+          <span class="synced"><b v-if="recap.title">{{ recap.title }}</b>{{ uiText.hexInsights.recap }}
             <AugmentIcon v-for="a in recap.choices" :key="a.id" :id="a.id" :name="a.name"/>
+          </span>
+          <span v-if="recap.synced.length" class="synced">{{ uiText.hexInsights.synergy }}
+            <GameIcon v-for="id in recap.synced" :key="id" :id="id" kind="items" :size="20"/>
           </span>
           <span v-for="line in recap.lines" :key="line">{{ line }}</span>
         </template>
@@ -95,6 +98,7 @@ function delta(value: number | null) {
 </template>
 
 <style scoped>
+.synced{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.synced b{color:var(--lp-brand,var(--accent))}
 .comparison { container-type:inline-size; margin:12px 0 18px; font-size:12px; font-variant-numeric:tabular-nums; color:var(--text); }
 .summary,header,.hero,.tags { display:flex; align-items:center; gap:6px; }
 .summary,header { justify-content:space-between; gap:16px; color:var(--muted); }

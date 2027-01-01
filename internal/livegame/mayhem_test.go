@@ -111,3 +111,50 @@ func TestMayhemRarityAndConfirmedPriority(t *testing.T) {
 		t.Fatal(g)
 	}
 }
+
+func TestOnlyConfirmedMayhemCanChangeBuild(t *testing.T) {
+	now := time.Now()
+	r := Runner{champion: "Vayne", queue: 2400, gamePatch: "16.24"}
+	query := guides.Query{Mode: "aram-mayhem", Champion: 67, Patch: "16.24", Position: "mid"}
+	state := guides.State{Query: query, Status: "ready", Candidates: []int{1022, 1225}, Base: &guides.Guide{
+		Query: query, Version: "16.24", FetchedAt: now, Builds: []guides.BuildSection{{Label: "核心装备", Options: []guides.Build{{IDs: []int{3031}}, {IDs: []int{3124}}}}},
+	}}
+	r.baseline = baselineFrom(state, 2400, "16.24", r.champion)
+	raw := Raw{inventory: &inventory{champion: r.champion, items: []int{1037}}}
+	gold := 600
+	quote := func() (Snapshot, *NativeQuick) {
+		r.augments = r.publicAugments(state)
+		s := Snapshot{Status: "active", Mode: "hextech_aram", Gold: &gold}
+		s.Builds = bundledItems.advise(raw, s, r.gamePatch, r.baseline)
+		r.projectMayhem(&s, raw.inventory, now)
+		r.quick.Build = r.prepareBuild(raw, s, now)
+		return s, HeldQuick{ExpiresAt: now.Add(time.Second), Facts: r.quick}.packet(1)
+	}
+	s, p := quote()
+	if p.BuildItemID != 3031 || p.AltItemID != 0 || s.MayhemStyle != "" {
+		t.Fatalf("candidates affected advice: %+v %+v", r.baseline, p)
+	}
+	state.Picked = []int{1225}
+	s, p = quote()
+	if p.AltItemID != 3124 || !strings.Contains(p.AltReason, "沿用散件") || p.AltGap == nil || s.MayhemStyle != "" {
+		t.Fatalf("missing item: %+v", p)
+	}
+	state.Picked = []int{1022, 1225}
+	s, p = quote()
+	if s.MayhemStyle != "flurry" || !strings.Contains(p.Rows["mayhem"], "flurry") || p.BuildItemID != 3031 {
+		t.Fatal(p, s.MayhemStyle)
+	}
+	state.Picked = []int{1047, 1225, 1022}
+	if s, _ = quote(); s.MayhemStyle != "barrage" {
+		t.Fatal(s.MayhemStyle)
+	}
+	state.Picked = nil
+	if s, p = quote(); p.AltItemID != 0 || s.MayhemStyle != "" {
+		t.Fatal("removed picks retained")
+	}
+	state.Picked = []int{1022, 1225}
+	r.queue = 450
+	if s, p = quote(); p != nil || s.MayhemStyle != "" {
+		t.Fatal("not Mayhem")
+	}
+}

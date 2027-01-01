@@ -246,3 +246,49 @@ func TestPromotionFromEvidence(t *testing.T) {
 		}
 	})
 }
+
+func TestConfirmedStyleOncePerGame(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := settings.Default().Voice
+		c.Enabled = true
+		c.Mayhem = settings.VoiceRule{Enabled: true, Unknown: true}
+		var lines []string
+		s := New(t.Context(), c, func(_ context.Context, line string, _ int) error { lines = append(lines, line); return nil })
+		f := frame()
+		f.QueueID, f.Mode = 2400, "hextech_aram"
+		send := func(style string) {
+			f.Seq++
+			f.MayhemStyle = style
+			f.CapturedAt = time.Now().UnixMilli()
+			s.Observe(f)
+			synctest.Wait()
+		}
+		send("")
+		send("external")
+		send("flurry")
+		if len(lines) != 1 || !strings.Contains(lines[0], "特效机关枪") {
+			t.Fatal(lines)
+		}
+		time.Sleep(time.Minute)
+		send("")
+		send("flurry")
+		f.RecentCombat = true
+		send("barrage")
+		f.RecentCombat = false
+		send("barrage")
+		c.Mayhem.Enabled = false
+		s.Configure(c)
+		send("burn")
+		c.Mayhem.Enabled = true
+		s.Configure(c)
+		send("burn")
+		if len(lines) != 1 {
+			t.Fatal("replayed", lines)
+		}
+		f.GameID++
+		send("flurry")
+		if len(lines) != 2 {
+			t.Fatal("new session", lines)
+		}
+	})
+}

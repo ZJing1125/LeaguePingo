@@ -97,3 +97,15 @@ it("only confirmed picks can complete a candidate's build",()=>{
  expect(matchesCard(pick(1056),"yxjw")).toBe(true);
  expect(matchesCard(pick(1329),"yxjw")).toBe(false);
 });
+
+it("uses only confirmed flow in live and only actual choices and items at settlement",()=>{
+ const guide={hero:67,flow:"flurry",picked:[1022,1225]};
+ expect(mayhemBrief(JSON.stringify(guide)).flow).toBe("特效机关枪");
+ expect(mayhemBrief(JSON.stringify({...guide,picked:[]})).flow).toBeUndefined();
+ const actual={queueId:2400,championId:67,augmentIds:[1047,1225,1022],items:[3153,0,3089]} as Match;
+ expect(mayhemReview(actual)).toMatchObject({title:"暴击风暴",synced:[3153]});
+ expect(mayhemReview({...actual,augmentIds:[1225,1022]})?.title).toBe("特效机关枪");
+ expect(mayhemReview({...actual,augmentIds:[]})).toBeNull();
+ expect(mayhemReview({...actual,queueId:450})).toBeNull();
+ expect(knowledge.patterns.map(([k])=>k).sort()).toEqual(Object.keys(uiText.hexInsights.titles).sort());
+});

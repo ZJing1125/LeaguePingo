@@ -11,7 +11,7 @@ import { date, kda, decimal, errorMessage, percent, sampleStats } from "../prese
 import { uiText } from "../uiText";
 import { acceptGuide, useGuide } from "../useGuide";
 import AppIcon from "./AppIcon.vue";
-import { explain, guideOrigin } from "../hextechInsights";
+import { explain, guideOrigin, mayhemReview } from "../hextechInsights";
 import AugmentIcon from "./AugmentIcon.vue";
 import HistoryGameDrawer from "./HistoryGameDrawer.vue";
 import GameIcon from "./GameIcon.vue";
@@ -115,6 +115,8 @@ const comboMatches = computed(() => {
   if (id == null) return matches.value.slice(0, 8);
   return matches.value.filter((m) => (m.augmentIds ?? []).includes(id));
 });
+
+const recaps=computed(()=>new Map(comboMatches.value.map(m=>[m.gameId,mayhemReview(m)])));
 
 function toggleAugment(id: number) {
   selectedAugmentId.value = selectedAugmentId.value === id ? null : id;
@@ -349,6 +351,11 @@ function openGuideTab() {
               </span>
               <AppIcon name="chevron" :size="15"/>
             </button>
+            <div v-if="recaps.get(m.gameId)?.title || recaps.get(m.gameId)?.synced.length" class="recap">
+              <b>{{ recaps.get(m.gameId)?.title }}</b>
+              <small v-if="recaps.get(m.gameId)?.synced.length">{{ uiText.hexInsights.synergy }}</small>
+              <GameIcon v-for="id in recaps.get(m.gameId)?.synced" :key="id" :id="id" kind="items" :size="18"/>
+            </div>
             <div v-if="matchAugments(m).length" class="combo-pills">
               <button
                 v-for="aug in matchAugments(m)"
@@ -370,6 +377,7 @@ function openGuideTab() {
 </template>
 
 <style scoped>
+.recap{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--lp-brand,var(--accent))}
 .insight{display:block;color:var(--accent);line-height:1.5;white-space:normal;overflow-wrap:anywhere}.insight:empty{display:none}
 .hextech-workspace {
   --hx: #b69cff;

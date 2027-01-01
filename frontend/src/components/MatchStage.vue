@@ -15,6 +15,9 @@ import { scoutStats } from '../scoutStats';
 import { uiText } from '../uiText';
 import JudgmentTimeline from './JudgmentTimeline.vue';
 import { useGuide } from '../useGuide';
+import { reviewInsights } from '../reviewInsights';
+import { mayhemReview } from '../hextechInsights';
+import AugmentIcon from './AugmentIcon.vue';
 import MayhemAugments from './MayhemAugments.vue';
 import MayhemBrief from './MayhemBrief.vue';
 import RankedEvidence from './RankedEvidence.vue';
@@ -81,6 +84,10 @@ const selectedIdx = ref(0);
 let timelineRevision = 0;
 let releaseTimeline: (() => void) | undefined;
 
+const mayhemRecap=computed(()=>{
+  const r=props.snapshot?.review;
+  return desktopStage.value==='review' && r?.queueId===2400 ? mayhemReview(reviewInsights(r)?.self.summary) : null;
+});
 const reviewKey = computed(() => {
   const rev = props.snapshot?.review;
   if (props.stage !== 'review' || !props.snapshot?.connected || !rev || !rev.result) return '';
@@ -319,7 +326,7 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
       </div>
       <template v-if="builds.pivot">
         <div class="live-build-item">
-          <strong>{{ uiText.liveHUD.alternative }}</strong>
+          <strong>{{ live?.queueId===2400 ? uiText.hexInsights.alternate : uiText.liveHUD.alternative }}</strong>
           <GameIcon :id="builds.pivot.itemId" kind="items" :size="24" :title="builds.pivot.name" />
           <span>{{ builds.pivot.name }}</span>
           <b>{{ buildCost(builds.pivot.remainingGold) }}</b>
@@ -338,14 +345,20 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
           <span v-if="review.duration" class="meta">{{ review.duration }}</span>
           <span v-if="review.selfDamagePct != null" class="meta">{{ copy.damageShare(review.selfDamagePct) }}</span>
           <span v-if="review.selfParticipationPct != null" class="meta">{{ copy.participation(review.selfParticipationPct) }}</span>
-          <span v-if="review.allyObjectives" class="meta obj">{{ copy.objectives(review.allyObjectives.dragons, review.allyObjectives.barons, review.allyObjectives.towers) }}</span>
+          <span v-if="review.allyObjectives && snapshot?.review?.queueId!==2400" class="meta obj">{{ copy.objectives(review.allyObjectives.dragons, review.allyObjectives.barons, review.allyObjectives.towers) }}</span>
+        </div>
+        <div v-if="mayhemRecap" class="review-items recap">
+          <b v-if="mayhemRecap.title">{{ mayhemRecap.title }}</b>
+          <AugmentIcon v-for="a in mayhemRecap.choices" :key="a.id" :id="a.id" :name="a.name"/>
+          <small v-if="mayhemRecap.synced.length">{{ uiText.hexInsights.synergy }}</small>
+          <GameIcon v-for="id in mayhemRecap.synced" :key="id" :id="id" kind="items" :size="21"/>
         </div>
         <div v-if="teamComparison" class="team-compare-grid" :aria-label="copy.reviewTeamCompare">
           <div class="cmp-cell"><span>{{ copy.reviewKills }}</span><b class="ally-v">{{ compactNum(teamComparison.allyKills) }}</b><i>:</i><b class="enemy-v">{{ compactNum(teamComparison.enemyKills) }}</b></div>
           <div class="cmp-cell"><span>{{ copy.reviewGold }}</span><b class="ally-v">{{ compactNum(teamComparison.allyGold) }}</b><i>:</i><b class="enemy-v">{{ compactNum(teamComparison.enemyGold) }}</b></div>
           <div class="cmp-cell"><span>{{ copy.reviewDamage }}</span><b class="ally-v">{{ compactNum(teamComparison.allyDamage) }}</b><i>:</i><b class="enemy-v">{{ compactNum(teamComparison.enemyDamage) }}</b></div>
-          <div class="cmp-cell"><span>{{ copy.reviewDragons }}</span><b class="ally-v">{{ compactNum(teamComparison.allyDragons) }}</b><i>:</i><b class="enemy-v">{{ compactNum(teamComparison.enemyDragons) }}</b></div>
-          <div class="cmp-cell"><span>{{ copy.reviewBarons }}</span><b class="ally-v">{{ compactNum(teamComparison.allyBarons) }}</b><i>:</i><b class="enemy-v">{{ compactNum(teamComparison.enemyBarons) }}</b></div>
+          <div v-if="snapshot?.review?.queueId!==2400" class="cmp-cell"><span>{{ copy.reviewDragons }}</span><b class="ally-v">{{ compactNum(teamComparison.allyDragons) }}</b><i>:</i><b class="enemy-v">{{ compactNum(teamComparison.enemyDragons) }}</b></div>
+          <div v-if="snapshot?.review?.queueId!==2400" class="cmp-cell"><span>{{ copy.reviewBarons }}</span><b class="ally-v">{{ compactNum(teamComparison.allyBarons) }}</b><i>:</i><b class="enemy-v">{{ compactNum(teamComparison.enemyBarons) }}</b></div>
           <div class="cmp-cell"><span>{{ copy.reviewTowers }}</span><b class="ally-v">{{ compactNum(teamComparison.allyTowers) }}</b><i>:</i><b class="enemy-v">{{ compactNum(teamComparison.enemyTowers) }}</b></div>
         </div>
         <div v-if="personalHighlights.length" class="review-highlights">
@@ -528,6 +541,7 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
 </template>
 
 <style scoped>
+.recap b{color:var(--lp-brand);background:var(--lp-brand-soft);padding:3px 8px;border-radius:6px}
 .compare-tools{padding:10px 24px;color:var(--lp-ink)}.compare-tools summary{color:var(--lp-brand);cursor:pointer}
 .match-stage {
   flex: 1;

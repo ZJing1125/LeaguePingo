@@ -35,6 +35,7 @@ type Scheduler struct {
 	second   int
 	combat   bool
 	seen     map[string]bool
+	styles   map[string]bool
 	cooldown map[string]time.Time
 	cancel   context.CancelFunc
 	token    uint64
@@ -115,6 +116,23 @@ func readyCue(f livegame.Snapshot) cue {
 	return cue{}
 }
 
+// Only these local templates are speakable. Never read guide text or names.
+var styleLines = map[string]string{
+	"barrage":  "暴击风暴成型，连射更带劲！",
+	"burn":     "灼烧暴击流成型，火力升级！",
+	"guardian": "移动堡垒成型，续航更稳了！",
+	"spell":    "法术暴击流成型，技能也能暴击！",
+	"flurry":   "特效机关枪成型，攻速和特效搭上了！",
+	"tank":     "烈焰重装成型，贴身也有火力！",
+	"blaze":    "无限灼烧流成型，持续输出更顺手！",
+	"sustain":  "团队续航站成型，支援更频繁了！",
+	"shield":   "护盾壁垒成型，防护升级！",
+	"chase":    "疾风走砍流成型，拉扯更灵活！",
+	"ultimate": "大招永动机成型，节奏加快了！",
+	"health":   "重装特效流成型，能扛又能打！",
+	"weave":    "咒刃连击流成型，技能普攻更合拍！",
+}
+
 func cues(f livegame.Snapshot, now time.Time) []cue {
 	if f.QueueID == 2400 && f.Mode == "hextech_aram" {
 		if ready := readyCue(f); ready.key != "" {
@@ -190,6 +208,7 @@ func (s *Scheduler) Observe(f livegame.Snapshot) {
 	if id != s.session || (f.Status == "active" && f.GameTime < s.second) {
 		s.cooldown = make(map[string]time.Time)
 		s.seen = nil
+		s.styles = make(map[string]bool)
 		s.hasFocus = false
 		s.cores = nil
 		s.stop()
@@ -211,6 +230,11 @@ func (s *Scheduler) Observe(f livegame.Snapshot) {
 	expiry := time.UnixMilli(f.CapturedAt).Add(4 * time.Second)
 	next := make(map[string]bool)
 	options := cues(f, now)
+	if line := styleLines[f.MayhemStyle]; mayhem && line != "" && !s.styles[f.MayhemStyle] {
+		// Consume the first occurrence even if muted, in combat or expired.
+		s.styles[f.MayhemStyle] = true
+		options = append([]cue{{"mayhem", "flow-" + f.MayhemStyle, line}}, options...)
+	}
 	if ranked && f.Focus != nil && f.Focus.End == f.GameTime && f.Focus.ExpiresAt > now.UnixMilli() {
 		cores := livegame.ConfirmedCoreIDs(f.Focus.Opponents)
 		if s.hasFocus {

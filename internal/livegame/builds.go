@@ -229,14 +229,17 @@ func (r *Runner) SetGuide(state guides.State) {
 		return
 	}
 	r.guideRevision = state.Revision
-	if top := r.publicAugments(state); top != r.augments {
+	top := r.publicAugments(state)
+	picksChanged := top.picked != r.augments.picked
+	if top != r.augments {
 		r.augments = top
 		r.quick.Mayhem = ""
 		r.latest.Mayhem = ""
+		r.latest.MayhemStyle = ""
 		r.last = ""
 	}
 	next := baselineFrom(state, r.queue, r.gamePatch, r.champion)
-	changed := next.version != r.baseline.version || next.reference != r.baseline.reference ||
+	changed := picksChanged || next.version != r.baseline.version || next.reference != r.baseline.reference ||
 		!next.expires.Equal(r.baseline.expires) || !sameRoutes(next.routes, r.baseline.routes)
 	r.baseline = next
 	if !changed {
@@ -291,11 +294,11 @@ func baselineFrom(s guides.State, queue int, gamePatch, champion string) baselin
 			return baseline{}
 		}
 		routes := []buildRoute{{ids: append([]int{}, primary.IDs...), games: primary.Games}}
-		// Multi-route comparison requires a verified mainstream primary sample;
-		// sampleless primary routes stay single-route only.
-		if primary.Games >= minAlternativeRouteGames {
+		// Mayhem's public core list is ordered but reports no sample counts.
+		// Preserve its alternatives as reference only. Ranked still requires samples.
+		if queue == 2400 || primary.Games >= minAlternativeRouteGames {
 			for _, opt := range section.Options[1:] {
-				if len(opt.IDs) == 0 || len(opt.IDs) > 6 || opt.Games < minAlternativeRouteGames || opt.Games*10 < primary.Games {
+				if len(opt.IDs) == 0 || len(opt.IDs) > 6 || queue != 2400 && (opt.Games < minAlternativeRouteGames || opt.Games*10 < primary.Games) {
 					continue
 				}
 				if routeSeen(routes, opt.IDs) {
@@ -488,6 +491,60 @@ func selectSituationalAlt(alts []BuildAlternative, damageType string, nowMatters
 
 // Called under the runner lock with the guide used by advise. Do not reuse
 // a published quote after a guide change, even for the same item.
+// Only compare the next available finished item in another published core
+// route. The shared equipment pool scores options; it never invents a route.
+func (r *Runner) compareMayhem(q *QuickBuild, inv *inventory, gold *int) {
+	if inv == nil || !strings.EqualFold(inv.champion, r.champion) || len(r.baseline.routes) < 2 {
+		return
+	}
+	best, _ := r.augments.affinity(q.ItemID)
+	for _, route := range r.baseline.routes[1:] {
+		alt, status := bundledItems.routeOnMap(route.ids, inv, r.champion, gold, 12)
+		if status != "ready" || alt.ID == q.ItemID {
+			continue
+		}
+		item := bundledItems.Items[alt.ID]
+		if len(item.From) == 0 || len(item.Into) != 0 || item.SpecialRecipe != 0 {
+			continue
+		}
+		score, label := r.augments.affinity(alt.ID)
+		if score <= best {
+			continue
+		}
+		best = score
+		q.AltItemID, q.AltName, q.AltReason = alt.ID, alt.Name, "mayhem"
+		q.AltRemaining, q.AltOwnedCredit, q.AltDeltaGold = alt.Remaining, alt.OwnedCredit, alt.Remaining-q.Remaining
+		q.AltDefense = "契合" + label
+		if alt.OwnedCredit > 0 {
+			q.AltDefense += " · 沿用散件"
+		}
+		if r.augments.expires.Before(q.ExpiresAt) {
+			q.ExpiresAt = r.augments.expires
+		}
+	}
+}
+
+var affinityLabels = map[string]string{
+	"hit": "特效流", "attack": "攻速流", "crit": "暴击流", "spellCrit": "技能暴击", "haste": "急速流", "heal": "治疗增幅", "tank": "坦度", "speed": "移速流", "physical": "物理输出", "magic": "法术输出", "dot": "灼烧流", "spellblade": "咒刃", "guard": "防护", "armor": "护甲", "mr": "魔抗", "mana": "法力成长", "ultimate": "大招流",
+}
+
+func (g mayhemGuide) affinity(item int) (int, string) {
+	score, label := 0, ""
+	for _, id := range g.picked {
+		if id == 0 || g.risky(id) {
+			continue
+		}
+		for _, tag := range game.Mechanisms(id) {
+			if slices.Contains(game.MayhemEquipment(tag), item) && affinityLabels[tag] != "" {
+				score++
+				label = affinityLabels[tag]
+				break
+			}
+		}
+	}
+	return score, label
+}
+
 func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 	a := s.Builds
 	if (s.Mode != "rift" && !(r.queue == 2400 && s.Mode == "hextech_aram")) || s.Status != "active" || a.Status != "ready" || len(a.Suggestions) != 1 ||
@@ -507,6 +564,9 @@ func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 		q.Gap = max(0, q.Remaining-q.Gold)
 	}
 	if s.Mode == "hextech_aram" {
+		if r.queue == 2400 && r.baseline.mayhem && now.Before(r.augments.expires) && r.augments.picked[0] > 0 {
+			r.compareMayhem(&q, raw.inventory, s.Gold)
+		}
 		return q
 	}
 	if !bundledItems.isDefensiveItem(item.ID) {

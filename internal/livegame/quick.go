@@ -289,6 +289,9 @@ func (f QuickFacts) hasAlternative() bool {
 	if q.AltReason == "completeNow" {
 		return q.GoldKnown && q.AltRemaining <= q.Gold && q.Gold < q.Remaining
 	}
+	if q.AltReason == "mayhem" {
+		return f.Mayhem != ""
+	}
 	if q.AltReason == "stacked" {
 		return f.Decision.damage == q.AltDamageType && f.Decision.damage != ""
 	}
@@ -306,6 +309,9 @@ func formatQuickAlt(q QuickBuild) string {
 }
 
 func (q QuickBuild) altContext(quick bool) string {
+	if q.AltReason == "mayhem" {
+		return q.AltDefense
+	}
 	var parts []string
 	switch q.AltReason {
 	case "repeat":

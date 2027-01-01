@@ -55,6 +55,7 @@ func (r *Runner) publicAugments(s guides.State) mayhemGuide {
 }
 
 type mayhemBrief struct {
+	Flow    string         `json:"flow,omitempty"`
 	Region  string         `json:"region,omitempty"`
 	Version string         `json:"version,omitempty"`
 	Hero    int            `json:"hero,omitempty"`
@@ -74,6 +75,7 @@ func (r *Runner) mayhemProjection(s Snapshot, now time.Time, inv *inventory) str
 		return ""
 	}
 	var b mayhemBrief
+	b.Flow = s.MayhemStyle
 	if now.Before(r.augments.expires) {
 		for _, id := range r.augments.picked {
 			if id > 0 {
@@ -154,13 +156,38 @@ func (g mayhemGuide) risky(id int) bool {
 	if resource != "" && resource != "mana" && slices.Contains(keys, "mana") || slices.Contains(keys, "basic") && slices.Contains(traits, "ultimate") {
 		return true
 	}
+	if slices.Contains(keys, "caster") && slices.Contains(traits, "attack") || slices.Contains(keys, "fragile") && game.Champion(g.hero).Frontline == "tank" || resource == "mana" && slices.Contains(keys, "manaCost") {
+		return true
+	}
 	for _, p := range g.picked {
+		if p == id {
+			continue
+		}
 		tags := game.Mechanisms(p)
 		if slices.Contains(tags, "basic") && slices.Contains(keys, "ultimate") || slices.Contains(tags, "ultimate") && slices.Contains(keys, "basic") {
 			return true
 		}
 	}
 	return false
+}
+
+// Resolve complete patterns in catalog priority order, independent of pick order.
+func (g mayhemGuide) style() string {
+	if g.picked[1] == 0 {
+		return ""
+	}
+	var valid []int
+	for _, id := range g.picked {
+		if id > 0 && !g.risky(id) {
+			valid = append(valid, id)
+		}
+	}
+	for _, pattern := range game.MayhemPatterns() {
+		if matchTags(pattern[1:], valid, 0) {
+			return pattern[0]
+		}
+	}
+	return ""
 }
 
 func (g mayhemGuide) linked(id int) bool {
@@ -229,4 +256,13 @@ func (g *mayhemGuide) rank(list []guides.Augment) {
 			break
 		}
 	}
+}
+
+func (r *Runner) projectMayhem(s *Snapshot, inv *inventory, now time.Time) {
+	s.MayhemStyle = ""
+	if r.queue == 2400 && s.Mode == "hextech_aram" && s.Status == "active" && now.Before(r.augments.expires) {
+		s.MayhemStyle = r.augments.style()
+	}
+	s.Mayhem = r.mayhemProjection(*s, now, inv)
+	r.quick.Mayhem = s.Mayhem
 }

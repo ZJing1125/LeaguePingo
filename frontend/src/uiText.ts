@@ -67,6 +67,12 @@ export const uiText = {
       burst: ["附加伤害", "看触发间隔与目标"], random: ["随机效果", "结果不固定"],
       summon: ["召唤技能", "留意施放时机"], death: ["阵亡触发", "需满足触发条件"], stats: ["属性增益", "结合当前装备取舍"],
     },
+    titles: {
+      barrage:"暴击风暴",burn:"灼烧暴击流",guardian:"移动堡垒",spell:"法术暴击流",
+      flurry:"特效机关枪",tank:"烈焰重装",blaze:"无限灼烧流",sustain:"团队续航站",
+      shield:"护盾壁垒",chase:"疾风走砍流",ultimate:"大招永动机",health:"重装特效流",weave:"咒刃连击流",
+    },
+    synergy:"装备联动", alternate:"联动备选",
     builds: {
       barrage: "暴击特效连射 · 鬼索的狂暴之刃 / 攻速暴击装",
       burn: "持续暴击灼烧 · 兰德里的折磨 / 技能急速装",
@@ -741,8 +747,8 @@ export const uiText = {
     local:"图鉴", picked:"本局已选",record:"补记已选", confirm:"确认已选", undo:(name:string)=>"移除已选 "+name,
     all:"全部", avoid:"留意",linked:"联动", searchFast:"名称、效果或拼音首字母",manual:"强化对比与补记",
     gear:(name:string)=>"契合已购"+name,
-    silver: "银",
-    gold: "金",
+    silver: "白银",
+    gold: "黄金",
     prismatic: "棱彩",
     unknownQuality: "品质未知",
     recommended: "推荐",

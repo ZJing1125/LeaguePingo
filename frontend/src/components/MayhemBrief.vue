@@ -22,7 +22,7 @@ const short=(name:string)=>props.compact && name.length>6 ? name.slice(0,3)+name
     <div v-if="data.picked.length" class="picked">
       <small>{{ labels.picked }}</small>
       <AugmentIcon v-for="a in data.picked" :key="a.id" :id="a.id" :name="a.name" :size="18"/>
-      <b v-if="data.flow">{{ data.flow }}</b>
+      <b v-if="data.flow" class="flow-badge">{{ data.flow }}</b>
     </div>
     <div v-for="g in groups" :key="g.label" class="choices">
       <small>{{ g.label }}</small>
@@ -56,6 +56,7 @@ const short=(name:string)=>props.compact && name.length>6 ? name.slice(0,3)+name
 .choices > span {gap:.28em;flex:1;flex-wrap:wrap}
 .choices b {font-weight:600}
 .linked,.picked b {color:var(--lp-brand);background:var(--lp-brand-soft);border-radius:4px}
+.flow-badge{border-radius:5px;padding:1px 6px;letter-spacing:.04em}
 .linked b {border-bottom:2px solid currentColor}
 small,em {color:var(--lp-ink-2);font-style:normal;flex:none;font-size:.88em}
 .threat b,.risks small {color:var(--lp-enemy)}

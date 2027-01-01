@@ -64,7 +64,7 @@ const camps=(['allies','opponents'] as const).map((side,index)=>{
 }).filter(c=>c.heroes.length);
 const purchases=[
   {key:rows.reference?'reference':'build',id:frame.buildItemId,gap:frame.buildGap,title:rows.reference?copy.reference:copy.build},
-  {key:'alt',id:frame.altItemId,gap:frame.altGap,title:copy.pivot},
+  {key:'alt',id:frame.altItemId,gap:frame.altGap,title:brief?uiText.hexInsights.alternate:copy.pivot},
 ].filter(v=>rows[v.key]).map(v=>({...v,icon:v.id && quickIconReady(v.id,'items'),name:gameAsset('items',v.id)?.name || rows[v.key]}));
 
 // Freeze font availability just like sprites. A cold slice can help the next
