@@ -51,7 +51,7 @@ const stats=computed(()=>[
 .personal-heading .match-context-detail{margin:0;gap:12px;font-size:12px;}
 .personal-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 20px;}
 .personal-metrics dt{font-size:12px;color:var(--muted);}
-.personal-metrics dd{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums;margin:6px 0;}
+.personal-metrics dd{font-family:var(--lp-font-display);font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;margin:6px 0;}
 .personal-metrics small{display:block;font-size:11px;color:var(--muted);line-height:1.5;}
 .personal-loadout{display:grid;grid-template-columns:minmax(235px,.9fr) minmax(0,1.1fr);gap:24px;}
 .personal-loadout h4{font-size:12px;margin:0 0 10px;font-weight:600;}
@@ -60,6 +60,6 @@ const stats=computed(()=>[
 .personal-spells{margin-top:8px;}.personal-spells>span:last-child{color:var(--muted);font-size:11px;margin-left:4px;}
 .personal-runes>small{font-size:12px;color:var(--muted);}
 .rune-path{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;line-height:1.7;font-size:12px;}
-.rune-path .keystone{font-weight:650;color:var(--text);}
+.rune-path .keystone{font-weight:600;color:var(--text);}
 @container (max-width:600px){.personal-loadout{grid-template-columns:1fr;gap:18px;}.personal-metrics{gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));}}
 </style>

@@ -46,7 +46,7 @@ let warming = false;
 export function warmQuickIcons() {
   if (warming) return;
   warming = true;
-  const sprites = new Set(Object.values(catalog.champions).map(entry => entry.sprite));
+  const sprites = new Set([...Object.values(catalog.champions),...Object.values(catalog.items)].map(entry => entry.sprite));
   for (const sprite of sprites) {
     const url = sheets[`./assets/game/${sprite}`];
     if (!url || !Object.hasOwn(catalog.sheets, sprite)) continue;
@@ -58,8 +58,8 @@ export function warmQuickIcons() {
   }
 }
 
-export function quickIconReady(id: number) {
-  const asset = gameAsset('champions', id);
+export function quickIconReady(id: number, kind: AssetKind = 'champions') {
+  const asset = gameAsset(kind, id);
   return !!asset && decodedSheets.has(asset.sprite);
 }
 

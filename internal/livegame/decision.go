@@ -10,13 +10,15 @@ import (
 // The two sides are rebuilt from the same frame. Opening expectations
 // never become confirmed finishers merely because time passed.
 type Decision struct {
-	Resources string `json:"resources,omitempty"`
-	Personal  string `json:"personal,omitempty"`
-	Priority  string `json:"priority,omitempty"`
-	Allies    string `json:"allies,omitempty"`
-	Enemies   string `json:"enemies,omitempty"`
-	Headline  string `json:"headline,omitempty"`
-	damage    string
+	Resources       string `json:"resources,omitempty"`
+	Personal        string `json:"personal,omitempty"`
+	Priority        string `json:"priority,omitempty"`
+	Allies          string `json:"allies,omitempty"`
+	Enemies         string `json:"enemies,omitempty"`
+	Headline        string `json:"headline,omitempty"`
+	damage          string
+	resourceLabel   string
+	resourceSeconds int
 }
 
 type formation struct {

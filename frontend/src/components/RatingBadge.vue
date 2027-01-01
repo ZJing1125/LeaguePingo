@@ -34,7 +34,7 @@ watch(() => [props.analysis?.score, props.rating?.place, props.analysis?.scoredG
 </template>
 <style scoped>
 .player-rating{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap;flex:none;line-height:14px;font-variant-numeric:tabular-nums;color:var(--text);}
-.player-rating b{font-size:12px;font-weight:650;}.player-rating>span{font-size:12px;}.player-rating small{font-size:11px;color:var(--muted);font-weight:400;}
+.player-rating b{font-size:12px;font-weight:600;}.player-rating>span{font-size:12px;}.player-rating small{font-size:11px;color:var(--muted);font-weight:400;}
 .scout-card .player-rating{color:var(--scout-text);}.scout-card .player-rating small{color:var(--scout-muted);}
 .compact{line-height:13px;}.compact b,.compact>span{font-size:11px;}
 </style>

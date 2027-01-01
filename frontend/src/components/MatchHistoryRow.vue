@@ -148,7 +148,7 @@ const arena = computed(() => matchMode(props.match).arena);
 .match-items { display:flex; align-items:center; gap:2px; min-width:0; }
 .match-items :deep(.game-icon:last-child) { margin-inline-start:3px; }
 .match-efficiency { grid-area:metrics; display:grid; gap:2px; font-size:11px; color:var(--muted); white-space:nowrap; }
-.match-efficiency b { color:var(--text); font-weight:650; }
+.match-efficiency b { color:var(--text); font-weight:600; }
 .match-efficiency .match-facts { color:var(--accent); }
 .match-row-roster { grid-area:roster; z-index:1; pointer-events:none; }
 .match-row-roster :deep(button) { pointer-events:auto; }
@@ -175,4 +175,6 @@ const arena = computed(() => matchMode(props.match).arena);
   .match-row-layout { grid-template-columns:minmax(0,1fr) 16px; grid-template-areas:"context arrow" "build arrow" "metrics arrow" "roster arrow"; }
   .match-context { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px; }
 }
+
+.match-identity > strong {font-family:var(--lp-font-display);font-weight:700;font-variant-numeric:tabular-nums}
 </style>

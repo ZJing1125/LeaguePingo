@@ -79,7 +79,7 @@ const heroRate = computed(() => data.value.arena ? heroArena.value?.firstPlaceRa
 :where(.sidebar-metrics):is(.sidebar-metrics) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-top:0;border-top:0;}
 :where(.sidebar-metrics):is(.sidebar-metrics) :deep(>span) {display:flex;flex-direction:column;text-align:center;gap:1px;}
 :where(.sidebar-metrics):is(.sidebar-metrics) :deep(small) {font-size:11px;color:var(--muted);line-height:12px;}
-:where(.sidebar-metrics):is(.sidebar-metrics) :deep(b) {font-weight:650;font-size:15px;line-height:17px;}
+:where(.sidebar-metrics):is(.sidebar-metrics) :deep(b) {font-weight:600;font-size:15px;line-height:17px;}
 :where(.sidebar-coverage):is(.sidebar-coverage) {font-size:11px;color:var(--muted);text-align:center;}
 :where(.sidebar-expanded.scout-card):is(.sidebar-expanded.scout-card) {display:block;height:auto;min-height:0;border:0;border-top:1px solid var(--border);border-radius:0;}
 :where(.sidebar-rank):is(.sidebar-identity .sidebar-rank) {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;line-height:13px;}

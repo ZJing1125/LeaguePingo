@@ -103,7 +103,7 @@ func timersAt(sample float64, raw Raw, rules []ObjectiveRule) []ObjectiveCard {
 
 // Public last hits only. A structure within 60s is a sequence, not a
 // causal claim. A second epic starts a new opportunity; a push counts once.
-func resourceHistory(raw Raw) string {
+func resourceHistory(raw Raw) (string, string) {
 	type record struct {
 		dragon, baron, herald, grubs, push, elder int
 		at                                        float64
@@ -113,7 +113,7 @@ func resourceHistory(raw Raw) string {
 	elder := false
 	for _, e := range raw.Events.Events {
 		if e.Time < last {
-			return ""
+			return "", ""
 		}
 		last = e.Time
 		if e.Name == "DragonKill" && strings.EqualFold(raw.dragonTypes[e.ID], "Elder") {
@@ -154,11 +154,23 @@ func resourceHistory(raw Raw) string {
 		side.at = e.Time
 	}
 	var lines []string
+	var brief string
+	labels := [...]string{"小龙", "大龙", "先锋", "巢虫", "远古巨龙"}
+	var counts [2][5]int
+	for i, side := range sides {
+		counts[i] = [5]int{side.dragon, side.baron, side.herald, side.grubs, side.elder}
+	}
+	for _, i := range []int{4, 0, 1, 2, 3} {
+		if counts[0][i]+counts[1][i] > 0 {
+			brief = fmt.Sprintf("已确认%s %d : %d", labels[i], counts[0][i], counts[1][i])
+			break
+		}
+	}
 	for i, side := range sides {
 		var parts []string
-		for j, n := range []int{side.dragon, side.baron, side.herald, side.grubs, side.elder} {
+		for j, n := range counts[i] {
 			if n > 0 {
-				parts = append(parts, fmt.Sprintf("%s×%d", [...]string{"小龙", "大龙", "先锋", "巢虫", "远古巨龙"}[j], n))
+				parts = append(parts, fmt.Sprintf("%s×%d", labels[j], n))
 			}
 		}
 		if side.push > 0 {
@@ -170,11 +182,12 @@ func resourceHistory(raw Raw) string {
 	}
 	if point := map[string]string{"ally": "我方龙魂听牌", "enemy": "敌方龙魂听牌", "both": "双方龙魂听牌"}[raw.dragonPhase()]; point != "" {
 		lines = append(lines, point)
+		brief = point
 	}
 	if len(lines) == 0 {
-		return ""
+		return "", ""
 	}
-	return "已确认资源 · " + strings.Join(lines, " / ")
+	return "已确认资源 · " + strings.Join(lines, " / "), brief
 }
 
 func (d *Decision) resourceWindow(s Snapshot, role string) {
@@ -182,6 +195,7 @@ func (d *Decision) resourceWindow(s Snapshot, role string) {
 		return
 	}
 	d.Resources = s.resources
+	d.resourceLabel, d.resourceSeconds = s.resourceBrief, 0
 	var next ObjectiveCard
 	for _, card := range s.Timers {
 		if card.State != "upcoming" && card.State != "respawning" || card.RemainingSec <= 0 || card.RemainingSec > 60 {
@@ -194,6 +208,7 @@ func (d *Decision) resourceWindow(s Snapshot, role string) {
 	if next.RemainingSec == 0 {
 		return
 	}
+	d.resourceLabel, d.resourceSeconds = next.Label, next.RemainingSec
 	lead := "准备"
 	if next.Urgent {
 		lead = "临近"

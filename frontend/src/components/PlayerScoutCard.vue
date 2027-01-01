@@ -44,7 +44,7 @@ const data = computed(() => scoutStats(props.player, props.queue ?? 0));
 }
 :where(.card-avatar):is(.scout-card .scout-identity .card-avatar) { position: static; flex: none; overflow: hidden; border-radius: 4px; opacity: 1; }
 :where(.card-identity):is(.scout-card .scout-identity .card-identity) { display: flex; flex-direction: column; gap: 3px; width: auto; flex: 1; min-width: 0; padding: 0; text-shadow: none; }
-:where(.card-identity):is(.scout-card .scout-identity .card-identity) :deep(>strong) { font-size: 13px; line-height: 15px; color: var(--scout-text); font-weight: 650; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+:where(.card-identity):is(.scout-card .scout-identity .card-identity) :deep(>strong) { font-size: 13px; line-height: 15px; color: var(--scout-text); font-weight: 600; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 :where(.scout-level):is(.scout-card .scout-identity .card-identity>.scout-level) { font-size: 11px; line-height: 13px; color: var(--scout-muted); }
 :where(.scout-level):is(.scout-level) :deep(small) { color: var(--scout-warning); font-size: 11px; }
 :where(.scout-retained):is(.scout-retained) { flex: none; color: var(--scout-warning); }

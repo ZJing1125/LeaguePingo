@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { acknowledgeQuick } from '../desktop';
-import { championName, quickIconReady } from '../gameAssets';
-import { quickGap } from '../design/gapText';
-import { completedItems, entries } from '../design/focusEntries';
+import { gameAsset, quickIconReady } from '../gameAssets';
+import { focusGroup } from '../design/focusEntries';
 import { uiText } from '../uiText';
 import { mayhemBrief } from '../hextechInsights';
 import MayhemBrief from './MayhemBrief.vue';
@@ -15,64 +14,70 @@ export interface QuickView {
   frame: {
     press:number; start:number; end:number; expires:number;
     pushStart?:number; pushEnd?:number; exposureStart?:number; exposureEnd?:number;
+    buildItemId?:number; altItemId?:number; buildGap?:number; altGap?:number;
+    altReason?:string; altSaving?:number; resource?:string; resourceSeconds?:number;
+    phase?:'early'|'mid'|'late';
     rows:Record<string,string>;
   };
 }
 const props=defineProps<{view:QuickView}>();
 const panel=ref<HTMLElement>();
 const copy=uiText.quick;
-const order=['allies','opponents','kills','levels','feedback','self','share','build','reference','gold','alt'] as const;
-// Derive density and portrait availability once per press.
-const initial={...props.view.frame.rows};
-const brief = initial.mayhem ? mayhemBrief(initial.mayhem) : undefined;
-const present=order.filter(key=>initial[key]!==undefined);
-const dense=present.length>6;
-const crowded=[initial.allies,initial.opponents].some(v=>v && v.split(',').length>2);
-const portraitSize=crowded ? 16 : 20;
-const portraits=new Set([initial.allies,initial.opponents]
-  .flatMap(value=>entries(value??'')).map(entry=>entry.id).filter(quickIconReady));
-const items=completedItems(initial.spikes);
-const manyOpponents=items.size>1 || entries(initial.opponents??'').length>2;
-function formation(row:string) {
-  if (row.startsWith('seed')) return copy.seed(row[4]!);
-  return copy.formation(entries(row).filter(entry=>!entry.expected).length);
-}
-const initialSpan=props.view.frame.pushStart!=null && props.view.frame.pushEnd!=null;
+const frame=props.view.frame;
+const rows=frame.rows;
+const brief=rows.mayhem ? mayhemBrief(rows.mayhem) : undefined;
 const situation=uiText.rankedEvidence.situation;
-const impact=computed(()=>{
-  const [a,b]=(props.view.frame.rows.impact??'').split(',').map(Number);
-  return a || b ? uiText.rankedEvidence.impact(a ? championName(a) : '',b ? championName(b) : '') : '';
-});
-const headline=computed(()=>{
-  if (initial.mayhem) return uiText.mayhemLive.title;
-  if (initial.decision) return initial.decision;
-  const growth=props.view.frame.rows.growth;
-  if (growth==='accelerate' || growth==='scale') return situation.growth[growth];
-  const [state,trend]=props.view.frame.rows.situation?.split(':') ?? [];
-  if (!state || !Object.hasOwn(situation.state,state)) return copy.title;
-  const label=situation.state[state as keyof typeof situation.state];
-  return trend && Object.hasOwn(situation.trend,trend)
-    ? label+' · '+situation.trend[trend as keyof typeof situation.trend] : label;
-});
-const threatId=computed(()=>{
-  const value=props.view.frame.rows.feedback;
-  return value && /^repeat:[1-9]\d{0,3}$/.test(value) ? Number(value.slice(7)) : 0;
-});
-function feedback(value:string) {
-  if (/^repeat:[1-9]\d{0,3}$/.test(value)) {
-    const base = copy.repeated(championName(Number(value.slice(7))));
-    const { exposureStart, exposureEnd } = props.view.frame;
-    return exposureStart != null && exposureEnd != null && exposureEnd > exposureStart
-      ? `${base} (${clock(exposureStart)}–${clock(exposureEnd)})`
-      : base;
+const [state,trend]=rows.situation?.split(':')??[];
+const status=state && Object.hasOwn(situation.state,state)
+  ? [frame.phase && situation.phase[frame.phase], situation.state[state as keyof typeof situation.state]].filter(Boolean).join(' · ') : '';
+const trendLabel=trend && Object.hasOwn(situation.trend,trend) ? situation.trend[trend as keyof typeof situation.trend] : '';
+const resource=brief ? '' : frame.resource;
+const growth=rows.growth==='scale'||rows.growth==='accelerate'?situation.growth[rows.growth]:'';
+const feedback=rows.feedback;
+const repeat=feedback?.startsWith('repeat:') ? Number(feedback.slice(7)) : 0;
+const personal=feedback && ['clean','steady','deaths','objectiveClean','pushClean','tempoClean','assistClean','surviveClean'].includes(feedback)
+  ? String(copy[feedback as keyof typeof copy]) : '';
+const headline=(frame.resourceSeconds && resource && rows.decision?.startsWith(resource) ? '' : rows.decision) || growth || personal || trendLabel;
+const spikes=new Map(rows.spikes?.split(',').map(pair=>pair.split(':').map(Number) as [number,number]));
+const impact=rows.impact?.split(',').map(Number)??[];
+const camps=(['allies','opponents'] as const).map((side,index)=>{
+  const enemy=index===1;
+  const row=rows[side]??'';
+  const target=enemy && repeat ? repeat : row ? 0 : impact[index] || 0;
+  const {heroes,count}=focusGroup(row,target);
+  const title=enemy && repeat ? copy.repeatTitle
+    : !row ? copy[side]+copy.active
+    : row.startsWith('seed') ? copy[side]
+    : enemy ? copy.danger : copy.tempo;
+  return {
+    side, title,
+    formation:row.startsWith('seed')?copy.seed(row[4]!):row?copy.formation(count):'',
+    heroes:heroes.map(hero=>{
+      const item=enemy?spikes.get(hero.id):undefined;
+      const tag=hero.expected || (row.startsWith('seed') && hero.id!==repeat)?copy.expected:hero.surprise?copy.surprise:hero.self?copy.core:'';
+      return {...hero,item,icon:quickIconReady(hero.id),itemIcon:item && quickIconReady(item,'items'),
+        name:heroes.length>2?gameAsset('champions',hero.id)?.name||hero.hero:hero.hero,
+        badge:[hero.self?copy.me:'',tag].filter(Boolean).join(' · ')};
+    }),
+  };
+}).filter(c=>c.heroes.length);
+const purchases=[
+  {key:rows.reference?'reference':'build',id:frame.buildItemId,gap:frame.buildGap,title:rows.reference?copy.reference:copy.build},
+  {key:'alt',id:frame.altItemId,gap:frame.altGap,title:copy.pivot},
+].filter(v=>rows[v.key]).map(v=>({...v,icon:v.id && quickIconReady(v.id,'items'),name:gameAsset('items',v.id)?.name || rows[v.key]}));
+
+// Freeze font availability just like sprites. A cold slice can help the next
+// press, but must not change metrics after this frame is acknowledged.
+onMounted(()=>{
+  const el=panel.value!;
+  const text=el.textContent || '';
+  for(const font of ['400 14px Barlow','500 14px Barlow','700 14px Barlow','700 16px Rajdhani','400 14px "HarmonyOS Sans SC"','700 14px "HarmonyOS Sans SC"']){
+    if(!document.fonts.check(font,text)){
+      void document.fonts.load(font,text).catch(()=>{});
+      el.classList.add(font.includes('HarmonyOS')?'system-cjk':'system-latin');
+    }
   }
-  switch (value) {
-    case 'clean': case 'steady': case 'deaths': case 'objectiveClean':
-    case 'pushClean': case 'tempoClean': case 'assistClean': case 'surviveClean': return copy[value];
-    default: return '';
-  }
-}
-const clock=(seconds:number)=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+});
 
 // Run after Vue commits the whole packet. Superseded callbacks must not
 // authorize a different press, even if the original window never appeared.
@@ -88,38 +93,42 @@ watch(()=>props.view, (view,_,cancel)=>{
 </script>
 
 <template>
-  <section ref="panel" :class="{anchored:view.anchored,dense,crowded}" class="quick-frame lp-surface lp-u3-surface" :aria-label="copy.title">
-    <header><strong :class="{growth:initial.growth || initial.decision}">{{ headline }}</strong><small v-if="brief?.top?.length">{{ brief.origin }}</small><time>{{ clock(view.frame.start) }} – {{ clock(view.frame.end) }}</time></header>
+  <section ref="panel" class="quick-frame lp-surface lp-u3-surface" :class="{anchored:view.anchored}" :aria-label="copy.title">
+    <header v-if="brief"><strong>{{ uiText.mayhemLive.title }}</strong><small>{{ brief.origin }}</small></header>
+    <header v-else-if="status || headline || resource || (!camps.length && !purchases.length)">
+      <b v-if="status" class="status">{{ status }}</b>
+      <strong v-if="headline">{{ headline }}</strong>
+      <span v-if="resource" class="resource">{{ resource }} <time v-if="frame.resourceSeconds">{{ uiText.liveHUD.countdown(frame.resourceSeconds) }}</time></span>
+      <small v-if="!headline && !status && !resource">{{ copy.idle }}</small>
+    </header>
     <MayhemBrief v-if="brief" :frozen="brief" compact />
-    <dl>
-      <div v-for="key in present" :key="key" :data-fact="key" :class="{withdrawn: !view.frame.rows[key], caution:key==='feedback' && (initial.feedback==='deaths'||initial.feedback?.startsWith('repeat:'))}">
-        <template v-if="key==='allies' || key==='opponents'">
-          <dt>{{ copy[key] }} · {{ formation(initial[key]!) }}</dt>
-          <dd class="candidates">
-            <span v-for="entry in entries(view.frame.rows[key]??'')" :key="entry.id" class="candidate" :class="{me:entry.self, expected:entry.expected, equipped:key==='opponents' && items.has(entry.id) && view.frame.rows.spikes, threat:key==='opponents' && entry.id===threatId}">
-              <GameIcon v-if="portraits.has(entry.id)" :id="entry.id" :size="portraitSize"/>
-              <span v-else class="portrait-fallback" aria-hidden="true" :data-initial="entry.hero.slice(0,1)" :style="{width:portraitSize+'px',height:portraitSize+'px'}"></span>
-              <small v-if="entry.self">{{ copy.me }}</small>{{ entry.hero }}<i v-if="entry.expected" class="expected-tag">{{ copy.expected }}</i><b v-if="entry.surprise">{{ copy.surprise }}</b><em v-if="key==='opponents' && entry.id===threatId" class="threat-tag">{{ copy.threat }}</em>
-              <i v-if="key==='opponents' && view.frame.rows.spikes && items.has(entry.id)" class="spike-tag">
-                {{ copy.completed(manyOpponents ? undefined : items.get(entry.id)) }}
-              </i>
+    <div v-else-if="camps.length" class="camps">
+      <article v-for="camp in camps" :key="camp.side" :data-fact="camp.side">
+        <h3>{{ camp.title }} <small>{{ camp.formation }}</small></h3>
+        <div class="heroes" :class="{many:camp.heroes.length>2}">
+          <span v-for="h in camp.heroes" :key="h.id" class="candidate" :class="{threat:h.id===repeat && camp.side==='opponents'}">
+            <GameIcon v-if="h.icon" :id="h.id" :size="camp.heroes.length>2 ? 18 : 26"/>
+            <i v-else class="portrait-fallback">{{ h.hero[0] }}</i>
+            <b>{{ h.name }}</b>
+            <small v-if="h.badge" class="badge">{{ h.badge }}</small>
+            <span v-if="h.item" class="spike-tag">
+              <GameIcon v-if="h.itemIcon" kind="items" :id="h.item" :size="17"/>
+              {{ copy.completed(gameAsset('items',h.item)?.name) }}
             </span>
-          </dd>
-        </template>
-        <template v-else-if="(key==='kills'||key==='levels') && initial[key]?.startsWith('gap:')">
-          <dt>{{ uiText.rankedEvidence[key] }}</dt>
-          <dd>{{ view.frame.rows[key] ? quickGap(view.frame.rows[key]!) : '' }}</dd>
-        </template>
-        <template v-else>
-          <dt>{{ copy[key] }}</dt><dd>{{ key==='feedback'?feedback(view.frame.rows[key]??''):view.frame.rows[key] }}</dd>
-        </template>
-      </div>
-    </dl>
-    <footer v-if="initial.impact || initialSpan">
-      <span v-if="impact">{{ impact }}</span>
-      <span v-if="initialSpan && view.frame.pushStart!=null && view.frame.pushEnd!=null">
-        {{ impact ? ' · ' : '' }}{{ clock(view.frame.pushStart) }}–{{ clock(view.frame.pushEnd) }} · {{ initial.impact ? copy.shortEvidence : copy.evidence }}
-      </span>
+          </span>
+        </div>
+      </article>
+    </div>
+    <footer v-if="purchases.length">
+      <section v-for="p in purchases" :key="p.key" :data-fact="p.key">
+        <div class="route" :class="{legacy:!p.id}">
+          <GameIcon v-if="p.icon" kind="items" :id="p.id" :size="26"/>
+          <div><small>{{ p.title }}</small><b>{{ p.name }}</b></div>
+          <strong v-if="p.gap!=null">{{ p.gap===0 ? copy.available : copy.missing(p.gap) }}</strong>
+          <strong v-else-if="!p.id && p.key!=='alt'">{{ rows.gold }}</strong>
+        </div>
+        <small v-if="p.key==='alt'">{{ frame.altReason }} <b v-if="frame.altSaving && frame.altSaving>0">{{ copy.save(frame.altSaving) }}</b></small>
+      </section>
     </footer>
   </section>
 </template>
@@ -136,59 +145,53 @@ watch(()=>props.view, (view,_,cancel)=>{
   color: var(--lp-ink); font: clamp(14px, 1.25cqw, 20px)/1.4 var(--lp-font-sans);
   font-variant-numeric: tabular-nums;
 }
+.quick-frame.system-cjk {--lp-font-sans:"Barlow","Microsoft YaHei",sans-serif;--lp-font-display:"Rajdhani",var(--lp-font-sans)}
+.quick-frame.system-latin {--lp-font-sans:"Segoe UI","HarmonyOS Sans SC",sans-serif;--lp-font-display:var(--lp-font-sans)}
+.quick-frame.system-latin.system-cjk {--lp-font-sans:"Segoe UI","Microsoft YaHei",sans-serif}
 .quick-frame.anchored { width: calc(100vw - 40px); }
-header, dl div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-header { padding-bottom: .65em; border-bottom: 1px solid var(--lp-line-hi); }
-header strong { font-size: 1.12em; }
-header strong.growth {white-space:nowrap;font-size:min(1.12em,3.45vw)}
-header small {color:var(--lp-ink-2);font-size:.84em}
-time { white-space:nowrap; color: var(--lp-ally); font-family: var(--lp-font-mono); }
-dl { margin: .35em 0 0; }
-dl div { padding: .37em 0; align-items: center; min-height: 2.2em; box-sizing: border-box; }
-.withdrawn { visibility: hidden; }
-dt { color: var(--lp-ink-2); font-size: .92em; flex-shrink: 0; }
-dd { margin: 0; font-weight: 650; text-align: right; overflow-wrap: anywhere; }
-[data-fact="share"] dd, [data-fact="self"] dd { color: var(--lp-ally); }
-[data-fact="build"] dd, [data-fact="reference"] dd, [data-fact="gold"] dd { color: var(--lp-gold); }
-[data-fact="alt"] dd { color: var(--lp-ally); }
-footer {color:var(--lp-ink-2);font-size:.85em;text-align:right}
-.dense dl div {padding-block:.16em;min-height:1.8em}
-.candidates {display:flex;flex-wrap:wrap;gap:3px 8px;justify-content:flex-end}
-.candidate {display:inline-flex;align-items:center;gap:4px;max-width:100%}
-.portrait-fallback {display:inline-grid;place-items:center;flex:none;border-radius:2px;background:var(--lp-ally-soft);font-size:.8em;line-height:1}
-.portrait-fallback::before {content:attr(data-initial)}
-.candidate.me {padding:0 4px 0 2px;border-radius:5px;background:var(--lp-ally-soft);box-shadow:inset 0 0 0 1px rgb(116 235 198 / 32%)}
-.candidate.threat {padding:0 4px 0 2px;border-radius:5px;background:var(--lp-enemy-soft);box-shadow:inset 0 0 0 1px rgb(255 142 122 / 38%)}
-.candidates small,.candidates b,.candidates .threat-tag,.candidates .expected-tag {font-size:.82em;padding:0 4px;border-radius:4px;background:var(--lp-ally-soft);font-style:normal;font-weight:700}
-.candidates b {color:var(--lp-gold);background:var(--lp-gold-soft)}
-.candidates .expected-tag {color:var(--lp-ink-2);background:rgb(255 255 255 / 10%);font-weight:600}
-.spike-tag {font-size:.85em;color:var(--lp-gold);font-weight:600;font-style:normal}
-.candidates .threat-tag {color:var(--lp-enemy);background:var(--lp-enemy-soft)}
-[data-fact="allies"] dd,[data-fact="feedback"] dd {color:var(--lp-ally)}
-[data-fact="opponents"] dd,.caution dd {color:var(--lp-enemy)}
-@media(max-height:380px) {
-  .dense {font-size:12px;line-height:1.28;padding:6px 10px}
-  .dense header {padding-bottom:.3em}
-  .dense dl {margin-top:.2em;display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
-  .dense dl div {grid-column:1/-1;min-height:1.35em;padding-block:.05em;gap:6px}
-  .dense dl :is([data-fact="self"],[data-fact="share"],[data-fact="kills"],[data-fact="levels"]) {grid-column:auto}
-  .dense .candidates {gap:2px 5px}
-  .dense footer {font-size:.8em;line-height:1.25}
+.quick-frame, .camps, footer {display:grid;gap:10px}
+header, h3, .route, .heroes, .candidate, .spike-tag, .resource {display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+header strong {flex:1 1 8em;overflow-wrap:anywhere;font-size:1.12em}
+.status,.resource,.badge {background:var(--lp-ally-soft);color:var(--lp-ally);padding:3px 8px;border-radius:6px}
+.resource {margin-left:auto;background:var(--lp-gold-soft);color:var(--lp-gold)}
+time,.route strong,footer small b {font:700 1.22em/1 var(--lp-font-display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.camps,footer {grid-template-columns:repeat(2,minmax(0,1fr))}
+article,footer section {min-width:0;padding:10px 12px;border-radius:8px;background:var(--lp-elev);--tone:var(--lp-ally)}
+article {border-top:2px solid var(--tone)}
+article:only-child,footer section:only-child {grid-column:1/-1}
+[data-fact="opponents"] {--tone:var(--lp-enemy)}
+h3 {font-size:1em;margin:0 0 7px;justify-content:space-between;color:var(--tone)}
+small {font-size:.88em;color:var(--lp-ink-2);font-weight:500}
+.heroes {gap:6px 14px}
+.candidate {font-size:1.04em;gap:5px}
+.badge {font-size:.8em;color:var(--tone);background:var(--lp-elev);padding:1px 4px}
+.portrait-fallback {width:26px;line-height:26px;text-align:center;background:var(--lp-elev);border-radius:5px;font-style:normal}
+.spike-tag {color:var(--lp-gold);font-size:.9em;gap:4px}
+footer section {--tone:var(--lp-gold);background:var(--lp-gold-soft)}
+footer [data-fact="alt"] {--tone:var(--lp-ally);background:var(--lp-ally-soft)}
+.route>div {display:grid;overflow-wrap:anywhere;flex:1}
+.route small {white-space:nowrap}
+.route.legacy > div {flex-basis:100%;display:flex;align-items:baseline;gap:6px}
+.route.legacy strong {font-size:1em;margin-left:auto}
+.route small,.route strong,footer small b {color:var(--tone)}
+footer small b {margin-left:4px}
+@media(max-width:779px){
+  .quick-frame {gap:6px;padding:9px 10px;font-size:12px}
+  .camps,footer {gap:5px}
+  article,footer section {padding:5px 7px}
+  h3 {margin-bottom:3px}
+  header strong {font-size:1em}
+  .resource,.status {padding:2px 5px}
+  .heroes,.candidate {gap:4px}
+  .many .candidate {font-size:11px}
+  .many .portrait-fallback {width:18px;line-height:18px}
+  .route {gap:4px}
 }
-@media(max-width:440px) {
-  dl div {gap:8px}
-  header {gap:4px}
-  header time {font-size:11px}
-  header strong.growth {font-size:12px}
-  .quick-frame:has(.mayhem-brief) {padding:9px 10px;font-size:12px}
-  .candidates {font-size:12px;gap:3px}
-}
-[data-fact="feedback"].caution dd {color:var(--lp-ink)}
-@media(max-width:540px) {
- .crowded .candidates {gap:2px 6px;font-size:12px}
- .crowded .candidates span {white-space:nowrap}
- .dense dl {display:grid;grid-template-columns:1fr 1fr;column-gap:10px;font-size:12px}
- .dense dl div {grid-column:1/-1;gap:4px}
- .dense dl :is([data-fact="self"],[data-fact="share"],[data-fact="kills"],[data-fact="levels"]) {grid-column:auto}
+@media(max-width:439px){
+  header:has(.status + strong + .resource) {row-gap:3px}
+  header:has(.status + strong + .resource) strong {order:1;flex-basis:100%;font-size:1.1em}
+  .camps,footer {grid-template-columns:1fr}
+  .route>div {display:flex;align-items:baseline;gap:6px}
+  .route strong {font-size:1.15em}
 }
 </style>

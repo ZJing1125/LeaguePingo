@@ -108,7 +108,7 @@ const historyMessage = computed(() => filtering.value ? uiText.historyFilters.em
 :where(.home-form-summary):is(.home-form-summary) { display: flex; align-items: center; gap: 24px; flex: none; }
 :where(.home-form-summary):is(.home-form-summary) :deep(>div) { display: flex; flex-direction: column; gap: 8px; min-width: 95px; }
 :where(.home-form-summary):is(.home-form-summary) :deep(>div>span:first-child) { color: var(--muted); font-size: 12px; }
-:where(.home-form-summary):is(.home-form-summary) :deep(strong) { font-size: 32px; line-height: 34px; font-weight: 650; }
+:where(.home-form-summary):is(.home-form-summary) :deep(strong) { font-size: 32px; line-height: 34px; font-weight: 600; }
 :where(.home-form-summary):is(.home-form-summary) :deep(small) { color: var(--muted); font-size: 11px; }
 :where(.home-form-last):is(.home-form-last) { align-self: stretch; justify-content: center; }
 :where(.home-grid):is(.home-grid) {display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;margin-top:16px;align-items:start;}

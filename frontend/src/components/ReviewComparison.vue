@@ -133,4 +133,6 @@ button.line:enabled:hover,button.line:focus-visible { background:color-mix(in sr
   .actual { grid-column:1/-1; }
   .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+.metrics b {font-family:var(--lp-font-display);font-weight:700;font-variant-numeric:tabular-nums}
 </style>

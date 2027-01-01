@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import barlowLicense from "../../node_modules/@fontsource/barlow/LICENSE?raw";
+import rajdhaniLicense from "../../node_modules/@fontsource/rajdhani/LICENSE?raw";
 import { uiText } from "../uiText";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import * as Service from "../apiClient";
@@ -77,6 +79,11 @@ onUnmounted(() => { alive = false; queueCheck?.cancel(); void nextTick(() => { i
         <h2>LeaguePingo {{ info?.version ?? uiText.common.loading }} · {{ info?.commit ?? '—' }}</h2>
         <p class="muted">{{ uiText.settingsPanel.build(info?.buildTime ?? '—', assetVersion) }}</p>
         <p class="muted">{{ uiText.settingsPanel.disclaimer }}</p>
+        <details class="licenses">
+          <summary>{{ uiText.settingsPanel.fontLicenses }}</summary>
+          <pre>{{ barlowLicense }}</pre>
+          <pre>{{ rajdhaniLicense }}</pre>
+        </details>
         <div class="update-row">
           <button v-if="updateState?.status === 'available' || updateState?.status === 'error'" type="button" class="primary" :disabled="updateBusy" @click="$emit('installUpdate')">{{ updateState?.status === 'error' ? uiText.settingsPanel.updateRetry : uiText.settingsPanel.installUpdate(updateTag) }}</button>
           <button v-if="updateState?.status === 'downloading'" type="button" class="secondary" @click="$emit('cancelUpdate')">{{ uiText.settingsPanel.cancelUpdate }}</button>
@@ -99,6 +106,9 @@ onUnmounted(() => { alive = false; queueCheck?.cancel(); void nextTick(() => { i
   </div>
 </template>
 <style scoped>
+.licenses {color:var(--muted);font-size:12px}
+.licenses summary {cursor:pointer}
+.licenses pre {font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
 /* Scope inside :where and retain original specificity with :is; child boundaries use :deep. */
 :where(.theme-choices):is(.theme-choices) {
   border: 0;

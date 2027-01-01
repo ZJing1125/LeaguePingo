@@ -96,7 +96,7 @@ func TestResourceWindowPrioritiesAndHistory(t *testing.T) {
 		d.resourceWindow(s, role)
 		return d
 	}
-	if d := read(1250, "jungle"); !strings.Contains(d.Resources, "小龙×2") || !strings.Contains(d.Resources, "巢虫×2") || strings.Count(d.Resources, "推进") != 1 || strings.Contains(d.Resources, "大龙") {
+	if d := read(1250, "jungle"); d.resourceLabel != "已确认小龙 2 : 0" || d.resourceSeconds != 0 || !strings.Contains(d.Resources, "小龙×2") || !strings.Contains(d.Resources, "巢虫×2") || strings.Count(d.Resources, "推进") != 1 || strings.Contains(d.Resources, "大龙") {
 		t.Fatal(d)
 	}
 	raw.Events.Events = raw.Events.Events[:1]

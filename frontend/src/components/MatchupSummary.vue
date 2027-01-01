@@ -118,7 +118,7 @@ function laneTone(lane: LaneMatchup) {
 }
 .matchup-verdict {
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
 }
 .matchup-focus {
   font-size: 12px;
@@ -159,7 +159,7 @@ function laneTone(lane: LaneMatchup) {
   min-width: 0;
 }
 .lane-pos {
-  font-weight: 650;
+  font-weight: 600;
   color: var(--muted);
   flex: none;
 }
@@ -193,7 +193,7 @@ function laneTone(lane: LaneMatchup) {
   border: 1px solid var(--border);
 }
 .lane-state {
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
   flex: none;
 }

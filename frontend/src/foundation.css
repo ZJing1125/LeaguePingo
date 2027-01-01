@@ -1,6 +1,9 @@
 /* Shared desktop tokens. No animated surfaces or remote font dependencies. */
 :root {
-  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-family: var(--lp-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   color: #e4e9f2;
   background: #101218;
   font-size: 13px;
@@ -68,7 +71,7 @@ p {
 }
 h1 {
   font-size: 20px;
-  font-weight: 650;
+  font-weight: 600;
 }
 h2 {
   font-size: 13px;

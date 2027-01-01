@@ -300,3 +300,15 @@ describe('cross-window match workspace contract', () => {
     expect(goldDiffSeries(tl, partial, 100).points).toEqual([]);
   });
 });
+
+import { focusGroup } from '../../src/design/focusEntries';
+
+it('merges the repeated killer without promoting a threat or an opening candidate',()=>{
+  const same=focusGroup('push:136,238b,51e',238);
+  expect(same.heroes.map(h=>h.id)).toEqual([238,136,51]);
+  expect(same.heroes[0]?.surprise).toBe(true);
+  expect(same.count).toBe(2);
+  expect(focusGroup('push:136',238).count).toBe(1);
+  expect(focusGroup('seed3:136',238).count).toBe(0);
+  expect(focusGroup('').heroes).toEqual([]);
+});

@@ -60,6 +60,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :is(.desktop-app, .drawer-floating) select,
   :is(.desktop-app, .drawer-floating) button,
   :is(.desktop-app, .drawer-floating) input[type="checkbox"],
   :is(.desktop-app, .drawer-floating) input[type="checkbox"]::after { transition-duration: 0s; }

@@ -44,7 +44,7 @@ function clock(seconds:number) {
 .live-bar,.purchase,.objectives {display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px}
 .live-bar {flex:none;padding:5px 10px;background:linear-gradient(100deg,#213532,#19282c);
   color:#b8cac6;border-inline-start:3px solid #83d6b9;border-radius:5px;font-size:12px;font-variant-numeric:tabular-nums}
-time,strong {color:#f2f7f4;font-size:14px;font-weight:650}
+time,strong {color:#f2f7f4;font-size:14px;font-weight:600}
 .gold {color:#ffdc8c}
 .purchase {gap:5px 8px}
 .purchase small {font-size:11px}
@@ -52,4 +52,6 @@ time,strong {color:#f2f7f4;font-size:14px;font-weight:650}
 .purchase .funded {color:#8feac9}
 .objectives {margin-inline-start:auto}
 .urgent strong {color:#ffb288}
+
+.gold,time,.purchase b,.objectives b {font-family:var(--lp-font-display);font-weight:700;font-variant-numeric:tabular-nums}
 </style>

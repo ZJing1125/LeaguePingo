@@ -102,7 +102,7 @@ const arenaTitle = (p: ReturnType<typeof scoutStats>["periods"][number]) => `${u
 :where(.card-pick):is(.scout-champion .card-pick) :deep(strong) { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :where(.card-pick):is(.scout-champion .card-pick) :deep(small) { display: block; font-size: 11px; color: var(--scout-muted); white-space: nowrap; }
 :where(.scout-kda):is(.scout-kda) { font-size: 12px; white-space: nowrap; line-height: 13px; }
-:where(.scout-kda):is(.scout-kda) :deep(b) { font-size: 13px; font-weight: 650; color: var(--scout-good); }
+:where(.scout-kda):is(.scout-kda) :deep(b) { font-size: 13px; font-weight: 600; color: var(--scout-good); }
 :where(.scout-kda):is(.scout-kda) :deep(b:nth-child(2)) { color: var(--scout-bad); }
 :where(.scout-kda):is(.scout-kda) :deep(b:nth-child(3)) { color: var(--scout-warning); }
 :where(.scout-no-kda):is(.scout-no-kda) { font-size: 11px; color: var(--scout-muted); white-space: nowrap; }
@@ -470,4 +470,6 @@ const arenaTitle = (p: ReturnType<typeof scoutStats>["periods"][number]) => `${u
 @media (prefers-reduced-motion: reduce) { .scout-stat-skeleton i { animation: none; } }
 </style>
 
-<style scoped>.mode-rank-reference{display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--scout-muted);font-size:11px;padding:3px;line-height:14px;min-width:0;text-align:center;} .scout-headline:has(.mode-rank-reference) .scout-hero-rate{line-height:12px;} .scout-headline:has(.mode-rank-reference) .scout-champion{min-height:0;gap:2px;} .scout-headline:has(.mode-rank-reference) .card-pick small{line-height:13px;}</style>
+<style scoped>.mode-rank-reference{display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--scout-muted);font-size:11px;padding:3px;line-height:14px;min-width:0;text-align:center;} .scout-headline:has(.mode-rank-reference) .scout-hero-rate{line-height:12px;} .scout-headline:has(.mode-rank-reference) .scout-champion{min-height:0;gap:2px;} .scout-headline:has(.mode-rank-reference) .card-pick small{line-height:13px;}
+.scout-kda,.scout-hero-rate {font-family:var(--lp-font-display);font-weight:700;font-variant-numeric:tabular-nums}
+</style>

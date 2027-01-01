@@ -120,6 +120,8 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         assert.match(await stage.locator('.build').innerText(),/灭世者的死亡之帽.*还差 350 金/s);
         assert.match(await stage.locator('.build').innerText(),/中娅沙漏.*还差 1300 金.*沿用无用大棒.*多花 950/s);
         const panel=stage.locator('.ranked-evidence');
+        assert.equal(await panel.locator('dl>div').count(),6);
+        assert.equal(await panel.locator('.camps .game-icon').count(),3);
         assert.ok(await panel.evaluate(e=>e.open));
         assert.match(await panel.innerText(),/黑马候选/);
         assert.match(await panel.innerText(),/劫\s*新出无尽之刃/);

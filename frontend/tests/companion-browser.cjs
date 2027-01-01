@@ -80,7 +80,7 @@ async function main(){
     return route.fulfill({json:result});
    }
    const name=url.pathname==='/'?'index.html':url.pathname.slice(1);assert(!name.includes('..'));
-   return route.fulfill({body:await fs.readFile(path.join(__dirname,'../dist',name)),contentType:({'.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg'})[path.extname(name)]??'text/html'});
+   return route.fulfill({body:await fs.readFile(path.join(__dirname,'../dist',name)),contentType:({'.woff2':'font/woff2','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg'})[path.extname(name)]??'text/html'});
   });
   async function pageAt(route,width,height){const p=await context.newPage();p.setDefaultTimeout(12000);p.on('pageerror',e=>errors.push(e.message));pages.push(p);runtimes.push(mockWindowRuntime(p));await p.setViewportSize({width,height});await p.goto(base+route);return p;}
   async function shot(p,name){await saveUIArtifact(p,process.env.UI_SCREENSHOT_PREFIX,name,['review-result','loading-preview','sidebar-ranked'].includes(name));}

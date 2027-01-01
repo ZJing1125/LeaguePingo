@@ -90,6 +90,7 @@ func (r *Runner) prepareFocusWith(second int, evidence RankedEvidence) {
 		r.contextualize(&cur, evidence, live)
 		r.situation = r.situations.observe(cur, phase)
 		q.Situation = r.situation.quickStatus()
+		q.Phase = r.situation.Phase
 		q.Growth = r.situation.Growth
 		q.Decision = teamDecision(live, team, *q, r.contributions.routes(), phase, r.opening.verifiedRole())
 		r.plays.project(q, live, r.opening.verifiedRole())
@@ -368,7 +369,6 @@ func (r *Runner) projectDecision(s Snapshot) {
 	}
 	role := r.opening.verifiedRole()
 	q.personal(&end.seats, before, change, role)
-	q.Decision.resourceWindow(s, role)
 }
 
 func (q *QuickFacts) personal(live, before *roster, change SeatChanges, role string) {

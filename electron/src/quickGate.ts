@@ -1,6 +1,9 @@
 export interface QuickPacket {
   generation:number; liveSeq:number; press:number; expires:number; buildUntil:number; start:number; end:number;
   pushStart?:number; pushEnd?:number; exposureStart?:number; exposureEnd?:number;
+  buildItemId?:number; altItemId?:number; buildGap?:number; altGap?:number;
+  altReason?:string; altSaving?:number; resource?:string; resourceSeconds?:number;
+  phase?:'early'|'mid'|'late';
   rows:Record<string,string>;
   altBasis?:'coreSpike'|'completeNow';
 }

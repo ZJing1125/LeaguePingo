@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import './design/tokens.css';
 import { workspaceEnabled } from './design/workspace';
 import { mapLcuPhaseToMatchStage } from './design/matchWorkspaceContract';
 import SessionRail from './components/SessionRail.vue';
@@ -729,7 +728,7 @@ onUnmounted(() => {
   align-items: center;
   font-size: 18px;
   letter-spacing: -0.6px;
-  font-weight: 750;
+  font-weight: 700;
   white-space: nowrap;
 }
 :where(.nav-wordmark):is(.nav-wordmark) :deep(>span:last-child) {

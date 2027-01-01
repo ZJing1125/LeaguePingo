@@ -233,3 +233,21 @@ func TestNativeQuickZeroBoundIsNotOmitted(t *testing.T) {
 		t.Fatal("unverified core received a proof span")
 	}
 }
+
+func TestQuickCardSnapshot(t *testing.T) {
+	h := HeldQuick{ExpiresAt: time.Now().Add(time.Second)}
+	q := &h.Facts
+	q.Build = QuickBuild{ItemID: 3089, AltItemID: 3157, GoldKnown: true, Gold: 1700, Remaining: 2000, Gap: 300, AltRemaining: 1600, AltReason: "completeNow", AltDeltaGold: -400}
+	q.Decision.resourceWindow(Snapshot{Status: "active", Mode: "rift", RulesStatus: "configured", Timers: []ObjectiveCard{{State: "upcoming", Label: "小龙", RemainingSec: 30}}}, "mid")
+	p := h.packet(1)
+	q.Build.Gold += 2
+	q.Build.Gap -= 2
+	q.Decision = Decision{}
+	if p.Resource != "小龙" || p.ResourceSeconds != 30 || p.BuildItemID != 3089 || p.AltItemID != 3157 || *p.BuildGap != 300 || *p.AltGap != 0 || p.AltSaving != 400 {
+		t.Fatalf("lost press-time data: %+v", p)
+	}
+	q.Build.GoldKnown = false
+	if n := h.packet(2); n.BuildGap != nil || n.AltGap != nil || n.AltItemID != 0 || n.Resource != "" || n.ResourceSeconds != 0 {
+		t.Fatal("unverified card values retained")
+	}
+}

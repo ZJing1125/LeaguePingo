@@ -874,4 +874,6 @@ h2::before { content: ""; width: 3px; height: 12px; border-radius: 99px; backgro
   .stage-hero { padding: 20px; }
   .row-items { display: none; }
 }
+
+.kda,.live-build-item b,.ms-time {font-family:var(--lp-font-display);font-weight:700;font-variant-numeric:tabular-nums}
 </style>

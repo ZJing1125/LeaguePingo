@@ -41,8 +41,8 @@
   --lp-prism-soft: rgba(182, 156, 255, 0.15);
 
   /* Typography & Radii */
-  --lp-font-sans: "Segoe UI Variable Display", "PingFang SC", "Microsoft YaHei",
-    -apple-system, BlinkMacSystemFont, sans-serif;
+  --lp-font-sans: "Barlow", "HarmonyOS Sans SC", "Segoe UI", "Microsoft YaHei", sans-serif;
+  --lp-font-display: "Rajdhani", "Barlow", "HarmonyOS Sans SC", sans-serif;
   --lp-font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
   --lp-radius-sm: 6px;
   --lp-radius-md: 10px;

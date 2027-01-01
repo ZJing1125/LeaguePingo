@@ -135,7 +135,7 @@ function threatText(slot: Extract<ResolvedCaptionSlot, { kind: 'threat' }>) {
 .u3-caption {
   position: fixed; top: var(--lp-u3-caption-top); left: var(--lp-u3-caption-left);
   pointer-events: none; text-shadow: 0 1px 2px #000, 0 0 6px #000;
-  font: 550 clamp(13px, 1.15cqw, 20px)/1.75 var(--lp-font-sans);
+  font: 500 clamp(13px, 1.15cqw, 20px)/1.75 var(--lp-font-sans);
   color: var(--lp-ink); font-variant-numeric: tabular-nums;
 }
 .u3-caption div {
@@ -146,6 +146,7 @@ function threatText(slot: Extract<ResolvedCaptionSlot, { kind: 'threat' }>) {
 }
 .u3-caption .threat { border-left-color: var(--lp-enemy); }
 .u3-caption .item { border-left-color: var(--lp-gold); }
+b {font-family:var(--lp-font-display);font-weight:700;font-variant-numeric:tabular-nums;font-size:1.1em;line-height:1}
 .second { margin-top: 1.75em; }
 strong { color: var(--lp-ally); }
 .threat strong { color: var(--lp-enemy); }

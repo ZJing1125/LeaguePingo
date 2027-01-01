@@ -49,7 +49,7 @@ async function run() {
         assert.equal(url.pathname.includes('wails'),false);
         const file=path.resolve(__dirname,'../dist-electron','.'+decodeURIComponent(url.pathname));
         assert.ok(file.startsWith(path.resolve(__dirname,'../dist-electron')+path.sep));
-        const contentType=file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.png')?'image/png':file.endsWith('.jpg')?'image/jpeg':'text/html';
+        const contentType=file.endsWith('.woff2')?'font/woff2':file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.png')?'image/png':file.endsWith('.jpg')?'image/jpeg':'text/html';
         await route.fulfill({body:await fs.readFile(file),contentType});
       });
       if (entry === 'hud.html?view=companion') await page.addInitScript(() => {
@@ -64,6 +64,7 @@ async function run() {
       });
       await page.goto('http://127.0.0.1:43211/'+entry);
       await page.waitForSelector(entry.startsWith('index')?'.desktop-app':'.overlay-shell');
+      assert.ok(await page.evaluate(async()=> (await Promise.all(['400 14px Barlow','700 16px Rajdhani','400 14px "HarmonyOS Sans SC"','700 14px "HarmonyOS Sans SC"'].map(f=>document.fonts.load(f,'胜率 123')))).every(faces=>faces.length && faces.every(f=>f.status==='loaded'))));
       if(entry.includes('workspace=1')) {
         await require('./workspace-browser.cjs')(page,entry.startsWith('index'),snapshot,overlay);
         assert.deepEqual(errors,[]);
@@ -79,6 +80,8 @@ async function run() {
         await page.getByRole('button',{name:'设置与诊断',exact:true}).click();
         await page.waitForSelector('.host-diagnostics');
         const voice=page.locator('.voice');
+        assert.match(await page.locator(".settings-panel").innerText(),/Riot Games.*HarmonyOS Sans/s);
+        assert.equal(await page.locator(".licenses pre").filter({hasText:"SIL OPEN FONT LICENSE"}).count(),2);
         await voice.waitFor();
         await checkLayouts(page,'.voice','.rules,.tools,.rules > *');
         assert.equal(await voice.locator('.rules input').count(),18);
@@ -301,9 +304,8 @@ async function run() {
         assert.ok(Math.abs(bounds.width-1280*.58)<1 && Math.abs(bounds.y+bounds.height/2-400)<1);
         assert.deepEqual(await quick.evaluate(el=>[getComputedStyle(el).pointerEvents,getComputedStyle(el).backdropFilter]),['none','none']);
         const frozen=await quick.innerText();
-        assert.match(frozen,/4 \/ 1/);
-        assert.match(frozen,/75%/);
-        assert.match(frozen,/连续参战突出.*阿狸/);
+        assert.doesNotMatch(frozen,/4 \/ 1|75%/);
+        assert.match(frozen,/连续参战突出.*阿狸/s);
         let heldSeq=60;
         await push({...live,seq:heldSeq,playerGold:9999});
         assert.equal(await quick.innerText(),frozen);
@@ -330,6 +332,7 @@ async function run() {
         assert.equal(await quick.locator('.augment-icon').count(),3);
         assert.match(await quick.innerText(),/3 杀未阵亡/);
         assert.match(await quick.innerText(),/还差 1650/);
+        assert.ok(await quick.locator('.route small').evaluate(el=>el.clientHeight<22));
         assert.ok(await quick.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().bottom<=innerHeight));
         await page.evaluate(()=>window.testEmit('leaguepingo:quick',null));
         await page.setViewportSize({width:1280,height:800});
@@ -349,23 +352,23 @@ async function run() {
             });
             assert.equal(await quick.locator('.portrait-fallback').count(),3);
           }
-          if (token===7) assert.equal(await quick.locator('.game-icon').count(),3);
+          if (token===7) assert.equal(await quick.locator('.candidate > .game-icon').count(),3);
           const box=await quick.boundingBox();
           assert.ok(box.y>=0 && box.y+box.height<=height);
-          assert.match(await quick.locator('header').innerText(),token===8?/领先但偏前期，注意控资源提速/:/我方明显优势 · 态势走弱/);
-          assert.match(await quick.locator('footer').innerText(),/0:14–2:20/);
+          assert.match(await quick.locator('header').innerText(),token===8?/领先但偏前期，注意控资源提速/:/我方明显优势.*拿下史诗野怪/s);
+          assert.doesNotMatch(await quick.innerText(),/0:14|2:20|正在追回|我方反超/);
           if (token===8) {
-            assert.match(await quick.locator('footer').innerText(),/连续参战突出/);
-            assert.match(await quick.locator('[data-fact="opponents"] dt').innerText(),/多核/);
+            assert.equal(await quick.locator('.candidate').count(),10);
+            assert.match(await quick.locator('[data-fact="opponents"] h3').innerText(),/多核/);
             assert.equal(await quick.locator('.spike-tag').count(),2);
           } else {
-            assert.match(await quick.locator('[data-fact="allies"] dt').innerText(),/双核/);
+            assert.match(await quick.locator('[data-fact="allies"] h3').innerText(),/双核/);
             assert.match(await quick.locator('[data-fact="opponents"]').innerText(),/单核.*新出无尽之刃/s);
           }
-          assert.match(await quick.innerText(),/阿狸.*黑马候选/s);
-          assert.match(await quick.innerText(),/拿下史诗野怪，保持零阵亡/);
-          assert.match(await quick.innerText(),/正在追回 · -1/);
-          assert.match(await quick.innerText(),/我方反超 · \+1/);
+          assert.match(await quick.innerText(),/(阿狸|九尾妖狐).*我 · 黑马候选/s);
+          if(token!==8) assert.match(await quick.innerText(),/拿下史诗野怪，保持零阵亡/);
+
+
           const atPress=await quick.innerText();
           await push({...live,seq:++heldSeq,gameTimeSec:live.gameTimeSec+1,playerGold:752});
           assert.equal(await quick.innerText(),atPress);
@@ -430,12 +433,15 @@ async function run() {
             top:['由心及物','终极不可阻挡','史上最大雪球'].map((name,i)=>({name,id:[1056,1112,1329][i]})),
             kills:[25,22],takedowns:19,enemy:136,streak:12,item:3089});
           r204Cases.push({token,width,height,rows:{mayhem,build:'灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2300',gold:'持有 1234 · 还差 1066 金'}},
-            {token:token+1,width,height,rows:{...r204Cases[1].rows,allies:'push:136sb,888',opponents:'push:238b,164',growth:'accelerate',decision:width===400?'连续参战控图，节奏稳定':undefined,spikes:'238:3089',impact:'136,238'}});
+            {token:token+1,width,height,rows:{...r204Cases[1].rows,situation:'lead',allies:'push:136sb,888',opponents:'push:238b,164',growth:'accelerate',decision:width===400?'连续参战控图，节奏稳定':undefined,spikes:'238:3089',impact:'136,238'}});
         }
         for (const tc of r204Cases) {
           await page.setViewportSize({ width: tc.width, height: tc.height });
           await page.evaluate(({ token, rows, start, end, pushStart, pushEnd, exposureStart, exposureEnd }) => window.testEmit('leaguepingo:quick', {
-            token, anchored: true, frame: { press: token, start: start ?? 120, end: end ?? 240, pushStart, pushEnd, exposureStart, exposureEnd, expires: Date.now() + 4000, rows },
+            token, anchored: true, frame: { press: token,
+              ...(rows.mayhem ? {buildItemId:3089,buildGap:1066}:{}),
+              ...(rows.alt ? {phase:'early',buildItemId:3089,buildGap:1550,altItemId:3157,altGap:0,altReason:'补护甲 · 沿用无用大棒',altSaving:250,resource:'小龙（龙魂点）',resourceSeconds:29}:{}),
+              start: start ?? 120, end: end ?? 240, pushStart, pushEnd, exposureStart, exposureEnd, expires: Date.now() + 4000, rows },
           }), tc);
           await page.waitForFunction((t) => window.quickAcks.includes(t), tc.token, { timeout: 2000 });
           const box = await quick.boundingBox();
@@ -445,14 +451,20 @@ async function run() {
             if(process.env.LAYOUT_SHOTS) await page.screenshot({path:process.env.LAYOUT_SHOTS+"-quick"+tc.token+".png"});
             if(tc.rows.mayhem) assert.match(await quick.innerText(),/收益受限[\s\S]+1066/);
             else assert.match(await quick.innerText(),tc.width===400?/连续参战控图/:/领先但偏前期/);
-            const clipped=await quick.locator('time,strong,dd,.choices span,.choices b,.choices em,.threat span,.candidate').evaluateAll(els=>els.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent));
+            if(!tc.rows.mayhem) {
+              assert.match(await quick.locator('.status').innerText(),/前期 · 我方小优/);
+              assert.equal(await quick.locator('.camps').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),tc.width<440?1:2);
+              assert.match(await quick.locator('time').evaluate(el=>getComputedStyle(el).fontFamily),/^Rajdhani/);
+            }
+            const clipped=await quick.locator('time,strong,footer section,.route,.camps article,.choices span,.choices b,.choices em,.threat span,.candidate').evaluateAll(els=>els.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent));
             assert.deepEqual(clipped,[],String(tc.token)+JSON.stringify(clipped));
           }
+          if (!tc.rows.alt) assert.equal(await quick.locator('.resource').count(),0);
           if (tc.token===19) {
             const enemy=quick.locator('[data-fact="opponents"]');
             assert.match(await enemy.innerText(),/单核.*劫.*新出无尽之刃.*预期/s);
-            assert.match(await quick.locator('[data-fact="allies"] dt').innerText(),/单核/);
-            const self=quick.locator('[data-fact="self"]');
+            assert.match(await quick.locator('[data-fact="allies"] h3').innerText(),/单核/);
+            const self=quick.locator('[data-fact="allies"]');
             const before=await self.boundingBox();
             await push({...live,seq:++heldSeq,focus:undefined});
             assert.equal(await enemy.locator('.spike-tag').count(),1);
@@ -461,16 +473,19 @@ async function run() {
           if (tc.expectThreat) {
             const threatCandidate = quick.locator('[data-fact="opponents"] .candidate.threat');
             assert.equal(await threatCandidate.count(), 1, 'core+threat must merge on the same opponent candidate');
-            assert.match(await threatCandidate.innerText(), /黑马候选.*威胁|威胁.*黑马候选/s);
+            assert.match(await quick.locator('[data-fact="opponents"] h3').innerText(),/头号威胁 · 连杀你/);
+            assert.equal(await threatCandidate.locator('.badge').count(),1);
           }
           if (tc.expectAlt) {
             const altRow = quick.locator('[data-fact="alt"]');
             assert.equal(await altRow.count(), 1, 'R3.03 situational alt row must render');
-            assert.match(await altRow.innerText(), /备选.*中娅沙漏.*补护甲.*沿用无用大棒.*合成少花 250/s);
+            assert.match(await altRow.innerText(), /建议转装.*中娅沙漏.*够买.*补护甲.*沿用无用大棒.*省 250 金/s);
+            assert.equal(await quick.locator('footer .game-icon').count(),2);
+            assert.match(await quick.innerText(),/差 1550 金/);
+            assert.equal(await quick.locator('time').innerText(),'00:29');
           }
           if (tc.expectSpans) {
-            assert.match(await quick.locator('footer').innerText(), /20:00–24:00/);
-            assert.match(await quick.locator('[data-fact="feedback"]').innerText(), /20:00–24:00/);
+            assert.doesNotMatch(await quick.innerText(),/20:00|24:00|持有|参团率/);
             const original=await quick.innerText();
             await push({...live,seq:++heldSeq,playerGold:752,gameTimeSec:1441});
             assert.equal(await quick.innerText(),original);

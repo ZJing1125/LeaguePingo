@@ -15,7 +15,7 @@ type QuickFacts struct {
 	Mayhem                     string
 	Decision                   Decision
 	KillGap, LevelGap          string
-	Situation, Growth          string
+	Situation, Growth, Phase   string
 	Spikes                     string
 	Impact                     string
 	Focus                      [2]string
@@ -141,19 +141,28 @@ func (r *Runner) captureQuick(q QuickFacts, expires time.Time) HeldQuick {
 
 // NativeQuick carries the anonymous snapshot captured at key-down.
 type NativeQuick struct {
-	Generation    uint64            `json:"generation"`
-	LiveSeq       uint64            `json:"liveSeq"`
-	Press         uint64            `json:"press"`
-	Expires       int64             `json:"expires"`
-	BuildUntil    int64             `json:"buildUntil"`
-	AltBasis      string            `json:"altBasis,omitempty"`
-	Start         int               `json:"start"`
-	End           int               `json:"end"`
-	PushStart     *int              `json:"pushStart,omitempty"`
-	PushEnd       int               `json:"pushEnd,omitempty"`
-	ExposureStart *int              `json:"exposureStart,omitempty"`
-	ExposureEnd   int               `json:"exposureEnd,omitempty"`
-	Rows          map[string]string `json:"rows"`
+	Generation      uint64            `json:"generation"`
+	LiveSeq         uint64            `json:"liveSeq"`
+	Press           uint64            `json:"press"`
+	Expires         int64             `json:"expires"`
+	BuildUntil      int64             `json:"buildUntil"`
+	AltBasis        string            `json:"altBasis,omitempty"`
+	Start           int               `json:"start"`
+	End             int               `json:"end"`
+	PushStart       *int              `json:"pushStart,omitempty"`
+	PushEnd         int               `json:"pushEnd,omitempty"`
+	ExposureStart   *int              `json:"exposureStart,omitempty"`
+	ExposureEnd     int               `json:"exposureEnd,omitempty"`
+	Phase           string            `json:"phase,omitempty"`
+	Resource        string            `json:"resource,omitempty"`
+	ResourceSeconds int               `json:"resourceSeconds,omitempty"`
+	BuildItemID     int               `json:"buildItemId,omitempty"`
+	AltItemID       int               `json:"altItemId,omitempty"`
+	BuildGap        *int              `json:"buildGap,omitempty"`
+	AltGap          *int              `json:"altGap,omitempty"`
+	AltReason       string            `json:"altReason,omitempty"`
+	AltSaving       int               `json:"altSaving,omitempty"`
+	Rows            map[string]string `json:"rows"`
 }
 
 func (h HeldQuick) packet(id uint64) *NativeQuick {
@@ -208,37 +217,68 @@ func (h HeldQuick) packet(id uint64) *NativeQuick {
 	} else if v := w.LevelsGained; v.Known {
 		rows["levels"] = fmt.Sprintf("+%d : +%d", v.Allies, v.Opponents)
 	}
+	if d := h.Facts.Decision; h.Facts.Mayhem == "" {
+		p.Phase = h.Facts.Phase
+		p.Resource, p.ResourceSeconds = d.resourceLabel, d.resourceSeconds
+		if p.Resource == "" {
+			p.Resource = d.Resources
+		}
+	}
 	if h.Facts.Mayhem != "" {
 		clear(rows)
 		rows["mayhem"] = h.Facts.Mayhem
 	}
-	if q := h.Facts.Build; q.ItemID != 0 {
-		p.BuildUntil = q.ExpiresAt.UnixMilli()
-		key := "build"
-		if q.Reference {
-			key = "reference"
-		}
-		rows[key] = fmt.Sprintf("%s · 已抵扣 %d · 合成需 %d", q.Name, q.OwnedCredit, q.Remaining)
-		if q.GoldKnown {
-			rows["gold"] = fmt.Sprintf("持有 %d · 还差 %d", q.Gold, q.Gap)
-			if q.Gap == 0 {
-				rows["gold"] = fmt.Sprintf("持有 %d · 金币足够", q.Gold)
-			}
-		}
-		if h.Facts.hasAlternative() {
-			rows["alt"] = formatQuickAlt(q)
-			if q.AltReason == "completeNow" || q.AltReason == "coreSpike" {
-				p.AltBasis = q.AltReason
-			}
-			if q.GoldKnown {
-				rows["gold"] = fmt.Sprintf("持有 %d · 原路线%s · 备选%s", q.Gold, gapText(q.Gap), gapText(q.AltRemaining-q.Gold))
-			}
-		}
+	p.addBuild(h.Facts)
+	if len(rows) == 0 && p.Resource != "" {
+		rows["resource"] = p.Resource
 	}
 	if len(rows) == 0 {
 		return nil
 	}
 	return p
+}
+
+func (p *NativeQuick) addBuild(f QuickFacts) {
+	q, rows := f.Build, p.Rows
+	if q.ItemID == 0 {
+		return
+	}
+	p.BuildItemID = q.ItemID
+	p.BuildUntil = q.ExpiresAt.UnixMilli()
+	key := "build"
+	if q.Reference {
+		key = "reference"
+	}
+	rows[key] = fmt.Sprintf("%s · 已抵扣 %d · 合成需 %d", q.Name, q.OwnedCredit, q.Remaining)
+	if q.GoldKnown {
+		p.BuildGap = new(max(0, q.Gap))
+		rows["gold"] = fmt.Sprintf("持有 %d · 还差 %d", q.Gold, q.Gap)
+		if q.Gap == 0 {
+			rows["gold"] = fmt.Sprintf("持有 %d · 金币足够", q.Gold)
+		}
+	}
+	if f.hasAlternative() {
+		p.AltItemID, p.AltSaving = q.AltItemID, -q.AltDeltaGold
+		p.AltReason = q.AltDefense
+		if q.AltReason == "completeNow" {
+			p.AltReason = "可先成装"
+		} else if name := core.ChampionName(q.AltThreatChampion); q.AltThreatChampion > 0 && name != "" {
+			p.AltReason = strings.TrimSuffix("防"+name+" · "+q.AltDefense, " · ")
+		}
+		if q.AltComponent != "" && q.AltLostCredit == 0 {
+			p.AltReason = strings.TrimPrefix(p.AltReason+" · 沿用"+q.AltComponent, " · ")
+		}
+		if q.GoldKnown {
+			p.AltGap = new(max(0, q.AltRemaining-q.Gold))
+		}
+		rows["alt"] = formatQuickAlt(q)
+		if q.AltReason == "completeNow" || q.AltReason == "coreSpike" {
+			p.AltBasis = q.AltReason
+		}
+		if q.GoldKnown {
+			rows["gold"] = fmt.Sprintf("持有 %d · 原路线%s · 备选%s", q.Gold, gapText(q.Gap), gapText(q.AltRemaining-q.Gold))
+		}
+	}
 }
 
 func (f QuickFacts) hasAlternative() bool {

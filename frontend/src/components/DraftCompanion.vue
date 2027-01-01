@@ -149,7 +149,7 @@ footer strong {color:var(--lp-ally);overflow:hidden;text-overflow:ellipsis;white
 .prep-badge.manual {background:var(--lp-gold-soft);color:var(--lp-gold)}
 .prep-note {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lp-ink-2)}
 footer button {border:0;background:transparent;color:var(--lp-ink-2);font:inherit;cursor:pointer}
-footer .apply-runes {flex:none;margin-left:auto;padding:4px 7px;border-radius:5px;background:var(--lp-brand-soft);color:var(--lp-brand);font-weight:650}
+footer .apply-runes {flex:none;margin-left:auto;padding:4px 7px;border-radius:5px;background:var(--lp-brand-soft);color:var(--lp-brand);font-weight:600}
 .rune-failure {font-size:11px;line-height:1.3;color:var(--lp-ink)}
 footer button:hover {color:var(--lp-ally)}
 footer button:disabled {opacity:.45}

@@ -292,6 +292,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 		}
 	}
 	r.projectDecision(s)
+	r.quick.Decision.resourceWindow(s, r.opening.verifiedRole())
 	s.Mayhem = r.mayhemProjection(s, now)
 	r.quick.Mayhem = s.Mayhem
 	before := r.hold.frame
@@ -506,6 +507,7 @@ type Snapshot struct {
 	Participation bool `json:"-"`
 	RecentCombat  bool `json:"-"`
 	resources     string
+	resourceBrief string
 	Focus         *FocusSnapshot  `json:"focus,omitempty"`
 	ConnectionID  uint64          `json:"connectionId"`
 	GameID        int64           `json:"gameId"`
@@ -536,7 +538,7 @@ func normalize(raw Raw, queue int, rules []ObjectiveRule) Snapshot {
 		s.Timers = timersAt(*raw.Game.Time, raw, rules)
 		s.RulesStatus = "configured"
 		if queue == 420 || queue == 440 {
-			s.resources = resourceHistory(raw)
+			s.resources, s.resourceBrief = resourceHistory(raw)
 		}
 	}
 	return s

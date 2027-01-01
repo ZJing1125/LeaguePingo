@@ -8,7 +8,6 @@ import { useLeagueSnapshot } from './composables/useLeagueSnapshot';
 import { useOverlayControls } from './composables/useOverlayControls';
 import { useTheme } from './composables/useTheme';
 import { errorMessage } from './presentation';
-import './design/tokens.css';
 import { warmQuickIcons } from './gameAssets';
 import { hostBridge } from './hostBridge';
 import U3Caption from './components/U3Caption.vue';
