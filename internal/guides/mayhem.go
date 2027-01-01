@@ -79,12 +79,16 @@ func (o *OPgg) fetchAugmentProgress(ctx context.Context, q Query, publish func(*
 	g := &Guide{Query: q, FetchedAt: time.Now().UTC(), SourceURL: guidePageURL(q, "build")}
 	g.AugmentsStatus = &GuidePart{State: "loading"}
 	g.BuildsStatus = &GuidePart{State: "pending"}
+	region := RegionGlobal
 	aug, aerr := o.publicPage(ctx, q, "augments")
 	if aerr == nil {
 		if q.Mode == "arena" {
 			g.Augments, aerr = aug.arenaAugments()
 		} else {
 			g.Augments, aerr = aug.augments()
+			if aerr == nil {
+				region = aug.region
+			}
 		}
 		g.AugmentsOmitted = aug.omitted
 	}
@@ -95,6 +99,7 @@ func (o *OPgg) fetchAugmentProgress(ctx context.Context, q Query, publish func(*
 		g.BuildsStatus = &GuidePart{State: "loading"}
 		if publish != nil && ctx.Err() == nil {
 			partial := *g
+			partial.Ledger = newSourceLedger(&partial, ProviderOPGGPage, TransportPublicPage, LicensePublicPageReview, region, q.Mode, "")
 			partial.Notice = "出装与加点正在读取"
 			publish(&partial)
 		}
@@ -132,7 +137,7 @@ func (o *OPgg) fetchAugmentProgress(ctx context.Context, q Query, publish func(*
 	if berr == nil {
 		g.BuildsStatus = &GuidePart{State: "ready", Version: g.Version, FetchedAt: g.BuildsFetchedAt}
 	}
-	g.Ledger = newSourceLedger(g, ProviderOPGGPage, TransportPublicPage, LicensePublicPageReview, RegionGlobal, q.Mode, "")
+	g.Ledger = newSourceLedger(g, ProviderOPGGPage, TransportPublicPage, LicensePublicPageReview, region, q.Mode, "")
 	encoded, _ := json.Marshal(g)
 	if len(encoded) > 256<<10 {
 		return nil, errors.New("模式攻略内容超出限制")
@@ -153,6 +158,7 @@ type flightPage struct {
 	records map[string]any
 	order   []string
 	version string
+	region  string
 	invalid bool
 	omitted int
 }
@@ -265,11 +271,34 @@ func score(v any) *float64 {
 }
 func (p *flightPage) augments() ([]Augment, error) {
 	var result []Augment
+	pagePatch := p.version
 	for _, key := range p.order {
 		p.walk(p.records[key], false, func(v any) {
 			m := object(v)
 			a, ok := m["data"].([]any)
 			if !ok || len(a) < 2 {
+				return
+			}
+			// Use only metadata attached to this list, never the display
+			// locale, account selector or unrelated champion rankings.
+			query := object(m["query"])
+			region := RegionGlobal
+			if value, ok := m["region"]; ok {
+				region = NormalizeRegion(str(value))
+			} else if value, ok := query["region"]; ok {
+				region = NormalizeRegion(str(value))
+			}
+			version := patch(str(m["patch"]))
+			if version == "" {
+				version = patch(str(query["patch"]))
+			}
+			if version == "" {
+				version = patch(str(m["version"]))
+			}
+			if version == "" {
+				version = pagePatch
+			}
+			if pagePatch != "" && version != pagePatch {
 				return
 			}
 			candidate := []Augment{}
@@ -287,6 +316,9 @@ func (p *flightPage) augments() ([]Augment, error) {
 				seen[id] = true
 				name := strings.TrimSpace(str(m["name"]))
 				desc := plain(str(m["desc"]))
+				if desc == "" {
+					desc = plain(str(m["tooltip"]))
+				}
 				if name == "" || len(name) > 256 || desc == "" || len(desc) > 4000 {
 					continue
 				}
@@ -301,7 +333,12 @@ func (p *flightPage) augments() ([]Augment, error) {
 			for _, a := range candidate {
 				high = high || a.Tier <= 2
 			}
-			if valid && high && len(candidate) > len(result) {
+			if !valid || !high || len(candidate) == 0 {
+				return
+			}
+			if len(result) == 0 || (region == RegionCN && p.region != RegionCN) ||
+				(region == p.region && len(candidate) > len(result)) || (region == RegionGlobal && p.region == RegionUnknown) {
+				p.region, p.version = region, version
 				result = candidate
 				p.omitted = len(a) - len(candidate)
 			}

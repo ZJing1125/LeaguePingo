@@ -145,3 +145,32 @@ func TestMayhemPartialPagesRetainAvailableData(t *testing.T) {
 		})
 	}
 }
+
+func TestMayhemPrefersScopedRegionAndDoesNotBorrowLocale(t *testing.T) {
+	q := Query{Mode: "aram-mayhem", Champion: 3}
+	makePage := func(records string) *flightPage {
+		p, err := parseFlight(flightFixture(q, "augments", records), guidePageURL(q, "augments"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	cn := strings.NewReplacer("1:[", "2:[", `"data":`, `"query":{"region":"CN","patch":"16.21.1"},"data":`, `"desc":"说明二"`, `"tooltip":"补充说明"`, `"name":"强化二"`, `"name":"本地条目"`).Replace(augmentRecords)
+	for _, records := range []string{augmentRecords + cn, cn + augmentRecords} {
+		p := makePage(records)
+		a, err := p.augments()
+		if err != nil || p.region != RegionCN || p.version != "16.21" || a[1].Name != "本地条目" || a[1].Description != "补充说明" {
+			t.Fatal(p.region, p.version, a, err)
+		}
+	}
+	p := makePage(augmentRecords + strings.Replace(cn, "16.21.1", "16.20", 1))
+	a, err := p.augments()
+	if err != nil || p.region != RegionGlobal || a[1].Name != "强化二" {
+		t.Fatal("cross-patch attribution", a, err)
+	}
+	p = makePage(strings.Replace(augmentRecords, `"data":`, `"region":"zh-cn","data":`, 1))
+	p.version = ""
+	if _, err = p.augments(); err != nil || p.region != RegionUnknown || p.version != "" {
+		t.Fatal(p.region, p.version, err)
+	}
+}

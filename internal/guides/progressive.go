@@ -62,6 +62,9 @@ func mergeGuideParts(previous, next *Guide) *Guide {
 	if len(merged.Augments) == 0 && len(previous.Augments) > 0 {
 		merged.Augments, merged.AugmentsOmitted = previous.Augments, previous.AugmentsOmitted
 		merged.AugmentsFetchedAt = previous.AugmentsFetchedAt
+		if previous.Query.Mode == "aram-mayhem" {
+			merged.Ledger = previous.Ledger
+		}
 		merged.AugmentsStatus = &GuidePart{State: "retained", Version: previous.Version, FetchedAt: previous.AugmentsFetchedAt}
 	}
 	if len(merged.Builds) == 0 && len(previous.Builds) > 0 {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AugmentIcon from "./AugmentIcon.vue";
-import { explain } from "../hextechInsights";
+import { explain, guideOrigin } from "../hextechInsights";
 import { watch } from "vue";
 import { recordVisibleResponse } from "../responseMetrics";
 import { uiText } from "../uiText";
@@ -41,6 +41,7 @@ watch(augments, rows => {
 </script>
 <template>
  <section class="mayhem-augments" :class="{ compact, summary }" :aria-label="arena ? uiText.mayhemAugments.arenaTitle : uiText.mayhemAugments.mayhemTitle">
+  <small v-if="!arena && augments.length" class="augment-footnote">{{ guideOrigin(state.base?.ledger?.actualRegion,state.base?.augmentsStatus?.version || state.base?.version) }}</small>
   <div class="augment-heading"><h3>{{ uiText.mayhemAugments.heading }}<small>{{ uiText.mayhemAugments.count(augments.length) }}</small></h3><span>OP.GG {{ arena ? uiText.mayhemAugments.recommended : uiText.mayhemAugments.tiers }}</span></div>
   <p class="augment-help">{{ uiText.mayhemAugments.help }}</p>
   <div class="augment-filters">

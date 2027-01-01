@@ -13,7 +13,7 @@ const t = uiText.mayhemLive;
 <template>
   <div v-if="data" class="mayhem-brief" :class="{ compact }">
     <div v-if="data.top?.length" class="choices">
-      <small>{{ t.guide }}</small>
+      <small>{{ data.origin }}</small>
       <span v-for="a in data.top" :key="a.id">
         <AugmentIcon :id="a.id" :name="a.name" :size="18" />
         <b>{{ a.name }}</b><em v-if="a.style">{{ a.style }}</em>
@@ -36,6 +36,7 @@ const t = uiText.mayhemLive;
 .mayhem-brief {display:grid;gap:8px;padding:14px 30px;color:var(--lp-ink);background:var(--lp-solid);font-size:13px}
 .compact {background:none;padding:.5em 0 0;font-size:.94em;gap:.38em}
 .mayhem-brief > div,.choices span {display:flex;align-items:center;gap:.7em;min-width:0}
+.choices small {white-space:nowrap}
 .choices span {gap:.28em;flex:1}
 .choices b,em,.threat span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 small,em {color:var(--lp-ink-2);font-style:normal;flex:none;font-size:.88em}

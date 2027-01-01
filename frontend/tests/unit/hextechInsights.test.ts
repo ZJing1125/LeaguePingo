@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import type { Match } from "../../bindings/leaguepingo/internal/core/models";
 import { explain, mayhemReview, mayhemBrief } from "../../src/hextechInsights";
+import knowledge from "../../src/assets/game/mayhem-mechanics.json";
+import names from "../../src/assets/game/match-augments.json";
+import catalog from "../../src/assets/game/catalog.json";
+import { uiText } from "../../src/uiText";
 
 const a = {id:1,name:"测试",description:"获得法术强度"};
 it("explains matching damage and frontline traits only", () => {
@@ -27,4 +31,60 @@ it("projects guide keywords without inventing unknown or missing recommendations
   expect(b.top?.[1]?.style).toBe("");
   expect(b.takedowns).toBe(0);
   expect(mayhemBrief("{}").top).toBeUndefined();
+});
+
+
+const pick = (id:number) => ({id,name:String(id)});
+it("covers the exact shipped hero and augment catalogs with displayable mechanisms", () => {
+  expect(knowledge.version).toBe(catalog.version);
+  expect(Object.keys(knowledge.champions)).toEqual(Object.keys(catalog.champions));
+  expect(Object.keys(knowledge.augments)).toEqual(Object.keys(names["aram-mayhem"]));
+  for (const profile of Object.values(knowledge.champions)) {
+    expect(profile.traits.length).toBeGreaterThan(0);
+    expect(["mana","energy","none","fury"]).toContain(profile.resource);
+  }
+  for (const [id,keys] of Object.entries(knowledge.augments)) {
+    expect(explain(pick(+id),0)).toBeTruthy();
+    expect(keys.every(k => Object.hasOwn(uiText.hexInsights.styles,k))).toBe(true);
+  }
+});
+
+it("distinguishes personal mana, partial effects and conversion from equipment", () => {
+  expect(explain(pick(1056),84)).toContain("能量");
+  expect(explain(pick(1056),58)).toContain("怒气");
+  expect(explain(pick(1056),86)).toContain("无蓝条");
+  expect(explain(pick(1056),13)).not.toContain("受限");
+  expect(explain(pick(1056),99999)).not.toContain("受限");
+  expect(explain(pick(3059),84)).toContain("装备法力");
+  expect(explain(pick(1060),86)).toContain("仅法力部分");
+  expect(explain({...pick(99999),description:"每秒回复10法力值。"},86)).toContain("受限");
+  expect(explain(pick(1004),54)).toContain("禁用大招");
+  expect(explain(pick(1088),1,[pick(1004)])).toContain("失效");
+  expect(explain(pick(2018),222)).toContain("攻速会转");
+});
+
+it("matches distinct two and three choice styles without borrowing another pair", () => {
+  const [attack,hit,crit] = [1022,1225,1047].map(pick);
+  expect(explain(hit,67,[attack])).toContain("攻速特效流");
+  expect(explain(hit,67,[attack,crit])).toContain("暴击特效连射");
+  expect(explain(hit,67,[attack,attack])).not.toContain("暴击特效连射");
+  expect(explain(pick(1007),67,[hit,attack])).not.toContain("攻速特效流");
+  expect(explain(pick(1048),1,[pick(1068)])).toContain("技能暴击循环");
+  expect(explain(pick(1037),16,[pick(1068)])).toContain("高频援护");
+  expect(explain(pick(1353),14,[pick(1406)])).toContain("贴身灼烧");
+  expect(explain(pick(1406),63,[crit,pick(1068)])).not.toContain("持续暴击灼烧");
+  expect(explain(pick(1406),63,[pick(1092),pick(1068)])).toContain("持续暴击灼烧");
+  const m={queueId:2400,championId:67,augmentIds:[1022,1225,1047],items:[3153]} as Match;
+  const lines=mayhemReview(m)!.lines.join("/");
+  expect(lines).toContain("暴击特效连射");
+  expect(lines).toContain("破败王者之刃");
+  expect(lines).not.toContain("鬼索");
+});
+
+it("keeps region and low-return cue in the same held frame", () => {
+  const payload={top:[pick(1056)],hero:84,region:"global",version:"16.24"};
+  const b=mayhemBrief(JSON.stringify(payload));
+  expect(b.origin).toBe("全球参考 · 16.24");
+  expect(b.top?.[0].style).toBe("收益受限");
+  expect(mayhemBrief("{}").origin).toBe("区域未明 · 版本未明");
 });

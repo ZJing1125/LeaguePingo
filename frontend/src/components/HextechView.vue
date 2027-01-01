@@ -11,7 +11,7 @@ import { date, kda, decimal, errorMessage, percent, sampleStats } from "../prese
 import { uiText } from "../uiText";
 import { acceptGuide, useGuide } from "../useGuide";
 import AppIcon from "./AppIcon.vue";
-import { explain } from "../hextechInsights";
+import { explain, guideOrigin } from "../hextechInsights";
 import AugmentIcon from "./AugmentIcon.vue";
 import HistoryGameDrawer from "./HistoryGameDrawer.vue";
 import GameIcon from "./GameIcon.vue";
@@ -249,7 +249,7 @@ function openGuideTab() {
             <div class="guide-meta">
               <strong v-if="activeGuide">{{ copy.guideHero(championName(activeGuide.query.champion)) }}</strong>
               <span v-if="guideSource.available" class="source-pill">
-                {{ guideSource.regionKind === 'cn' ? copy.guideSourceCn(guideSource.provider, guideSource.version) : guideSource.regionKind === 'global' ? copy.guideSourceGlobal(guideSource.provider, guideSource.version) : copy.guideSourceUnknown }}
+                {{ guideSource.regionKind === 'cn' ? copy.guideSourceCn(guideSource.provider, guideSource.version) : guideSource.regionKind === 'global' ? copy.guideSourceGlobal(guideSource.provider, guideSource.version) : guideOrigin(guideSource.regionKind,guideSource.version) }}
               </span>
               <span v-else class="source-pill muted">{{ copy.guideUnavailable }}</span>
               <select v-if="guideSource.available" v-model="rarityFilter" class="rarity-select" :aria-label="mayhemText.qualityFilter">
@@ -288,12 +288,14 @@ function openGuideTab() {
               :key="item.id"
               type="button"
               class="catalog-chip"
+              :title="insight(item.id,item.name)"
               :class="{ played: !!item.stat, selected: selectedAugmentId === item.id }"
               @click="toggleAugment(item.id)"
             >
               <AugmentIcon :id="item.id" :name="item.name"/>
               <strong>{{ item.name }}</strong>
               <span v-if="item.stat" class="played-tag">{{ copy.pickCount(item.stat.picks) }}</span>
+              <small v-if="selectedAugmentId === item.id" class="insight">{{ insight(item.id,item.name) }}</small>
             </button>
           </div>
           <p v-else class="empty-hint">{{ copy.searchEmpty }}</p>
@@ -551,8 +553,10 @@ function openGuideTab() {
   grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
   gap: 7px;
 }
+.catalog-chip .insight {flex-basis:100%}
 .catalog-chip {
   display: flex;
+  flex-wrap:wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px;

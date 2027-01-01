@@ -68,3 +68,26 @@ func TestMayhemGuideAndWindow(t *testing.T) {
 		t.Fatal("wrong queue")
 	}
 }
+
+func TestMayhemBriefCarriesSourceAndKeepsCatalogLocal(t *testing.T) {
+	now := time.Now()
+	r := Runner{queue: 2400, champion: "Ahri", gamePatch: "16.25"}
+	q := guides.Query{Mode: "aram-mayhem", Champion: 103}
+	g := &guides.Guide{Query: q, Version: "16.24", FetchedAt: now, Ledger: &guides.SourceLedger{ActualRegion: "cn"}, Augments: []guides.Augment{{ID: 1056, Name: "A", Description: "local"}, {ID: 999999, Name: "B", Description: "fallback"}}}
+	state := guides.State{Base: g, Query: q}
+	s := Snapshot{Mode: "hextech_aram", Status: "active"}
+	r.augments = r.publicAugments(state)
+	var b mayhemBrief
+	if err := json.Unmarshal([]byte(r.mayhemProjection(s, now)), &b); err != nil || b.Hero != 103 || b.Region != "cn" || b.Version != "16.24" || len(b.Top) != 2 || b.Top[0].Description != "" || b.Top[1].Description != "fallback" {
+		t.Fatal(b, err)
+	}
+	g.Ledger, g.Version = nil, ""
+	v := r.publicAugments(state)
+	if v.top[0].ID == 0 || v.region != "unknown" || v.version != "" {
+		t.Fatal(v)
+	}
+	g.Version = "15.24"
+	if r.publicAugments(state).top[0].ID != 0 {
+		t.Fatal("cross season")
+	}
+}
