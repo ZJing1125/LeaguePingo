@@ -27,6 +27,14 @@ async function run() {
           info.voice=method==='ConfigureVoice'?args[0]:{...info.voice,muted:args[0]};
           return {ok:true,value:info.voice};
         }
+        if(method==='GuideCandidates'||method==='GuidePickedAugments'){
+          const state=await page.evaluate(()=>window.testCards);
+          if(method==='GuideCandidates')state.candidates=args[2];
+          else {state.candidates=[];state.picked=args[3]?[args[2]]:[]}
+          state.revision++;
+          await page.evaluate(s=>{window.testCards=s;window.testEmit('leaguepingo:guide',s)},state);
+          return {ok:true,value:state};
+        }
         if(method==='ApplyGuideRunes'){
           assert.deepEqual(args,[99,[8229,8226,8210,8237,8444,8451,5008,5008,5001]]);
           if(calls.filter(c=>c.method===method).length===1)return {ok:false,error:{code:'RunePagesFull'}};
@@ -430,7 +438,8 @@ async function run() {
         ];
         for(const [width,height,token] of [[400,320,24],[780,480,26]]) {
           const mayhem=JSON.stringify({region:'global',version:'16.24',hero:84,
-            top:['由心及物','终极不可阻挡','史上最大雪球'].map((name,i)=>({name,id:[1056,1112,1329][i]})),
+            top:[8,4,1].flatMap(rarity=>['珠光护手','终极不可阻挡','史上最大雪球'].map((name,i)=>({name,id:rarity*100+i,rarity,linked:i===0}))),
+            picked:[1022,1225,1047,1068],risks:[{id:1056,name:'由心及物'},{id:1060,name:'史上最大雪球'}],
             kills:[25,22],takedowns:19,enemy:136,streak:12,item:3089});
           r204Cases.push({token,width,height,rows:{mayhem,build:'灭世者的死亡之帽 · 已抵扣 1200 · 合成需 2300',gold:'持有 1234 · 还差 1066 金'}},
             {token:token+1,width,height,rows:{...r204Cases[1].rows,situation:'lead',allies:'push:136sb,888',opponents:'push:238b,164',growth:'accelerate',decision:width===400?'连续参战控图，节奏稳定':undefined,spikes:'238:3089',impact:'136,238'}});
@@ -449,7 +458,12 @@ async function run() {
           assert.ok(await quick.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `R2.04 horizontal clip at ${tc.width}x${tc.height}`);
           if(tc.token>=24){
             if(process.env.LAYOUT_SHOTS) await page.screenshot({path:process.env.LAYOUT_SHOTS+"-quick"+tc.token+".png"});
-            if(tc.rows.mayhem) assert.match(await quick.innerText(),/收益受限[\s\S]+1066/);
+            if(tc.rows.mayhem) {
+              assert.match(await quick.innerText(),/棱彩[\s\S]+金[\s\S]+银[\s\S]+收益受限[\s\S]+1066/);
+              assert.equal(await quick.locator('.choices .augment-icon').count(),9);
+              assert.equal(await quick.locator('.linked').count(),3);
+              assert.equal(await quick.locator('.picked .augment-icon').count(),4);
+            }
             else assert.match(await quick.innerText(),tc.width===400?/连续参战控图/:/领先但偏前期/);
             if(!tc.rows.mayhem) {
               assert.match(await quick.locator('.status').innerText(),/前期 · 我方小优/);
@@ -505,6 +519,31 @@ async function run() {
         await bar.waitFor({state:'detached',timeout:1000});
         await page.evaluate(state=>window.testEmit('leaguepingo:overlay',state),{...overlay,revision:last.revision+1,mode:'sidebar'});
         await page.waitForSelector('.client-sidebar');
+        await page.evaluate(({s,o})=>{
+          window.testEmit('leaguepingo:snapshot',{...s,queueId:2400,connected:true,gameId:5,connectionId:3,selfKey:'self',phase:'ChampSelect',stage:'champ-select',participants:[{key:'self',team:'ally',championId:67,history:[]}]});
+          const query={mode:'aram-mayhem',champion:67,position:'mid'};
+          const augments=[1022,1225].map((id,i)=>({id,rarity:4,tier:1,name:['灵巧','虚幻武器','史上最大雪球','由心及物'][i],description:''}));
+          window.testCards={scope:'3:self:5',revision:90000,status:'ready',query,base:{query,augments,skills:[],builds:[],runes:[],fetchedAt:new Date().toISOString()}};
+          window.testEmit('leaguepingo:guide',window.testCards);
+          window.testEmit('leaguepingo:overlay',o);
+        },{s:{...snapshot,generation:last.generation+2},o:{...overlay,revision:last.revision+2,mode:'sidebar'}});
+        await page.locator('.guide-tab').click({timeout:3000});
+        const search=page.locator('.augment-filters input');
+        for(const [q,name] of [['xq','史上最大雪球'],['yxjw','由心及物']]){
+          await search.fill(q,{timeout:3000});
+          assert.ok((await page.locator('.augment-list').innerText()).includes(name));
+        }
+        await search.fill('');
+        await page.locator('.augment-row input').first().check();
+        await page.locator('.augment-row input').nth(1).check();
+        await page.locator('.compare-augment').nth(1).waitFor();
+        assert.doesNotMatch(await page.locator('.augment-comparison').innerText(),/攻速特效流/);
+        await page.locator('.confirm').first().click();
+        await page.locator('.recorded button').waitFor();
+        assert.equal(await page.locator('.compare-augment').count(),0);
+        assert.match(await page.locator('.augment-row').first().innerText(),/攻速特效流/);
+        await page.locator('.recorded button').click();
+        await page.locator('.recorded button').waitFor({state:'detached'});
       }
       assert.deepEqual(errors,[]);assert.ok(urls.length>1);await context.close();
     }

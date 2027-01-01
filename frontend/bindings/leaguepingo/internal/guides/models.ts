@@ -98,6 +98,7 @@ export interface State {
     "versionMismatch": boolean;
     "degradeReasons"?: string[] | null;
     "sourceUrl"?: string;
+    "picked"?: number[] | null;
     "candidates"?: number[] | null;
 }
 

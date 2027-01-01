@@ -83,20 +83,21 @@ type Guide struct {
 	Ledger            *SourceLedger  `json:"ledger,omitempty"`
 }
 type State struct {
-	Revision         uint64 `json:"revision"`
-	Scope            string `json:"scope"`
-	Status           string `json:"status"`
-	Message          string `json:"message"`
-	Query            Query  `json:"query"`
-	ModeLabel        string `json:"modeLabel"`
-	Reference        bool   `json:"reference"`
-	PositionExplicit bool   `json:"positionExplicit"`
-	Base             *Guide `json:"base"`
-	Matchup          *Guide `json:"matchup"`
+	Revision         uint64   `json:"revision"`
+	Scope            string   `json:"scope"`
+	Status           string   `json:"status"`
+	Message          string   `json:"message"`
+	Query            Query    `json:"query"`
+	ModeLabel        string   `json:"modeLabel"`
+	Reference        bool     `json:"reference"`
+	PositionExplicit bool     `json:"positionExplicit"`
+	Base             *Guide   `json:"base"`
+	Matchup          *Guide   `json:"matchup"`
 	Stale            bool     `json:"stale"`
 	VersionMismatch  bool     `json:"versionMismatch"`
 	DegradeReasons   []string `json:"degradeReasons,omitempty"`
 	SourceURL        string   `json:"sourceUrl,omitempty"`
+	Picked           []int    `json:"picked,omitempty"`
 	Candidates       []int    `json:"candidates,omitempty"`
 }
 

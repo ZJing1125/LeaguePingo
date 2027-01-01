@@ -140,6 +140,13 @@ func (s *Service) GuideCandidates(scope string, champion int, ids []int) (servic
 	return s.guides.Candidates(scope, champion, ids)
 }
 
+func (s *Service) GuidePickedAugments(scope string, champion int, id int, add bool) (serviceValue guides.State, serviceErr error) {
+	if s.guides == nil {
+		return guides.State{Status: "idle"}, nil
+	}
+	return s.guides.Pick(scope, champion, id, add)
+}
+
 func (s *Service) SelectGuide(position string, opponent int, retry bool) (serviceValue guides.State, serviceErr error) {
 	if s.guides == nil {
 		return guides.State{Status: "idle"}, nil

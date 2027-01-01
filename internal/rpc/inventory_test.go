@@ -48,7 +48,7 @@ func TestDesktopServiceInventoryHasAnExplicitMigrationOwner(t *testing.T) {
 			}
 		}
 	}
-	if count != 59 || len(available) != 50 {
+	if count != 60 || len(available) != 51 {
 		t.Fatalf("update migration inventory: desktop=%d, sidecar=%d", count, len(available))
 	}
 }

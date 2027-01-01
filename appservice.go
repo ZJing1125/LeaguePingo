@@ -149,6 +149,11 @@ func (s *AppService) GuideCandidates(scope string, champion int, ids []int) (ser
 	defer apperrors.Present(&serviceErr)
 	return s.business().GuideCandidates(scope, champion, ids)
 }
+
+func (s *AppService) GuidePickedAugments(scope string, champion int, id int, add bool) (serviceValue guides.State, serviceErr error) {
+	defer apperrors.Present(&serviceErr)
+	return s.business().GuidePickedAugments(scope, champion, id, add)
+}
 func (s *AppService) SelectGuide(position string, opponent int, retry bool) (serviceValue guides.State, serviceErr error) {
 	defer apperrors.Present(&serviceErr)
 	return s.business().SelectGuide(position, opponent, retry)

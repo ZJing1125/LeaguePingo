@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Match } from "../../bindings/leaguepingo/internal/core/models";
-import { explain, mayhemReview, mayhemBrief } from "../../src/hextechInsights";
+import { explain, mayhemReview, mayhemBrief, matchesCard } from "../../src/hextechInsights";
 import knowledge from "../../src/assets/game/mayhem-mechanics.json";
 import names from "../../src/assets/game/match-augments.json";
 import catalog from "../../src/assets/game/catalog.json";
@@ -87,4 +87,13 @@ it("keeps region and low-return cue in the same held frame", () => {
   expect(b.origin).toBe("全球参考 · 16.24");
   expect(b.top?.[0].style).toBe("收益受限");
   expect(mayhemBrief("{}").origin).toBe("区域未明 · 版本未明");
+});
+
+it("only confirmed picks can complete a candidate's build",()=>{
+ const candidates=[1022,1225].map(pick);
+ for(const c of candidates) expect(explain(c,67,[])).not.toContain("攻速特效流");
+ expect(explain(candidates[1],67,[candidates[0]],[3153])).toMatch(/契合已购.*攻速特效流/);
+ expect(matchesCard(pick(1329),"XQ")).toBe(true);
+ expect(matchesCard(pick(1056),"yxjw")).toBe(true);
+ expect(matchesCard(pick(1329),"yxjw")).toBe(false);
 });

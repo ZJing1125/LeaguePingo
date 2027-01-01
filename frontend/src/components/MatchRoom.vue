@@ -8,6 +8,7 @@ import { hasCurrentMatch } from '../matchRoom';
 import { roomHistoryTarget } from "../playerHistoryNavigation";
 import PlayerHistoryAction from "./PlayerHistoryAction.vue";
 import AppIcon from './AppIcon.vue';
+import { useLiveGame } from '../composables/useLiveGame';
 import GuidePanel from './GuidePanel.vue';
 import MatchRoster from './MatchRoster.vue';
 import PlayerDrawer from './PlayerDrawer.vue';
@@ -28,6 +29,7 @@ const inGame = computed(() => ['GameStart', 'InProgress', 'Reconnect'].includes(
 const party = computed(() => ['Lobby', 'Matchmaking', 'ReadyCheck'].includes(props.snapshot?.phase || ''));
 const players = computed(() => (props.snapshot?.participants ?? []).filter(p => inGame.value || p.team === 'ally'));
 const queue = computed(() => props.snapshot?.scoutQueue ?? 0);
+const mayhemLive=useLiveGame(computed(()=>props.snapshot?.queueId===2400 ? props.snapshot:null));
 const effectiveQueue = computed(() => queue.value || liveScoutMode(props.snapshot));
 const currentKey = computed(() => {
   const s = props.snapshot;
@@ -86,7 +88,7 @@ async function changeQueue(value: number) {
       <template v-if="currentAvailable">
         <div class="review-section-title"><h2>{{ party ? uiText.common.party : uiText.common.pregame }}</h2><QueueSwitch :current="liveScoutMode(snapshot)" :value="queue" :busy="changingQueue || !snapshot?.connected" @change="changeQueue"/></div>
         <p v-if="error || snapshot?.rosterError" class="quality-warning" role="status">{{ error || snapshot?.rosterError }}</p>
-        <GuidePanel :snapshot="snapshot"/>
+        <GuidePanel :mayhem="mayhemLive?.mayhem" :snapshot="snapshot"/>
         <p v-if="inGame && snapshot?.groupCoverage" class="review-note">{{ uiText.matchRoom.groupCoverage(snapshot.groupCoverage, players.length) }}</p>
         <RosterProgress v-if="players.length" :players="players" :queue="queue"/>
         <MatchupSummary v-if="inGame && players.length" :players="players" :queue="effectiveQueue"/>

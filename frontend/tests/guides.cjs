@@ -89,7 +89,7 @@ const {makePlayer,now}=require('./analysis-fixture.cjs');
  assert.equal(await overlay.locator('.guide-panel').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(26, 36, 39)','overlay must keep dark contrast in light theme');
  await side.getByRole('searchbox',{name:'搜索强化符文'}).fill('强化8');assert.equal(await side.locator('.augment-row').count(),1);
  await side.getByRole('searchbox',{name:'搜索强化符文'}).fill('');
- await side.getByRole('combobox',{name:'强化符文品质'}).selectOption('8');assert.equal(await side.locator('.augment-row').count(),2);
+ await side.getByRole('button',{name:'棱彩',exact:true}).click();assert.equal(await side.locator('.augment-row').count(),2);
  assert.equal(calls.filter(c=>c.name==='SelectGuide').length,guideCalls,'search/quality/compare must not fetch guides');
  for(const p of [main,side,overlay])assert(await p.locator('.mayhem-augments').evaluate(e=>e.scrollWidth<=e.clientWidth),'Mayhem overflow');
  assert(await side.locator('.compare-augment').first().innerText().then(t=>t.includes('表现分 0.0')),'known zero preserved');

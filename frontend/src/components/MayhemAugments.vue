@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import index from "../assets/game/mayhem-initials.json";
 import AugmentIcon from "./AugmentIcon.vue";
-import { explain, guideOrigin } from "../hextechInsights";
+import { explain, guideOrigin, matchesCard, localChoice, mayhemBrief } from "../hextechInsights";
 import { watch } from "vue";
 import { recordVisibleResponse } from "../responseMetrics";
 import { uiText } from "../uiText";
@@ -9,21 +10,42 @@ import type { Augment, State } from '../../bindings/leaguepingo/internal/guides/
 import * as Service from "../apiClient";
 import { acceptGuide } from '../useGuide';
 import { errorMessage } from '../presentation';
-const props = defineProps<{ state: State; compact?: boolean; summary?: boolean }>();
+const props = defineProps<{ state: State; payload?:string; compact?: boolean; summary?: boolean }>();
 const arena = computed(() => props.state.query.mode === 'arena');
 const search = ref(''), rarity = ref(0), expanded = ref(false), busy = ref(false), error = ref('');
 const augments = computed(() => props.state.base?.augments || []);
+const directory=computed<Augment[]>(()=>{
+ if(arena.value)return augments.value;
+ const ids=new Set(augments.value.map(a=>a.id));
+ const extras=Object.keys(index).map(Number).filter(id=>!ids.has(id))
+   .map(id=>({...localChoice(id),tier:-1,description:"",rarity:0,performance:null,popularity:null}));
+ return [...augments.value,...extras];
+});
 const selected = computed(() => props.state.candidates || []);
-const compared = computed(() => selected.value.map(id => augments.value.find(a => a.id === id)).filter((a): a is Augment => !!a));
+const compared = computed(() => selected.value.map(id => directory.value.find(a => a.id === id)).filter((a): a is Augment => !!a));
+const t=uiText.mayhemAugments;
+const picked=computed(()=>(props.state.picked??[]).map(id=>augments.value.find(a=>a.id===id)??localChoice(id)));
+const items=computed(()=>{
+ const b=props.payload && mayhemBrief(props.payload);
+ return b && b.hero===props.state.query.champion ? b.items : undefined;
+});
+async function pick(id:number, add:boolean) {
+ if(busy.value)return;
+ busy.value=true;error.value="";
+ try{
+   acceptGuide(await Service.GuidePickedAugments(props.state.scope,props.state.query.champion,id,add));
+   if(add)search.value="";
+ }catch(e){error.value=errorMessage(e)}finally{busy.value=false}
+}
 function hint(a: Augment) {
  const {base,query} = props.state;
  return query.mode === "aram-mayhem" && base?.query.champion === query.champion
-   ? explain(a, query.champion, compared.value) : "";
+   ? explain(a, query.champion, picked.value, items.value) : "";
 }
-const matches = computed(() => augments.value.filter(a => (!rarity.value || a.rarity === rarity.value) && (!search.value.trim() || a.name.includes(search.value.trim()) || a.description.includes(search.value.trim()))));
+const matches = computed(() => directory.value.filter(a => (a.tier>=0||search.value.trim()) &&  (!rarity.value || a.rarity === rarity.value) && !picked.value.some(p=>p.id===a.id) && matchesCard(a,search.value)));
 const visible = computed(() => expanded.value || search.value.trim() ? matches.value : matches.value.slice(0, 6));
 function quality(a: Augment) { return ({ 1: uiText.mayhemAugments.silver, 4: uiText.mayhemAugments.gold, 8: uiText.mayhemAugments.prismatic } as Record<number, string>)[a.rarity] || uiText.mayhemAugments.unknownQuality; }
-function tier(a: Augment) { return arena.value ? uiText.mayhemAugments.recommended : a.tier === 0 ? uiText.mayhemAugments.overpowered : uiText.mayhemAugments.tier(a.tier); }
+function tier(a: Augment) { return a.tier<0?t.local:arena.value ? uiText.mayhemAugments.recommended : a.tier === 0 ? uiText.mayhemAugments.overpowered : uiText.mayhemAugments.tier(a.tier); }
 async function choose(id?: number) {
  if (busy.value) return;
  const ids = id == null ? [] : selected.value.includes(id) ? selected.value.filter(a => a !== id) : [...selected.value, id];
@@ -44,9 +66,17 @@ watch(augments, rows => {
   <small v-if="!arena && augments.length" class="augment-footnote">{{ guideOrigin(state.base?.ledger?.actualRegion,state.base?.augmentsStatus?.version || state.base?.version) }}</small>
   <div class="augment-heading"><h3>{{ uiText.mayhemAugments.heading }}<small>{{ uiText.mayhemAugments.count(augments.length) }}</small></h3><span>OP.GG {{ arena ? uiText.mayhemAugments.recommended : uiText.mayhemAugments.tiers }}</span></div>
   <p class="augment-help">{{ uiText.mayhemAugments.help }}</p>
+  <div v-if="!arena" class="recorded">
+    <strong>{{ t.picked }} {{ picked.length }}/4</strong>
+    <button v-for="a in picked" :key="a.id" :disabled="busy" :aria-label="t.undo(a.name)" @click="pick(a.id,false)">
+      <AugmentIcon :id="a.id" :name="a.name"/> {{ a.name }} ×
+    </button>
+  </div>
   <div class="augment-filters">
-   <input v-model="search" type="search" :aria-label="uiText.mayhemAugments.searchLabel" :placeholder="uiText.mayhemAugments.searchPlaceholder" />
-   <select v-model="rarity" :aria-label="uiText.mayhemAugments.qualityFilter"><option :value="0">{{ uiText.mayhemAugments.allQualities }}</option><option :value="1">{{ uiText.mayhemAugments.silver }}</option><option :value="4">{{ uiText.mayhemAugments.gold }}</option><option :value="8">{{ uiText.mayhemAugments.prismatic }}</option></select>
+   <input v-model="search" type="search" :aria-label="uiText.mayhemAugments.searchLabel" :placeholder="arena?t.searchPlaceholder:t.searchFast" />
+   <div class="rarities" role="group" :aria-label="t.qualityFilter">
+     <button v-for="r in [0,1,4,8]" :key="r" :aria-pressed="rarity===r" @click="rarity=r">{{ r===0?t.all:r===1?t.silver:r===4?t.gold:t.prismatic }}</button>
+   </div>
   </div>
   <p v-if="error" class="augment-error" role="status">{{ error }}</p>
   <div v-if="compared.length" class="augment-comparison" :aria-label="uiText.mayhemAugments.comparison">
@@ -56,17 +86,20 @@ watch(augments, rows => {
     <small v-if="hint(a)" class="insight">{{ hint(a) }}</small>
     <p>{{ a.description }}</p>
     <small v-if="arena">{{ uiText.mayhemAugments.rates(a.winRate == null ? '—' : `${a.winRate.toFixed(2)}%`, a.games ? uiText.common.gamesNative(a.games.toLocaleString()) : uiText.guidePanel.noSample) }}</small>
-    <small v-else>{{ uiText.mayhemAugments.scores(a.performance == null ? '—' : a.performance.toFixed(1), a.popularity == null ? '—' : a.popularity.toFixed(2)) }}</small>
+    <small v-else-if="a.tier>=0">{{ uiText.mayhemAugments.scores(a.performance == null ? '—' : a.performance.toFixed(1), a.popularity == null ? '—' : a.popularity.toFixed(2)) }}</small>
+    <button v-if="!arena" class="secondary confirm" :disabled="busy||picked.length>=4" @click="pick(a.id,true)">{{ t.confirm }}</button>
     <button class="secondary" :disabled="busy" :aria-label="uiText.mayhemAugments.remove(a.name)" @click="choose(a.id)">{{ uiText.matchBuild.removed }}</button>
    </article></div>
   </div>
   <p v-if="state.base?.augmentsOmitted" class="augment-footnote">{{ uiText.mayhemAugments.unavailableItems(state.base.augmentsOmitted) }}</p>
   <div class="augment-list" :aria-label="uiText.mayhemAugments.listLabel">
-   <label v-for="a in visible" :key="a.id" class="augment-row" :class="{ chosen: selected.includes(a.id) }">
-    <input type="checkbox" :aria-label="uiText.mayhemAugments.compare(a.name)" :checked="selected.includes(a.id)" :disabled="busy || (!selected.includes(a.id) && selected.length >= 3)" @change="choose(a.id)" />
+   <div v-for="a in visible" :key="a.id" class="augment-row" :class="{ chosen: selected.includes(a.id) }">
+    <label class="option"><input type="checkbox" :aria-label="uiText.mayhemAugments.compare(a.name)" :checked="selected.includes(a.id)" :disabled="busy || (!selected.includes(a.id) && selected.length >= 3)" @change="choose(a.id)" />
     <span class="augment-tier">{{ tier(a) }}</span>
     <span class="augment-body"><span><b><AugmentIcon v-if="!arena" :id="a.id" :name="a.name"/> {{ a.name }}</b><small>{{ quality(a) }}</small></span><span v-if="hint(a)" class="insight">{{ hint(a) }}</span><span class="augment-desc">{{ a.description }}</span><small v-if="arena">{{ uiText.mayhemAugments.rates(a.winRate == null ? '—' : `${a.winRate.toFixed(2)}%`, a.games ? uiText.common.gamesNative(a.games.toLocaleString()) : uiText.guidePanel.noSample) }}</small></span>
-   </label>
+    </label>
+    <button v-if="!arena" class="record" :disabled="busy||picked.length>=4" @click="pick(a.id,true)">{{ t.record }}</button>
+   </div>
   </div>
   <p v-if="!matches.length" class="augment-help">{{ uiText.mayhemAugments.empty }}</p>
   <button v-if="matches.length > 6 && !search.trim()" class="secondary augment-more" :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? uiText.mayhemAugments.collapse : uiText.mayhemAugments.expand(matches.length) }}</button>
@@ -75,6 +108,16 @@ watch(augments, rows => {
  </section>
 </template>
 <style scoped>
+.recorded,.rarities,.option,.recorded button {display:flex;align-items:center;gap:6px}
+.recorded,.augment-filters{flex-wrap:wrap;margin-bottom:8px}
+.option{min-width:0;align-items:flex-start;flex:1;cursor:pointer}
+.recorded button,.rarities button,.record{border:1px solid var(--border);padding:4px 6px;background:var(--panel);color:var(--text);font-size:12px;border-radius:5px;cursor:pointer}
+.rarities button[aria-pressed=true],.recorded button,.record{color:var(--accent);border-color:currentColor}
+.record{flex:none}
+.augment-filters input[type=search]{min-width:145px}
+.augment-list .augment-row{cursor:default}
+.compare-augment button.confirm{color:var(--accent);margin-right:6px}
+
 .mayhem-augments .insight{display:block;color:var(--accent);font-size:12px;margin-top:5px;line-height:1.5}
 .mayhem-augments{width:100%;min-width:0;font-size:13px;color:var(--text)}
 .augment-heading,.compare-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}

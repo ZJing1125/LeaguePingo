@@ -293,7 +293,7 @@ func (r *Runner) recordLocked(raw Raw, s Snapshot, now time.Time) {
 	}
 	r.projectDecision(s)
 	r.quick.Decision.resourceWindow(s, r.opening.verifiedRole())
-	s.Mayhem = r.mayhemProjection(s, now)
+	s.Mayhem = r.mayhemProjection(s, now, raw.inventory)
 	r.quick.Mayhem = s.Mayhem
 	before := r.hold.frame
 	if s.Status == "active" && s.GameTime < before.Facts.Recent.End {

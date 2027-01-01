@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"leaguepingo/frontend/src/assets/game"
 	"leaguepingo/internal/apperrors"
 	"leaguepingo/internal/atomicfile"
 	"leaguepingo/internal/core"
@@ -111,6 +112,11 @@ func (s *Service) Select(position string, opponent int, retry bool) (State, erro
 	return s.state, nil
 }
 
+func (st State) canCompare(id int) bool {
+	return id > 0 && ((st.Query.Mode == "aram-mayhem" && game.KnownAugment(id)) ||
+		st.Base != nil && slices.ContainsFunc(st.Base.Augments, func(a Augment) bool { return a.ID == id }))
+}
+
 // Candidates only changes shared in-memory selection; it never starts a fetch.
 func (s *Service) Candidates(scope string, champion int, ids []int) (State, error) {
 	s.mu.Lock()
@@ -120,11 +126,7 @@ func (s *Service) Candidates(scope string, champion int, ids []int) (State, erro
 	}
 	seen := map[int]bool{}
 	for _, id := range ids {
-		valid := false
-		for _, a := range s.state.Base.Augments {
-			valid = valid || a.ID == id
-		}
-		if !valid || seen[id] {
+		if !s.state.canCompare(id) || seen[id] || slices.Contains(s.state.Picked, id) {
 			return s.state, apperrors.New(apperrors.InvalidCandidates)
 		}
 		seen[id] = true
@@ -132,6 +134,28 @@ func (s *Service) Candidates(scope string, champion int, ids []int) (State, erro
 	s.state.Candidates = append([]int{}, ids...)
 	s.publish()
 	return s.state, nil
+}
+
+// Pick updates only the player's explicit record. Comparing cards never adds a pick.
+func (s *Service) Pick(scope string, champion, id int, add bool) (State, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := &s.state
+	if st.Scope != scope || st.Query.Champion != champion || st.Query.Mode != "aram-mayhem" || st.Base == nil || id <= 0 {
+		return *st, apperrors.New(apperrors.InvalidCandidates)
+	}
+	i := slices.Index(st.Picked, id)
+	if add {
+		if i >= 0 || len(st.Picked) >= 4 || !st.canCompare(id) {
+			return *st, apperrors.New(apperrors.InvalidCandidates)
+		}
+		st.Picked = append(slices.Clone(st.Picked), id)
+		st.Candidates = nil
+	} else if i >= 0 {
+		st.Picked = slices.Delete(slices.Clone(st.Picked), i, i+1)
+	}
+	s.publish()
+	return *st, nil
 }
 
 type guideSelection struct {
@@ -235,12 +259,14 @@ func (s *Service) update(force bool) {
 	s.generation++
 	token := s.generation
 	s.current = key
-	var candidates []int
-	if s.state.Query == q && s.state.Scope == s.scope {
+	var candidates, picked []int
+	if s.state.Query.Mode == q.Mode && s.state.Query.Champion == q.Champion && s.state.Scope == s.scope {
+		picked = s.state.Picked
 		candidates = append([]int{}, s.state.Candidates...)
 	}
 	s.state = State{Revision: s.state.Revision, Scope: s.scope, Status: status, Message: message, Query: q, ModeLabel: label, Reference: reference, PositionExplicit: explicit}
 	s.state.Candidates = candidates
+	s.state.Picked = picked
 	if modeName != "" && champions[q.Champion] != "" {
 		s.state.SourceURL = sourceURL(q)
 	}
@@ -395,11 +421,8 @@ func (s *Service) acceptGuideLocked(query Query, key string, g *Guide) {
 		ids := s.state.Candidates
 		s.state.Candidates = nil
 		for _, id := range ids {
-			for _, a := range g.Augments {
-				if a.ID == id {
-					s.state.Candidates = append(s.state.Candidates, id)
-					break
-				}
+			if s.state.canCompare(id) {
+				s.state.Candidates = append(s.state.Candidates, id)
 			}
 		}
 	} else {

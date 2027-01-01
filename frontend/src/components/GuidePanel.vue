@@ -13,7 +13,7 @@ import GameIcon from './GameIcon.vue';
 import RuneIcon from './RuneIcon.vue';
 import MayhemAugments from './MayhemAugments.vue';
 import ExperimentalBadge from './ExperimentalBadge.vue';
-const props=defineProps<{snapshot:Snapshot|null;compact?:boolean;summary?:boolean;gameTimeSec?:number|null;openingGateConfirmed?:boolean}>();
+const props=defineProps<{snapshot:Snapshot|null;mayhem?:string;compact?:boolean;summary?:boolean;gameTimeSec?:number|null;openingGateConfirmed?:boolean}>();
 const state=useGuide(),error=ref(''),busy=ref(false),expanded=ref(false),showDetail=ref(false);
 const condensed=computed(()=>!!props.summary||(!props.compact&&!showDetail.value));
 const self=computed(()=>props.snapshot?.participants?.find(p=>p.key===props.snapshot?.selfKey));
@@ -98,7 +98,7 @@ function changeOpponent(event:Event){void select(current.value?.query.position||
   <div v-if="guide" class="guide-content">
    <p v-if="guide?.augmentsStatus && guide.augmentsStatus.state!=='ready'" role="status">{{uiText.guidePanel.partStatus(uiText.guidePanel.augments,guide.augmentsStatus.state)}}</p>
    <p v-if="guide?.buildsStatus && guide.buildsStatus.state!=='ready'" role="status">{{uiText.guidePanel.partStatus(uiText.guidePanel.build,guide.buildsStatus.state)}}</p>
-   <MayhemAugments v-if="['aram-mayhem','arena'].includes(current?.query.mode||'') && current?.base?.augments?.length" :key="`${current.scope}:${current.query.champion}`" :state="current" :compact="compact" :summary="summary"/>
+   <MayhemAugments v-if="['aram-mayhem','arena'].includes(current?.query.mode||'') && current?.base?.augments?.length" :key="`${current.scope}:${current.query.champion}`" :state="current" :payload="mayhem" :compact="compact" :summary="summary"/>
    <p v-if="guide.referenceNote" class="guide-status">{{guide.referenceNote}}</p>
    <p v-if="guide.notice && current?.message!==guide.notice" class="guide-status">{{guide.notice}}</p>
    <div class="guide-builds"><section v-for="section in sections" :key="section.label"><h3>{{section.label}}</h3><div v-for="(build,n) in (section.options||[]).slice(0,expanded&&!condensed?3:1)" :key="n" class="guide-build-row"><span class="guide-build-choice"><span class="guide-item-icons"><GameIcon v-for="(id,i) in build.ids" :key="i" :id="id" :kind="section.label===uiText.common.spells?'spells':'items'" :size="compact||summary?26:32" :title="build.names?.[i]||''"/></span><small v-if="missingBuildIcon(build.ids,section.label)" class="guide-build-names">{{(build.ids||[]).map((id,i)=>build.names?.[i]||`#${id}`).join(' · ')}}</small></span><span v-if="!summary" class="guide-build-rate"><b>{{build.winRate==null?'—':`${build.winRate.toFixed(1)}%`}}</b><small>{{build.games?uiText.common.gamesNative(build.games.toLocaleString()):uiText.guidePanel.noSample}}</small></span></div></section></div>

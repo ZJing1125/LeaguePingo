@@ -1,11 +1,21 @@
 import type { Match } from "../bindings/leaguepingo/internal/core/models";
+import initials from "./assets/game/mayhem-initials.json";
+import names from "./assets/game/match-augments.json";
 import profiles from "./assets/game/champion-profiles.json";
 import catalog from "./assets/game/catalog.json";
 import knowledge from "./assets/game/mayhem-mechanics.json";
 import { matchAugmentName } from "./matchMode";
 import { uiText } from "./uiText";
 
-type Choice = { id: number; name: string; description?: string };
+export function matchesCard(a:Choice, input:string) {
+  const q=input.trim().toLowerCase();
+  return a.name.toLowerCase().includes(q) || !!a.description?.toLowerCase().includes(q) ||
+    !!(initials as Record<number,string>)[a.id]?.includes(q);
+}
+export function localChoice(id:number) {
+  return {id,name:(names["aram-mayhem"] as Record<number,string>)[id] || uiText.matchMode.augment(id)};
+}
+type Choice = { rarity?:number;linked?:boolean; id: number; name: string; description?: string };
 const copy = uiText.hexInsights;
 type Tag = keyof typeof copy.styles;
 type Resource = 'mana'|'energy'|'fury'|'none';
@@ -43,13 +53,7 @@ function caution(keys:Tag[], hero:number, other:Tag[] = []) {
 }
 
 type Build = keyof typeof copy.builds;
-const patterns: [Build, ...Tag[]][] = [
-  ["barrage","attack","crit","hit"], ["burn","dot","dotCrit","haste"], ["guardian","guard","heal","tank"],
-  ["spell","spellCrit","haste"], ["flurry","attack","hit"], ["tank","tank","dot"],
-  ["blaze","dot","haste"], ["sustain","heal","haste"], ["shield","guard","tank"],
-  ["chase","attack","speed"], ["ultimate","ultimate","haste"], ["health","tank","hit"],
-  ["weave","spellblade","haste"],
-];
+const patterns = knowledge.patterns as [Build, ...Tag[]][];
 
 // Match each mechanism to a different augment. The card being explained
 // must participate, even when two other candidates already form a pair.
@@ -67,10 +71,10 @@ function combo(groups:Tag[][]) {
   return "";
 }
 
-export function explain(a: Choice, hero: number, peers: Choice[] = []) {
+export function explain(a: Choice, hero: number, picked: Choice[] = [], owned:number[]=[]) {
   const keys = mechanisms(a);
   if (!keys.length) return "";
-  const others = [...new Map(peers.filter(p => p.id !== a.id).map(p => [p.id,p])).values()].map(mechanisms);
+  const others = [...new Map(picked.filter(p => p.id !== a.id).map(p => [p.id,p])).values()].map(mechanisms);
   const risk = caution(keys, hero, others.flat());
   if (risk) return risk;
   const profile = profiles[hero as unknown as keyof typeof profiles];
@@ -80,17 +84,13 @@ export function explain(a: Choice, hero: number, peers: Choice[] = []) {
   const linked = keys.find(k => viable.some(o => o.includes(k)));
   const [style,items] = copy.styles[keys[0]];
   const flow = combo([keys, ...viable]);
-  return [fit && copy.reason[fit as keyof typeof copy.reason],
+  const gear=owned.find(id=>keys.some(k=>equipment[k]?.includes(id)));
+  const item=gear && (catalog.items as Record<number,{name:string}>)[gear]?.name;
+  return [item && uiText.mayhemAugments.gear(item),fit && copy.reason[fit as keyof typeof copy.reason],
     linked ? copy.link(copy.styles[linked][0]) : style, flow || items].filter(Boolean).join(copy.join);
 }
 
-const equipment: Partial<Record<Tag,number[]>> = {
-  hit:[3153,3124,3115,3091], crit:[3031,3036,6676,3094], spellCrit:[3031,3036,6676,3094],
-  haste:[3158,3071,3161,3118], heal:[3504,6617,6616,3107], tank:[3083,3084,3075,6665],
-  speed:[3009,3046,3742,4401], physical:[3071,3036,6694], magic:[3089,3135,4645],
-  attack:[3085,3046,3153], dot:[6653,3068], spellblade:[3078,3100], guard:[3065],
-  armor:[3075,3110], mr:[3065,4401], mana:[3003,3004,3110], ultimate:[3118,3073],
-};
+const equipment: Partial<Record<Tag,number[]>> = knowledge.equipment;
 
 export function mayhemReview(m?: Match) {
   if (m?.queueId !== 2400) return null;
@@ -113,6 +113,9 @@ interface Brief {
   version?: string;
   hero?: number;
   top?: Choice[];
+  picked?:number[];
+  risks?:Choice[];
+  items?:number[];
   kills?: [number,number];
   takedowns?: number;
   enemy?: number;
@@ -128,7 +131,10 @@ export function guideOrigin(region?: string, version?: string) {
 // Use the hero and metadata from the same frozen guide as the three choices.
 export function mayhemBrief(payload: string) {
   const b = JSON.parse(payload) as Brief;
-  return { ...b, origin: guideOrigin(b.region,b.version), top: b.top?.map(a => {
+  const picked=b.picked?.map(localChoice) ?? [];
+  const groups=picked.map(mechanisms);
+  const flow=groups.map((g,i)=>combo([g,...groups.filter((_,j)=>j!==i)])).find(Boolean)?.split(copy.join)[0];
+  return { ...b, picked, flow, origin: guideOrigin(b.region,b.version), top: b.top?.map(a => {
     const keys = mechanisms(a);
     const risk = caution(keys,b.hero || 0);
     return { ...a, style: risk ? (risk === copy.risk.mana ? copy.conditional : copy.limited) : keys.length ? copy.styles[keys[0]][0] : '' };

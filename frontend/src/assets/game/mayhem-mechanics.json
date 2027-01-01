@@ -393,5 +393,7 @@
     "3264": ["mr"],
     "3265": ["armor"],
     "12317": ["random"]
-  }
+  },
+  "patterns": [["barrage", "attack", "crit", "hit"], ["burn", "dot", "dotCrit", "haste"], ["guardian", "guard", "heal", "tank"], ["spell", "spellCrit", "haste"], ["flurry", "attack", "hit"], ["tank", "tank", "dot"], ["blaze", "dot", "haste"], ["sustain", "heal", "haste"], ["shield", "guard", "tank"], ["chase", "attack", "speed"], ["ultimate", "ultimate", "haste"], ["health", "tank", "hit"], ["weave", "spellblade", "haste"]],
+  "equipment": {"hit": [3153, 3124, 3115, 3091], "crit": [3031, 3036, 6676, 3094], "spellCrit": [3031, 3036, 6676, 3094], "haste": [3158, 3071, 3161, 3118], "heal": [3504, 6617, 6616, 3107], "tank": [3083, 3084, 3075, 6665], "speed": [3009, 3046, 3742, 4401], "physical": [3071, 3036, 6694], "magic": [3089, 3135, 4645], "attack": [3085, 3046, 3153], "dot": [6653, 3068], "spellblade": [3078, 3100], "guard": [3065], "armor": [3075, 3110], "mr": [3065, 4401], "mana": [3003, 3004, 3110], "ultimate": [3118, 3073]}
 }

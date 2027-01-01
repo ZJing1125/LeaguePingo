@@ -266,3 +266,36 @@ func TestMemoryGuideRetentionAndMayhemCandidates(t *testing.T) {
 		t.Fatal("old champion candidates retained")
 	}
 }
+
+func TestExplicitPicksOnly(t *testing.T) {
+	s := New(context.Background(), "", &fakeProvider{})
+	s.state = State{Scope: "one", Query: Query{Champion: 3, Mode: "aram-mayhem"}, Base: &Guide{Augments: []Augment{{ID: 1}, {ID: 2}, {ID: 3}, {ID: 4}, {ID: 5}}}}
+	before, _ := s.Candidates("one", 3, []int{1, 2})
+	if len(before.Picked) > 0 {
+		t.Fatal(before)
+	}
+	after, err := s.Pick("one", 3, 1, true)
+	if err != nil || len(after.Candidates) > 0 || len(after.Picked) != 1 || len(before.Candidates) != 2 {
+		t.Fatal(after, err)
+	}
+	if _, err = s.Candidates("one", 3, []int{1}); err == nil {
+		t.Fatal("picked offered again")
+	}
+	for _, id := range []int{2, 3, 4} {
+		if _, err = s.Pick("one", 3, id, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err = s.Pick("one", 3, 5, true); err == nil {
+		t.Fatal("fifth")
+	}
+	if _, err = s.Pick("two", 3, 1, false); err == nil {
+		t.Fatal("wrong scope")
+	}
+	if _, err = s.Pick("one", 4, 1, false); err == nil {
+		t.Fatal("wrong hero")
+	}
+	if st, err := s.Pick("one", 3, 1, false); err != nil || len(st.Picked) != 3 || after.Picked[0] != 1 {
+		t.Fatal(st, err)
+	}
+}

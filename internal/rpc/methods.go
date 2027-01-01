@@ -65,6 +65,7 @@ func businessMethods(s *appcore.Service) map[string]Handler {
 		"/api/v1/rpc/business/ApplyGuideRunes":     handleApplyGuideRunes(s),
 		"/api/v1/rpc/business/GuideStatus":         handleGuideStatus(s),
 		"/api/v1/rpc/business/GuideCandidates":     handleGuideCandidates(s),
+		"/api/v1/rpc/business/GuidePickedAugments": handleGuidePickedAugments(s),
 		"/api/v1/rpc/business/SelectGuide":         handleSelectGuide(s),
 		"/api/v1/rpc/business/WaitForQueryIdle":    handleWaitForQueryIdle(s),
 		"/api/v1/rpc/business/HistoryPageForQueue": handleHistoryPageForQueue(s),
@@ -284,6 +285,19 @@ func handleGuideCandidates(s *appcore.Service) Handler {
 			return nil, err
 		}
 		return s.GuideCandidates(scope, champion, ids)
+	}
+}
+
+func handleGuidePickedAugments(s *appcore.Service) Handler {
+	return func(ctx context.Context, raw []json.RawMessage) (any, error) {
+		var scope string
+		var champion int
+		var id int
+		var add bool
+		if err := decodeArgs(raw, &scope, &champion, &id, &add); err != nil {
+			return nil, err
+		}
+		return s.GuidePickedAugments(scope, champion, id, add)
 	}
 }
 func handleSelectGuide(s *appcore.Service) Handler {

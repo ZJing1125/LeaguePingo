@@ -51,6 +51,10 @@ export function allowedHUDCall(method: string, args: unknown[]): boolean {
     case 'ApplyGuideRunes':
       return args.length === 2 && Number.isSafeInteger(first) && Array.isArray(second) &&
         second.length === 9 && second.every(Number.isSafeInteger);
+    case 'GuideCandidates':
+      return args.length===3 && typeof first==='string' && Number.isSafeInteger(second) && Array.isArray(third) && third.length<=3 && third.every(Number.isSafeInteger);
+    case 'GuidePickedAugments':
+      return args.length===4 && typeof first==='string' && Number.isSafeInteger(second) && Number.isSafeInteger(third) && typeof args[3]==='boolean';
     case 'SelectGuide':
       return args.length === 3 && typeof first === 'string' && Number.isSafeInteger(second) && typeof third === 'boolean';
     case 'RecordUIResponse':

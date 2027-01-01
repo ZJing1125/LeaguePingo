@@ -14,6 +14,8 @@ import { rankPresentation } from '../rankPresentation';
 import { scoutStats } from '../scoutStats';
 import { uiText } from '../uiText';
 import JudgmentTimeline from './JudgmentTimeline.vue';
+import { useGuide } from '../useGuide';
+import MayhemAugments from './MayhemAugments.vue';
 import MayhemBrief from './MayhemBrief.vue';
 import RankedEvidence from './RankedEvidence.vue';
 import { useLiveGame } from '../composables/useLiveGame';
@@ -38,6 +40,13 @@ const emit = defineEmits<{
 }>();
 
 const copy = uiText.workspace;
+const guide=useGuide();
+const cards=computed(()=>{
+ const s=props.snapshot,g=guide.value;
+ return s?.queueId===2400 && g?.scope===`${s.connectionId}:${s.selfKey}:${s.gameId}` &&
+   g.query.mode==='aram-mayhem' && g.base?.augments?.length && !g.stale &&
+   s.participants?.some(p=>p.key===s.selfKey && p.championId===g.query.champion) ? g : null;
+});
 const live = useLiveGame(computed(() => props.snapshot));
 const builds = computed(() =>
   desktopStage.value === 'live' && live.value?.buildAdvice?.status === 'ready'
@@ -296,6 +305,10 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
     </nav>
 
     <MayhemBrief v-if="desktopStage === 'live' && live?.queueId===2400 && live.mayhem" :payload="live.mayhem" />
+    <details v-if="desktopStage==='live' && cards" class="compare-tools">
+      <summary>{{ uiText.mayhemAugments.manual }}</summary>
+      <MayhemAugments :key="cards.scope+':'+cards.query.champion" :state="cards" :payload="live?.mayhem"/>
+    </details>
     <RankedEvidence v-if="desktopStage === 'live' && live?.focus" :key="live.focus.generation" :focus="live.focus" />
     <div v-if="builds?.suggestions.length" class="build">
       <div v-for="sug in builds.suggestions" :key="sug.itemId" class="live-build-item">
@@ -515,6 +528,7 @@ function inspectRow(row: { raw: Participant; clickable: boolean }) {
 </template>
 
 <style scoped>
+.compare-tools{padding:10px 24px;color:var(--lp-ink)}.compare-tools summary{color:var(--lp-brand);cursor:pointer}
 .match-stage {
   flex: 1;
   min-height: 0;

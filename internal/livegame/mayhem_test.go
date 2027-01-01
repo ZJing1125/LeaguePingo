@@ -43,7 +43,7 @@ func TestMayhemGuideAndWindow(t *testing.T) {
 	w.Self = SeatChanges{KDAKnown: true, Takedowns: 4}
 	w.Opponents.Gear[0] = GearObservation{ChampionID: 103, Known: true, Added: [7]int32{3089}}
 	w.Opponents.members[0] = member{known: true, kills: 3}
-	data := r.mayhemProjection(s, now)
+	data := r.mayhemProjection(s, now, nil)
 	var b mayhemBrief
 	if json.Unmarshal([]byte(data), &b) != nil || b.Self == nil || *b.Self != 4 || b.Streak != 3 || b.Item != 3089 || b.Enemy != 103 {
 		t.Fatal(data)
@@ -55,16 +55,16 @@ func TestMayhemGuideAndWindow(t *testing.T) {
 	}
 	w.Opponents.members[0].deaths = 1
 	w.Opponents.Gear[0].Known = false
-	if strings.Contains(r.mayhemProjection(s, now), "enemy") {
+	if strings.Contains(r.mayhemProjection(s, now, nil), "enemy") {
 		t.Fatal("invalid threat")
 	}
 	w.Start++
 	s.Builds = BuildAdvice{}
-	if r.mayhemProjection(s, now.Add(7*time.Hour)) != "" {
+	if r.mayhemProjection(s, now.Add(7*time.Hour), nil) != "" {
 		t.Fatal("expired and short")
 	}
 	r.queue = 450
-	if r.mayhemProjection(s, now) != "" {
+	if r.mayhemProjection(s, now, nil) != "" {
 		t.Fatal("wrong queue")
 	}
 }
@@ -78,7 +78,7 @@ func TestMayhemBriefCarriesSourceAndKeepsCatalogLocal(t *testing.T) {
 	s := Snapshot{Mode: "hextech_aram", Status: "active"}
 	r.augments = r.publicAugments(state)
 	var b mayhemBrief
-	if err := json.Unmarshal([]byte(r.mayhemProjection(s, now)), &b); err != nil || b.Hero != 103 || b.Region != "cn" || b.Version != "16.24" || len(b.Top) != 2 || b.Top[0].Description != "" || b.Top[1].Description != "fallback" {
+	if err := json.Unmarshal([]byte(r.mayhemProjection(s, now, nil)), &b); err != nil || b.Hero != 103 || b.Region != "cn" || b.Version != "16.24" || len(b.Top) != 2 || b.Top[0].Description != "" || b.Top[1].Description != "fallback" {
 		t.Fatal(b, err)
 	}
 	g.Ledger, g.Version = nil, ""
@@ -89,5 +89,25 @@ func TestMayhemBriefCarriesSourceAndKeepsCatalogLocal(t *testing.T) {
 	g.Version = "15.24"
 	if r.publicAugments(state).top[0].ID != 0 {
 		t.Fatal("cross season")
+	}
+}
+
+func TestMayhemRarityAndConfirmedPriority(t *testing.T) {
+	g := mayhemGuide{hero: 84}
+	list := []guides.Augment{{ID: 1056, Name: "mana", Rarity: 4}}
+	for _, r := range []int{8, 4, 1} {
+		for i := 1; i <= 4; i++ {
+			list = append(list, guides.Augment{ID: r*10000 + i, Name: "test", Rarity: r})
+		}
+	}
+	list = append(list, guides.Augment{ID: 1225, Name: "hit", Tier: 1, Rarity: 4})
+	g.rank(list)
+	if g.top[3].Rarity != 4 || g.top[6].Rarity != 1 || g.risks[0].ID != 1056 || g.top[0].Linked {
+		t.Fatal(g)
+	}
+	g = mayhemGuide{hero: 84, picked: [4]int{1022}}
+	g.rank(list)
+	if g.top[0].ID != 1225 || !g.top[0].Linked {
+		t.Fatal(g)
 	}
 }

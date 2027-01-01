@@ -738,6 +738,9 @@ export const uiText = {
     time: "对局时间",
   },
   mayhemAugments: {
+    local:"图鉴", picked:"本局已选",record:"补记已选", confirm:"确认已选", undo:(name:string)=>"移除已选 "+name,
+    all:"全部", avoid:"留意",linked:"联动", searchFast:"名称、效果或拼音首字母",manual:"强化对比与补记",
+    gear:(name:string)=>"契合已购"+name,
     silver: "银",
     gold: "金",
     prismatic: "棱彩",
@@ -750,7 +753,7 @@ export const uiText = {
     heading: "强化符文 ",
     count: (count: unknown) => `${toDisplayString(count)} 项`,
     tiers: "梯度",
-    help: "手动勾选本次出现的三个候选，比较当前英雄的强化表现。",
+    help: "候选独立比较，确认已选后才计入联动。",
     searchLabel: "搜索强化符文",
     searchPlaceholder: "搜索名称或效果",
     qualityFilter: "强化符文品质",
@@ -767,7 +770,7 @@ export const uiText = {
     collapse: "收起列表",
     expand: (count: unknown) => `显示全部 ${count} 项`,
     arenaHelp: "各品质按来源顺序展示。胜率沿用来源口径，不等同于夺冠率。",
-    mayhemHelp: "表现分与热度分为来源指标。强化数据未提供胜率、样本量及版本；请结合本局选择。",
+    mayhemHelp: "表现分与热度来自公开攻略，图鉴补充项仅供机制参考。",
   },
   overlayView: {
     unknownTime: "统计时间待确认",

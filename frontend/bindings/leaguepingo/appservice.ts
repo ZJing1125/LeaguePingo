@@ -112,6 +112,10 @@ export function GuideCandidates(scope: string, champion: number, ids: number[] |
     return $Call.ByID(2893450040, scope, champion, ids);
 }
 
+export function GuidePickedAugments(scope: string, champion: number, id: number, add: boolean): $CancellablePromise<guides$0.State> {
+    return $Call.ByID(541243134, scope, champion, id, add);
+}
+
 export function GuideStatus(): $CancellablePromise<guides$0.State> {
     return $Call.ByID(4047961444);
 }
