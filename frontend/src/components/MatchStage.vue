@@ -876,4 +876,8 @@ h2::before { content: ""; width: 3px; height: 12px; border-radius: 99px; backgro
 }
 
 .kda,.live-build-item b,.ms-time {font-family:var(--lp-font-display);font-weight:700;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion: reduce) {
+  .stage-hero > img, .actions button, .member-card, .teams article, .row-arrow { transition-duration: 0s; }
+  .actions button:active, .member-card.clickable:hover, .teams article.clickable:hover, .clickable:hover .row-arrow { transform: none; }
+}
 </style>

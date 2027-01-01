@@ -469,6 +469,12 @@ async function run() {
             await push({...live,seq:++heldSeq,focus:undefined});
             assert.equal(await enemy.locator('.spike-tag').count(),1);
             assert.deepEqual(await self.boundingBox(),before);
+            await page.evaluate(({ token, rows, start, end }) => window.testEmit('leaguepingo:quick', {
+              token: token + 100, anchored: true, frame: { press: token, start: start ?? 120, end: end ?? 240, expires: Date.now() + 4000, rows: { allies: rows.allies } },
+            }), tc);
+            await page.waitForFunction((t) => window.quickAcks.includes(t), tc.token + 100, { timeout: 2000 });
+            assert.equal(await enemy.evaluate(e=>getComputedStyle(e).visibility),'hidden');
+            assert.deepEqual(await self.boundingBox(),before);
           }
           if (tc.expectThreat) {
             const threatCandidate = quick.locator('[data-fact="opponents"] .candidate.threat');

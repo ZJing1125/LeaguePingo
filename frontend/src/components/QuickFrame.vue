@@ -51,6 +51,7 @@ const camps=(['allies','opponents'] as const).map((side,index)=>{
     : enemy ? copy.danger : copy.tempo;
   return {
     side, title,
+    keys:[row ? side : '', enemy && repeat ? 'feedback' : '', !row && impact[index] ? 'impact' : ''].filter(Boolean),
     formation:row.startsWith('seed')?copy.seed(row[4]!):row?copy.formation(count):'',
     heroes:heroes.map(hero=>{
       const item=enemy?spikes.get(hero.id):undefined;
@@ -103,7 +104,7 @@ watch(()=>props.view, (view,_,cancel)=>{
     </header>
     <MayhemBrief v-if="brief" :frozen="brief" compact />
     <div v-else-if="camps.length" class="camps">
-      <article v-for="camp in camps" :key="camp.side" :data-fact="camp.side">
+      <article v-for="camp in camps" :key="camp.side" :data-fact="camp.side" :class="{withdrawn: !camp.keys.some(k=>view.frame.rows[k])}">
         <h3>{{ camp.title }} <small>{{ camp.formation }}</small></h3>
         <div class="heroes" :class="{many:camp.heroes.length>2}">
           <span v-for="h in camp.heroes" :key="h.id" class="candidate" :class="{threat:h.id===repeat && camp.side==='opponents'}">
@@ -120,7 +121,7 @@ watch(()=>props.view, (view,_,cancel)=>{
       </article>
     </div>
     <footer v-if="purchases.length">
-      <section v-for="p in purchases" :key="p.key" :data-fact="p.key">
+      <section v-for="p in purchases" :key="p.key" :data-fact="p.key" :class="{withdrawn: !view.frame.rows[p.key]}">
         <div class="route" :class="{legacy:!p.id}">
           <GameIcon v-if="p.icon" kind="items" :id="p.id" :size="26"/>
           <div><small>{{ p.title }}</small><b>{{ p.name }}</b></div>
@@ -150,6 +151,7 @@ watch(()=>props.view, (view,_,cancel)=>{
 .quick-frame.system-latin.system-cjk {--lp-font-sans:"Segoe UI","Microsoft YaHei",sans-serif}
 .quick-frame.anchored { width: calc(100vw - 40px); }
 .quick-frame, .camps, footer {display:grid;gap:10px}
+.withdrawn { visibility: hidden; }
 header, h3, .route, .heroes, .candidate, .spike-tag, .resource {display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 header strong {flex:1 1 8em;overflow-wrap:anywhere;font-size:1.12em}
 .status,.resource,.badge {background:var(--lp-ally-soft);color:var(--lp-ally);padding:3px 8px;border-radius:6px}

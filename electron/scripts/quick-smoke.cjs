@@ -71,7 +71,7 @@ module.exports=async function quickSmoke(desktop,main,hud){
           rulesStatus:'configured',buildAdvice:{status:'complete',reference:false,suggestions:[]}});
       },
       release(){publish('hold.state',{...scope,visible:false,available:true,warning:''});},
-      trim(){publish('hold.trim',{press:2,keys:['self']});},
+      trim(){publish('hold.trim',{press:2,keys:['allies']});},
       blur(){frame(false);},
       status(){return {events,focusTrace,visible:overlay.isVisible(),focused:owner.isFocused()};},
       cleanup(){
@@ -112,12 +112,13 @@ module.exports=async function quickSmoke(desktop,main,hud){
     assert.ok(Math.abs(bounds.y+bounds.height/2-area.y-area.height/2)<=2);
     const card=await hud.locator('.quick-frame.anchored').boundingBox();
     assert.ok(Math.abs(card.width-Math.max(360,area.width*.58))<=2);
-    const values=()=>hud.locator('.quick-frame dd').allTextContents();
-    assert.deepEqual(await values(),['2 / 1','50%']);
+    const facts=()=>hud.locator('.quick-frame [data-fact]:not(.withdrawn)').evaluateAll(els=>els.map(e=>e.dataset.fact));
+    assert.deepEqual(await facts(),['allies','opponents']);
     assert.equal(await hud.locator('.overlay-shell').count(),0);
     await probe.evaluate(p=>p.trim());
     await until(s=>s.events.some(e=>e[0]===3));
-    assert.deepEqual(await values(),['2 / 1','']);
+    assert.deepEqual(await facts(),['allies']);
+    assert.equal(await hud.locator('.quick-frame [data-fact="opponents"]').evaluate(e=>getComputedStyle(e).visibility),'hidden');
     if(process.env.LEAGUEPINGO_U3_CAPTION==='resident'){
       // Check file-origin storage sharing without touching user preferences.
       const key='caption-smoke-'+Date.now();
@@ -164,7 +165,7 @@ module.exports=async function quickSmoke(desktop,main,hud){
 function quickPackets(){
   return [1,2,3,4].map(press=>({
     generation:1,liveSeq:press<=2?900000:900002+press,press,buildUntil:0,start:121,end:241,
-    rows:press===4?{allies:'push:103sb,99',opponents:'push:22',feedback:'clean',self:'4 / 0',share:'75%',levels:'+4 : +1',kills:'6 : 2'}:{self:press+' / 1',share:'50%'}
+    rows:press===4?{allies:'push:103sb,99',opponents:'push:22',feedback:'clean',self:'4 / 0',share:'75%',levels:'+4 : +1',kills:'6 : 2'}:{allies:'push:103sb',opponents:'push:22'}
   }));
 }
 module.exports.quickPackets=quickPackets;
