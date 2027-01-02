@@ -112,7 +112,7 @@ watch(augments, rows => {
   <p v-if="!localOnly && state.base?.augmentsOmitted" class="augment-footnote">{{ uiText.mayhemAugments.unavailableItems(state.base.augmentsOmitted) }}</p>
   <div class="augment-list" :aria-label="uiText.mayhemAugments.listLabel">
    <div v-for="a in visible" :key="a.id" class="augment-row" :class="{ chosen: selected.includes(a.id) }">
-    <label class="option"><input type="checkbox" :aria-label="uiText.mayhemAugments.compare(a.name)" :checked="selected.includes(a.id)" :disabled="busy || (!selected.includes(a.id) && selected.length >= 3)" @change="choose(a.id)" />
+    <label class="option"><input class="augment-check" type="checkbox" :aria-label="uiText.mayhemAugments.compare(a.name)" :checked="selected.includes(a.id)" :disabled="busy || (!selected.includes(a.id) && selected.length >= 3)" @change="choose(a.id)" />
     <span class="augment-tier">{{ tier(a) }}</span>
     <span class="augment-body"><span><b><AugmentIcon v-if="!arena" :id="a.id" :name="a.name"/> {{ a.name }}</b><small>{{ quality(a) }}</small></span><span v-if="hint(a)" class="insight">{{ hint(a) }}</span><span class="augment-desc">{{ a.description }}</span><small v-if="arena">{{ uiText.mayhemAugments.rates(a.winRate == null ? '—' : `${a.winRate.toFixed(2)}%`, a.games ? uiText.common.gamesNative(a.games.toLocaleString()) : uiText.guidePanel.noSample) }}</small></span>
     </label>
@@ -147,6 +147,8 @@ watch(augments, rows => {
 .augment-filters{display:flex;gap:8px;margin-bottom:12px}.augment-filters input{flex:1;width:0;min-width:0}.augment-filters select{max-width:110px}.augment-filters input,.augment-filters select{font:inherit;font-size:12px;min-height:32px;border:1px solid var(--border);border-radius:5px;color:var(--text);background:var(--input-bg);padding:6px 8px}.augment-filters input::placeholder{color:var(--muted)}
 .augment-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}.compact .augment-list{grid-template-columns:1fr}
 .augment-row{display:flex;align-items:flex-start;gap:9px;padding:10px 0;border-top:1px solid var(--border);cursor:pointer;min-width:0}
+.mayhem-augments.compact{width:auto}
+.compact .augment-row{gap:6px}
 .augment-row input{flex:none;width:14px;height:14px;margin:3px 0 0;accent-color:var(--accent)}
 .augment-tier{flex:none;width:32px;padding-top:2px;font-size:12px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
 .augment-body{min-width:0;flex:1}.augment-body>span:first-child{display:flex;gap:8px;align-items:baseline;justify-content:space-between}.augment-body b{font-weight:600;overflow-wrap:anywhere}.augment-body small{font-size:11px;white-space:nowrap;color:var(--muted)}

@@ -54,6 +54,8 @@ it("distinguishes personal mana, partial effects and conversion from equipment",
   expect(explain(pick(1056),58)).toContain("怒气");
   expect(explain(pick(1056),86)).toContain("无蓝条");
   expect(explain(pick(1056),13)).not.toContain("受限");
+  expect(mayhemReview({queueId:2400,championId:13,augmentIds:[1056],items:[3040,3042]} as Match)?.synced)
+    .toEqual([3040,3042]);
   expect(explain(pick(1056),99999)).not.toContain("受限");
   expect(explain(pick(3059),84)).toContain("装备法力");
   expect(explain(pick(1060),86)).toContain("仅法力部分");

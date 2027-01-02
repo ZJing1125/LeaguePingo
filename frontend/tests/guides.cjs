@@ -89,6 +89,15 @@ const {makePlayer,now}=require('./analysis-fixture.cjs');
  for(const p of pages)await p.evaluate(data=>window._wails.dispatchWailsEvent({name:'leaguepingo:guide',data}),state);
  await side.getByText('出装读取中',{exact:true}).waitFor({state:'detached'});
  assert.equal(await side.getByRole('checkbox',{name:'比较强化1',exact:true}).isChecked(),true,'late build reset available augment selection');
+ assert(await side.locator('.augment-row input:checked').first().evaluate(input=>
+   getComputedStyle(input,'::after').content==='none' &&
+   input.getBoundingClientRect().right<=input.closest('.augment-row').querySelector('.augment-tier').getBoundingClientRect().left
+ ),'selected checkbox must not cover the tier');
+ assert(await side.locator('.mayhem-augments').evaluate(list=>{
+   const panel=list.closest('.guide-panel');
+   const right=panel.getBoundingClientRect().left+panel.clientLeft+panel.clientWidth;
+   return panel.scrollWidth<=panel.clientWidth && [...list.querySelectorAll('.augment-row,.record')].every(el=>el.getBoundingClientRect().right<=right);
+ }),'280px sidebar must contain the rows and record buttons without horizontal scrolling');
  await overlay.getByRole('button',{name:'本局攻略',exact:true}).click();
  await overlay.locator('.compare-augment').nth(2).waitFor();
  assert.equal(await side.getByRole('checkbox',{name:'比较强化4',exact:true}).isDisabled(),true);

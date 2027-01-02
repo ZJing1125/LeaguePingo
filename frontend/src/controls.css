@@ -23,7 +23,7 @@
 :is(.desktop-app, .drawer-floating) input:not([type="checkbox"]) { border-radius: var(--control-radius); }
 
 /* shadcn/ui Pill Switch styling for all boolean checkboxes in workbench & settings */
-:is(.desktop-app, .drawer-floating) input[type="checkbox"] {
+:is(.desktop-app, .drawer-floating) input[type="checkbox"]:not(.augment-check) {
   appearance: none;
   -webkit-appearance: none;
   position: relative;
@@ -37,7 +37,7 @@
   flex: none;
   transition: background-color 150ms ease, border-color 150ms ease;
 }
-:is(.desktop-app, .drawer-floating) input[type="checkbox"]::after {
+:is(.desktop-app, .drawer-floating) input[type="checkbox"]:not(.augment-check)::after {
   content: "";
   position: absolute;
   top: 2px;
@@ -49,11 +49,11 @@
   opacity: 0.85;
   transition: transform 160ms cubic-bezier(0.32, 1.28, 0.64, 1), background-color 150ms ease, opacity 150ms ease;
 }
-:is(.desktop-app, .drawer-floating) input[type="checkbox"]:checked {
+:is(.desktop-app, .drawer-floating) input[type="checkbox"]:not(.augment-check):checked {
   background: var(--accent);
   border-color: var(--accent);
 }
-:is(.desktop-app, .drawer-floating) input[type="checkbox"]:checked::after {
+:is(.desktop-app, .drawer-floating) input[type="checkbox"]:not(.augment-check):checked::after {
   transform: translateX(15px);
   background: var(--on-accent);
   opacity: 1;
@@ -62,7 +62,7 @@
 @media (prefers-reduced-motion: reduce) {
   :is(.desktop-app, .drawer-floating) select,
   :is(.desktop-app, .drawer-floating) button,
-  :is(.desktop-app, .drawer-floating) input[type="checkbox"],
-  :is(.desktop-app, .drawer-floating) input[type="checkbox"]::after { transition-duration: 0s; }
+  :is(.desktop-app, .drawer-floating) input[type="checkbox"]:not(.augment-check),
+  :is(.desktop-app, .drawer-floating) input[type="checkbox"]:not(.augment-check)::after { transition-duration: 0s; }
   :is(.desktop-app, .drawer-floating) :is(.secondary, .icon-button):active:not(:disabled) { transform: none; }
 }
