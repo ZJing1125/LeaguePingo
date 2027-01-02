@@ -158,3 +158,44 @@ func TestOnlyConfirmedMayhemCanChangeBuild(t *testing.T) {
 		t.Fatal("not Mayhem")
 	}
 }
+
+func TestMayhemOneHighlightPerQuality(t *testing.T) {
+	g := mayhemGuide{hero: 67, picked: [4]int{1022, 1225}}
+	var list []guides.Augment
+	// Same mechanism, new pair, three-part formation and a low-tier match.
+	for _, pair := range [][2]int{{3016, 1}, {1105, 1}, {1047, 1}, {1081, 8}, {1328, 8}, {1329, 4}, {1048, 4}} {
+		list = append(list, guides.Augment{ID: pair[0], Rarity: pair[1], Name: "card", Tier: 1})
+	}
+	list = append(list, guides.Augment{ID: 3131, Rarity: 4, Name: "low", Tier: 3})
+	g.rank(list)
+	var linked []int
+	for _, a := range g.top {
+		if a.Linked {
+			linked = append(linked, a.ID)
+		}
+	}
+	if len(linked) != 2 || linked[0] != 1047 || linked[1] != 1328 {
+		t.Fatal(g.top)
+	}
+}
+
+func TestLocalPicksOutliveExpiredRankings(t *testing.T) {
+	now := time.Now()
+	r := Runner{queue: 2400, champion: "Vayne", gamePatch: "16.24"}
+	query := guides.Query{Champion: 67, Mode: "aram-mayhem"}
+	state := guides.State{Query: query, Status: "ready", Picked: []int{1022, 1225}}
+	for _, base := range []*guides.Guide{nil, {Query: query, Version: "16.24", FetchedAt: now.Add(-7 * time.Hour), Augments: []guides.Augment{{ID: 1047, Name: "stale"}}}} {
+		state.Base = base
+		r.augments = r.publicAugments(state)
+		s := Snapshot{Mode: "hextech_aram", Status: "active"}
+		r.projectMayhem(&s, nil, now)
+		var b mayhemBrief
+		if err := json.Unmarshal([]byte(s.Mayhem), &b); err != nil || len(b.Top) != 0 || len(b.Picked) != 2 || b.Flow != "flurry" || b.Region != "" || b.Version != "" {
+			t.Fatal(err, b)
+		}
+	}
+	state.Query.Champion = 3
+	if r.publicAugments(state).picked[0] != 0 {
+		t.Fatal("picks leaked across champions")
+	}
+}

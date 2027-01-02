@@ -95,7 +95,7 @@ watch(()=>props.view, (view,_,cancel)=>{
 
 <template>
   <section ref="panel" class="quick-frame lp-surface lp-u3-surface" :class="{anchored:view.anchored}" :aria-label="copy.title">
-    <header v-if="brief"><strong>{{ uiText.mayhemLive.title }}</strong><small>{{ brief.origin }}</small></header>
+    <header v-if="brief"><strong>{{ uiText.mayhemLive.title }}</strong><small v-if="brief.top?.length || brief.risks?.length">{{ brief.origin }}</small></header>
     <header v-else-if="status || headline || resource || (!camps.length && !purchases.length)">
       <b v-if="status" class="status">{{ status }}</b>
       <strong v-if="headline">{{ headline }}</strong>

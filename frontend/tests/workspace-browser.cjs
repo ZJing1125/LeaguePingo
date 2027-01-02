@@ -180,6 +180,18 @@ module.exports = async function workspace(page, desktop, snapshot, overlay) {
         await confirm.click();
         await tools.locator('.recorded button').waitFor({timeout:2500});
         assert.equal(await tools.locator('.compare-augment').count(),0);
+        const offline={...cards,revision:110,status:'failed',base:null,picked:[1329]};
+        await page.evaluate(s=>window.testCards=s,offline);
+        await emit('guide',offline);
+        assert.match(await tools.innerText(),/本地图鉴/);
+        assert.doesNotMatch(await tools.innerText(),/OP.GG|全球参考/);
+        await tools.locator('.recorded button').click();
+        await tools.locator('input[type=search]').fill('ylbd');
+        await tools.locator('.record').click();
+        await tools.locator('.recorded button').filter({hasText:'屹立不倒'}).waitFor({timeout:2500});
+        assert.match(await tools.locator('.recorded').innerText(),/屹立不倒/);
+        await emit('guide',{...offline,revision:120,query:{...query,champion:999999}});
+        assert.equal(await tools.count(),0);
       }
       if (phase === 'EndOfGame') {
         previous=reviewPayload;

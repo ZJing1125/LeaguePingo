@@ -532,9 +532,6 @@ func (r *Runner) compareMayhem(q *QuickBuild, inv *inventory, gold *int) {
 		if alt.OwnedCredit > 0 {
 			q.AltDefense += " · 沿用散件"
 		}
-		if r.augments.expires.Before(q.ExpiresAt) {
-			q.ExpiresAt = r.augments.expires
-		}
 	}
 }
 
@@ -578,7 +575,7 @@ func (r *Runner) prepareBuild(raw Raw, s Snapshot, now time.Time) QuickBuild {
 		q.Gap = max(0, q.Remaining-q.Gold)
 	}
 	if s.Mode == "hextech_aram" {
-		if r.queue == 2400 && r.baseline.mayhem && now.Before(r.augments.expires) && r.augments.picked[0] > 0 {
+		if r.queue == 2400 && r.baseline.mayhem && r.augments.picked[0] > 0 {
 			r.compareMayhem(&q, raw.inventory, s.Gold)
 		}
 		return q

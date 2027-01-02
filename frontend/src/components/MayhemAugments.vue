@@ -13,7 +13,13 @@ import { errorMessage } from '../presentation';
 const props = defineProps<{ state: State; payload?:string; compact?: boolean; summary?: boolean }>();
 const arena = computed(() => props.state.query.mode === 'arena');
 const search = ref(''), rarity = ref(0), expanded = ref(false), busy = ref(false), error = ref('');
-const augments = computed(() => props.state.base?.augments || []);
+const augments = computed(() => {
+ const {base,query,stale,status}=props.state;
+ if (!arena.value && (stale || status==="failed" || !base || base.query.champion!==query.champion ||
+   base.query.mode!==query.mode || (base.augmentsStatus && base.augmentsStatus.state!=="ready"))) return [];
+ return base?.augments ?? [];
+});
+const localOnly=computed(()=>!arena.value && !augments.value.length);
 const directory=computed<Augment[]>(()=>{
  if(arena.value)return augments.value;
  const ids=new Set(augments.value.map(a=>a.id));
@@ -38,11 +44,11 @@ async function pick(id:number, add:boolean) {
  }catch(e){error.value=errorMessage(e)}finally{busy.value=false}
 }
 function hint(a: Augment) {
- const {base,query} = props.state;
- return query.mode === "aram-mayhem" && base?.query.champion === query.champion
+ const {query} = props.state;
+ return query.mode === "aram-mayhem"
    ? explain(a, query.champion, picked.value, items.value) : "";
 }
-const matches = computed(() => directory.value.filter(a => (a.tier>=0||search.value.trim()) &&  (!rarity.value || a.rarity === rarity.value) && !picked.value.some(p=>p.id===a.id) && matchesCard(a,search.value)));
+const matches = computed(() => directory.value.filter(a => (localOnly.value || a.tier>=0 || search.value.trim()) &&  (!rarity.value || a.rarity === rarity.value) && !picked.value.some(p=>p.id===a.id) && matchesCard(a,search.value)));
 const visible = computed(() => expanded.value || search.value.trim() ? matches.value : matches.value.slice(0, 6));
 function quality(a: Augment) { return ({ 1: uiText.mayhemAugments.silver, 4: uiText.mayhemAugments.gold, 8: uiText.mayhemAugments.prismatic } as Record<number, string>)[a.rarity] || uiText.mayhemAugments.unknownQuality; }
 function tier(a: Augment) { return a.tier<0?t.local:arena.value ? uiText.mayhemAugments.recommended : a.tier === 0 ? uiText.mayhemAugments.overpowered : uiText.mayhemAugments.tier(a.tier); }
@@ -73,7 +79,7 @@ watch(augments, rows => {
 <template>
  <section class="mayhem-augments" :class="{ compact, summary }" :aria-label="arena ? uiText.mayhemAugments.arenaTitle : uiText.mayhemAugments.mayhemTitle">
   <small v-if="!arena && augments.length" class="augment-footnote">{{ guideOrigin(state.base?.ledger?.actualRegion,state.base?.augmentsStatus?.version || state.base?.version) }}</small>
-  <div class="augment-heading"><h3>{{ uiText.mayhemAugments.heading }}<small>{{ uiText.mayhemAugments.count(augments.length) }}</small></h3><span>OP.GG {{ arena ? uiText.mayhemAugments.recommended : uiText.mayhemAugments.tiers }}</span></div>
+  <div class="augment-heading"><h3>{{ uiText.mayhemAugments.heading }}<small>{{ t.count(localOnly ? directory.length : augments.length) }}</small></h3><span v-if="localOnly">{{ t.localOnly }}</span><span v-else>OP.GG {{ arena ? uiText.mayhemAugments.recommended : uiText.mayhemAugments.tiers }}</span></div>
   <p class="augment-help">{{ uiText.mayhemAugments.help }}</p>
   <div v-if="!arena" class="recorded">
     <strong>{{ t.picked }} {{ picked.length }}/4</strong>
@@ -103,7 +109,7 @@ watch(augments, rows => {
     <small v-else-if="a.tier>=0">{{ uiText.mayhemAugments.scores(a.performance == null ? '—' : a.performance.toFixed(1), a.popularity == null ? '—' : a.popularity.toFixed(2)) }}</small>
    </article></div>
   </div>
-  <p v-if="state.base?.augmentsOmitted" class="augment-footnote">{{ uiText.mayhemAugments.unavailableItems(state.base.augmentsOmitted) }}</p>
+  <p v-if="!localOnly && state.base?.augmentsOmitted" class="augment-footnote">{{ uiText.mayhemAugments.unavailableItems(state.base.augmentsOmitted) }}</p>
   <div class="augment-list" :aria-label="uiText.mayhemAugments.listLabel">
    <div v-for="a in visible" :key="a.id" class="augment-row" :class="{ chosen: selected.includes(a.id) }">
     <label class="option"><input type="checkbox" :aria-label="uiText.mayhemAugments.compare(a.name)" :checked="selected.includes(a.id)" :disabled="busy || (!selected.includes(a.id) && selected.length >= 3)" @change="choose(a.id)" />

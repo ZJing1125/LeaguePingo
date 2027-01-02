@@ -299,3 +299,29 @@ func TestExplicitPicksOnly(t *testing.T) {
 		t.Fatal(st, err)
 	}
 }
+
+func TestMayhemLocalRecordWithoutGuide(t *testing.T) {
+	s := New(context.Background(), "", &fakeProvider{})
+	s.state = State{Scope: "now", Status: "failed", Query: Query{Champion: 67, Mode: "aram-mayhem"}}
+	if st, err := s.Candidates("now", 67, []int{1113, 3131}); err != nil || len(st.Picked) != 0 {
+		t.Fatal(st, err)
+	}
+	if st, err := s.Pick("now", 67, 1113, true); err != nil || len(st.Picked) != 1 || len(st.Candidates) != 0 {
+		t.Fatal(st, err)
+	}
+	if _, err := s.Pick("now", 67, 999999, true); err == nil {
+		t.Fatal("unknown local card")
+	}
+	if st, err := s.Pick("now", 67, 1113, false); err != nil || len(st.Picked) != 0 {
+		t.Fatal(st, err)
+	}
+	s.state.Query.Mode = "arena"
+	if _, err := s.Candidates("now", 67, []int{1113}); err == nil {
+		t.Fatal("mayhem cards in arena")
+	}
+	s.state.Query.Mode = "aram-mayhem"
+	s.state.Status = "disabled"
+	if _, err := s.Pick("now", 67, 1113, true); err == nil {
+		t.Fatal("disabled panel accepted a pick")
+	}
+}

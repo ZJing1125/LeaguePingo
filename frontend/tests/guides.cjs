@@ -22,6 +22,13 @@ const {makePlayer,now}=require('./analysis-fixture.cjs');
  else if(name==='ApplyGuideRunes'){assert.deepEqual(args,[3,guide.runes]);result='LeaguePingo · 加里奥';}
  else if(name==='UpdateStatus')result={status:'idle',currentVersion:'0.2.0-dev',canSelfUpdate:false};
  else if(name==='GuideCandidates'){assert.equal(args[0],state.scope);assert.equal(args[1],state.query.champion);state={...state,revision:state.revision+1,candidates:args[2]};result=state;for(const p of pages)await p.evaluate(data=>window._wails.dispatchWailsEvent({name:'leaguepingo:guide',data}),state);}
+ else if(name==='GuidePickedAugments'){
+  assert.equal(args[0],state.scope);assert.equal(args[1],state.query.champion);
+  const picked=state.picked||[];
+  state={...state,revision:state.revision+1,picked:args[3]?[...picked,args[2]]:picked.filter(id=>id!==args[2]),candidates:[]};
+  result=state;
+  for(const p of pages)await p.evaluate(data=>window._wails.dispatchWailsEvent({name:'leaguepingo:guide',data}),state);
+ }
  else if(name==='SelectGuide'){state={...state,revision:state.revision+1,status:'loading',query:{...state.query,position:args[0],opponent:args[1]}};result=state;}
  else if(name==='Info')result={version:'synthetic',commit:'guides-test',requests:{},shortcut:'Ctrl+Shift+P',holdEnabled:true,holdKey:'Backquote',sidebarEnabled:true,sidebarWidth:320};
  else if(name==='OverlayStatus')result={revision:1,visible:true,mode:view.includes('overlay')?'manual':'sidebar',sidebarEnabled:true,sidebarWidth:320};
@@ -67,7 +74,7 @@ const {makePlayer,now}=require('./analysis-fixture.cjs');
 
  const augments=Array.from({length:8},(_,i)=>({id:1000+i,name:`强化${i+1}`,description:i===0?'对手控制较多时提供护盾，保持生存。':'提升技能与装备的配合效果。',tier:i%6,rarity:[1,4,8][i%3],performance:i===0?0:80+i,popularity:2+i/10}));
  snapshot.queueId=2400;
- state={...state,revision:state.revision+1,status:'loading',message:'',query:{mode:'aram-mayhem',champion:3,position:'mid',opponent:0,patch:''},modeLabel:'海克斯大乱斗',base:{...guide,responseId:41,augmentsStatus:{state:'ready',version:'16.21',fetchedAt:now},buildsStatus:{state:'loading',version:'',fetchedAt:null},augments,builds:[],runes:[],skills:[],sourceUrl:'https://op.gg/zh-cn/lol/modes/aram-mayhem/galio/build'},matchup:null,candidates:[],stale:false};
+ state={...state,revision:state.revision+1,status:'loading',message:'',query:{mode:'aram-mayhem',champion:3,position:'mid',opponent:0,patch:''},modeLabel:'海克斯大乱斗',base:{...guide,query:{mode:'aram-mayhem',champion:3,position:'mid',opponent:0,patch:''},responseId:41,augmentsStatus:{state:'ready',version:'16.21',fetchedAt:now},buildsStatus:{state:'loading',version:'',fetchedAt:null},augments,builds:[],runes:[],skills:[],sourceUrl:'https://op.gg/zh-cn/lol/modes/aram-mayhem/galio/build'},matchup:null,candidates:[],stale:false};
  for(const p of pages)await p.evaluate(({snapshot,state})=>{window._wails.dispatchWailsEvent({name:'leaguepingo:snapshot',data:snapshot});window._wails.dispatchWailsEvent({name:'leaguepingo:guide',data:state});},{snapshot,state});
  await side.getByText('出装读取中',{exact:true}).waitFor();
  await side.getByRole('checkbox',{name:'比较强化1',exact:true}).waitFor();
@@ -95,6 +102,22 @@ const {makePlayer,now}=require('./analysis-fixture.cjs');
  assert(await side.locator('.compare-augment').first().innerText().then(t=>t.includes('表现分 0.0')),'known zero preserved');
  if(process.env.UI_SCREENSHOT_PREFIX){await main.screenshot({path:process.env.UI_SCREENSHOT_PREFIX+'-mayhem-main.png'});await side.screenshot({path:process.env.UI_SCREENSHOT_PREFIX+'-mayhem-sidebar.png'});await overlay.screenshot({path:process.env.UI_SCREENSHOT_PREFIX+'-mayhem-overlay.png'});}
  await side.getByRole('button',{name:'清空',exact:true}).click();await main.locator('.compare-augment').waitFor({state:'detached'});
+ const online=state.base;
+ const changeGuide=async (base,status)=>{
+   state={...state,revision:state.revision+1,base,status};
+   for(const p of pages)await p.evaluate(data=>window._wails.dispatchWailsEvent({name:'leaguepingo:guide',data}),state);
+ };
+ await changeGuide(null,'failed');
+ for(const p of pages)assert.match(await p.locator('.mayhem-augments').innerText(),/本地图鉴/);
+ await side.locator('.rarities button').first().click();
+ await side.getByRole('searchbox',{name:'搜索强化符文'}).fill('lljs');
+ await side.locator('.augment-row input').check();
+ await main.locator('.confirm').click();
+ for(const p of pages)assert.match(await p.locator('.recorded').innerText(),/老练狙神/);
+ await changeGuide(online,'ready');
+ await overlay.locator('.recorded button').click();
+ for(const p of pages)assert.equal(await p.locator('.recorded button').count(),0);
+ assert.equal(calls.filter(c=>c.name==='SelectGuide').length,guideCalls);
  state={...state,revision:state.revision+1,status:'idle',query:{...state.query,champion:99},base:null,candidates:[]};for(const p of pages)await p.evaluate(data=>window._wails.dispatchWailsEvent({name:'leaguepingo:guide',data}),state);assert.equal(await side.locator('.augment-row').count(),0,'old champion augments cleared');
 
  state={...state,revision:state.revision+1,status:'ready',query:{...query,mode:'arena',opponent:0},modeLabel:'斗魂竞技场',base:{...guide,query:{...query,mode:'arena',opponent:0},augments:augments.map((a,i)=>({...a,winRate:i===0?0:52.5,games:1234,performance:null,popularity:null})),runes:[],builds:[{label:'核心装备',options:[{ids:[999999],names:['棱彩装备名称'],games:0,winRate:null}]}],tips:[{label:'虚空之女',text:'搭档组合胜率 51.59% · 1223 场'}]},matchup:null,candidates:[]};

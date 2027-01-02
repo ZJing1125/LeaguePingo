@@ -12,6 +12,7 @@ import { errorMessage } from '../presentation';
 import GameIcon from './GameIcon.vue';
 import RuneIcon from './RuneIcon.vue';
 import MayhemAugments from './MayhemAugments.vue';
+import { canRecordMayhem } from '../hextechInsights';
 import ExperimentalBadge from './ExperimentalBadge.vue';
 const props=defineProps<{snapshot:Snapshot|null;mayhem?:string;compact?:boolean;summary?:boolean;gameTimeSec?:number|null;openingGateConfirmed?:boolean}>();
 const state=useGuide(),error=ref(''),busy=ref(false),expanded=ref(false),showDetail=ref(false);
@@ -69,7 +70,7 @@ const tips=computed(()=>{
 function toggleCoaching(){
   saveMatchupCoachingPrefs({ ...coachingPrefs.value, enabled: !coachingPrefs.value.enabled });
 }
-const shown=computed(()=>current.value?.status!=='disabled'&&(!props.summary||!!guide.value)&&!!self.value?.championId&&
+const shown=computed(()=>current.value?.status!=='disabled'&&(!props.summary||!!guide.value||canRecordMayhem(current.value))&&!!self.value?.championId&&
   (swiftLobby.value ? self.value.championState==='intent' && !!self.value.position :
     ['ChampSelect','GameStart','InProgress','Reconnect'].includes(props.snapshot?.phase||'') &&
     !(props.snapshot?.queueId===480 && props.snapshot.phase==='ChampSelect')));
@@ -95,10 +96,10 @@ function changeOpponent(event:Event){void select(current.value?.query.position||
   <p v-if="error||current?.message" class="guide-status" role="status">{{error||current?.message}}</p>
   <p v-if="current?.reference" class="guide-status">{{ swiftLobby ? uiText.guidePanel.swiftReference : uiText.guidePanel.rankedReference }}</p>
   <p v-if="current?.stale||current?.versionMismatch" class="guide-status">{{current.versionMismatch?uiText.guidePanel.versionMismatch:uiText.guidePanel.cached}}</p>
+   <MayhemAugments v-if="current && (canRecordMayhem(current) || (current.query.mode==='arena' && current.base?.augments?.length))" :key="`${current.scope}:${current.query.champion}`" :state="current" :payload="mayhem" :compact="compact" :summary="summary"/>
   <div v-if="guide" class="guide-content">
    <p v-if="guide?.augmentsStatus && guide.augmentsStatus.state!=='ready'" role="status">{{uiText.guidePanel.partStatus(uiText.guidePanel.augments,guide.augmentsStatus.state)}}</p>
    <p v-if="guide?.buildsStatus && guide.buildsStatus.state!=='ready'" role="status">{{uiText.guidePanel.partStatus(uiText.guidePanel.build,guide.buildsStatus.state)}}</p>
-   <MayhemAugments v-if="['aram-mayhem','arena'].includes(current?.query.mode||'') && current?.base?.augments?.length" :key="`${current.scope}:${current.query.champion}`" :state="current" :payload="mayhem" :compact="compact" :summary="summary"/>
    <p v-if="guide.referenceNote" class="guide-status">{{guide.referenceNote}}</p>
    <p v-if="guide.notice && current?.message!==guide.notice" class="guide-status">{{guide.notice}}</p>
    <div class="guide-builds"><section v-for="section in sections" :key="section.label"><h3>{{section.label}}</h3><div v-for="(build,n) in (section.options||[]).slice(0,expanded&&!condensed?3:1)" :key="n" class="guide-build-row"><span class="guide-build-choice"><span class="guide-item-icons"><GameIcon v-for="(id,i) in build.ids" :key="i" :id="id" :kind="section.label===uiText.common.spells?'spells':'items'" :size="compact||summary?26:32" :title="build.names?.[i]||''"/></span><small v-if="missingBuildIcon(build.ids,section.label)" class="guide-build-names">{{(build.ids||[]).map((id,i)=>build.names?.[i]||`#${id}`).join(' · ')}}</small></span><span v-if="!summary" class="guide-build-rate"><b>{{build.winRate==null?'—':`${build.winRate.toFixed(1)}%`}}</b><small>{{build.games?uiText.common.gamesNative(build.games.toLocaleString()):uiText.guidePanel.noSample}}</small></span></div></section></div>

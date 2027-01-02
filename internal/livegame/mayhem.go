@@ -29,24 +29,30 @@ type mayhemGuide struct {
 
 func (r *Runner) publicAugments(s guides.State) mayhemGuide {
 	g := s.Base
-	if r.queue != 2400 || g == nil || s.Stale || s.Status == "disabled" || s.Query.Champion <= 0 || r.champion == "" ||
-		!strings.EqualFold(bundledItems.Champions[s.Query.Champion], r.champion) || g.Query.Champion != s.Query.Champion ||
-		s.Query.Mode != "aram-mayhem" || g.Query.Mode != s.Query.Mode || (g.Version != "" && !sameSeason(g.Version, r.gamePatch)) ||
-		(g.AugmentsStatus != nil && g.AugmentsStatus.State != "ready") {
+	if r.queue != 2400 || s.Query.Mode != "aram-mayhem" || s.Status == "disabled" ||
+		s.Status == "idle" || s.Status == "unsupported" || r.champion == "" ||
+		!strings.EqualFold(bundledItems.Champions[s.Query.Champion], r.champion) {
 		return mayhemGuide{}
+	}
+	// Picks belong to the session. Only public rankings and warnings expire.
+	out := mayhemGuide{hero: s.Query.Champion}
+	copy(out.picked[:], s.Picked)
+	if g == nil || s.Stale || s.Status == "failed" || g.Query.Champion != s.Query.Champion || g.Query.Mode != s.Query.Mode ||
+		(g.Version != "" && !sameSeason(g.Version, r.gamePatch)) ||
+		(g.AugmentsStatus != nil && g.AugmentsStatus.State != "ready") {
+		return out
 	}
 	at := g.FetchedAt
 	if g.AugmentsFetchedAt != nil {
 		at = *g.AugmentsFetchedAt
 	}
 	if time.Since(at) < 0 || time.Since(at) >= 6*time.Hour {
-		return mayhemGuide{}
+		return out
 	}
-	out := mayhemGuide{expires: at.Add(6 * time.Hour), hero: s.Query.Champion, version: patch(g.Version), region: guides.RegionUnknown}
+	out.expires, out.version, out.region = at.Add(6*time.Hour), patch(g.Version), guides.RegionUnknown
 	if g.Ledger != nil {
 		out.region = guides.NormalizeRegion(g.Ledger.ActualRegion)
 	}
-	copy(out.picked[:], s.Picked)
 	// Preserve the publisher's order within a tier. No win rates or personal data.
 	list := slices.Clone(g.Augments)
 	slices.SortStableFunc(list, func(a, b guides.Augment) int { return a.Tier - b.Tier })
@@ -76,18 +82,19 @@ func (r *Runner) mayhemProjection(s Snapshot, now time.Time, inv *inventory) str
 	}
 	var b mayhemBrief
 	b.Flow = s.MayhemStyle
-	if now.Before(r.augments.expires) {
-		for _, id := range r.augments.picked {
-			if id > 0 {
-				b.Picked = append(b.Picked, id)
-			}
+	for _, id := range r.augments.picked {
+		if id > 0 {
+			b.Picked = append(b.Picked, id)
+			b.Hero = r.augments.hero
 		}
+	}
+	if now.Before(r.augments.expires) {
 		for _, c := range r.augments.risks {
 			if c.ID > 0 {
 				b.Risks = append(b.Risks, c)
 			}
 		}
-		if len(b.Picked)+len(b.Risks) > 0 {
+		if len(b.Risks) > 0 {
 			b.Region, b.Version, b.Hero = r.augments.region, r.augments.version, r.augments.hero
 		}
 		for _, a := range r.augments.top {
@@ -190,28 +197,40 @@ func (g mayhemGuide) style() string {
 	return ""
 }
 
-func (g mayhemGuide) linked(id int) bool {
+// Prefer a completed three-card pattern, then a pair, then a shared mechanism.
+func (g mayhemGuide) linkStrength(id int) int {
 	if g.picked[0] == 0 {
-		return false
+		return 0
 	}
-	for _, key := range game.Mechanisms(id) {
-		if matchTags([]string{key}, g.picked[:], 0) {
-			return true
+	picked := g.picked
+	for i, p := range picked {
+		if p > 0 && g.risky(p) {
+			picked[i] = 0
 		}
-		for _, p := range game.MayhemPatterns() {
-			if i := slices.Index(p[1:], key); i >= 0 {
-				rest := append(slices.Clone(p[1:i+1]), p[i+2:]...)
-				if matchTags(rest, g.picked[:], 0) {
-					return true
-				}
+	}
+	best := 0
+	for _, key := range game.Mechanisms(id) {
+		if best == 0 && matchTags([]string{key}, picked[:], 0) {
+			best = 1
+		}
+		for _, pattern := range game.MayhemPatterns() {
+			tags := pattern[1:]
+			i := slices.Index(tags, key)
+			if i < 0 || len(tags) <= best {
+				continue
+			}
+			if matchTags(slices.Delete(slices.Clone(tags), i, i+1), picked[:], 0) {
+				best = len(tags)
 			}
 		}
 	}
-	return false
+	return best
 }
 
 func (g *mayhemGuide) rank(list []guides.Augment) {
 	var choices []mayhemChoice
+	best := map[int]int{}
+	winner := map[int]int{}
 	seen := map[int]bool{}
 	risk := 0
 	for _, a := range list {
@@ -230,9 +249,16 @@ func (g *mayhemGuide) rank(list []guides.Augment) {
 			}
 			continue
 		}
-		// Only promote high-tier synergies; never push a low tier over an OP pick.
-		c.Linked = a.Tier <= 2 && g.linked(a.ID)
+		// Ties keep the publisher's order. Only one highlight per quality.
+		if a.Tier <= 2 && a.Rarity > 0 {
+			if score := g.linkStrength(a.ID); score > best[a.Rarity] {
+				best[a.Rarity], winner[a.Rarity] = score, a.ID
+			}
+		}
 		choices = append(choices, c)
+	}
+	for i, c := range choices {
+		choices[i].Linked = winner[c.Rarity] == c.ID
 	}
 	slices.SortStableFunc(choices, func(a, b mayhemChoice) int {
 		if a.Linked == b.Linked {
@@ -260,7 +286,7 @@ func (g *mayhemGuide) rank(list []guides.Augment) {
 
 func (r *Runner) projectMayhem(s *Snapshot, inv *inventory, now time.Time) {
 	s.MayhemStyle = ""
-	if r.queue == 2400 && s.Mode == "hextech_aram" && s.Status == "active" && now.Before(r.augments.expires) {
+	if r.queue == 2400 && s.Mode == "hextech_aram" && s.Status == "active" {
 		s.MayhemStyle = r.augments.style()
 	}
 	s.Mayhem = r.mayhemProjection(*s, now, inv)

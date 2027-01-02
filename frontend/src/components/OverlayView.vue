@@ -3,6 +3,7 @@ import AnalysisBriefNotice from "./AnalysisBriefNotice.vue";
 import { uiText } from "../uiText";
 import GuidePanel from "./GuidePanel.vue";
 import { useGuide } from "../useGuide";
+import { canRecordMayhem } from "../hextechInsights";
 import { computed, ref, watch } from "vue";
 import type { Snapshot } from "../../bindings/leaguepingo/internal/core/models";
 import type { OverlayState } from "../../bindings/leaguepingo/models";
@@ -28,7 +29,7 @@ const props = defineProps<{
 }>();
 const guideState=useGuide(),guideOpen=ref(false);
 watch(()=>`${props.snapshot?.connectionId}:${props.snapshot?.selfKey}:${props.snapshot?.gameId}`,()=>guideOpen.value=false);
-const hasGuide=computed(()=>guideState.value?.query.champion===props.snapshot?.participants?.find(p=>p.key===props.snapshot?.selfKey)?.championId&&guideState.value?.scope===`${props.snapshot?.connectionId}:${props.snapshot?.selfKey||''}:${props.snapshot?.gameId||0}`&&!!(guideState.value?.base||guideState.value?.matchup));
+const hasGuide=computed(()=>guideState.value?.query.champion===props.snapshot?.participants?.find(p=>p.key===props.snapshot?.selfKey)?.championId&&guideState.value?.scope===`${props.snapshot?.connectionId}:${props.snapshot?.selfKey||''}:${props.snapshot?.gameId||0}`&&!!(guideState.value?.base||guideState.value?.matchup||canRecordMayhem(guideState.value)));
 const holdOrPreview=computed(()=>['hold','preview'].includes(props.state?.mode||''));
 const displayGuide=computed(()=>guideOpen.value&&hasGuide.value&&!holdOrPreview.value);
 const players = computed(() => props.snapshot?.participants ?? []);

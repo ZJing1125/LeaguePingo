@@ -744,7 +744,7 @@ export const uiText = {
     time: "对局时间",
   },
   mayhemAugments: {
-    effect:"查看效果", local:"图鉴", picked:"本局已选",record:"补记已选", confirm:"确认已选", undo:(name:string)=>"移除已选 "+name,
+    localOnly:"本地图鉴 · 无公开梯度", effect:"查看效果", local:"图鉴", picked:"本局已选",record:"补记已选", confirm:"确认已选", undo:(name:string)=>"移除已选 "+name,
     all:"全部", avoid:"留意",linked:"联动", searchFast:"名称、效果或拼音首字母",manual:"强化对比与补记",
     gear:(name:string)=>"契合已购"+name,
     silver: "白银",

@@ -1,3 +1,4 @@
+import type { State } from "../bindings/leaguepingo/internal/guides/models";
 import type { Match } from "../bindings/leaguepingo/internal/core/models";
 import searchIndex from "./assets/game/mayhem-search.json";
 import names from "./assets/game/match-augments.json";
@@ -8,6 +9,11 @@ import { matchAugmentName } from "./matchMode";
 import { uiText } from "./uiText";
 
 const index: Record<number, {initials:string;rarity:number}> = searchIndex;
+export function canRecordMayhem(state?: State | null) {
+  return state?.query.mode === "aram-mayhem" && state.query.champion > 0 &&
+    !["disabled","idle","unsupported"].includes(state.status);
+}
+
 export function localRarity(id: number) { return index[id]?.rarity ?? 0; }
 
 export function matchesCard(a:Choice, input:string) {

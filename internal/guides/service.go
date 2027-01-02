@@ -112,6 +112,11 @@ func (s *Service) Select(position string, opponent int, retry bool) (State, erro
 	return s.state, nil
 }
 
+func (st State) canRecordMayhem() bool {
+	return st.Query.Mode == "aram-mayhem" && st.Query.Champion > 0 &&
+		st.Status != "disabled" && st.Status != "idle" && st.Status != "unsupported"
+}
+
 func (st State) canCompare(id int) bool {
 	return id > 0 && ((st.Query.Mode == "aram-mayhem" && game.KnownAugment(id)) ||
 		st.Base != nil && slices.ContainsFunc(st.Base.Augments, func(a Augment) bool { return a.ID == id }))
@@ -121,7 +126,7 @@ func (st State) canCompare(id int) bool {
 func (s *Service) Candidates(scope string, champion int, ids []int) (State, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.state.Scope != scope || s.state.Query.Champion != champion || (s.state.Query.Mode != "aram-mayhem" && s.state.Query.Mode != "arena") || s.state.Base == nil || len(ids) > 3 {
+	if s.state.Scope != scope || s.state.Query.Champion != champion || (!s.state.canRecordMayhem() && (s.state.Query.Mode != "arena" || s.state.Base == nil)) || len(ids) > 3 {
 		return s.state, apperrors.New(apperrors.InvalidCandidates)
 	}
 	seen := map[int]bool{}
@@ -141,7 +146,7 @@ func (s *Service) Pick(scope string, champion, id int, add bool) (State, error) 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := &s.state
-	if st.Scope != scope || st.Query.Champion != champion || st.Query.Mode != "aram-mayhem" || st.Base == nil || id <= 0 {
+	if st.Scope != scope || st.Query.Champion != champion || !st.canRecordMayhem() || id <= 0 {
 		return *st, apperrors.New(apperrors.InvalidCandidates)
 	}
 	i := slices.Index(st.Picked, id)

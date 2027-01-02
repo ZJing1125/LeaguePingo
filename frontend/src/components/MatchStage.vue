@@ -16,7 +16,7 @@ import { uiText } from '../uiText';
 import JudgmentTimeline from './JudgmentTimeline.vue';
 import { useGuide } from '../useGuide';
 import { reviewInsights } from '../reviewInsights';
-import { mayhemReview } from '../hextechInsights';
+import { canRecordMayhem, mayhemReview } from '../hextechInsights';
 import AugmentIcon from './AugmentIcon.vue';
 import MayhemAugments from './MayhemAugments.vue';
 import MayhemBrief from './MayhemBrief.vue';
@@ -47,7 +47,7 @@ const guide=useGuide();
 const cards=computed(()=>{
  const s=props.snapshot,g=guide.value;
  return s?.queueId===2400 && g?.scope===`${s.connectionId}:${s.selfKey}:${s.gameId}` &&
-   g.query.mode==='aram-mayhem' && g.base?.augments?.length && !g.stale &&
+   canRecordMayhem(g) &&
    s.participants?.some(p=>p.key===s.selfKey && p.championId===g.query.champion) ? g : null;
 });
 const live = useLiveGame(computed(() => props.snapshot));
